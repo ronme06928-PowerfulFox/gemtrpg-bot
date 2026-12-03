@@ -95,6 +95,24 @@
       "name": "探索パートへ切替",
       "role": "navigation",
       "file": "dock/dock-to-exploration-btn.svg"
+    },
+    {
+      "id": "dock-background-icon",
+      "name": "背景変更",
+      "role": "exploration",
+      "file": "dock/dock-background-icon.svg"
+    },
+    {
+      "id": "dock-exploration-roll-icon",
+      "name": "探索判定",
+      "role": "exploration",
+      "file": "dock/dock-exploration-roll-icon.svg"
+    },
+    {
+      "id": "dock-to-battle-btn",
+      "name": "戦闘パートへ戻る",
+      "role": "navigation",
+      "file": "dock/dock-to-battle-btn.svg"
     }
   ]
 }

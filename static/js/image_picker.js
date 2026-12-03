@@ -16,6 +16,7 @@ function openImagePicker(onSelect, pickType = 'character') {
     // モーダル作成
     const modal = document.createElement('div');
     modal.id = 'image-picker-modal';
+    modal.dataset.pickType = pickType;
     modal.className = 'modal-backdrop';
     modal.style.display = 'flex';
     modal.style.zIndex = '10000'; // ★ 設定パネルより上に表示

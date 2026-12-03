@@ -97,6 +97,92 @@ function createDockButton(icon, variant, preview = false) {
   return button;
 }
 
+function svgGlyph(svg) {
+  const mark = document.createElement('span');
+  mark.className = 'glyph';
+  mark.setAttribute('aria-hidden', 'true');
+  mark.innerHTML = svg;
+  return mark;
+}
+
+function candidateTable(table) {
+  table.classList.add('candidate-table');
+  table.innerHTML = '<thead><tr><th scope="col">操作・意匠</th><th scope="col">32px</th><th scope="col">64px（2倍）</th><th scope="col">比較する操作</th></tr></thead><tbody></tbody>';
+  return (label, makeGlyph) => {
+    const row = table.tBodies[0].insertRow();
+    row.innerHTML = `<th scope="row">${label}</th>`;
+    for (const size of [32, 64]) {
+      const holder = document.createElement('span');
+      holder.className = 'candidate-glyph';
+      holder.style.setProperty('--glyph-size', `${size}px`);
+      holder.append(makeGlyph());
+      row.insertCell().append(holder);
+    }
+    return row;
+  };
+}
+
+function renderExplorationComparison() {
+  $('capture').hidden = true;
+  const sheet = $('sheet');
+  sheet.hidden = false;
+  sheet.innerHTML = `<h1>探索のドック</h1><nav class="sheet-nav" aria-label="ドックの切り替え">
+    <a href="./index.html">戦闘のドック</a><a href="?view=exploration" aria-current="page">探索のドック</a>
+    </nav><div class="condition-row" id="exploration-options"></div>
+    <div id="exploration-sample" class="state-strip" role="group" aria-label="探索のドックの見本"></div>
+    <section id="exploration-candidates"><h2>探索のドックのアイコン候補</h2><table class="sheet-table"></table></section>`;
+
+  const groups = [
+    ['dock-background-icon', 'dock-exploration-roll-icon'],
+    ['dock-add-char-icon', 'dock-staging-icon', 'dock-quick-edit-icon'],
+    ['dock-glossary-icon', 'dock-sound-toggle-icon'],
+    ['dock-to-battle-btn'],
+  ];
+  const sample = $('exploration-sample');
+  for (const [index, group] of groups.entries()) {
+    if (index) sample.append(badge('divide'));
+    for (const id of group) {
+      const design = catalog.explorationCandidates.find(candidate => candidate.id === id);
+      const label = design?.name ?? (id === 'dock-sound-toggle-icon' ? 'SE' : icons.get(id).name);
+      const frame = document.createElement('span');
+      frame.className = 'dock-button';
+      frame.id = `sample-${id}`;
+      frame.title = label;
+      frame.setAttribute('role', 'img');
+      frame.setAttribute('aria-label', label);
+      frame.append(svgGlyph(design ? design.designs[0].svg : catalog.explorationOriginals[id]));
+      sample.append(frame);
+      if (!design) continue;
+      const choice = document.createElement('label');
+      choice.textContent = label;
+      const select = document.createElement('select');
+      select.id = `choice-${id}`;
+      design.designs.forEach(({ name }, index) => select.add(new Option(name, index)));
+      select.addEventListener('change', () => frame.replaceChildren(svgGlyph(design.designs[select.value].svg)));
+      choice.append(select);
+      $('exploration-options').append(choice);
+    }
+  }
+
+  const addRow = candidateTable(sheet.querySelector('table'));
+  for (const { name, designs } of catalog.explorationCandidates) {
+    for (const [index, design] of designs.entries()) {
+      const row = addRow(`${name}｜${design.name}${index === 0 ? '（アプリ）' : ''}`, () => svgGlyph(design.svg));
+      if (name !== '戦闘パートへ戻る') row.insertCell();
+      else if (index === 0) {
+        const reference = row.insertCell();
+        reference.rowSpan = designs.length;
+        reference.innerHTML = `<div class="candidate-reference">${[32, 64].map(size => `
+          <div style="--glyph-size:${size}px">
+            <figure><span class="candidate-glyph map-reference">${catalog.explorationOriginals['dock-to-exploration-btn']}</span>
+              <figcaption>探索パートへ切替</figcaption></figure>
+            <figure><span class="candidate-glyph op go" aria-hidden="true">⚔</span><figcaption>戦闘突入</figcaption></figure>
+          </div>`).join('')}</div>`;
+      }
+    }
+  }
+}
+
 function renderComparison() {
   $('capture').hidden = true;
   const sheet = $('sheet');
@@ -105,6 +191,7 @@ function renderComparison() {
   const title = { 'dock-states': 'ドックの状態', pairs: '取り違えやすい組', candidates: 'D 候補｜戦闘開始／解決開始・マッチ実行・設定' }[active]
     || `アイコン原図｜${variants[active]}`;
   sheet.innerHTML = `<h1>${title}</h1><nav class="sheet-nav" aria-label="比較図"><a href="./index.html">試作へ戻る</a>
+    <a href="?view=exploration">探索のドック</a>
     <a href="?view=dock-states">状態の比較図</a><a href="?view=pairs">取り違えやすい組</a>
     <a href="?view=candidates">D 候補の比較図</a>${Object.entries(variants).map(([id, label]) =>
     `<a href="?view=icons-${id}">${label}</a>`).join('')}</nav>`;
@@ -113,28 +200,9 @@ function renderComparison() {
   table.className = 'sheet-table';
   sheet.append(table);
   if (active === 'candidates') {
-    table.classList.add('candidate-table');
-    table.innerHTML = '<thead><tr><th scope="col">操作・意匠</th><th scope="col">32px</th><th scope="col">64px（2倍）</th><th scope="col">比較する操作</th></tr></thead><tbody></tbody>';
-    const addRow = (label, makeGlyph) => {
-      const row = table.tBodies[0].insertRow();
-      row.innerHTML = `<th scope="row">${label}</th>`;
-      for (const size of [32, 64]) {
-        const holder = document.createElement('span');
-        holder.className = 'candidate-glyph';
-        holder.style.setProperty('--glyph-size', `${size}px`);
-        holder.append(makeGlyph());
-        row.insertCell().append(holder);
-      }
-      return row;
-    };
+    const addRow = candidateTable(table);
     for (const [index, { name, svg }] of catalog.resolveStartCandidates.entries()) {
-      const row = addRow(`戦闘開始／解決開始｜${name}${index === 0 ? '（採用）' : ''}`, () => {
-        const mark = document.createElement('span');
-        mark.className = 'glyph';
-        mark.setAttribute('aria-hidden', 'true');
-        mark.innerHTML = svg;
-        return mark;
-      });
+      const row = addRow(`戦闘開始／解決開始｜${name}${index === 0 ? '（採用）' : ''}`, () => svgGlyph(svg));
       if (index === 0) {
         const reference = row.insertCell();
         reference.rowSpan = catalog.resolveStartCandidates.length;
@@ -557,6 +625,7 @@ function initializeRoom() {
   showResults();
 }
 
-if (['dock-states', 'pairs', 'candidates'].includes(view) || (view?.startsWith('icons-') && Object.hasOwn(variants, view.slice(6)))) renderComparison();
+if (view === 'exploration') renderExplorationComparison();
+else if (['dock-states', 'pairs', 'candidates'].includes(view) || (view?.startsWith('icons-') && Object.hasOwn(variants, view.slice(6)))) renderComparison();
 else initializeRoom();
 document.body.dataset.ready = 'true';

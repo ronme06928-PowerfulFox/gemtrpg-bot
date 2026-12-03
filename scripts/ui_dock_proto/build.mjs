@@ -28,10 +28,11 @@ const originals = {};
 function readGrid(file, id, base = here) {
   const grid = read(base, file);
   assert(grid.includes('viewBox="0 0 24 24"') && grid.includes('stroke-width="2"'), `Grid SVG: ${id}`);
-  for (const [, polygon] of grid.matchAll(/points="([^"]+)"/g)) {
-    const points = polygon.split(' ').map(point => point.split(',').map(Number));
+  for (const [, shape, coordinates] of grid.matchAll(/<(polygon|polyline)[^>]*points="([^"]+)"/g)) {
+    const points = coordinates.split(' ').map(point => point.split(',').map(Number));
     points.forEach(([x, y], index) => {
       assert([x, y].every(value => Number.isInteger(value) && value >= 0 && value <= 24), `Grid vertex: ${id}`);
+      if (shape === 'polyline' && index === 0) return;
       const [prevX, prevY] = points.at(index - 1);
       assert(x === prevX || y === prevY || Math.abs(x - prevX) === Math.abs(y - prevY), `Grid angle: ${id}`);
     });
@@ -71,11 +72,24 @@ const assets = {
 const resolveStartCandidates = manifest.resolveStartCandidates.map(({ name, file }) => ({
   name, svg: readGrid(file, name, root),
 }));
+const liveDock = new Map(JSON.parse(read(root, 'static/icons/manifest.json')).icons.map(icon => [icon.id, icon]));
+const explorationCandidates = manifest.explorationCandidates.map(({ id, name, designs }) => {
+  assert.ok(designs.length >= 2, `At least two designs: ${id}`);
+  assert.equal(designs[0].file, `static/icons/${liveDock.get(id).file}`, `First design in app: ${id}`);
+  return { id, name, designs: designs.map(design => ({
+    name: design.name, svg: readGrid(design.file, design.name, root),
+  })) };
+});
+const explorationOriginals = Object.fromEntries([
+  'dock-add-char-icon', 'dock-staging-icon', 'dock-quick-edit-icon', 'dock-glossary-icon',
+  'dock-sound-toggle-icon', 'dock-to-exploration-btn',
+].map(id => [id, readGrid(`static/icons/${liveDock.get(id).file}`, id, root)]));
 const fragments = {
   ...assets,
   THEME: themeCss,
   CSS: read(here, 'preview.css'),
-  DATA: JSON.stringify({ ...manifest, originals, relicPath, resolveStartCandidates }).replaceAll('<', '\\u003c'),
+  DATA: JSON.stringify({ ...manifest, originals, relicPath, resolveStartCandidates,
+    explorationCandidates, explorationOriginals }).replaceAll('<', '\\u003c'),
   JS: read(here, 'preview.js'),
 };
 const html = read(here, 'page.html').replace(/@@([A-Z]+)@@/g, (token, name) => {

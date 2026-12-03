@@ -92,8 +92,8 @@ def test_dock_manifest_contains_the_adopted_originals_and_only_dock_icons():
     assets = ROOT / "static/icons"
     prototype = ROOT / "scripts/ui_dock_proto/icons/grid"
     icons = json.loads((assets / "manifest.json").read_text(encoding="utf-8"))["icons"]
-    assert len({icon["id"] for icon in icons}) == len(icons) == 16
-    assert {icon["role"] for icon in icons} == {"battle", "character", "reference", "navigation"}
+    assert len({icon["id"] for icon in icons}) == len(icons) == 19
+    assert {icon["role"] for icon in icons} == {"battle", "character", "reference", "navigation", "exploration"}
     originals = {
         "dock-match-icon": "candidates/tokens-spark.svg",
         "dock-settings-icon": "candidates/gear-eight.svg",
@@ -101,6 +101,7 @@ def test_dock_manifest_contains_the_adopted_originals_and_only_dock_icons():
     new_icons = {
         "dock-arrow-toggle-icon", "dock-sound-toggle-icon", "dock-motion-fx-icon",
         "sr-resolve-confirm-btn", "dock-to-exploration-btn",
+        "dock-background-icon", "dock-exploration-roll-icon", "dock-to-battle-btn",
     }
     for icon in icons:
         assert set(icon) == {"id", "name", "role", "file"}
@@ -115,6 +116,103 @@ def test_dock_manifest_contains_the_adopted_originals_and_only_dock_icons():
     first, second = preview["resolveStartCandidates"]
     assert ROOT / first["file"] == assets / resolve["file"]
     assert ElementTree.parse(ROOT / second["file"]).getroot().get("viewBox") == "0 0 24 24"
+
+
+def test_exploration_dock_groups_gm_controls_and_uses_shared_sound_state():
+    _run_node(r"""
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const createElement = tag => ({
+  tag, children: [], attributes: {}, style: {},
+  append(...children) { this.children.push(...children); },
+  appendChild(child) { this.append(child); },
+  replaceChildren(...children) { this.children = children; },
+  setAttribute(key, value) { this.attributes[key] = value; },
+  querySelector(selector) {
+    for (const child of this.children) {
+      const match = `#${child.id}` === selector ? child : child.querySelector(selector);
+      if (match) return match;
+    }
+    return null;
+  },
+});
+const dock = createElement('div');
+let enabled = true;
+let samples = 0;
+const emitted = [];
+const context = {
+  document: { createElement, getElementById: id => id === 'action-dock' ? dock : dock.querySelector(`#${id}`) },
+  battleState: { characters: [] },
+  currentUserAttribute: 'GM',
+  currentRoomName: 'test-room',
+  socket: { emit: (...args) => emitted.push(args) },
+  openCharLoadModal() {}, toggleStagingAreaOverlay() {}, openRoomEncyclopedia() {},
+  SoundFx: {
+    getSettings: () => ({ enabled }),
+    setEnabled: value => { enabled = value; },
+    playDiceRoll: () => { samples++; },
+  },
+  showAppConfirm: async () => true,
+};
+context.window = context;
+vm.createContext(context);
+for (const path of ['action_dock.js', 'exploration/exploration_dock.js']) {
+  vm.runInContext(fs.readFileSync(`./static/js/${path}`, 'utf8'), context);
+}
+
+context.ExplorationDock.render(dock, true);
+const [explore, character, reference, back] = dock.children;
+assert.deepEqual([explore, character, reference].map(group => group.attributes['aria-label']),
+  ['探索', 'キャラ', '参照・設定']);
+assert.deepEqual(explore.children.map(button => button.id), ['dock-background-icon', 'dock-exploration-roll-icon']);
+assert.deepEqual(character.children.map(button => button.id),
+  ['dock-add-char-icon', 'dock-staging-icon', 'dock-quick-edit-icon']);
+assert.equal(character.children[0].title, 'キャラクター追加');
+assert.deepEqual(reference.children.map(button => button.id), ['dock-glossary-icon', 'dock-sound-toggle-icon']);
+assert.equal(back.id, 'dock-to-battle-btn');
+for (const button of [...explore.children, ...character.children, ...reference.children, back]) {
+  assert.equal(button.tag, 'button');
+  assert.equal(button.type, 'button');
+  assert(button.innerHTML.includes(`<img class="dock-glyph" src="/static/icons/dock/${button.id}.svg" alt=""`));
+}
+await back.onclick();
+assert.equal(JSON.stringify(emitted), JSON.stringify([['request_change_mode', {room: 'test-room', mode: 'battle'}]]));
+
+const sound = reference.children[1];
+assert.equal(sound.attributes['aria-pressed'], 'true');
+sound.onclick();
+assert.equal(sound.attributes['aria-pressed'], 'false');
+assert.equal(sound.style.opacity, undefined);
+assert.equal(sound.disabled, undefined);
+assert.equal(samples, 0);
+context.ExplorationDock.render(dock, true);
+assert.equal(dock.querySelector('#dock-sound-toggle-icon'), sound);
+assert.equal(sound.attributes['aria-pressed'], 'false');
+assert.equal(character.children[2].disabled, true);
+context.battleState.characters.push({ id: 'char' });
+context.ExplorationDock.render(dock, true);
+assert.equal(character.children[2].disabled, false);
+
+context.currentUserAttribute = 'PL';
+context.ExplorationDock.render(dock, false);
+assert.equal(dock.children.length, 3);
+assert.deepEqual(dock.children[0].children.map(button => button.id), ['dock-exploration-roll-icon']);
+const playerSound = dock.querySelector('#dock-sound-toggle-icon');
+assert.equal(playerSound.attributes['aria-pressed'], 'false');
+playerSound.onclick();
+assert.equal(playerSound.attributes['aria-pressed'], 'true');
+assert.equal(samples, 1);
+""")
+
+
+def test_background_controls_share_the_exploration_dock_glyph():
+    battle = (ROOT / "static/js/visual/visual_map.js").read_text(encoding="utf-8")
+    assert "dockIconMarkup('dock-background-icon', false)" in battle
+    html = (ROOT / "static/4_visual_battle.html").read_text(encoding="utf-8")
+    control = re.search(r'<button id="exp-bg-update-btn"[^>]*>.*?</button>', html, re.S)
+    assert '<img class="dock-glyph" src="/static/icons/dock/dock-background-icon.svg" alt=""' in control[0]
 
 
 def test_start_dock_renders_the_same_icon_for_both_labels_and_keeps_readiness():

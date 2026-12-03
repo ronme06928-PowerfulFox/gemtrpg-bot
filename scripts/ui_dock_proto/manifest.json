@@ -24,6 +24,34 @@
       "file": "scripts/ui_dock_proto/icons/grid/candidates/ready-play.svg"
     }
   ],
+  "explorationCandidates": [
+    {
+      "id": "dock-background-icon",
+      "name": "背景変更",
+      "designs": [
+        { "name": "額縁に山と月", "file": "static/icons/dock/dock-background-icon.svg" },
+        { "name": "横長の額縁に山と三日月", "file": "scripts/ui_dock_proto/icons/grid/candidates/background-landscape.svg" }
+      ]
+    },
+    {
+      "id": "dock-exploration-roll-icon",
+      "name": "探索判定",
+      "designs": [
+        { "name": "ダイスと虫眼鏡", "file": "static/icons/dock/dock-exploration-roll-icon.svg" },
+        { "name": "ダイス", "file": "scripts/ui_dock_proto/icons/grid/candidates/roll-dice.svg" }
+      ]
+    },
+    {
+      "id": "dock-to-battle-btn",
+      "name": "戦闘パートへ戻る",
+      "designs": [
+        { "name": "盾に剣", "file": "static/icons/dock/dock-to-battle-btn.svg" },
+        { "name": "宝石の盾", "file": "scripts/ui_dock_proto/icons/grid/candidates/battle-gem-shield.svg" },
+        { "name": "盤面と戻り矢印", "file": "scripts/ui_dock_proto/icons/grid/candidates/battle-grid-return.svg" },
+        { "name": "開いた盤面と進入矢印", "file": "scripts/ui_dock_proto/icons/grid/candidates/battle-grid-entry.svg" }
+      ]
+    }
+  ],
   "icons": [
     {
       "id": "dock-match-icon",

@@ -7,6 +7,8 @@ function dockIconMarkup(id, heading = true) {
 
 const battleDockGroups = new WeakMap();
 const dockWindowTargets = [
+    ['dock-background-icon', '#image-picker-modal[data-pick-type="background"]'],
+    ['dock-exploration-roll-icon', '#exp-roll-modal'],
     ['dock-immediate-icon', '#immediate-modal-backdrop', true],
     ['dock-item-icon', '#item-modal-backdrop', true],
     ['dock-add-char-icon', '#char-load-modal-backdrop'],
@@ -144,9 +146,10 @@ function updateActionDock() {
         if (rEndBtn) rEndBtn.style.display = 'none';
 
         const dock = document.getElementById('action-dock');
+        if (!dock) return;
 
         // Ensure we don't have battle icons
-        if (dock && !dock.classList.contains('exploration-mode')) {
+        if (!dock.classList.contains('exploration-mode')) {
             if (typeof window !== 'undefined' && window.BATTLE_DEBUG_VERBOSE) {
                 console.log('[ActionDock] Switching to Exploration Dock (Clearing content)');
             }
@@ -160,8 +163,9 @@ function updateActionDock() {
             if (typeof window !== 'undefined' && window.BATTLE_DEBUG_VERBOSE) {
                 console.log('[ActionDock] Rendering ExplorationDock content');
             }
-            window.ExplorationDock.render();
+            window.ExplorationDock.render(dock, currentUserAttribute === 'GM');
             window.HollowParty?.mountDock(dock, battleState);
+            watchDockWindows();
         } else {
             // Script might not be loaded yet
             if (typeof window !== 'undefined' && window.BATTLE_DEBUG_VERBOSE) {

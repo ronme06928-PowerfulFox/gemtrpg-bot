@@ -394,6 +394,22 @@ try {
     Array.from({ length: 7 }, () => [32, 64]));
   assert.match(await evaluate(() => document.querySelector('.candidate-table tbody th').textContent), /宝石付きの砂時計（採用）/);
   if (takeCandidates) await shot('candidates', '#sheet');
+  assert.equal(await evaluate(() => document.querySelector('a[href="?view=exploration"]').textContent), '探索のドック');
+  await ready(`${index}?view=exploration`);
+  assert.deepEqual(await evaluate(() => [...document.querySelectorAll('#exploration-candidates tbody tr')].map(row =>
+    [...row.querySelectorAll('td:nth-child(2) svg, td:nth-child(3) svg')].map(svg => svg.getBoundingClientRect().width))),
+    Array.from({ length: 8 }, () => [32, 64]));
+  assert.deepEqual(await evaluate(() => [...document.querySelectorAll('.map-reference svg')]
+    .map(svg => svg.getBoundingClientRect().width)), [32, 64]);
+  for (const id of ['dock-background-icon', 'dock-exploration-roll-icon', 'dock-to-battle-btn']) {
+    const glyph = () => evaluate(id => document.querySelector(`#sample-${id} svg`).outerHTML, id);
+    const first = await glyph();
+    await value(`#choice-${id}`, '1');
+    assert.notEqual(await glyph(), first, id);
+    await value(`#choice-${id}`, '0');
+    assert.equal(await glyph(), first, id);
+  }
+  if (takeCandidates) await shot('exploration-candidates', '#exploration-candidates');
   console.log('Candidate swaps, baseline restore, and 32/64 px comparison passed.');
   assert.equal(exceptions.length, 0, JSON.stringify(exceptions));
 } finally {

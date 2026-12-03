@@ -9,140 +9,67 @@ if (!window.ExplorationDock) {
     // 探索パラメータ定数
     const EXPLORATION_PARAMS = ['五感', '採取', '本能', '鑑定', '対話', '尋問', '諜報', '窃取', '隠密', '運動', '制作', '回避'];
 
-    function setupExplorationDock() {
-        console.log("Setting up Exploration Dock...");
-        // 既存のアクションドックは main.js / action_dock.js で制御されているが
-        // 探索モード時は中身を入れ替えるか、別ドックを表示するか
-        // ここでは action_dock.js と連携して、モードに応じて updateActionDock をフックする形が良いが
-        // 簡易的に、Exploration Viewport内に専用ドックを表示する、あるいはAction Dockエリアを書き換える
+    function renderExplorationDock(dock, isGM) {
+        if (!dock.querySelector('#dock-exploration-roll-icon') ||
+            isGM !== Boolean(dock.querySelector('#dock-to-battle-btn'))) {
+            const explore = createDockGroup('探索');
+            if (isGM) {
+                explore.append(createDockButton('dock-background-icon', '背景変更', openExplorationBgPicker, 'image-picker-modal'));
+            }
+            explore.append(createDockButton('dock-exploration-roll-icon', '探索判定', openExplorationRollModal, 'exp-roll-modal'));
 
-        // main.js の updateActionDock で呼び出してもらう想定で関数を公開
-    }
+            const character = createDockGroup('キャラ');
+            character.id = 'dock-character-group';
+            character.append(
+                createDockButton('dock-add-char-icon', 'キャラクター追加', () => openCharLoadModal(), 'char-load-modal-backdrop'),
+                createDockButton('dock-staging-icon', '未配置キャラクター', () => toggleStagingAreaOverlay(), 'staging-overlay'),
+                createDockButton('dock-quick-edit-icon', '簡易ステータス編集', () => openQuickEditModal(), 'quick-edit-modal-backdrop'),
+            );
 
-    function renderExplorationDock() {
-        const dock = document.getElementById('action-dock');
-        if (!dock) return;
+            const reference = createDockGroup('参照・設定');
+            const sound = createDockButton('dock-sound-toggle-icon', 'SE切替', () => toggleSoundFxFromDock(sound));
+            reference.append(createDockButton('dock-glossary-icon', '図鑑', () => openRoomEncyclopedia()), sound);
 
-        dock.innerHTML = '';
-        dock.className = 'action-dock exploration-mode'; // クラス追加でCSS切り替え可能に
-
-        const userAttr = (typeof currentUserAttribute !== 'undefined') ? currentUserAttribute : 'Player';
-        console.log('[ExplorationDock] Rendering dock. User Attribute:', userAttr);
-
-        // 1. 背景設定ボタン (GMのみ)
-        if (userAttr === 'GM') {
-            const bgBtn = createDockIcon('🖼️', '背景変更', openExplorationBgPicker);
-            bgBtn.classList.add('room-op', 'room-op--prepare');
-            dock.appendChild(bgBtn);
+            dock.replaceChildren(explore, character, reference);
+            if (isGM) {
+                const back = createDockButton('dock-to-battle-btn', '戦闘パートへ戻る', returnToBattle);
+                back.className += ' room-op room-op--progress';
+                dock.append(back);
+            }
         }
 
-        // 2. 探索判定ボタン
-        const rollBtn = createDockIcon('🎲', '探索判定', openExplorationRollModal);
-        dock.appendChild(rollBtn);
-
-        // 3. 簡易ステータス編集ボタン
-        const quickEditBtn = createDockIcon('📝', '簡易ステータス編集', () => {
-            if (typeof openQuickEditModal === 'function') {
-                openQuickEditModal();
-            } else {
-                window.showAppNotice("ステータス編集機能が見つかりません", {kind: 'error'});
-            }
-        });
-        dock.appendChild(quickEditBtn);
-
-        // 4.5 図鑑
-        const glossaryBtn = createDockIcon('📚', '図鑑', () => {
-            if (typeof openRoomEncyclopedia === 'function') {
-                openRoomEncyclopedia();
-            } else {
-                window.showAppNotice("図鑑機能が見つかりません", {kind: 'error'});
-            }
-        });
-        dock.appendChild(glossaryBtn);
-
-        const soundBtn = createDockIcon('♪', 'SE切替', () => {
-            if (!window.SoundFx || typeof window.SoundFx.setEnabled !== 'function') return;
-            const settings = (typeof window.SoundFx.getSettings === 'function')
-                ? window.SoundFx.getSettings()
-                : { enabled: true };
-            const nextEnabled = !settings.enabled;
-            window.SoundFx.setEnabled(nextEnabled);
-            if (typeof window.SoundFx.unlock === 'function') window.SoundFx.unlock();
-            if (nextEnabled && typeof window.SoundFx.playDiceRoll === 'function') {
-                void window.SoundFx.playDiceRoll({ force: true, bypassThrottle: true });
-            }
-            refreshSoundBtn();
-        });
-        const refreshSoundBtn = () => {
-            if (!window.SoundFx || typeof window.SoundFx.getSettings !== 'function') return;
-            const settings = window.SoundFx.getSettings();
-            const enabled = !!settings.enabled;
-            soundBtn.title = enabled ? 'SE: ON（クリックでOFF）' : 'SE: OFF（クリックでON）';
-            if (enabled) {
-                soundBtn.classList.add('active');
-                soundBtn.classList.remove('disabled');
-                soundBtn.style.opacity = '1.0';
-            } else {
-                soundBtn.classList.remove('active');
-                soundBtn.classList.add('disabled');
-                soundBtn.style.opacity = '0.5';
-            }
-        };
-        refreshSoundBtn();
-        dock.appendChild(soundBtn);
-
-        // 5. キャラクター追加ボタン (共通モーダル)
-        const loadCharBtn = createDockIcon('➕', 'キャラクター読み込み', () => {
-            if (typeof openCharLoadModal === 'function') {
-                openCharLoadModal();
-            } else {
-                window.showAppNotice("キャラクター読み込み機能が見つかりません", {kind: 'error'});
-            }
-        });
-        dock.appendChild(loadCharBtn);
-
-        // 6. 未配置キャラボタン (共通モーダル)
-        const stagingBtn = createDockIcon('📦', '未配置キャラクター', () => {
-            if (typeof toggleStagingAreaOverlay === 'function') {
-                toggleStagingAreaOverlay();
-            } else {
-                window.showAppNotice("未配置キャラクター機能が見つかりません", {kind: 'error'});
-            }
-        });
-        dock.appendChild(stagingBtn);
-
-        // 7. 戦闘へ戻るボタン (GMのみ) - 一番下へ配置
-        if (userAttr === 'GM') {
-            const backBtn = createDockIcon('⚔️', '戦闘パートへ戻る', async () => {
-                if (await window.showAppConfirm('戦闘パートに戻りますか？', {
-                    title: '戦闘パートへ戻る',
-                    confirmText: '戻る',
-                })) {
-                    socket.emit('request_change_mode', {
-                        room: currentRoomName,
-                        mode: 'battle'
-                    });
-                }
-            });
-            backBtn.classList.add('room-op', 'room-op--progress');
-            dock.appendChild(backBtn);
-        }
-
-        // ★ Exploration Modeではラウンド進行ボタンを非表示にする
-        const rStartBtn = document.getElementById('visual-round-start-btn');
-        const rEndBtn = document.getElementById('visual-round-end-btn');
-        if (rStartBtn) rStartBtn.style.display = 'none';
-        if (rEndBtn) rEndBtn.style.display = 'none';
-
+        dock.querySelector('#dock-quick-edit-icon').disabled = !battleState?.characters?.length;
+        refreshSoundDockIcon(dock.querySelector('#dock-sound-toggle-icon'));
     }
 
-    function createDockIcon(emoji, title, onClick) {
-        const div = document.createElement('div');
-        div.className = 'dock-icon';
-        div.textContent = emoji;
-        div.title = title;
-        div.onclick = onClick;
-        return div;
+    function createDockGroup(label) {
+        const group = document.createElement('div');
+        group.className = 'dock-group';
+        group.setAttribute('role', 'group');
+        group.setAttribute('aria-label', label);
+        return group;
+    }
+
+    function createDockButton(id, title, onClick, controls) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.id = id;
+        button.className = 'dock-icon';
+        button.title = title;
+        button.setAttribute('aria-label', title);
+        if (controls) button.setAttribute('aria-controls', controls);
+        button.innerHTML = dockIconMarkup(id, false);
+        button.onclick = onClick;
+        return button;
+    }
+
+    async function returnToBattle() {
+        if (await window.showAppConfirm('戦闘パートに戻りますか？', {
+            title: '戦闘パートへ戻る',
+            confirmText: '戻る',
+        })) {
+            socket.emit('request_change_mode', { room: currentRoomName, mode: 'battle' });
+        }
     }
 
     // --- 背景変更モーダル ---

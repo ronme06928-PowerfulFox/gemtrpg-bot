@@ -255,10 +255,10 @@ window.renderVisualMap = function () {
         if (zIn && zIn.parentElement) {
             const btn = document.createElement('button');
             btn.id = 'battle-bg-settings-btn';
-            btn.innerHTML = '🖼️'; // Image Icon
+            btn.type = 'button';
+            btn.innerHTML = dockIconMarkup('dock-background-icon', false);
             btn.title = '戦闘背景設定';
-            btn.className = 'map-control-btn';
-            btn.style.marginLeft = '5px';
+            btn.className = 'map-btn room-op room-op--prepare';
             btn.onclick = async () => {
                 if (typeof openImagePicker === 'function') {
                     openImagePicker((selectedImage) => {

@@ -19,6 +19,8 @@ node scripts/ui_dock_proto/check.mjs --shots
 
 開始の比較は「宝石付きの砂時計」と「そろった印と再生三角」を32px・64pxで並べ、右列にヘッダーの戦闘突入とドックのマッチ実行を置きます。比較画像は `_local/ui_dock_proto/shots/candidates.png` に出力します。先頭の砂時計は `static/icons/dock/` のアプリ用原図を使います。
 
+「探索のドック」では、背景変更・探索判定・戦闘パートへ戻るの絵を候補から切り替えられます（各行の先頭が採用した絵、2026-12-04 決定）。比較図は32px・64pxで並べ、右列に「探索パートへ切替」の折り地図とヘッダーの「戦闘突入」を置きます。第1案と共通の絵はアプリの `static/icons/dock/` から読み込みます。`--candidates` または `--shots` で `_local/ui_dock_proto/shots/exploration-candidates.png` を出力します。
+
 `manifest.json` に名前、役目、ルームへの出し分け、案ごとの原図を記載します。現行に統合設定の ID がないため、試作の `dock-settings-icon` から統合元の3 IDを参照します。C は A/B の原図を共有します。
 
 | 案 | 描き方 |

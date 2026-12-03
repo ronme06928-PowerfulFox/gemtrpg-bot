@@ -374,3 +374,10 @@ body[data-testing] .dock-button::after { content: none; }
   background: color-mix(in srgb, var(--gem) 14%, var(--ui-bg));
   font-size: calc(var(--glyph-size) * .8);
 }
+
+#exploration-sample { margin: 16px 0 24px; }
+#exploration-candidates { width: 850px; padding: 16px; background: var(--ui-bg); }
+#exploration-candidates h2 { margin: 0 0 10px; font-size: 19px; }
+#exploration-candidates .candidate-table { width: 100%; }
+#exploration-candidates figure { margin: 4px; }
+#exploration-candidates .map-reference svg { width: var(--glyph-size); height: var(--glyph-size); }

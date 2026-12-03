@@ -63,6 +63,8 @@ button.dock-icon {
 }
 
 .action-dock:has(> .dock-group) > .dock-icon { margin-top: 10px; }
+.exploration-mode > .dock-group:has(+ #dock-to-battle-btn) { margin-bottom: 10px; }
+.exploration-mode:has(> .dock-group) > #dock-to-battle-btn { margin-top: auto; flex-shrink: 0; }
 
 .action-dock .dock-icon:has(> .dock-glyph):not(.room-op) {
   position: relative;
@@ -89,10 +91,11 @@ button.dock-icon {
   border-style: dotted;
   box-shadow: none;
 }
-.action-dock .dock-icon:is(:disabled, [aria-pressed="false"]) > .dock-glyph {
+.action-dock .dock-icon:is(:disabled, #dock-arrow-toggle-icon[aria-pressed="false"]) > .dock-glyph {
   filter: saturate(.35);
   opacity: .58;
 }
+.action-dock #dock-sound-toggle-icon[aria-pressed="false"] > .dock-glyph { filter: saturate(.35) brightness(.75); }
 .action-dock .dock-group > .dock-icon[data-window-state="open"] {
   border: 2px solid var(--ui-focus);
   box-shadow: inset 0 0 0 2px #171725;
