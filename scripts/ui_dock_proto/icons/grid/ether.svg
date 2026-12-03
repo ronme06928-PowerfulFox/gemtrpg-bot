@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke="#e6c88e" stroke-width="2" stroke-linejoin="bevel">
-  <polygon points="12,2 19,9 19,15 12,22 5,15 5,9" fill="#9a79b4" data-face="main"/>
-  <polygon points="12,4 17,9 17,15 12,20" fill="#27384a" stroke="none"/>
+  <polygon points="12,2 19,9 19,15 12,22 5,15 5,9" fill="#b89ad0" data-face="main"/>
+  <polygon points="12,4 17,9 17,15 12,20" fill="#4a6884" stroke="none"/>
   <polygon points="7,10 12,5 12,11 7,16" fill="#e6c88e" stroke="none"/>
 </svg>

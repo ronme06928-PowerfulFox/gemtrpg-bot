@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke="#e6c88e" stroke-width="2" stroke-linejoin="bevel">
   <polygon points="6,5 16,5 21,10 21,16 17,20 6,20 3,17 3,8" fill="#d6bb83" data-face="main"/>
   <polygon points="6,5 10,5 13,8 13,17 10,20 6,20 3,17 3,8" fill="#f3dfa8"/>
-  <polygon points="7,10 9,10 10,11 10,15 9,16 7,16 6,15 6,11" fill="#27384a" stroke="none"/>
-  <polygon points="15,12 19,12 19,14 15,14" fill="#27384a" stroke="none"/>
+  <polygon points="7,10 9,10 10,11 10,15 9,16 7,16 6,15 6,11" fill="#4a6884" stroke="none"/>
+  <polygon points="15,12 19,12 19,14 15,14" fill="#4a6884" stroke="none"/>
 </svg>

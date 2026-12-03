@@ -130,7 +130,7 @@ a { color: var(--ui-text); text-underline-offset: 3px; }
 .dock-group + .dock-group { margin: 11px 10px 0; padding-top: 11px; border-top: 1px solid var(--ui-gold); }
 .dock-button {
   --control: #a39373;
-  --dock-fill: #292e43;
+  --dock-fill: #151823;
   position: relative;
   display: grid;
   place-items: center;
@@ -246,7 +246,7 @@ body[data-testing] .dock-button::after { content: none; }
   width: 38px;
   height: 38px;
   border: 1px solid #a38b56;
-  background: #292e43;
+  background: #151823;
   border-radius: 6px 2px;
 }
 .window-controls { position: absolute; top: 18px; right: 16px; display: flex; gap: 6px; }
@@ -342,7 +342,7 @@ body[data-testing] .dock-button::after { content: none; }
 .icon-table { width: 840px; }
 .icon-table .icon-name { min-width: 145px; }
 .icon-table .icon-id { color: var(--ui-sub); font-family: Consolas, monospace; }
-.icon-cell { display: grid; place-items: center; width: 82px; height: 68px; background: #292e43; }
+.icon-cell { display: grid; place-items: center; width: 82px; height: 68px; background: #151823; }
 .pairs-table td { white-space: nowrap; }
 .pairs-table figure { display: inline-grid; justify-items: center; gap: 6px; width: 142px; margin: 8px 0; vertical-align: top; }
 .pair-glyph {
@@ -352,7 +352,7 @@ body[data-testing] .dock-button::after { content: none; }
   height: 84px;
   border: 1px solid #a39373;
   border-radius: 9px 3px;
-  background: #292e43;
+  background: #151823;
   --glyph-size: 64px;
 }
 .pair-glyph.op { border-color: var(--gem); background: color-mix(in srgb, var(--gem) 14%, var(--ui-bg)); font-size: 44px; }
@@ -365,7 +365,7 @@ body[data-testing] .dock-button::after { content: none; }
   place-items: center;
   width: 80px;
   height: 72px;
-  background: #292e43;
+  background: #151823;
   border: 1px solid #a39373;
   border-radius: 9px 3px;
 }

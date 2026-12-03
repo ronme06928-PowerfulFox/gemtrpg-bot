@@ -408,3 +408,16 @@ if (intros.length !== 2 || completions.length !== 2) {
   throw new Error(`expected intro and completion in both combats: ${JSON.stringify({ intros, completions })}`);
 }
 """)
+
+
+def test_dock_icon_faces_stand_out_from_the_button_ground():
+    # UI foundation plan 7.5: the shadow face used to match the button ground (1.1:1).
+    old_faces = {"#27384a", "#638298", "#5ba5aa", "#aa7153", "#9a79b4"}
+    for path in (ROOT / "static/icons/dock").glob("*.svg"):
+        colors = set(re.findall(r"#[0-9a-fA-F]{6}", path.read_text(encoding="utf-8").lower()))
+        assert not colors & old_faces, path.name
+    css = (ROOT / "static/css/modules/action_dock.css").read_text(encoding="utf-8")
+    assert "background: #151823;" in css
+    assert "#292e43" not in css
+    heading = re.search(r".dock-heading-icon {([^}]*)}", css).group(1)
+    assert "background: #151823;" in heading

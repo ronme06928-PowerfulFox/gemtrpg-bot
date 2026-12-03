@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" stroke="#e6c88e" stroke-width="2" stroke-linejoin="bevel">
-  <polygon points="2,6 7,6 11,10 7,14 2,14" fill="#5ba5aa" data-face="main"/>
-  <polygon points="22,10 17,10 13,14 17,18 22,18" fill="#5ba5aa" data-face="main"/>
-  <polygon points="3,11 8,11 6,13 3,13" fill="#27384a" stroke="none"/>
-  <polygon points="21,15 16,15 18,17 21,17" fill="#27384a" stroke="none"/>
+  <polygon points="2,6 7,6 11,10 7,14 2,14" fill="#7fc8c8" data-face="main"/>
+  <polygon points="22,10 17,10 13,14 17,18 22,18" fill="#7fc8c8" data-face="main"/>
+  <polygon points="3,11 8,11 6,13 3,13" fill="#4a6884" stroke="none"/>
+  <polygon points="21,15 16,15 18,17 21,17" fill="#4a6884" stroke="none"/>
   <polygon points="12,3 14,5 12,7 10,5" fill="#e6c88e" stroke="none"/>
   <polygon points="12,17 14,19 12,21 10,19" fill="#e6c88e" stroke="none"/>
 </svg>

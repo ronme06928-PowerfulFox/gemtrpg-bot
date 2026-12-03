@@ -343,7 +343,7 @@ try {
         const selector = `[data-face="main"][style*="--dock-gem-${token}"]`;
         const face = document.querySelector(selector);
         if (!face || luminance(getComputedStyle(face).fill) !== luminance(color)) throw new Error(`Unapplied gem: ${token}`);
-        return ['#292e43', '#454055', '#27384a'].map(surface =>
+        return ['#151823', '#454055'].map(surface =>
           compare(`${token} on ${surface}`, color, surface, 3));
       }),
     ];
