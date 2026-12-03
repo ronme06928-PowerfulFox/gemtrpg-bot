@@ -181,7 +181,7 @@
     } });
   };
 
-  // アクションドックの ✨ に、3択のメニューをつなぐ。
+  // 行動ドックの「演出の強さ」に3択のメニューをつなぐ。
   Fx.bindLevelMenu = function (icon) {
     const refresh = () => {
       icon.title = `演出: ${LEVEL_LABELS[Fx.getLevel()]}（クリックで選択）`;

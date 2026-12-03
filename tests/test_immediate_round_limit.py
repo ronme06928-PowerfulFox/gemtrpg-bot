@@ -88,10 +88,10 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 function element(tag) {
-  const classes = new Set();
   return {
-    tag, children: [], style: {},
-    classList: { add: x => classes.add(x), remove: x => classes.delete(x), contains: x => classes.has(x) },
+    tag, children: [], style: {}, dataset: {},
+    setAttribute(key, value) { this[key] = value; },
+    removeAttribute(key) { delete this[key]; },
     appendChild(child) { this.children.push(child); },
   };
 }
@@ -106,19 +106,28 @@ global.currentUserId = 'u1';
 global.battleState = { mode: 'battle', characters: [] };
 vm.runInThisContext(fs.readFileSync('static/js/action_dock.js', 'utf8'));
 isCurrentUserGM = () => false;
-const char = { id: 'A1', name: 'A1', owner: 'tester', hp: 100, commands: '【INSTANT instant】', flags: { immediate_action_used: true } };
+const char = { id: 'A1', name: 'A1', owner: 'tester', x: 0, y: 0, hp: 100, commands: '【INSTANT instant】', flags: { immediate_action_used: true } };
+battleState.characters = [{ ...char, x: -1 }];
+updateActionDock();
+assert.equal(icon.disabled, true, 'unplaced characters cannot use the window');
+assert.equal(icon.dataset.used, 'false');
 battleState.characters = [char];
 updateActionDock();
-assert.ok(icon.classList.contains('disabled'));
+assert.equal(icon.disabled, false, 'the used window can be reviewed');
+assert.equal(icon.dataset.used, 'true');
 let row = createImmediateCharRow(char);
 assert.ok(row.children.find(child => child.tag === 'button').disabled);
 // Apply the next-round server character snapshot and refresh the existing icon.
 battleState = { mode: 'battle', characters: [{ ...char, flags: {} }] };
 updateActionDock();
-assert.ok(icon.classList.contains('active'));
-assert.ok(!icon.classList.contains('disabled'));
+assert.equal(icon.disabled, false);
+assert.equal(icon.dataset.used, 'false');
 row = createImmediateCharRow(battleState.characters[0]);
 assert.ok(!row.children.find(child => child.tag === 'button').disabled);
+battleState.combat_phase = 'ready';
+updateActionDock();
+assert.equal(icon.disabled, true, 'the combat server rejects immediate skills during preparation');
+assert.equal(icon.dataset.used, 'false');
 """
     result = subprocess.run(
         ['node', '-e', script], cwd=Path(__file__).resolve().parents[1],
@@ -179,10 +188,10 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 function element(tag) {
-  const classes = new Set();
   return {
-    tag, children: [], style: {},
-    classList: { add: x => classes.add(x), remove: x => classes.delete(x), contains: x => classes.has(x) },
+    tag, children: [], style: {}, dataset: {},
+    setAttribute(key, value) { this[key] = value; },
+    removeAttribute(key) { delete this[key]; },
     appendChild(child) { this.children.push(child); },
   };
 }
@@ -200,14 +209,17 @@ global.currentUserId = 'u1';
 global.battleState = { mode: 'battle', characters: [] };
 vm.runInThisContext(fs.readFileSync('static/js/action_dock.js', 'utf8'));
 isCurrentUserGM = () => false;
-const gemOnly = { id: 'A1', name: 'A1', owner: 'tester', hp: 100, commands: '【GEM gem】', flags: {}, used_gem_protect_this_battle: true };
+const gemOnly = { id: 'A1', name: 'A1', owner: 'tester', x: 0, y: 0, hp: 100, commands: '【GEM gem】', flags: {}, used_gem_protect_this_battle: true };
 battleState.characters = [gemOnly];
 updateActionDock();
-assert.ok(icon.classList.contains('disabled'), 'only a used gem skill remains');
+assert.equal(icon.dataset.used, 'true', 'only a used gem skill remains');
+assert.equal(icon.disabled, false);
+assert.equal(createImmediateCharRow(gemOnly).children.find(child => child.tag === 'button').disabled, true);
 const both = { ...gemOnly, commands: '【GEM gem】【INSTANT instant】' };
 battleState.characters = [both];
 updateActionDock();
-assert.ok(icon.classList.contains('active'));
+assert.equal(icon.dataset.used, 'false');
+assert.equal(icon.disabled, false);
 const row = createImmediateCharRow(both);
 const select = row.children.find(child => child.tag === 'select');
 const values = select.children.map(option => option.value);

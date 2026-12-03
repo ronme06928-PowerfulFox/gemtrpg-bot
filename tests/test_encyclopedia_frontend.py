@@ -91,6 +91,7 @@ def test_room_entry_and_modal_lifecycle():
     assert 'initialState:position' in room and 'getState()' in room
     assert 'savedRoom !== room' in room and 'resetRoomEncyclopedia' in room
     assert 'row.id === entryId && row.met' in room
+    assert 'dockIconMarkup(\'dock-glossary-icon\')' in room
     assert 'options.room' in workspace and 'openEntry(id)' in workspace
     assert 'restore(position)' in view and 'openEntry(id)' in view
     for path in ('action_dock.js', 'exploration/exploration_dock.js'):

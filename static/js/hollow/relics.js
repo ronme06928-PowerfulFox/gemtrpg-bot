@@ -169,7 +169,7 @@
       dialog.className = 'hollow-window hr-dialog';
       dialog.dataset.theme = 'abyss';
       dialog.setAttribute('aria-labelledby','hr-dialog-title');
-      dialog.innerHTML = '<header><h2 id="hr-dialog-title">淵遺物</h2><form method="dialog"><button class="hollow-route-btn">閉じる</button></form></header><div class="hr-dialog-body"></div>';
+      dialog.innerHTML = `<header><h2 id="hr-dialog-title">${dockIconMarkup('dock-hollow-relic')}淵遺物</h2><form method="dialog"><button class="hollow-route-btn">閉じる</button></form></header><div class="hr-dialog-body"></div>`;
       dialog.onclick = event=>{
         const control = event.target.closest('[data-relic-action="detail"]');
         if (control) { detail = control.dataset.key; renderDialog(); }
@@ -191,7 +191,8 @@
       item.className = 'dock-icon hr-dock';
       item.setAttribute('aria-label','淵遺物');
       item.title = '淵遺物';
-      item.innerHTML = gem + '<span class="hr-dock-count" aria-hidden="true"></span>';
+      const icon = dock.querySelector('#dock-character-group') ? dockIconMarkup(item.id, false) : gem;
+      item.innerHTML = icon + '<span class="hr-dock-count" aria-hidden="true"></span>';
       item.onclick = open;
       (dock.querySelector('#dock-hollow-party') || dock.firstElementChild)?.after(item);
       if (!item.isConnected) dock.append(item);

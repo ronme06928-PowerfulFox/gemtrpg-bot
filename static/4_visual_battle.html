@@ -2,25 +2,39 @@
 
     <!-- 左ドック (アクションパネル) -->
     <div id="action-dock" class="action-dock">
-        <div id="dock-match-icon" class="dock-icon" style="display: none;" title="マッチ実行">⚔️</div>
-        <!-- 即時発動アイコン -->
-        <div id="dock-immediate-icon" class="dock-icon disabled" title="即時発動スキル">⚡</div>
-        <!-- アイテムアイコン (Phase 5) -->
-        <div id="dock-item-icon" class="dock-icon" title="アイテム使用">🎒</div>
-        <!-- 簡易ステータス編集アイコン -->
-        <div id="dock-quick-edit-icon" class="dock-icon disabled" title="簡易ステータス編集">📝</div>
-        <!-- キャラ追加アイコン -->
-        <div id="dock-add-char-icon" class="dock-icon" title="キャラクター追加">➕</div>
-        <!-- 未配置エリアアイコン -->
-        <div id="dock-staging-icon" class="dock-icon" title="未配置キャラクター">📦</div>
-        <!-- 矢印表示切替アイコン -->
-        <div id="dock-arrow-toggle-icon" class="dock-icon" title="矢印表示切替">🏹</div>
-        <!-- 用語図鑑アイコン -->
-        <div id="dock-glossary-icon" class="dock-icon" title="用語図鑑">📚</div>
-        <!-- SEトグルアイコン -->
-        <div id="dock-sound-toggle-icon" class="dock-icon" title="SE切替">♪</div>
-        <!-- 演出の強さ（計画52） -->
-        <div id="dock-motion-fx-icon" class="dock-icon" title="演出の強さ">✨</div>
+      <div class="dock-group" role="group" aria-label="戦闘">
+        <button id="dock-immediate-icon" class="dock-icon" type="button" title="即時発動スキル" disabled="disabled" aria-controls="immediate-modal-backdrop">
+          <img class="dock-glyph" src="/static/icons/dock/dock-immediate-icon.svg" alt="" />
+        </button>
+        <button id="dock-item-icon" class="dock-icon" type="button" title="アイテム使用" aria-controls="item-modal-backdrop">
+          <img class="dock-glyph" src="/static/icons/dock/dock-item-icon.svg" alt="" />
+        </button>
+      </div>
+      <div class="dock-group" role="group" aria-label="キャラ" id="dock-character-group">
+        <button id="dock-add-char-icon" class="dock-icon" type="button" title="キャラクター追加" aria-controls="char-load-modal-backdrop">
+          <img class="dock-glyph" src="/static/icons/dock/dock-add-char-icon.svg" alt="" />
+        </button>
+        <button id="dock-staging-icon" class="dock-icon" type="button" title="未配置キャラクター" aria-controls="staging-overlay">
+          <img class="dock-glyph" src="/static/icons/dock/dock-staging-icon.svg" alt="" />
+        </button>
+        <button id="dock-quick-edit-icon" class="dock-icon" type="button" title="簡易ステータス編集" disabled="disabled" aria-controls="quick-edit-modal-backdrop">
+          <img class="dock-glyph" src="/static/icons/dock/dock-quick-edit-icon.svg" alt="" />
+        </button>
+      </div>
+      <div class="dock-group" role="group" aria-label="参照・設定">
+        <button id="dock-glossary-icon" class="dock-icon" type="button" title="用語図鑑">
+          <img class="dock-glyph" src="/static/icons/dock/dock-glossary-icon.svg" alt="" />
+        </button>
+        <button id="dock-arrow-toggle-icon" class="dock-icon" type="button" title="矢印表示切替">
+          <img class="dock-glyph" src="/static/icons/dock/dock-arrow-toggle-icon.svg" alt="" />
+        </button>
+        <button id="dock-sound-toggle-icon" class="dock-icon" type="button" title="SE切替">
+          <img class="dock-glyph" src="/static/icons/dock/dock-sound-toggle-icon.svg" alt="" />
+        </button>
+        <button id="dock-motion-fx-icon" class="dock-icon" type="button" title="演出の強さ">
+          <img class="dock-glyph" src="/static/icons/dock/dock-motion-fx-icon.svg" alt="" />
+        </button>
+      </div>
     </div>
 
     <div id="map-viewport" class="viewport-container" style="display: block;">
@@ -126,7 +140,7 @@
 <!-- ★ Match Panel (Fixed on Right Side) ★ -->
 <div id="match-panel" class="match-panel collapsed">
     <div class="panel-header">
-        <h3>決闘フェーズ</h3>
+        <h3><img class="dock-heading-icon" src="/static/icons/dock/dock-match-icon.svg" alt="">決闘フェーズ</h3>
         <div class="panel-header-buttons">
             <button id="panel-reload-btn" class="panel-reload-btn" title="状態を再同期">🔄</button>
             <button id="panel-toggle-btn" class="panel-toggle-btn" title="パネルを開閉">▶</button>

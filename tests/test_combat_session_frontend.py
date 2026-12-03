@@ -1,6 +1,9 @@
 """計画49: 戦闘セッションのフロント表示（ラウンド操作の表示判定と終結後の盤面同期）。"""
+import json
+import re
 import subprocess
 from pathlib import Path
+from xml.etree import ElementTree
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,6 +49,168 @@ def test_every_round_control_render_path_uses_combat_phase_rule():
     assert dock.count("window.canShowRoundControls(battleState, isGMUser)") == 1
     assert "const canShowRoundButtons = isGMUser && !isBattleOnlyMode;" not in dock
     assert "window.canShowRoundControls(battleState, isGM)" in sidebar
+
+
+def test_action_dock_groups_keep_the_same_buttons_and_titles():
+    source = (ROOT / "static/4_visual_battle.html").read_text(encoding="utf-8")
+    dock = source.split('id="action-dock"', 1)[1].split('id="map-viewport"', 1)[0]
+    expected = {
+        "戦闘": [
+            ("dock-immediate-icon", "即時発動スキル"),
+            ("dock-item-icon", "アイテム使用"),
+        ],
+        "キャラ": [
+            ("dock-add-char-icon", "キャラクター追加"),
+            ("dock-staging-icon", "未配置キャラクター"),
+            ("dock-quick-edit-icon", "簡易ステータス編集"),
+        ],
+        "参照・設定": [
+            ("dock-glossary-icon", "用語図鑑"),
+            ("dock-arrow-toggle-icon", "矢印表示切替"),
+            ("dock-sound-toggle-icon", "SE切替"),
+            ("dock-motion-fx-icon", "演出の強さ"),
+        ],
+    }
+    groups = re.findall(r'<div class="dock-group" role="group" aria-label="([^"]+)"[^>]*>(.*?)</div>', dock, re.S)
+    assert [label for label, _ in groups] == list(expected)
+    for label, contents in groups:
+        buttons = ElementTree.fromstring("<group>" + contents + "</group>")
+        assert [(button.get("id"), button.get("title")) for button in buttons] == expected[label]
+        for button in buttons:
+            assert button.tag == "button"
+            assert button.find("img").get("src") == f"/static/icons/dock/{button.get('id')}.svg"
+            assert button.find("img").get("alt") == ""
+
+    # The exploration-to-battle transition restores the same markup.
+    script = (ROOT / "static/js/action_dock.js").read_text(encoding="utf-8")
+    assert 'id="dock-immediate-icon"' not in script
+    # The legacy duel panel is never opened by the select/resolve flow (UI-LEGACY-MATCH).
+    assert "dock-match-icon" not in script
+
+
+def test_dock_manifest_contains_the_adopted_originals_and_only_dock_icons():
+    assets = ROOT / "static/icons"
+    prototype = ROOT / "scripts/ui_dock_proto/icons/grid"
+    icons = json.loads((assets / "manifest.json").read_text(encoding="utf-8"))["icons"]
+    assert len({icon["id"] for icon in icons}) == len(icons) == 16
+    assert {icon["role"] for icon in icons} == {"battle", "character", "reference", "navigation"}
+    originals = {
+        "dock-match-icon": "candidates/tokens-spark.svg",
+        "dock-settings-icon": "candidates/gear-eight.svg",
+    }
+    new_icons = {
+        "dock-arrow-toggle-icon", "dock-sound-toggle-icon", "dock-motion-fx-icon",
+        "sr-resolve-confirm-btn", "dock-to-exploration-btn",
+    }
+    for icon in icons:
+        assert set(icon) == {"id", "name", "role", "file"}
+        assert icon["name"]
+        path = assets / icon["file"]
+        assert ElementTree.parse(path).getroot().get("viewBox") == "0 0 24 24"
+        if icon["id"] not in new_icons:
+            assert path.read_bytes() == (prototype / originals.get(icon["id"], path.name)).read_bytes()
+
+    resolve = next(icon for icon in icons if icon["id"] == "sr-resolve-confirm-btn")
+    preview = json.loads((ROOT / "scripts/ui_dock_proto/manifest.json").read_text(encoding="utf-8"))
+    first, second = preview["resolveStartCandidates"]
+    assert ROOT / first["file"] == assets / resolve["file"]
+    assert ElementTree.parse(ROOT / second["file"]).getroot().get("viewBox") == "0 0 24 24"
+
+
+def test_start_dock_renders_the_same_icon_for_both_labels_and_keeps_readiness():
+    _run_node(r"""
+import assert from 'node:assert/strict';
+import { actionDock } from './static/js/battle/components/ActionDock.js';
+let panel;
+const dock = { appendChild: element => { panel = element; } };
+globalThis.document = {
+  getElementById: id => id === 'action-dock' ? dock : panel,
+  createElement: () => ({ style: {}, querySelector: () => null, remove: () => { panel = null; } }),
+};
+globalThis.window = { HollowParty: { canProgress: () => true } };
+const state = { play_mode: 'normal', phase: 'select', slots: { a: {} }, intents: {} };
+actionDock._renderSelectResolvePanel(state);
+assert.match(panel.innerHTML, /class="dock-glyph" src="\/static\/icons\/dock\/sr-resolve-confirm-btn.svg" alt=""/);
+assert.match(panel.innerHTML, /title="戦闘開始"\s+aria-label="戦闘開始"\s+disabled/);
+state.intents.a = { committed: true };
+actionDock._renderSelectResolvePanel(state);
+assert.doesNotMatch(panel.innerHTML, /\bdisabled\b/);
+actionDock._resolveStartPending = true;
+actionDock._renderSelectResolvePanel({ ...state, play_mode: 'hollow' });
+assert.match(panel.innerHTML, /title="解決開始"\s+aria-label="解決開始"\s+disabled/);
+window.HollowParty.canProgress = () => false;
+actionDock._renderSelectResolvePanel({ ...state, play_mode: 'hollow' });
+assert.equal(panel, null);
+""")
+
+
+def test_exploration_switch_uses_a_map_button_and_keeps_the_gm_confirmation():
+    _run_node(r"""
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+let button;
+const sent = [];
+const dock = { classList: { contains: () => false }, appendChild: element => { button = element; } };
+const window = { canShowRoundControls: () => false, currentUserRole: 'Player', showAppConfirm: async () => false };
+const context = {
+  window,
+  battleState: { mode: 'battle', characters: [] },
+  currentRoomName: 'room',
+  document: {
+    getElementById: id => id === 'action-dock' ? dock : null,
+    createElement: tag => ({ tag }), querySelector: () => null,
+  },
+  socket: { emit: (...args) => sent.push(args) },
+};
+vm.runInNewContext(fs.readFileSync('./static/js/action_dock.js', 'utf8'), context);
+context.updateActionDock();
+assert.equal(button, undefined);
+window.currentUserRole = 'GM';
+context.updateActionDock();
+assert.equal(button.tag, 'button');
+assert.equal(button.type, 'button');
+assert.equal(button.title, '探索パートへ切替');
+assert.match(button.innerHTML, /class="dock-glyph" src="\/static\/icons\/dock\/dock-to-exploration-btn.svg" alt=""/);
+await button.onclick();
+assert.equal(sent.length, 0);
+window.showAppConfirm = async () => true;
+await button.onclick();
+assert.equal(JSON.stringify(sent), JSON.stringify([['request_change_mode', { room: 'room', mode: 'exploration' }]]));
+""")
+
+
+def test_dock_reflects_window_visibility_and_keeps_the_used_seal_separate():
+    _run_node(r"""
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const icon = { dataset: { used: 'true' }, setAttribute(key, value) { this[key] = value; } };
+const backdrop = { style: { display: 'flex' } };
+const book = { open: true };
+const entries = new Map([
+  ['#immediate-modal-backdrop', backdrop],
+  ['.encyclopedia-room', book],
+]);
+const context = { window: {}, document: { querySelector: selector => entries.get(selector) } };
+vm.runInNewContext(fs.readFileSync('./static/js/action_dock.js', 'utf8'), context);
+context.syncDockWindow(icon, '#immediate-modal-backdrop', true);
+assert.equal(icon.dataset.windowState, 'open');
+assert.equal(icon['aria-expanded'], 'true');
+backdrop.style.display = 'none';
+context.syncDockWindow(icon, '#immediate-modal-backdrop', true);
+assert.equal(icon.dataset.windowState, 'minimized');
+assert.equal(icon['aria-expanded'], 'false');
+assert.equal(icon.dataset.used, 'true');
+entries.delete('#immediate-modal-backdrop');
+context.syncDockWindow(icon, '#immediate-modal-backdrop', true);
+assert.equal(icon.dataset.windowState, 'closed');
+context.syncDockWindow(icon, '.encyclopedia-room');
+assert.equal(icon.dataset.windowState, 'open');
+book.open = false;
+context.syncDockWindow(icon, '.encyclopedia-room');
+assert.equal(icon.dataset.windowState, 'closed');
+""")
 
 
 def test_store_clears_previous_round_slots_when_round_changes():

@@ -18,7 +18,7 @@
       const dialog = document.createElement('dialog');
       dialog.className = 'encyclopedia-room';
       dialog.setAttribute('aria-label', '図鑑');
-      dialog.innerHTML = '<header class="encyclopedia-room-header"><strong>図鑑</strong><button type="button">閉じる</button></header><div class="encyclopedia-room-content"></div>';
+      dialog.innerHTML = `<header class="encyclopedia-room-header"><strong>${dockIconMarkup('dock-glossary-icon')}図鑑</strong><button type="button">閉じる</button></header><div class="encyclopedia-room-content"></div>`;
       document.body.append(dialog);
       dialog.showModal();
       const controller = window.mountEncyclopedia(dialog.querySelector('.encyclopedia-room-content'), { room, initialState:position });

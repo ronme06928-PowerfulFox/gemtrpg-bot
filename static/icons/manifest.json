@@ -1,0 +1,100 @@
+{
+  "icons": [
+    {
+      "id": "dock-match-icon",
+      "name": "マッチ実行",
+      "role": "battle",
+      "file": "dock/dock-match-icon.svg"
+    },
+    {
+      "id": "dock-immediate-icon",
+      "name": "即時発動",
+      "role": "battle",
+      "file": "dock/dock-immediate-icon.svg"
+    },
+    {
+      "id": "dock-item-icon",
+      "name": "アイテム",
+      "role": "battle",
+      "file": "dock/dock-item-icon.svg"
+    },
+    {
+      "id": "dock-add-char-icon",
+      "name": "キャラクター追加",
+      "role": "character",
+      "file": "dock/dock-add-char-icon.svg"
+    },
+    {
+      "id": "dock-staging-icon",
+      "name": "未配置",
+      "role": "character",
+      "file": "dock/dock-staging-icon.svg"
+    },
+    {
+      "id": "dock-quick-edit-icon",
+      "name": "簡易ステータス編集",
+      "role": "character",
+      "file": "dock/dock-quick-edit-icon.svg"
+    },
+    {
+      "id": "dock-hollow-party",
+      "name": "パーティ",
+      "role": "character",
+      "file": "dock/dock-hollow-party.svg"
+    },
+    {
+      "id": "dock-hollow-relic",
+      "name": "淵遺物",
+      "role": "character",
+      "file": "dock/dock-hollow-relic.svg"
+    },
+    {
+      "id": "dock-hollow-add",
+      "name": "パーティメンバーを追加",
+      "role": "character",
+      "file": "dock/dock-hollow-add.svg"
+    },
+    {
+      "id": "dock-glossary-icon",
+      "name": "図鑑",
+      "role": "reference",
+      "file": "dock/dock-glossary-icon.svg"
+    },
+    {
+      "id": "dock-settings-icon",
+      "name": "設定",
+      "role": "reference",
+      "file": "dock/dock-settings-icon.svg"
+    },
+    {
+      "id": "dock-arrow-toggle-icon",
+      "name": "矢印表示",
+      "role": "reference",
+      "file": "dock/dock-arrow-toggle-icon.svg"
+    },
+    {
+      "id": "dock-sound-toggle-icon",
+      "name": "SE",
+      "role": "reference",
+      "file": "dock/dock-sound-toggle-icon.svg"
+    },
+    {
+      "id": "dock-motion-fx-icon",
+      "name": "演出の強さ",
+      "role": "reference",
+      "file": "dock/dock-motion-fx-icon.svg"
+    },
+    {
+      "id": "sr-resolve-confirm-btn",
+      "name": "戦闘開始／解決開始",
+      "role": "battle",
+      "file": "dock/sr-resolve-confirm-btn.svg"
+    },
+    {
+      "id": "dock-to-exploration-btn",
+      "name": "探索パートへ切替",
+      "role": "navigation",
+      "file": "dock/dock-to-exploration-btn.svg"
+    }
+  ]
+}

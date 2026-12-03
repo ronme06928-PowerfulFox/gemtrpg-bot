@@ -36,7 +36,6 @@ function openItemModal(charId = null) {
     if (backdrop) {
         if (backdrop.style.display === 'none') {
             backdrop.style.display = 'flex';
-            showCharacterList();
             return;
         } else {
             backdrop.style.display = 'none';
@@ -67,7 +66,7 @@ function openItemModal(charId = null) {
         border-radius: 8px 8px 0 0;
     `;
     header.innerHTML = `
-        <h3 style="margin: 0; font-size: 1.2em;">🎒 アイテム使用</h3>
+        <h3 style="margin: 0; font-size: 1.2em;">${dockIconMarkup('dock-item-icon')}<span>アイテム使用</span></h3>
         <div class="modal-controls" style="display: flex; gap: 12px;">
             <button class="window-control-btn minimize-btn" style="
                 width: 36px;
@@ -131,8 +130,8 @@ function showCharacterList() {
     if (!header || !body) return;
 
     // ヘッダー更新
-    header.querySelector('h3').textContent = '🎒 アイテム使用';
-    header.querySelector('h3').style.cssText = 'margin: 0; font-size: 1.2em;';
+    const title = header.querySelector('h3');
+    title.querySelector('span').textContent = 'アイテム使用';
 
     // ボタンのホバー効果を追加
     const minimizeBtn = header.querySelector('.minimize-btn');
@@ -168,10 +167,10 @@ function showCharacterList() {
         return;
     }
 
-    const title = document.createElement('div');
-    title.style.cssText = 'padding: 10px 15px; background: var(--ui-soft); border-bottom: 2px solid var(--ui-primary); margin-bottom: 10px;';
-    title.innerHTML = '<strong>キャラクターを選択してください</strong>';
-    body.appendChild(title);
+    const prompt = document.createElement('div');
+    prompt.style.cssText = 'padding: 10px 15px; background: var(--ui-soft); border-bottom: 2px solid var(--ui-primary); margin-bottom: 10px;';
+    prompt.innerHTML = '<strong>キャラクターを選択してください</strong>';
+    body.appendChild(prompt);
 
     myChars.forEach(char => {
         const row = document.createElement('div');
@@ -244,7 +243,7 @@ function showItemList(charId) {
                 align-items: center;
                 justify-content: center;
             " title="戻る">←</button>
-            <h3 style="margin: 0; font-size: 1.2em;"></h3>
+            <h3 style="margin: 0; font-size: 1.2em;">${dockIconMarkup('dock-item-icon')}<span></span></h3>
         </div>
         <div class="modal-controls" style="display: flex; gap: 12px;">
             <button class="window-control-btn minimize-btn" style="
@@ -269,7 +268,7 @@ function showItemList(charId) {
     `;
 
     // ホバー効果を追加
-    header.querySelector('h3').textContent = `🎒 ${char.name} のアイテム`;
+    header.querySelector('h3 > span').textContent = `${char.name} のアイテム`;
     const backBtn = header.querySelector('.back-btn');
     const minimizeBtn = header.querySelector('.minimize-btn');
     const closeBtn = header.querySelector('.close-btn');

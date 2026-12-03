@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>行動ドックの意匠比較｜ジェムリアTRPG</title>
+  <style>@@THEME@@</style>
+  <style>@@CSS@@</style>
+  <style>.field { --ruins: url("@@RUINS@@"); }</style>
+</head>
+<body data-theme="night" data-variant="d">
+  <main id="capture">
+    <header class="mast">
+      <img class="logo" src="@@LOGO@@" alt="ジェムリアTRPG" width="88" height="46">
+      <h1>行動ドックの意匠比較</h1>
+      <nav aria-label="比較図">
+        <a href="?view=dock-states">状態の比較図</a>
+        <a href="?view=candidates">D 候補の比較図</a>
+        <a href="?view=pairs">取り違えやすい組</a>
+        <a id="icons-link" href="?view=icons-d">原図の一覧</a>
+      </nav>
+    </header>
+    <section id="toolbar" class="toolbar" aria-label="比較条件">
+      <div class="variant-row" role="group" aria-label="意匠">
+        <button type="button" data-variant-choice="a" aria-pressed="false"><span>A</span> 線画</button>
+        <button type="button" data-variant-choice="d" aria-pressed="true"><span>D</span> 格子の線画</button>
+        <button type="button" data-variant-choice="dc" aria-pressed="false"><span>D</span> 候補</button>
+        <button type="button" data-variant-choice="emoji" aria-pressed="false">今の絵文字</button>
+        <div class="reference-variants" role="group" aria-label="参考">
+          <span aria-hidden="true">参考</span>
+          <button type="button" data-variant-choice="b" aria-pressed="false"><span>B</span> ドット</button>
+          <button type="button" data-variant-choice="c" aria-pressed="false"><span>C</span> 使い分け</button>
+          <button type="button" data-variant-choice="dp" aria-pressed="false"><span>D′</span> 宝石の色</button>
+        </div>
+      </div>
+      <div class="condition-row">
+        <label id="candidate-control" hidden>マッチ実行
+          <select id="match-candidate"></select>
+        </label>
+        <label>部屋
+          <select id="room-kind"><option value="normal">通常ルーム</option><option value="hollow">ホロウの部屋</option></select>
+        </label>
+        <label>幅
+          <select id="viewport-width"><option>1280</option><option>1024</option></select>
+        </label>
+        <label>倍率
+          <select id="viewport-zoom"><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option></select>
+        </label>
+        <label>即時発動の状態
+          <select id="dock-state"><option value="auto">自動</option></select>
+        </label>
+      </div>
+    </section>
+    <section class="test" aria-label="見分けの小テスト">
+      <div class="test-head">
+        <button type="button" id="start-test">小テストを始める</button>
+        <button type="button" id="stop-test" hidden>中止</button>
+        <p id="test-prompt" role="status">10問の平均時間と誤答数を、案ごとに記録します。</p>
+      </div>
+      <dl id="results" hidden></dl>
+    </section>
+    <div class="room-scroll">
+      <section id="room" class="room" aria-label="ルームの見本">
+        <header class="room-head">
+          <h2 id="room-name">通常ルーム</h2>
+          <div class="operations" role="group" aria-label="進行の操作">
+            <button type="button" class="op go sculpt" data-op="round-start"><span aria-hidden="true">▶</span> R開始</button>
+            <button type="button" class="op end sculpt" data-op="round-end"><span aria-hidden="true">■</span> R終了</button>
+            <button type="button" class="op go sculpt" data-op="battle-start"><span aria-hidden="true">⚔</span> 戦闘突入</button>
+            <button type="button" class="op end sculpt" data-op="battle-end"><span aria-hidden="true">⚑</span> 戦闘終結</button>
+            <button type="button" class="op danger sculpt" data-op="reset"><span aria-hidden="true">⟲</span> リセット</button>
+          </div>
+          <span id="round-status" class="round-status">戦闘中 · R1</span>
+        </header>
+        <div class="field">
+          <div id="dock" class="dock" role="group" aria-label="行動ドック"></div>
+          <div class="scene-label" aria-hidden="true">遺跡の広間</div>
+          <figure class="piece ally"><img src="@@ALLY@@" alt=""><figcaption>冒険者</figcaption></figure>
+          <figure class="piece enemy"><img src="@@ENEMY@@" alt=""><figcaption>シュラーカー</figcaption></figure>
+          <div class="panels">
+            <section id="skill-window" class="window setting" data-theme="marble" aria-labelledby="skill-title" hidden>
+              <header class="window-head">
+                <span class="window-glyph" data-glyph="dock-immediate-icon"></span>
+                <h2 id="skill-title" tabindex="-1">即時発動スキル</h2>
+              </header>
+              <div class="skill-form">
+                <label for="skill">冒険者</label>
+                <select id="skill" aria-label="冒険者の即時発動スキル">
+                  <option value="">スキルを選択…</option>
+                  <option value="B-01">B-01　猛攻の輝き</option>
+                </select>
+                <button class="sculpt primary" type="button" id="execute" disabled>実行</button>
+              </div>
+              <p id="skill-note" class="window-note" hidden>✓　このラウンドで使用済み</p>
+              <div class="window-controls">
+                <button class="sculpt" id="skill-minimize" type="button" aria-label="即時発動を最小化" title="最小化">−</button>
+                <button class="sculpt" id="skill-close" type="button" aria-label="即時発動を閉じる" title="閉じる">×</button>
+              </div>
+            </section>
+            <section id="item-window" class="window setting" data-theme="marble" aria-labelledby="item-title" hidden>
+              <header class="window-head">
+                <span class="window-glyph" data-glyph="dock-item-icon"></span>
+                <h2 id="item-title" tabindex="-1">アイテム</h2>
+              </header>
+              <ul id="inventory" class="inventory" aria-label="持ち物"></ul>
+              <div class="window-controls">
+                <button class="sculpt" id="item-minimize" type="button" aria-label="アイテムを最小化" title="最小化">−</button>
+                <button class="sculpt" id="item-close" type="button" aria-label="アイテムを閉じる" title="閉じる">×</button>
+              </div>
+            </section>
+          </div>
+          <section id="settings-flyout" class="settings-flyout" data-theme="marble" aria-labelledby="settings-title" hidden>
+            <header>
+              <h2 id="settings-title">表示の設定</h2>
+              <button type="button" id="settings-close" class="sculpt" aria-label="設定を閉じる">×</button>
+            </header>
+            <label><input type="checkbox" checked> 矢印表示</label>
+            <label><input type="checkbox" checked> SE</label>
+            <label>演出の強さ <select><option>控えめ</option><option selected>標準</option><option>強め</option></select></label>
+            <label>解決演出の速さ <select><option>0.75倍</option><option selected>1倍</option><option>1.5倍</option><option>2倍</option></select></label>
+          </section>
+        </div>
+        <footer class="room-foot"><span aria-hidden="true">◆</span><p id="room-message" role="status">即時発動・アイテムの操作を試せます。</p></footer>
+      </section>
+    </div>
+  </main>
+  <main id="sheet" hidden></main>
+  <script>const catalog = @@DATA@@;</script>
+  <script>@@JS@@</script>
+</body>
+</html>

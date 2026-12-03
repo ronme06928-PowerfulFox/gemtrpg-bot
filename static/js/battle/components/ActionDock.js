@@ -109,11 +109,12 @@ class ActionDock {
         panel.innerHTML = `
             <button
                 id="sr-resolve-confirm-btn"
-                class="dock-icon dock-button ${resolveReady ? 'active' : 'disabled'}"
+                class="dock-icon"
+                type="button"
                 title="${state.play_mode === 'hollow' ? '解決開始' : '戦闘開始'}"
                 aria-label="${state.play_mode === 'hollow' ? '解決開始' : '戦闘開始'}"
                 ${resolveReady ? '' : 'disabled'}
-            >⚔️</button>
+            ><img class="dock-glyph" src="/static/icons/dock/sr-resolve-confirm-btn.svg" alt=""></button>
         `;
 
         const btn = panel.querySelector('#sr-resolve-confirm-btn');

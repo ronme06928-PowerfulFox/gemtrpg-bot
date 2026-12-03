@@ -1,25 +1,76 @@
 // === ▼▼▼ Action Dock & Immediate Skills Functions ▼▼▼ ===
 
-// 即時発動スキル判定関数
-// 宝石の加護スキルは1回の戦闘で1回まで（ラウンドごとの制限とは別に適用）。
-function isImmediateSkillAvailable(char, skillData) {
-    if (!skillData || !skillData.tags || !skillData.tags.includes('即時発動')) return false;
-    return !(skillData.tags.includes('宝石の加護スキル') && char.used_gem_protect_this_battle);
+function dockIconMarkup(id, heading = true) {
+    const className = heading ? 'dock-heading-icon' : 'dock-glyph';
+    return `<img class="${className}" src="/static/icons/dock/${id}.svg" alt="" ${heading ? 'data-heading-icon' : ''}>`;
 }
 
-function hasImmediateSkill(char) {
-    if (!window.allSkillData || !char.commands) return false;
-    const regex = /【(.*?)\s+(.*?)】/g;
-    let match;
-    while ((match = regex.exec(char.commands)) !== null) {
-        if (isImmediateSkillAvailable(char, window.allSkillData[match[1]])) {
-            return true;
-        }
+const battleDockGroups = new WeakMap();
+const dockWindowTargets = [
+    ['dock-immediate-icon', '#immediate-modal-backdrop', true],
+    ['dock-item-icon', '#item-modal-backdrop', true],
+    ['dock-add-char-icon', '#char-load-modal-backdrop'],
+    ['dock-staging-icon', '#staging-overlay'],
+    ['dock-quick-edit-icon', '#quick-edit-modal-backdrop'],
+    ['dock-glossary-icon', '.encyclopedia-room'],
+    ['dock-motion-fx-icon', '.fx-level-menu'],
+    ['dock-hollow-party', '#hollow-party-window'],
+    ['dock-hollow-relic', '.hr-dialog'],
+    ['dock-hollow-add', '#hollow-owned-window'],
+];
+let dockWindowObserver;
+
+function syncDockWindow(icon, selector, minimizable = false) {
+    const panel = document.querySelector(selector);
+    const hidden = panel && (panel.style?.display === 'none' || panel.classList?.contains('collapsed'));
+    let state = 'closed';
+    if (panel && panel.open !== false) {
+        state = hidden ? (minimizable ? 'minimized' : 'closed') : 'open';
     }
-    return false;
+    icon.dataset.windowState = state;
+    icon.setAttribute('aria-expanded', String(state === 'open'));
+    return panel;
 }
 
-// アクションドックの更新関数
+function watchDockWindows() {
+    dockWindowObserver?.disconnect();
+    if (!document.querySelector('#action-dock > .dock-group')) return;
+    dockWindowObserver ??= new MutationObserver(watchDockWindows);
+    // Windows are mounted on the body. Watch their own visibility attributes only.
+    dockWindowObserver.observe(document.body, { childList: true });
+    for (const [id, selector, minimizable] of dockWindowTargets) {
+        const icon = document.getElementById(id);
+        if (!icon) continue;
+        const panel = syncDockWindow(icon, selector, minimizable);
+        if (panel) dockWindowObserver.observe(panel, {
+            attributes: true,
+            attributeFilter: ['class', 'open', 'style'],
+        });
+    }
+}
+
+function immediateSkillsFor(char) {
+    return Array.from((char.commands || '').matchAll(/【(.*?)\s+(.*?)】/g), ([, id, name]) => ({
+        id, name, tags: window.allSkillData?.[id]?.tags,
+    })).filter(skill => skill.tags?.includes('即時発動'));
+}
+
+function isGemSkillSpent(char, skill) {
+    return char.used_gem_protect_this_battle && skill.tags.includes('宝石の加護スキル');
+}
+
+function isOwnPlacedDockCharacter(char) {
+    return isPlacedCharacter(char) && (
+        char.owner === currentUsername || (currentUserId && char.owner_id === currentUserId)
+    );
+}
+
+function setDockUsed(icon, used) {
+    icon.dataset.used = String(used);
+    if (used) icon.setAttribute('aria-description', '使用済み');
+    else icon.removeAttribute('aria-description');
+}
+
 // アクションドックの更新関数
 function isPlacedCharacter(char) {
     if (!char) return false;
@@ -54,17 +105,8 @@ function isSoundFxEnabled() {
 function refreshSoundDockIcon(icon) {
     if (!icon) return;
     const enabled = isSoundFxEnabled();
-    icon.textContent = '♪';
     icon.title = enabled ? 'SE: ON（クリックでOFF）' : 'SE: OFF（クリックでON）';
-    if (enabled) {
-        icon.classList.add('active');
-        icon.classList.remove('disabled');
-        icon.style.opacity = '1.0';
-    } else {
-        icon.classList.remove('active');
-        icon.classList.add('disabled');
-        icon.style.opacity = '0.5';
-    }
+    icon.setAttribute('aria-pressed', String(enabled));
 }
 
 function toggleSoundFxFromDock(icon) {
@@ -108,8 +150,10 @@ function updateActionDock() {
             if (typeof window !== 'undefined' && window.BATTLE_DEBUG_VERBOSE) {
                 console.log('[ActionDock] Switching to Exploration Dock (Clearing content)');
             }
-            dock.innerHTML = '';
+            battleDockGroups.set(dock, [...dock.querySelectorAll(':scope > .dock-group')]);
+            dock.replaceChildren();
             dock.className = 'action-dock exploration-mode';
+            dockWindowObserver?.disconnect();
         }
 
         if (window.ExplorationDock && typeof window.ExplorationDock.render === 'function') {
@@ -142,29 +186,9 @@ function updateActionDock() {
             console.log('[ActionDock] Switching back to Battle Dock');
         }
         dock.className = 'action-dock';
-        dock.innerHTML = `
-            <div id="dock-match-icon" class="dock-icon" style="display: none;" title="マッチ実行">⚔️</div>
-            <div id="dock-immediate-icon" class="dock-icon disabled" title="即時発動スキル">⚡</div>
-            <div id="dock-item-icon" class="dock-icon" title="アイテム使用">🎒</div>
-            <div id="dock-quick-edit-icon" class="dock-icon" title="簡易ステータス編集">📝</div>
-            <div id="dock-add-char-icon" class="dock-icon" title="キャラクター追加">➕</div>
-            <div id="dock-staging-icon" class="dock-icon" title="未配置キャラクター">📦</div>
-            <div id="dock-arrow-toggle-icon" class="dock-icon" title="矢印表示切替">🏹</div>
-            <div id="dock-glossary-icon" class="dock-icon" title="図鑑">📚</div>
-            <div id="dock-sound-toggle-icon" class="dock-icon" title="SE切替">♪</div>
-            <div id="dock-motion-fx-icon" class="dock-icon" title="演出の強さ">✨</div>
-        `;
-        // Re-initialize listeners
+        dock.replaceChildren(...battleDockGroups.get(dock));
         initializeActionDock();
-
-        // ★ Explorationから戻った場合にラウンドボタン表示を復帰させる
-        // GMの場合のみ表示する (setupVisualSidebarControlsのロジックと同様)
-        if (canShowRoundButtons) {
-            const rStartBtn = document.getElementById('visual-round-start-btn');
-            const rEndBtn = document.getElementById('visual-round-end-btn');
-            if (rStartBtn) rStartBtn.style.display = 'inline-block';
-            if (rEndBtn) rEndBtn.style.display = 'inline-block';
-        }
+        return;
     }
 
     // ★ Add Switch to Exploration Button for GM (if not exists)
@@ -172,10 +196,11 @@ function updateActionDock() {
     if (isGMUser && dock) {
         let expBtn = document.getElementById('dock-to-exploration-btn');
         if (!expBtn) {
-            expBtn = document.createElement('div');
+            expBtn = document.createElement('button');
+            expBtn.type = 'button';
             expBtn.id = 'dock-to-exploration-btn';
             expBtn.className = 'dock-icon room-op room-op--end';
-            expBtn.textContent = '🗺️';
+            expBtn.innerHTML = dockIconMarkup(expBtn.id, false);
             expBtn.title = '探索パートへ切替';
             expBtn.onclick = async () => {
                 if (await window.showAppConfirm('探索パートへ切り替えますか？', {
@@ -192,67 +217,28 @@ function updateActionDock() {
 
 
     const immediateIcon = document.getElementById('dock-immediate-icon');
-    const matchIcon = document.getElementById('dock-match-icon');
-    const stagingIcon = document.getElementById('dock-staging-icon');
+    const itemIcon = document.getElementById('dock-item-icon');
     const quickEditIcon = document.getElementById('dock-quick-edit-icon');
 
-    if (!immediateIcon) return;
-
-    if (!battleState || !battleState.characters) {
-        immediateIcon.classList.remove('active');
-        immediateIcon.classList.add('disabled');
-        return;
+    const characters = battleState?.characters || [];
+    const myLivingChars = characters.filter(char => char.hp > 0 && isOwnPlacedDockCharacter(char));
+    if (immediateIcon) {
+        const inCombat = String(battleState?.combat_phase ?? 'active').trim().toLowerCase() === 'active';
+        const candidates = myLivingChars.map(char => [char, immediateSkillsFor(char)]);
+        const hasSkills = candidates.some(([, skills]) => skills.length > 0);
+        const canUse = candidates.some(([char, skills]) => !char.flags?.immediate_action_used &&
+            skills.some(skill => !isGemSkillSpent(char, skill)));
+        immediateIcon.disabled = !inCombat || !hasSkills;
+        setDockUsed(immediateIcon, inCombat && hasSkills && !canUse);
+        if (inCombat) refreshImmediateSkillList();
+        else document.getElementById('immediate-modal-backdrop')?.remove();
     }
-
-    // ログインユーザーのキャラクターを特定
-    const myChars = battleState.characters.filter(c => {
-        return c.owner === currentUsername || (currentUserId && c.owner_id === currentUserId);
-    });
-
-    // 即時発動スキル所持 & 未使用のキャラクターがいるか判定
-    const canUseImmediate = myChars.some(char => {
-        const hasSkill = hasImmediateSkill(char);
-        const notUsed = !(char.flags && char.flags.immediate_action_used);
-        const alive = char.hp > 0;
-        return hasSkill && notUsed && alive;
-    });
-
-    // アイコンの活性/非活性を切り替え
-    if (canUseImmediate) {
-        immediateIcon.classList.add('active');
-        immediateIcon.classList.remove('disabled');
-    } else {
-        immediateIcon.classList.remove('active');
-        immediateIcon.classList.add('disabled');
+    if (itemIcon) {
+        const hasItems = myLivingChars.some(char => Object.values(char.inventory || {}).some(count => Number(count) > 0));
+        setDockUsed(itemIcon, myLivingChars.length > 0 && !hasItems);
     }
-
-    // マッチアイコンの状態表示
-    if (matchIcon) {
-        // マッチが開催中の時のみアイコンを表示
-        if (battleState.active_match && battleState.active_match.is_active) {
-            matchIcon.style.display = 'flex';
-            matchIcon.classList.add('active');
-        } else {
-            matchIcon.style.display = 'none';
-            matchIcon.classList.remove('active');
-        }
-    }
-
-    // 未配置エリア（モーダル）のリストがあれば無条件に更新（非表示でも最新化しておく）
-    // const stagingList = document.getElementById('staging-overlay-list'); // Moved to top
-    if (stagingList) {
-        // console.log('📦 Updating staging overlay list...'); // 頻出しすぎる場合はコメントアウト
-        renderStagingOverlayList(stagingList);
-    }
-
-    // Quick Edit Icon is always available but only works if characters exist
-    if (quickEditIcon) {
-        if (battleState.characters.length > 0) {
-            quickEditIcon.classList.remove('disabled');
-        } else {
-            quickEditIcon.classList.add('disabled');
-        }
-    }
+    if (quickEditIcon) quickEditIcon.disabled = characters.length === 0;
+    if (dock) watchDockWindows();
 
     // ★ 一方攻撃時のUI更新
     updateDefenderUIForOneSidedAttack();
@@ -284,16 +270,13 @@ function openImmediateSkillModal() {
     const immediateIcon = document.getElementById('dock-immediate-icon');
 
     // 非活性状態ならクリック無効
-    if (immediateIcon && immediateIcon.classList.contains('disabled')) {
-        return;
-    }
+    if (immediateIcon?.disabled) return;
 
     // 既存のモーダルがあれば表示を切り替え
     let backdrop = document.getElementById('immediate-modal-backdrop');
     if (backdrop) {
         if (backdrop.style.display === 'none') {
             backdrop.style.display = 'flex';
-            immediateIcon.classList.remove('minimized');
             return;
         } else {
             backdrop.style.display = 'none';
@@ -314,7 +297,7 @@ function openImmediateSkillModal() {
     const header = document.createElement('div');
     header.className = 'modal-header';
     header.innerHTML = `
-            <h3>⚡ 即時発動スキル</h3>
+            <h3>${dockIconMarkup('dock-immediate-icon')}即時発動スキル</h3>
             <div class="modal-controls">
                 <button class="window-control-btn minimize-btn" title="最小化">_</button>
                 <button class="window-control-btn close-btn" title="閉じる">×</button>
@@ -326,59 +309,63 @@ function openImmediateSkillModal() {
     body.className = 'modal-body';
     body.id = 'immediate-skill-list';
 
-    // キャラクターリストを生成
-    if (battleState && battleState.characters) {
-        const myChars = battleState.characters.filter(c => {
-            // ★配置済みかつ自分のキャラ
-            return (c.x >= 0 && c.y >= 0) && (c.owner === currentUsername || (currentUserId && c.owner_id === currentUserId));
-        });
-
-        if (myChars.length === 0) {
-            body.innerHTML = '<div class="qe-empty-notice">あなたのキャラクターがいません</div>';
-        } else {
-            myChars.forEach(char => {
-                const row = createImmediateCharRow(char);
-                body.appendChild(row);
-            });
-        }
-    }
-
     modalContent.appendChild(header);
     modalContent.appendChild(body);
     backdrop.appendChild(modalContent);
     applySystemWindow(modalContent);
     document.body.appendChild(backdrop);
+    refreshImmediateSkillList();
 
     // イベントリスナー
     header.querySelector('.minimize-btn').onclick = () => {
         backdrop.style.display = 'none';
-        immediateIcon.classList.add('minimized');
     };
 
     header.querySelector('.close-btn').onclick = () => {
         backdrop.remove();
-        immediateIcon.classList.remove('minimized');
     };
 
     backdrop.addEventListener('click', (e) => {
         if (e.target === backdrop) {
             backdrop.remove();
-            immediateIcon.classList.remove('minimized');
         }
     });
 }
 
+function refreshImmediateSkillList() {
+    const list = document.getElementById('immediate-skill-list');
+    if (!list) return;
+    const characters = (battleState?.characters || []).filter(isOwnPlacedDockCharacter);
+    const rows = characters.map(char => [char, immediateSkillsFor(char)]);
+    const key = JSON.stringify(rows.map(([char, skills]) => [
+        char.id, char.name, char.hp > 0, char.flags?.immediate_action_used, char.used_gem_protect_this_battle, skills,
+    ]));
+    if (list.dataset.rows === key) return;
+    list.dataset.rows = key;
+    if (!rows.length) {
+        list.innerHTML = '<div class="qe-empty-notice">あなたのキャラクターがいません</div>';
+        return;
+    }
+    const selections = new Map([...list.children]
+        .map(row => [row.dataset.characterId, row.querySelector('select')?.value]));
+    list.replaceChildren(...rows.map(([char, skills]) => {
+        const row = createImmediateCharRow(char, skills);
+        const select = row.querySelector('select');
+        const previous = selections.get(char.id);
+        if ([...select.options].some(option => option.value === previous)) select.value = previous;
+        return row;
+    }));
+}
+
 // キャラクターの行を作成
-function createImmediateCharRow(char) {
+function createImmediateCharRow(char, skills = immediateSkillsFor(char)) {
     const row = document.createElement('div');
     row.className = 'immediate-char-row';
+    row.dataset.characterId = char.id;
 
-    const isUsed = char.flags && char.flags.immediate_action_used;
+    const immediateSkills = skills.filter(skill => !isGemSkillSpent(char, skill));
+    const isUsed = char.flags?.immediate_action_used || (skills.length > 0 && immediateSkills.length === 0);
     const isDead = char.hp <= 0;
-
-    if (isUsed || isDead) {
-        row.classList.add('used');
-    }
 
     // キャラクター名
     const nameDiv = document.createElement('div');
@@ -401,21 +388,6 @@ function createImmediateCharRow(char) {
     const select = document.createElement('select');
     select.className = 'immediate-skill-select';
     select.disabled = isUsed || isDead;
-
-    // 即時発動スキルを抽出
-    const immediateSkills = [];
-    if (char.commands && window.allSkillData) {
-        const regex = /【(.*?)\s+(.*?)】/g;
-        let match;
-        while ((match = regex.exec(char.commands)) !== null) {
-            const skillId = match[1];
-            const skillName = match[2];
-            const skillData = window.allSkillData[skillId];
-            if (isImmediateSkillAvailable(char, skillData)) {
-                immediateSkills.push({ id: skillId, name: skillName, data: skillData });
-            }
-        }
-    }
 
     if (immediateSkills.length === 0) {
         const option = document.createElement('option');
@@ -462,17 +434,8 @@ function createImmediateCharRow(char) {
             prefix: `immediate_${char.id} `
         });
 
-        // 少し待ってからモーダルを閉じる
-        setTimeout(() => {
-            const backdrop = document.getElementById('immediate-modal-backdrop');
-            if (backdrop) {
-                backdrop.remove();
-            }
-            const immediateIcon = document.getElementById('dock-immediate-icon');
-            if (immediateIcon) {
-                immediateIcon.classList.remove('minimized');
-            }
-        }, 500);
+        const backdrop = row.closest('#immediate-modal-backdrop');
+        setTimeout(() => backdrop?.remove(), 500);
     };
 
     row.appendChild(nameDiv);
@@ -504,7 +467,7 @@ function isCurrentUserGM() {
 // 簡易ステータス編集モーダルを開く
 function openQuickEditModal() {
     const icon = document.getElementById('dock-quick-edit-icon');
-    if (icon && icon.classList.contains('disabled')) return;
+    if (icon?.disabled) return;
 
     let backdrop = document.getElementById('quick-edit-modal-backdrop');
     if (backdrop) {
@@ -527,7 +490,7 @@ function openQuickEditModal() {
     modalContent.innerHTML += `
         <div class="modal-header qe-modal-header">
             <div class="qe-modal-header-left">
-                <span class="qe-modal-icon">📝</span>
+                ${dockIconMarkup('dock-quick-edit-icon')}
                 <div>
                     <h3 class="qe-modal-title">簡易ステータス編集</h3>
                     <div class="qe-modal-subtitle">Combat Status Quick Editor</div>
@@ -1338,7 +1301,6 @@ function initializeActionDock() {
     const immediateIcon = document.getElementById('dock-immediate-icon');
     const addCharIcon = document.getElementById('dock-add-char-icon');
     const stagingIcon = document.getElementById('dock-staging-icon');
-    const matchIcon = document.getElementById('dock-match-icon');
     const itemIcon = document.getElementById('dock-item-icon');
     const quickEditIcon = document.getElementById('dock-quick-edit-icon');
     const arrowIcon = document.getElementById('dock-arrow-toggle-icon');
@@ -1349,24 +1311,13 @@ function initializeActionDock() {
 
     // ★ 修正: 個別にチェックして設定（1つがなくても他は設定する）
     if (arrowIcon) {
-        // 初期状態の反映
-        if (typeof window.VISUAL_SHOW_ARROWS !== 'undefined' && !window.VISUAL_SHOW_ARROWS) {
-            arrowIcon.classList.add('disabled'); // 便宜上 disabled クラスで薄くする
-            arrowIcon.style.opacity = '0.3';
-        }
+        arrowIcon.setAttribute('aria-pressed', String(window.VISUAL_SHOW_ARROWS !== false));
 
         arrowIcon.onclick = () => {
             if (typeof window.VISUAL_SHOW_ARROWS === 'undefined') window.VISUAL_SHOW_ARROWS = true;
             window.VISUAL_SHOW_ARROWS = !window.VISUAL_SHOW_ARROWS;
 
-            // Visual Feedback
-            if (window.VISUAL_SHOW_ARROWS) {
-                arrowIcon.style.opacity = '1.0';
-                arrowIcon.classList.remove('disabled');
-            } else {
-                arrowIcon.style.opacity = '0.3';
-                arrowIcon.classList.add('disabled');
-            }
+            arrowIcon.setAttribute('aria-pressed', String(window.VISUAL_SHOW_ARROWS));
 
             // Redraw
             if (typeof window.renderArrows === 'function') {
@@ -1418,32 +1369,6 @@ function initializeActionDock() {
 
     } else {
         logDockMissingElement('dock-staging-icon not found in DOM');
-    }
-
-    if (matchIcon) {
-        matchIcon.onclick = () => {
-
-            // ★ 追加: activeでない場合は無視（誤操作防止）
-            if (!matchIcon.classList.contains('active')) {
-
-                return;
-            }
-
-            // ★ 変更: パネルを展開し、最新状態で再描画
-            if (typeof expandMatchPanel === 'function') {
-                expandMatchPanel();
-            }
-            if (typeof reloadMatchPanel === 'function') {
-                reloadMatchPanel();
-
-            } else if (typeof toggleMatchPanel === 'function') {
-                // Fallback: toggleMatchPanel if reloadMatchPanel not available
-                console.warn('reloadMatchPanel not found, using toggle');
-            }
-        };
-
-    } else {
-        logDockMissingElement('dock-match-icon not found in DOM');
     }
 
     // ★ Phase 5: アイテムアイコン
@@ -1527,7 +1452,7 @@ function toggleStagingAreaOverlay() {
     header.style.justifyContent = 'space-between';
     header.style.alignItems = 'center';
     header.innerHTML = `
-        <h3 style="margin:0;">📦 未配置キャラクター</h3>
+        <h3 style="margin:0;">${dockIconMarkup('dock-staging-icon')}未配置キャラクター</h3>
         <button class="window-control-btn close-btn" style="font-size:1.5em; cursor:pointer;">×</button>
     `;
 

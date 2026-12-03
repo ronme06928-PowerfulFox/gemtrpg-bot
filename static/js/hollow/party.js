@@ -147,13 +147,13 @@
     }
   }
 
-  function createDialog(id, title, content) {
+  function createDialog(id, title, content, iconId) {
     const dialog = document.createElement('dialog');
     dialog.id = id;
     dialog.className = 'hollow-window';
     dialog.dataset.theme = 'abyss';
     dialog.setAttribute('aria-labelledby', `${id}-title`);
-    dialog.innerHTML = `<header><h2 id="${id}-title">${title}</h2></header>${content}`;
+    dialog.innerHTML = `<header><h2 id="${id}-title">${iconId ? dockIconMarkup(iconId) : ''}${title}</h2></header>${content}`;
     document.body.append(dialog);
     return dialog;
   }
@@ -162,7 +162,7 @@
     if (!partyDialog) {
       partyDialog = createDialog('hollow-party-window', 'パーティ', `
         <div data-party-body></div><p role="alert" class="hollow-party-error"></p>
-        <footer>${button('close', '閉じる')}</footer>`);
+        <footer>${button('close', '閉じる')}</footer>`, 'dock-hollow-party');
       partyDialog.addEventListener('click', handleAction);
       partyDialog.addEventListener('keydown', event => {
         const id = event.target.closest('.hollow-party-grip')?.dataset.id;
@@ -275,7 +275,7 @@
       <div class="hollow-owned-content"><p data-owned-count></p><div class="hollow-owned-list">読み込み中…</div>
       <p role="alert" class="hollow-party-error"></p></div>
       <footer><button type="button" class="btn-set" data-owned-close>閉じる</button>
-      <button type="button" class="btn-set" data-owned-submit>追加</button></footer>`);
+      <button type="button" class="btn-set" data-owned-submit>追加</button></footer>`, 'dock-hollow-add');
     const picker = {dialog, selected: new Set(), rows: null, busy: false};
     ownedPicker = picker;
     const alert = dialog.querySelector('[role="alert"]');
@@ -329,6 +329,7 @@
     dock.classList.toggle('is-hollow-dock', hollow);
     let add = dock.querySelector('#dock-hollow-add');
     const party = dock.querySelector('#dock-hollow-party');
+    const characterGroup = dock.querySelector('#dock-character-group');
     if (!hollow) {
       window.HollowRelics?.mountDock(dock,state);
       add?.remove();
@@ -342,11 +343,12 @@
       control.className = 'dock-icon';
       control.title = label;
       control.setAttribute('aria-label', label);
-      control.textContent = icon;
+      if (characterGroup) control.innerHTML = dockIconMarkup(id, false);
+      else control.textContent = icon;
       control.onclick = action;
       return control;
     };
-    if (!party) dock.prepend(dockButton('dock-hollow-party', 'パーティ', '👥', open));
+    if (!party) (characterGroup || dock).prepend(dockButton('dock-hollow-party', 'パーティ', '👥', open));
     window.HollowRelics?.mountDock(dock,state);
     if (!add) {
       add = dockButton('dock-hollow-add', 'パーティメンバーを追加', '➕', openOwnedPicker);

@@ -1739,7 +1739,7 @@ function openCharLoadModal() {
 
     const renderChoiceStep = () => {
         body.innerHTML = `
-            <h2>キャラクターを追加</h2>
+            <h2>${dockIconMarkup('dock-add-char-icon')}キャラクターを追加</h2>
             <p class="char-load-lead">追加先を選んでください。次の画面でJSONの貼り付け、またはローカルJSONファイルから読み込めます。</p>
             <div class="char-load-choice-grid">
                 <button id="char-load-choice-ally" type="button" class="char-load-choice-card ally">
@@ -1752,7 +1752,6 @@ function openCharLoadModal() {
                 </button>
             </div>
         `;
-        if (panel.dataset.theme === 'marble') addSystemWindowHeadingMark(body.querySelector('h2'));
         body.querySelector('#char-load-choice-ally')?.addEventListener('click', () => renderJsonStep('ally'));
         body.querySelector('#char-load-choice-enemy')?.addEventListener('click', () => renderJsonStep('enemy'));
     };
@@ -1787,7 +1786,7 @@ function openCharLoadModal() {
                 <button id="char-load-back-btn" type="button" class="char-load-back-btn">← 追加先を選び直す</button>
                 <span class="char-load-side-badge ${klass}">${label}</span>
             </div>
-            <h2>${label}キャラクターJSONの読み込み</h2>
+            <h2>${dockIconMarkup('dock-add-char-icon')}${label}キャラクターJSONの読み込み</h2>
             <p class="char-load-lead">スプレッドシート等で生成したJSONを貼り付けるか、ローカルのJSONファイルから読み込んでください。</p>
             <div class="char-load-file-row">
                 <button id="modal-char-json-file-btn" type="button" class="room-action-btn char-load-file-btn">ファイルから読み込み</button>
@@ -1814,7 +1813,6 @@ function openCharLoadModal() {
             ${debugHtml}
         `;
 
-        if (panel.dataset.theme === 'marble') addSystemWindowHeadingMark(body.querySelector('h2'));
         const jsonInput = body.querySelector('#modal-char-json-input');
         const resultMsg = body.querySelector('#modal-load-result-msg');
         const fileInput = body.querySelector('#modal-char-json-file-input');

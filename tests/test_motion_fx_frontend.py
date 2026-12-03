@@ -273,7 +273,7 @@ def test_app_uses_fx_for_damage_text_and_round_banner():
     for marker in ["@keyframes floatUp", "@keyframes roundBannerShow", ".floating-text", ".floating-damage-text"]:
         assert marker not in css
     assert battle_html.count('id="dock-motion-fx-icon"') == 1
-    assert dock_js.count('id="dock-motion-fx-icon"') == 1
+    assert 'id="dock-motion-fx-icon"' not in dock_js
     assert "Fx.bindLevelMenu(" in dock_js
     order = re.findall(r"'js/[^']+'", build)
     fx = ["'js/fx/fx_core.js'", "'js/fx/fx_effects.js'", "'js/fx/fx_player.js'"]

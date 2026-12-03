@@ -1,0 +1,22 @@
+{
+  "width": 16,
+  "height": 16,
+  "rows": [
+    "................",
+    "......gggg......",
+    "......gssg......",
+    "...gggssssggg...",
+    "..gssssssssssg..",
+    "..gssstggtsssg..",
+    ".ggsstg..gtssgg.",
+    ".gsssg....gsssg.",
+    ".gsssg....gsssg.",
+    ".ggsstg..gtssgg.",
+    "..gssstggtsssg..",
+    "..gssssssssssg..",
+    "...gggssssggg...",
+    "......gssg......",
+    "......gggg......",
+    "................"
+  ]
+}
