@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../..');
 const out = join(root, '_local/ui_dock_proto');
-const previous = join(root, '../gemria-template-kit/prototypes/action-dock/art');
+const previous = join(here, 'art');
 const read = (base, file) => readFileSync(join(base, file), 'utf8');
 const manifest = JSON.parse(read(here, 'manifest.json'));
 const { palette, icons } = manifest;

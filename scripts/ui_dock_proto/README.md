@@ -1,6 +1,6 @@
 # 行動ドックの意匠比較
 
-UI 基盤計画 §7.4 UI-2f のローカル試作です。背景と駒は前回の `../gemria-template-kit/prototypes/action-dock/art/`、夜色と象牙は `static/css/modules/common_ui.css`、角の爪は `scripts/ui_room_proto3/setting.css` を使います。
+UI 基盤計画 §7.4 UI-2f のローカル試作です。背景と駒とロゴは `art/`（最初の意匠比較のときに作った絵、2026-12-04 に gemria-template-kit の古い試作から移した）、夜色と象牙は `static/css/modules/common_ui.css`、角の爪は `scripts/ui_room_proto3/setting.css` を使います。
 
 ## 作り直す
 
