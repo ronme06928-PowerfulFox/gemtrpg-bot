@@ -342,6 +342,7 @@ Select/Resolve では、荊棘処理はマッチ結果確定後の `END_MATCH` /
   - `final = incoming * outgoing`
 - 動的バフは `_DaIn/_DaCut` に加えて `_DaOut/_DaOutDown` を扱う。
 - 既存 `calculate_damage_multiplier(defender)` は互換関数として `incoming` のみ返す。
+- 最終倍率は、1対1のマッチ・一方攻撃・強硬攻撃・広域個別・広域合算のどの解決でも、亀裂と効果の加算を足したダメージに掛ける（広域合算の扱いは B03 §10.2、2026-12-04 ユーザー裁定）。
 
 ### 10.4 強硬/牽制（Select/Resolve）
 - D39（2026-10-22ユーザー裁定）：強硬スキルでマッチに敗北したら、勝者が強硬スキルでも `hard_attack`（強硬攻撃）を1回差し込む。引き分けでは発動しない。勝者が牽制・回避なら不発。

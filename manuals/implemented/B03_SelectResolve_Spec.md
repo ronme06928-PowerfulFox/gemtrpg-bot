@@ -230,6 +230,7 @@ Select/Resolve では、従来タイミング（`PRE_MATCH/HIT/WIN/LOSE/UNOPPOSE
 - `draw` では攻撃側と参加防御側の `END_MATCH` のみを実行し、`WIN` / `LOSE` は実行しない。
 - `attacker_win` 時の攻撃側 `END_MATCH` / `WIN` / `AFTER_DAMAGE_APPLY` は代表対象（実ダメージ対象の先頭）に対して実行する。参加防御側の効果は攻撃者を対象に実行する。
 - 亀裂は `delta` に加算する。`END_MATCH` / `WIN` / `LOSE` で代表対象または攻撃者へ付与された亀裂は、同じ `mass_summation` の差分ダメージに反映される。
+- ダメージ倍率（混乱の被ダメージ1.5倍、与ダメージ倍率など）は、単体マッチ・広域個別と同じく掛ける。対象ごとに `delta + 亀裂 + 効果の加算` へ `compute_damage_multipliers` の最終倍率を掛け、端数を切り捨てる。`attacker_win` は攻撃者の与ダメージ倍率と各対象の被ダメージ倍率、`defender_win` は代表参加者（最初の参加スロット）の与ダメージ倍率と攻撃者の被ダメージ倍率を使う（2026-12-04 ユーザー裁定）。
 
 ### 10.3 mass種別の推論（後方互換）
 - `mass_type` 未指定でも、スキルの `tags` / `distance` / `距離` / `target_type` などから自動推論する。
