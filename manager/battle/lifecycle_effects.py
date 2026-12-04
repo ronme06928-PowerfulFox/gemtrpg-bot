@@ -122,7 +122,7 @@ def process_battle_start(room, characters, ctx, *, state=None):
         get_room_state, save_specific_room_state,
     )
     from manager.summons.service import apply_summon_change
-    from manager.battle.timed_buffs import run_timed_buffs
+    from manager.battle.timed_buffs import buff_timing_order, run_timed_buffs, run_timed_group
 
     pending = deque(char for char in characters if isinstance(char, dict))
     if not pending:
@@ -132,6 +132,8 @@ def process_battle_start(room, characters, ctx, *, state=None):
     logs = []
     executed = False
     processed = 0
+    entered = []
+    entry_context = {"timed_party_use": set()}
 
     def log(message):
         if live:
@@ -139,13 +141,22 @@ def process_battle_start(room, characters, ctx, *, state=None):
         else:
             logs.append(message)
 
-    while pending:
+    while pending or entered:
+        if not pending:
+            timed_logs = run_timed_group(room, state, entered, "BATTLE_START", expedition_only=True,
+                                         on_summon=pending.append, context=entry_context)
+            entered.clear()
+            executed |= bool(timed_logs)
+            if not live:
+                logs.extend(timed_logs)
+            continue
         char = pending.popleft()
+        entered.append(char)
         processed += 1
         if not live and processed > 512:
             raise ValueError("戦闘突入時効果の連鎖が上限を超えました。")
         for buff in list(char.get("special_buffs") or []):
-            if not isinstance(buff, dict):
+            if not isinstance(buff, dict) or buff_timing_order(buff)[0]:
                 continue
             buff_name = buff.get("name")
             effect_data = _lifecycle_buff_effect(buff, ctx)
@@ -197,7 +208,8 @@ def process_battle_start(room, characters, ctx, *, state=None):
                         ctx["logger"].warning("[battle_start grant_skill failed] %s", result.get("message"))
             executed = True
 
-        timed_logs, _ = run_timed_buffs(room, state, char, "BATTLE_START", on_summon=pending.append)
+        timed_logs, _ = run_timed_buffs(room, state, char, "BATTLE_START", on_summon=pending.append,
+                                       expedition=False, shared_context=entry_context)
         if timed_logs:
             executed = True
             if not live:

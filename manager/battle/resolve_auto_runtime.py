@@ -72,6 +72,13 @@ def run_select_resolve_auto(room, battle_id):
     except Exception as e:
         logger.warning("[timing_effect] RESOLVE_START failed room=%s battle=%s error=%s", room, battle_id, e)
 
+    from manager.battle.timed_buffs import run_resolve_start
+
+    marks = resolve_ctx.setdefault('timing_marks', {})
+    if not marks.get("buffs:RESOLVE_START"):
+        marks["buffs:RESOLVE_START"] = True
+        run_resolve_start(room, state, battle_state, all_skill_data)
+
     # Phase handlers are split to keep responsibilities clear while
     # preserving the original call order and side effects.
     from manager.battle.effect_presentation import step_effects_scope

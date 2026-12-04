@@ -3,6 +3,7 @@ import re
 import json
 from manager.constants import DamageSource, THORNS_DAMAGE_CATS
 from manager.battle.damage_context import build_damage_context
+from manager.battle.timed_buffs import on_damage_context
 from manager.battle.origin_power import valwaire_corrected_total
 from extensions import all_skill_data, socketio
 from manager.room_manager import (
@@ -417,7 +418,7 @@ def execute_wide_match(room, username, fired_effects=None):
 
     attacker_tags = attacker_skill_data.get("tags", []) if attacker_skill_data else []
     if _is_unmatchable_skill(attacker_skill_data):
-        timed("PRE_MATCH", attacker_char, None, attacker_skill_data)
+        execute_pre_match_effects(room, attacker_char, None, attacker_skill_data, None)
         broadcast_log(room, "[Unmatchable] Skip dice roll and apply HIT effects.", "info")
 
         for def_data in defenders:
@@ -474,7 +475,7 @@ def execute_wide_match(room, username, fired_effects=None):
 
 
 
-            mult_info = compute_damage_multipliers(attacker_char, def_char)
+            mult_info = compute_damage_multipliers(attacker_char, def_char, context={"actor_skill_data": attacker_skill_data})
             final_damage = int(total_damage * float(mult_info.get('final', 1.0) or 1.0))
             d_logs = mult_info.get('incoming_logs', []) or []
             a_logs = mult_info.get('outgoing_logs', []) or []
@@ -488,7 +489,7 @@ def execute_wide_match(room, username, fired_effects=None):
             if final_damage > 0:
                  current_hp = get_status_value(def_char, 'HP')
                  _update_char_stat(room, def_char, 'HP', current_hp - final_damage, username=f"[{attacker_skill_id}]", source=DamageSource.SKILL_EFFECT, damage_context=build_damage_context(actor=attacker_char, skill_data=attacker_skill_data, damage_type=DamageSource.SKILL_EFFECT))
-                 process_on_damage_buffs(room, def_char, final_damage, f"[{attacker_skill_id}]", log_snippets, attacker_char=attacker_char)
+                 process_on_damage_buffs(room, def_char, final_damage, f"[{attacker_skill_id}]", log_snippets, attacker_char=attacker_char, context=on_damage_context(def_char, attacker_skill_data))
                  broadcast_log(room, f"{def_char['name']} に {final_damage} ダメージ {' '.join(log_snippets)}", 'damage')
             else:
                  if log_snippets:
@@ -509,7 +510,7 @@ def execute_wide_match(room, username, fired_effects=None):
 
     elif mode == 'combined':
 
-        timed("PRE_MATCH", attacker_char, None, attacker_skill_data)
+        execute_pre_match_effects(room, attacker_char, None, attacker_skill_data, None)
         defender_rolls = []
         valid_defenders = []
         total_defender_roll = 0
@@ -607,10 +608,12 @@ def execute_wide_match(room, username, fired_effects=None):
                     extra_dmg = process_on_hit_buffs(attacker_char, def_char, damage_with_fissure, [])
                     if extra_dmg > 0:
                          broadcast_log(room, f"[{attacker_char['name']}] 追加ダメージ +{extra_dmg}", 'buff')
-                    new_hp = max(0, current_hp - (damage_with_fissure + extra_dmg))
+                    multiplier = compute_damage_multipliers(attacker_char, def_char, context={"actor_skill_data": attacker_skill_data})
+                    final_damage = int((damage_with_fissure + extra_dmg) * multiplier["final"])
+                    new_hp = max(0, current_hp - final_damage)
                     _update_char_stat(room, def_char, 'HP', new_hp, username=f"[{attacker_skill_id}]", source=DamageSource.SKILL_EFFECT, damage_context=build_damage_context(actor=attacker_char, skill_data=attacker_skill_data, damage_type=DamageSource.SKILL_EFFECT))
-                    process_on_damage_buffs(room, def_char, damage_with_fissure + extra_dmg, f"[{attacker_skill_id}]", [], attacker_char=attacker_char)
-                    broadcast_log(room, f"   →{def_char['name']} に {diff} ダメージ", 'damage')
+                    process_on_damage_buffs(room, def_char, final_damage, f"[{attacker_skill_id}]", [], attacker_char=attacker_char, context=on_damage_context(def_char, attacker_skill_data))
+                    broadcast_log(room, f"   →{def_char['name']} に {final_damage} ダメージ", 'damage')
 
                     if not attacker_effects:
                         timed("HIT", attacker_char, def_char, attacker_skill_data,
@@ -919,10 +922,12 @@ def execute_wide_match(room, username, fired_effects=None):
                          broadcast_log(room, f"[{attacker_char['name']}] 追加ダメージ +{extra_dmg}", 'buff')
                     damage += extra_dmg
 
+                multiplier = compute_damage_multipliers(attacker_char, def_char, context={"actor_skill_data": attacker_skill_data})
+                damage = int(damage * multiplier["final"])
                 current_hp = get_status_value(def_char, 'HP')
                 new_hp = max(0, current_hp - damage)
                 _update_char_stat(room, def_char, 'HP', new_hp, username=f"[{attacker_skill_id}]", source=DamageSource.SKILL_EFFECT, save=False, damage_context=build_damage_context(actor=attacker_char, skill_data=attacker_skill_data, damage_type=DamageSource.SKILL_EFFECT))
-                process_on_damage_buffs(room, def_char, damage, f"[{attacker_skill_id}]", [], attacker_char=attacker_char)
+                process_on_damage_buffs(room, def_char, damage, f"[{attacker_skill_id}]", [], attacker_char=attacker_char, context=on_damage_context(def_char, attacker_skill_data))
 
             elif defender_total > effective_attacker_total:
                 timed("LOSE", attacker_char, def_char, attacker_skill_data, def_skill_data)
@@ -987,10 +992,12 @@ def execute_wide_match(room, username, fired_effects=None):
                         broadcast_log(room, f"   ←vs {def_char['name']} [{def_skill_id}]: {def_roll['details']} = {def_roll['total']}", 'dice')
                         broadcast_log(room, f"   → 防御側勝利! (反撃ダメージ): {damage}", 'match-result', save=False)
 
+                        multiplier = compute_damage_multipliers(def_char, attacker_char, context={"actor_skill_data": def_skill_data})
+                        damage = int(damage * multiplier["final"])
                         current_hp = get_status_value(attacker_char, 'HP')
                         new_hp = max(0, current_hp - damage)
                         _update_char_stat(room, attacker_char, 'HP', new_hp, username=f"[{def_skill_id}]", source=DamageSource.SKILL_EFFECT, save=False, damage_context=build_damage_context(actor=def_char, skill_data=def_skill_data, damage_type=DamageSource.SKILL_EFFECT))
-                        process_on_damage_buffs(room, attacker_char, damage, f"[{def_skill_id}]", [], attacker_char=def_char)
+                        process_on_damage_buffs(room, attacker_char, damage, f"[{def_skill_id}]", [], attacker_char=def_char, context=on_damage_context(attacker_char, def_skill_data))
 
             else:
 

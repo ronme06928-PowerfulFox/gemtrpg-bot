@@ -59,7 +59,7 @@ def _resolve_stack_count(payload, explicit_count=None, default=0):
     return max(0, _safe_int(default, 0))
 
 
-def apply_buff(char_obj, buff_name, lasting, delay, data=None, count=None):
+def apply_buff(char_obj, buff_name, lasting, delay, data=None, count=None, *, active_speed=False):
     """バフを付与・更新する"""
     from manager.utils import normalize_buff_name
     if not char_obj: return
@@ -116,11 +116,11 @@ def apply_buff(char_obj, buff_name, lasting, delay, data=None, count=None):
                 if 'flavor' not in payload and 'flavor' in effect_data:
                     payload['flavor'] = effect_data['flavor']
 
-    if _apply_resolved_buff(char_obj, buff_name, lasting, delay, count, existing, payload) is not False:
+    if _apply_resolved_buff(char_obj, buff_name, lasting, delay, count, existing, payload, active_speed) is not False:
         record_buff(char_obj, buff_entry_id(payload))
 
 
-def _apply_resolved_buff(char_obj, buff_name, lasting, delay, count, existing, payload):
+def _apply_resolved_buff(char_obj, buff_name, lasting, delay, count, existing, payload, active_speed):
     from manager.utils import (
         get_status_value, normalize_buff_name, set_status_value, _resolve_buff_count_from_row, STACK_RESOURCE_BUFF_NAMES,
         STACK_RESOURCE_BUFF_IDS, STACK_RESOURCE_VARIANT_KEY,
@@ -221,7 +221,7 @@ def _apply_resolved_buff(char_obj, buff_name, lasting, delay, count, existing, p
         if added_count <= 0:
             return False
 
-        target_delay = max(1, _safe_int(delay, 0))
+        target_delay = 0 if active_speed else max(1, _safe_int(delay, 0))
         target_lasting = 1
         target_buff_id = payload.get('buff_id')
 

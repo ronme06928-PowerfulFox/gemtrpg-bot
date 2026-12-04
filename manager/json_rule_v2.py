@@ -16,13 +16,14 @@ EFFECT_TIMINGS = ("PRE_MATCH", "BEFORE_POWER_ROLL", "WIN", "LOSE", "HIT", "UNOPP
     "AFTER_DAMAGE_APPLY", "RESOLVE_START", "RESOLVE_STEP_END", "RESOLVE_END", "END_MATCH",
     "END_ROUND", "IMMEDIATE", "BATTLE_START")
 EFFECT_TARGETS = ("", "self", "target", "ALL_ENEMIES", "ALL_ALLIES", "ALL_OTHER_ALLIES",
-    "ALL", "FILTERED_CHARACTERS", "KILLER", "KILLER_TEAM", "NEXT_ALLY")
+    "ALL", "FILTERED_CHARACTERS", "KILLER", "KILLER_TEAM", "NEXT_ALLY", "PARTY_HP_LOWEST")
 BUFF_SKILL_TIMINGS = frozenset(("PRE_MATCH", "HIT", "WIN", "LOSE", "UNOPPOSED", "END_MATCH"))
-BUFF_EFFECT_TIMINGS = BUFF_SKILL_TIMINGS | {"START_ROUND", "END_ROUND", "BATTLE_START", "ON_KILL"}
+BUFF_EFFECT_TIMINGS = BUFF_SKILL_TIMINGS | {"START_ROUND", "END_ROUND", "BATTLE_START", "ON_KILL", "RESOLVE_START", "ON_DAMAGE"}
 BUFF_TIMING_LABELS = {
     "PRE_MATCH": "使用時", "HIT": "的中時", "WIN": "マッチ勝利時", "LOSE": "マッチ敗北時",
     "UNOPPOSED": "一方攻撃時", "END_MATCH": "マッチ終了時", "START_ROUND": "ラウンド開始時",
     "END_ROUND": "ラウンド終了時", "BATTLE_START": "戦闘突入時", "ON_KILL": "相手を戦闘不能にしたとき",
+    "RESOLVE_START": "解決開始時", "ON_DAMAGE": "被弾時",
 }
 
 SKILL_RULE_SOURCE_KEYS = [
@@ -181,6 +182,8 @@ def _normalize_effect_rows(
             raise JsonRuleV2Error("effect.type is required", path=f"{e_path}.type")
         row["type"] = effect_type
         _validate_condition_row(row.get("condition"), path=f"{e_path}.condition")
+        if "min_hp" in row and (type(row["min_hp"]) is not int or row["min_hp"] < 0):
+            raise JsonRuleV2Error("min_hp must be a non-negative integer", path=f"{e_path}.min_hp")
 
         if effect_type == "REVEAL_PASSIVE":
             passive_id = row.get("passive_id")
@@ -236,6 +239,9 @@ def _normalize_effect_rows(
                     path=f"{e_path}.effect.type",
                 )
             nested_effect["type"] = nested_type
+            if nested_type == "APPLY_BUFF":
+                row["effect"] = _normalize_effect_rows([nested_effect], path=f"{e_path}.effect",
+                                                       buff_resolver=buff_resolver)[0]
             round_offset = _coerce_int(row.get("round_offset", 1), 0)
             repeat_count = _coerce_int(row.get("repeat_count", 1), 0)
             if round_offset <= 0:
@@ -318,8 +324,9 @@ def normalize_timed_buff_effects(effects):
             if not isinstance(filters, dict):
                 raise JsonRuleV2Error("if_any_character must be object", path=f"{row_path}.if_any_character")
             _validate_condition_row(filters.get("condition"), path=f"{row_path}.if_any_character.condition")
-        if "once_per_round" in row and type(row["once_per_round"]) is not bool:
-            raise JsonRuleV2Error("once_per_round must be boolean", path=f"{row_path}.once_per_round")
+        for field in ("once_per_round", "once_per_party"):
+            if field in row and type(row[field]) is not bool:
+                raise JsonRuleV2Error(f"{field} must be boolean", path=f"{row_path}.{field}")
     return rows
 
 

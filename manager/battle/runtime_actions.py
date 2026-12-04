@@ -339,54 +339,53 @@ def _apply_on_damage_reaction(room, owner_char, reaction_conf, attacker_char, lo
             _append_on_damage_log(room, log_snippets, _format_on_damage_buff_log(owner_name, target_name, display_name))
 
 
+def _run_legacy_damage_buff(room, char, buff, damage, attacker, logs):
+    if buff.get("newly_applied"):
+        return 0
+    effect = resolve_runtime_buff_effect(buff)
+    if not effect:
+        return 0
+
+    gains = snapshot_gains([char, attacker])
+    state_effect = effect.get("on_damage_state") or {}
+    stat = state_effect.get("stat")
+    amount = state_effect.get("value", 0)
+    hp_change = 0
+    if stat and amount > 0:
+        name = buff.get("name")
+        current = get_status_value(char, stat)
+        _update_char_stat(room, char, stat, current + amount, username=f"[{name}]")
+        logs.append(f"[{name}→{stat}+{amount}]")
+        if stat == "HP":
+            hp_change = amount
+
+    reaction = effect.get("on_damage_reaction")
+    if reaction and _passes_on_damage_reaction_condition(reaction, damage):
+        _apply_on_damage_reaction(room, char, reaction, attacker, logs)
+    record_gains(char.get("id"), gains)
+    return hp_change
+
+
 def process_on_damage_buffs(room, char, damage_val, username, log_snippets, attacker_char=None, context=None):
-    """
-    被ダメージ時トリガーバフの処理。
-    """
-    _ = (username, context)
+    """Apply each buff's reactions in the order of their timing source."""
+    if damage_val <= 0 or _is_on_damage_reaction_suppressed(context):
+        return 0
+    from manager.battle.timed_buffs import buff_rows, buff_timing_order, process_skill_hit
+
     total_applied_damage = 0
-    if damage_val <= 0:
-        return 0
-    if _is_on_damage_reaction_suppressed(context):
-        return 0
-
-    for b in char.get('special_buffs', []):
-        # このターン新規付与のバフは発動させない
-        if b.get('newly_applied'):
-            continue
-        # Resolve full effect data (catalog + instance data + value-driven buff_id)
-        effect_data = resolve_runtime_buff_effect(b)
-        if not effect_data:
-            continue
-
-        # 状態を直接書き換えるので、反応ごとの前後の増分を解決の段の記録へ積む。
-        gains = snapshot_gains([char, attacker_char])
-        conf = effect_data.get('on_damage_state')
-        if not conf:
-            reaction_conf = effect_data.get('on_damage_reaction')
-            if reaction_conf and _passes_on_damage_reaction_condition(reaction_conf, damage_val):
-                _apply_on_damage_reaction(room, char, reaction_conf, attacker_char, log_snippets)
-            record_gains(char.get('id'), gains)
-            continue
-
-        s_name = conf.get('stat')
-        s_val = conf.get('value', 0)
-
-
-        if s_name and s_val > 0:
-            curr = get_status_value(char, s_name)
-            # print(f"[DEBUG] Triggering on_damage_state: {s_name} {curr} -> {curr + s_val}")
-            _update_char_stat(room, char, s_name, curr + s_val, username=f"[{b.get('name')}]")
-            log_snippets.append(f"[{b.get('name')}→{s_name}+{s_val}]")
-            if s_name == 'HP':
-                total_applied_damage += s_val
-
-        reaction_conf = effect_data.get('on_damage_reaction')
-        if reaction_conf and _passes_on_damage_reaction_condition(reaction_conf, damage_val):
-            _apply_on_damage_reaction(room, char, reaction_conf, attacker_char, log_snippets)
-        record_gains(char.get('id'), gains)
-
+    skill_data = (context or {}).get("actor_skill_data")
+    state = (context or {}).get("room_state")
+    for buff in sorted(char.get("special_buffs", []), key=buff_timing_order):
+        total_applied_damage += _run_legacy_damage_buff(room, char, buff, damage_val, attacker_char, log_snippets)
+        rows = list(buff_rows(char, "ON_DAMAGE", buffs=(buff,))) if skill_data else []
+        if rows:
+            state = state or get_room_state(room)
+            if state:
+                lines = process_skill_hit(room, state, char, attacker_char, skill_data, damage_val, rows=rows)
+                if isinstance(log_snippets, list):
+                    log_snippets.extend(lines)
     return total_applied_damage
+
 
 def process_on_hit_buffs(actor, target, damage_val, log_snippets):
     """
@@ -446,7 +445,9 @@ def execute_pre_match_effects(room, actor, target, skill_data, target_skill_data
         # Room state for context
         context = {
             "characters": state['characters'],
-            "timeline": state.get('timeline', [])
+            "timeline": state.get('timeline', []),
+            "actor_skill_data": skill_data,
+            "skip_timed_buffs": True,
         } if state else None
 
         _, logs, changes = process_skill_effects(effects_array, "PRE_MATCH", actor, target, target_skill_data, context=context)

@@ -12,6 +12,7 @@ from manager.room_manager import (
 )
 from manager.constants import DamageSource, THORNS_DAMAGE_CATS
 from manager.battle.damage_context import build_damage_context
+from manager.battle.timed_buffs import on_damage_context
 from manager.game_logic import (
     get_status_value, compute_damage_multipliers,
     remove_buff, apply_buff, process_skill_effects
@@ -77,8 +78,8 @@ def _apply_feint_half_if_needed(final_damage, winner_skill_data, loser_skill_dat
             log_snippets.append("[牽制半減]")
     return feint_damage(dmg, winner_skill_data, loser_skill_data)
 
-def _apply_total_damage_multiplier(attacker, defender, raw_damage, log_snippets=None, incoming_label='防'):
-    mult_info = compute_damage_multipliers(attacker, defender)
+def _apply_total_damage_multiplier(attacker, defender, raw_damage, log_snippets=None, incoming_label='防', *, skill):
+    mult_info = compute_damage_multipliers(attacker, defender, context={"actor_skill_data": skill})
     final_damage = scale_damage(raw_damage, mult_info.get('final', 1.0))
     if isinstance(log_snippets, list):
         incoming_logs = mult_info.get('incoming_logs', []) or []
@@ -775,9 +776,9 @@ def execute_duel_match(room, data, username):
                     if extra_hit_dmg > 0:
                         damage_report['A'].append({'source': 'on_hit', 'value': extra_hit_dmg})
                     final_damage = damage + kiretsu + bonus_damage + extra_hit_dmg
-                    final_damage = _apply_total_damage_multiplier(actor_d_char, actor_a_char, final_damage, log_snippets)
+                    final_damage = _apply_total_damage_multiplier(actor_d_char, actor_a_char, final_damage, log_snippets, skill=skill_data_d)
                     _update_char_stat(room, actor_a_char, 'HP', actor_a_char['hp'] - final_damage, username=username, source=DamageSource.MATCH_LOSS, damage_context=_damage_context_for(actor_d_char, DamageSource.MATCH_LOSS))
-                    buff_dmg = process_on_damage_buffs(room, actor_a_char, final_damage, username, log_snippets, attacker_char=actor_d_char)
+                    buff_dmg = process_on_damage_buffs(room, actor_a_char, final_damage, username, log_snippets, attacker_char=actor_d_char, context=on_damage_context(actor_a_char, skill_data_d))
                     if buff_dmg > 0:
                         damage_report['A'].append({'source': 'on_damage', 'value': buff_dmg})
                     winner_message = f"<strong>{actor_name_d} wins (opponent incapacitated)</strong>"
@@ -801,10 +802,10 @@ def execute_duel_match(room, data, username):
                         damage_report['D'].append({'source': 'on_hit', 'value': extra_hit_dmg})
 
                     final_damage = damage + kiretsu + bonus_damage + extra_hit_dmg
-                    final_damage = _apply_total_damage_multiplier(actor_a_char, actor_d_char, final_damage, log_snippets)
+                    final_damage = _apply_total_damage_multiplier(actor_a_char, actor_d_char, final_damage, log_snippets, skill=skill_data_a)
 
                     _update_char_stat(room, actor_d_char, 'HP', actor_d_char['hp'] - final_damage, username=username, source=DamageSource.MATCH_LOSS, damage_context=_damage_context_for(actor_a_char, DamageSource.MATCH_LOSS))
-                    buff_dmg = process_on_damage_buffs(room, actor_d_char, final_damage, username, log_snippets, attacker_char=actor_a_char)
+                    buff_dmg = process_on_damage_buffs(room, actor_d_char, final_damage, username, log_snippets, attacker_char=actor_a_char, context=on_damage_context(actor_d_char, skill_data_a))
                     if buff_dmg > 0:
                         damage_report['D'].append({'source': 'on_damage', 'value': buff_dmg})
 
@@ -888,7 +889,7 @@ def execute_duel_match(room, data, username):
                                 if damage > 0:
                                     _update_char_stat(room, c, 'HP', c.get('hp', 0) - damage, username="[follow-up]", source=DamageSource.SKILL_EFFECT, damage_context=_damage_context_for(actor_a_char))
                                     temp_logs = []
-                                    b_dmg = process_on_damage_buffs(room, c, damage, username, temp_logs, attacker_char=actor_a_char)
+                                    b_dmg = process_on_damage_buffs(room, c, damage, username, temp_logs, attacker_char=actor_a_char, context=on_damage_context(c, skill_data_a))
                                     log_snippets.extend(temp_logs)
                                     nonlocal custom_dmg_onesided
                                     custom_dmg_onesided += damage + b_dmg
@@ -923,11 +924,12 @@ def execute_duel_match(room, data, username):
                         final_damage,
                         log_snippets=log_snippets,
                         incoming_label='防',
+                        skill=skill_data_a,
                     )
                     final_damage = _apply_feint_half_if_needed(final_damage, skill_data_a, skill_data_d, log_snippets)
 
                     _update_char_stat(room, actor_d_char, 'HP', actor_d_char['hp'] - final_damage, username=username, source=DamageSource.ONE_SIDED, damage_context=_damage_context_for(actor_a_char, DamageSource.ONE_SIDED))
-                    buff_dmg = process_on_damage_buffs(room, actor_d_char, final_damage, username, log_snippets, attacker_char=actor_a_char)
+                    buff_dmg = process_on_damage_buffs(room, actor_d_char, final_damage, username, log_snippets, attacker_char=actor_a_char, context=on_damage_context(actor_d_char, skill_data_a))
                     if buff_dmg > 0: damage_report['D'].append({'source': 'on_damage', 'value': buff_dmg})
 
                     if damage > 0: damage_report['D'].append({'source': 'ダイスダメージ', 'value': damage})
@@ -971,10 +973,11 @@ def execute_duel_match(room, data, username):
                          final_dmg_a,
                          log_snippets=log_snippets,
                          incoming_label='防',
+                         skill=skill_data_a,
                      )
 
                      _update_char_stat(room, actor_d_char, "HP", actor_d_char["hp"] - final_dmg_a, username=f"{username}(相殺", source=DamageSource.MATCH_LOSS, save=False, damage_context=_damage_context_for(actor_a_char, DamageSource.MATCH_LOSS))
-                     buff_dmg = process_on_damage_buffs(room, actor_d_char, final_dmg_a, username, log_snippets, attacker_char=actor_a_char)
+                     buff_dmg = process_on_damage_buffs(room, actor_d_char, final_dmg_a, username, log_snippets, attacker_char=actor_a_char, context=on_damage_context(actor_d_char, skill_data_a))
                      if buff_dmg > 0: damage_report['D'].append({'source': 'on_damage', 'value': buff_dmg})
 
             dmg_d = 0
@@ -1009,10 +1012,11 @@ def execute_duel_match(room, data, username):
                          final_dmg_d,
                          log_snippets=log_snippets,
                          incoming_label='攻',
+                         skill=skill_data_d,
                      )
 
                      _update_char_stat(room, actor_a_char, "HP", actor_a_char["hp"] - final_dmg_d, username=f"{username}(相殺", source=DamageSource.MATCH_LOSS, save=False, damage_context=_damage_context_for(actor_d_char, DamageSource.MATCH_LOSS))
-                     buff_dmg = process_on_damage_buffs(room, actor_a_char, final_dmg_d, username, log_snippets, attacker_char=actor_d_char)
+                     buff_dmg = process_on_damage_buffs(room, actor_a_char, final_dmg_d, username, log_snippets, attacker_char=actor_d_char, context=on_damage_context(actor_a_char, skill_data_d))
                      if buff_dmg > 0: damage_report['A'].append({'source': 'on_damage', 'value': buff_dmg})
 
         elif decision.branch == 'defense_defense':
@@ -1043,11 +1047,12 @@ def execute_duel_match(room, data, username):
                     final_damage,
                     log_snippets=log_snippets,
                     incoming_label='防',
+                    skill=skill_data_a,
                 )
                 final_damage = _apply_feint_half_if_needed(final_damage, skill_data_a, skill_data_d, log_snippets)
 
                 _update_char_stat(room, actor_d_char, 'HP', actor_d_char['hp'] - final_damage, username=username, source=DamageSource.MATCH_LOSS, damage_context=_damage_context_for(actor_a_char, DamageSource.MATCH_LOSS))
-                buff_dmg = process_on_damage_buffs(room, actor_d_char, final_damage, username, log_snippets, attacker_char=actor_a_char)
+                buff_dmg = process_on_damage_buffs(room, actor_d_char, final_damage, username, log_snippets, attacker_char=actor_a_char, context=on_damage_context(actor_d_char, skill_data_a))
                 if buff_dmg > 0: damage_report['D'].append({'source': 'on_damage', 'value': buff_dmg})
 
                 winner_message = f"<strong> → {actor_name_a} の勝利</strong> (ダメージ軽減)"
@@ -1072,10 +1077,11 @@ def execute_duel_match(room, data, username):
                     final_damage,
                     log_snippets=log_snippets,
                     incoming_label='防',
+                    skill=skill_data_a,
                 )
                 final_damage = _apply_feint_half_if_needed(final_damage, skill_data_a, skill_data_d, log_snippets)
                 _update_char_stat(room, actor_d_char, 'HP', actor_d_char['hp'] - final_damage, username=username, source=DamageSource.MATCH_LOSS, damage_context=_damage_context_for(actor_a_char, DamageSource.MATCH_LOSS))
-                buff_dmg = process_on_damage_buffs(room, actor_d_char, final_damage, username, log_snippets, attacker_char=actor_a_char)
+                buff_dmg = process_on_damage_buffs(room, actor_d_char, final_damage, username, log_snippets, attacker_char=actor_a_char, context=on_damage_context(actor_d_char, skill_data_a))
 
                 if DodgeLockBuff.has_re_evasion(actor_d_char):
                      remove_buff(actor_d_char, "再回避ロック")
@@ -1113,11 +1119,12 @@ def execute_duel_match(room, data, username):
                         final_damage,
                         log_snippets=log_snippets,
                         incoming_label='攻',
+                        skill=skill_data_d,
                     )
                     final_damage = _apply_feint_half_if_needed(final_damage, skill_data_d, skill_data_a, log_snippets)
 
                     _update_char_stat(room, actor_a_char, 'HP', actor_a_char['hp'] - final_damage, username=username, source=DamageSource.MATCH_LOSS, damage_context=_damage_context_for(actor_d_char, DamageSource.MATCH_LOSS))
-                    buff_dmg = process_on_damage_buffs(room, actor_a_char, final_damage, username, log_snippets, attacker_char=actor_d_char)
+                    buff_dmg = process_on_damage_buffs(room, actor_a_char, final_damage, username, log_snippets, attacker_char=actor_d_char, context=on_damage_context(actor_a_char, skill_data_d))
                     if buff_dmg > 0: damage_report['A'].append({'source': 'on_damage', 'value': buff_dmg})
 
                     winner_message = f"<strong> → {actor_name_d} の勝利</strong> (カウンター)"
@@ -1159,11 +1166,12 @@ def execute_duel_match(room, data, username):
                         final_damage,
                         log_snippets=log_snippets,
                         incoming_label='防',
+                        skill=skill_data_a,
                     )
                     final_damage = _apply_feint_half_if_needed(final_damage, skill_data_a, skill_data_d, log_snippets)
 
                     _update_char_stat(room, actor_d_char, 'HP', actor_d_char['hp'] - final_damage, username=username, source=DamageSource.MATCH_LOSS, save=False, damage_context=_damage_context_for(actor_a_char, DamageSource.MATCH_LOSS))
-                    buff_dmg = process_on_damage_buffs(room, actor_d_char, final_damage, username, log_snippets, attacker_char=actor_a_char)
+                    buff_dmg = process_on_damage_buffs(room, actor_d_char, final_damage, username, log_snippets, attacker_char=actor_a_char, context=on_damage_context(actor_d_char, skill_data_a))
                     if buff_dmg > 0: damage_report['D'].append({'source': 'on_damage', 'value': buff_dmg})
 
                     if actor_d_char and DodgeLockBuff.has_re_evasion(actor_d_char):
@@ -1208,11 +1216,12 @@ def execute_duel_match(room, data, username):
                         final_damage,
                         log_snippets=log_snippets,
                         incoming_label='攻',
+                        skill=skill_data_d,
                     )
                     final_damage = _apply_feint_half_if_needed(final_damage, skill_data_d, skill_data_a, log_snippets)
 
                     _update_char_stat(room, actor_a_char, 'HP', actor_a_char['hp'] - final_damage, username=username, source=DamageSource.MATCH_LOSS, save=False, damage_context=_damage_context_for(actor_d_char, DamageSource.MATCH_LOSS))
-                    buff_dmg = process_on_damage_buffs(room, actor_a_char, final_damage, username, log_snippets, attacker_char=actor_d_char)
+                    buff_dmg = process_on_damage_buffs(room, actor_a_char, final_damage, username, log_snippets, attacker_char=actor_d_char, context=on_damage_context(actor_a_char, skill_data_d))
                     if buff_dmg > 0: damage_report['A'].append({'source': 'on_damage', 'value': buff_dmg})
 
                     winner_message = f"<strong> → {actor_name_d} の勝利</strong>"

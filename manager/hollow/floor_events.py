@@ -68,7 +68,16 @@ def _apply_choice(state, run, choice, field, target, char):
     effect = choice.get(field)
     if not effect:
         return None
-    kind, key = effect["kind"], effect["id"]
+    kind = effect["kind"]
+    if kind == "damage":
+        before = char["hp"]
+        after = max(0, before - effect["value"])
+        char["hp"] = after
+        if after == 0:
+            char.update(x=-1, y=-1)
+        return {"kind": kind, "char_id": char["id"], "value": before - after,
+                "hp_before": before, "hp_after": after, "down": after == 0}
+    key = effect["id"]
     if kind == "buff":
         definition = get_buff_by_id(key)
         if definition is None:
@@ -90,7 +99,7 @@ def _apply_choice(state, run, choice, field, target, char):
 
 def choice_needs_member(choice):
     return "difficulty" in choice or any(
-        choice.get(field, {}).get("kind") == "item" or choice.get(target) == "selected"
+        choice.get(field, {}).get("kind") in {"item", "damage"} or choice.get(target) == "selected"
         for field, target in (("effect", "target"), ("failure_effect", "failure_target"))
     )
 

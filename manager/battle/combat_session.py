@@ -140,6 +140,11 @@ def _clear_character_combat_state(char):
 
 
 def clear_combat_transients(state):
+    if isinstance(state.get("scheduled_effects"), list):
+        state["scheduled_effects"] = [
+            entry for entry in state["scheduled_effects"]
+            if isinstance(entry, dict) and (entry.get("effect") or {}).get("type") != "APPLY_BUFF"
+        ]
     for char in state.get("characters", []):
         if isinstance(char, dict):
             _clear_character_combat_state(char)

@@ -86,8 +86,8 @@ def calculate_match(actor, target, skill_id, target_skill_id=None, *, trusted=Fa
             raise ValueError('両者の威力の組合せは65536通りまでです。')
         rules = MatchRules(skill_a, skill_d,
             incapacitated_a=skill_id == 'S-Confusion', incapacitated_d=target_skill_id == 'S-Confusion')
-        multipliers = (float(compute_damage_multipliers(target, actor)['final'] or 1.0),
-                       float(compute_damage_multipliers(actor, target)['final'] or 1.0))
+        multipliers = (float(compute_damage_multipliers(target, actor, context={"actor_skill_data": skill_d})['final'] or 1.0),
+                       float(compute_damage_multipliers(actor, target, context={"actor_skill_data": skill_a})['final'] or 1.0))
         if any(not math.isfinite(value) for value in multipliers):
             raise ValueError('ダメージ倍率が範囲外です。')
         fissures = (get_status_value(actor, '亀裂'), get_status_value(target, '亀裂'))

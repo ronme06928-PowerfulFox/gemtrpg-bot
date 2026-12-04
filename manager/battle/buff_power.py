@@ -161,6 +161,17 @@ def calculate_state_apply_bonus(actor, target, stat_name, context=None, get_stat
 
     return total_bonus, buffs_to_remove
 
+def calculate_state_duration_bonus(actor, target, stat_name, context=None):
+    bonuses = 0
+    for buff in (actor or {}).get("special_buffs", []):
+        if buff.get("delay", 0) > 0:
+            continue
+        effect = _resolve_runtime_buff_effect_data(buff) or {}
+        rules = [rule for rule in effect.get("state_duration_bonus", []) if rule.get("stat") == stat_name]
+        bonuses += _calculate_bonus_from_rules(rules, actor, target, context=context)
+    return bonuses
+
+
 def calculate_state_receive_bonus(receiver, source, stat_name, context=None, get_status_value_fn=None):
     total_bonus = 0
     buffs_to_remove = []

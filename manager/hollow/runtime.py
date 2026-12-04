@@ -9,6 +9,7 @@ from sqlalchemy import event
 from sqlalchemy.orm import Session
 
 from manager.hollow.resources import REWARD_KINDS
+from manager.hollow.resources import nth_positions
 from models import CatalogEntry
 
 _simulation_rewards = ContextVar("simulation_hollow_rewards", default=None)
@@ -87,7 +88,8 @@ def relic_card(item):
     target = item.get("target") or {"type": "all"}
     condition = target.get("condition", "")
     if target["type"] == "nth":
-        label = f"開始時の並びで{target['n']}番目"
+        positions = "・".join(str(n) for n in nth_positions(target["n"]))
+        label = f"開始時の並びで{positions}番目"
     elif target["type"] == "condition":
         label = {"hp_lowest": "HPが最も低い味方", "bled_last_round": "前ラウンドで出血した味方"}.get(
             condition, f"タグ「{condition.removeprefix('has_tag:')}」の味方")

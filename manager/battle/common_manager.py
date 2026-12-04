@@ -369,7 +369,9 @@ def _process_full_round_end_impl(room, username):
         return False
 
 
-    from manager.battle.timed_buffs import run_timed_buffs
+    from manager.battle.timed_buffs import run_timed_buffs, run_timed_group
+
+    round_party_use = {"timed_party_use": set()}
     round_end_owners = {id(char) for char in characters_to_process}
     for char in characters_to_process:
         pending_selected_power = pop_pending_selected_power_recoveries(char)
@@ -426,7 +428,7 @@ def _process_full_round_end_impl(room, username):
 
         if id(char) in round_end_owners:
             round_end_owners.remove(id(char))
-            run_timed_buffs(room, state, char, "END_ROUND")
+            run_timed_buffs(room, state, char, "END_ROUND", expedition=False, shared_context=round_party_use)
         bleed_tick = resolve_bleed_tick(char, consume_maintenance=True)
         if bleed_tick.get("damage", 0) > 0:
             if state.get("play_mode") == "hollow":
@@ -570,6 +572,9 @@ def _process_full_round_end_impl(room, username):
         broadcast_log(room, f"[Round End Bonus] HP recovered: {', '.join(round_end_origin_targets['HP'])}", "info")
     if round_end_origin_targets.get('MP'):
         broadcast_log(room, f"[Round End Bonus] MP recovered: {', '.join(round_end_origin_targets['MP'])}", "info")
+
+    run_timed_group(room, state, list(state.get("characters", [])), "END_ROUND",
+                    expedition_only=True, context=round_party_use)
 
     state['is_round_ended'] = True
     state['turn_char_id'] = None
@@ -1047,9 +1052,9 @@ def _process_round_start_impl(room, username):
         if run.get("status") == "in_progress":
             from manager.hollow.relic_buffs import sync_expedition_buffs
             sync_expedition_buffs(state, run, previous_round=state["round"] - 1)
-    from manager.battle.timed_buffs import run_timed_buffs
-    for char in list(state.get("characters", [])):
-        run_timed_buffs(room, state, char, "START_ROUND")
+    from manager.battle.timed_buffs import run_timed_group
+
+    run_timed_group(room, state, list(state.get("characters", [])), "START_ROUND")
     reveal_round_conditions(room, state)
 
     broadcast_log(room, f"--- {username} が Round {state['round']} を開始しました ---", 'round')

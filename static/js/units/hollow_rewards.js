@@ -43,7 +43,7 @@
     const tagged = target.condition?.startsWith('has_tag:');
     return name + grid(select('カテゴリ','category',choices(categories),p.category),
       select('ランク','rank',ranks,p.rank),select('対象','target.type',{all:'全員',condition:'条件',nth:'N番目'},target.type),
-      target.type === 'nth' ? field('開始時の並び','target.n',target.n,'number','min="1" max="6" step="1"') : '',
+      target.type === 'nth' ? field('開始時の並び（例 1,2）','target.n',String(target.n ?? '')) : '',
       target.type === 'condition' ? select('条件','target.condition',{hp_lowest:'HPが最も低い味方',
         bled_last_round:'前ラウンドで出血した味方','has_tag:':'タグを持つ味方'},tagged ? 'has_tag:' : target.condition) : '',
       target.type === 'condition' && tagged ? field('タグ','target.tag',target.condition.slice(8)) : '',

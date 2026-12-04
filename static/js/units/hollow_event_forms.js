@@ -4,7 +4,7 @@
   const {checked, numberField, errorNote, shareBar, sum, share} = window.UnitHollowFloors;
   const {reference} = window.UnitHollowRewards;
   const labels = {hollow_event:'イベント',treasure_chest:'宝箱',drop_table:'ドロップ表'};
-  const effects = {'':'なし',buff:'一時バフ',item:'アイテム',relic:'淵遺物'};
+  const effects = {'':'なし',buff:'一時バフ',item:'アイテム',relic:'淵遺物',damage:'HPダメージ'};
   let skills = {};
 
   const supports = kind => Object.hasOwn(labels,kind);
@@ -20,7 +20,8 @@
     const value = choice[key] || {};
     const path = base + '.' + key;
     const type = checked(path + '.kind',select('種類',path + '.kind',effects,value.kind || ''));
-    const id = value.kind ? ref('中身',path + '.id',refRows(value.kind,masters,records),value.id) : '';
+    const id = value.kind === 'damage' ? numberField('HPダメージ',path + '.value',value.value,'min="1" step="1"')
+      : value.kind ? ref('中身',path + '.id',refRows(value.kind,masters,records),value.id) : '';
     const extra = value.kind === 'buff' ? numberField('戦闘数',path + '.battles',value.battles,'min="1" step="1"') +
       checked(base + '.' + target,select('対象',base + '.' + target,{selected:'選んだ1人',all:'全員'},choice[target])) : '';
     return card(label, grid(type,id,extra));
@@ -93,7 +94,7 @@
       else if (value === 'buff') {
         choice[part] = {kind:value,id:'',battles:1};
         choice[target] = 'selected';
-      } else choice[part] = {kind:value,id:''};
+      } else choice[part] = value === 'damage' ? {kind:value,value:1} : {kind:value,id:''};
       return true;
     }
     return false;

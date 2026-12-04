@@ -16,9 +16,9 @@ def _sync_from_core():
 
 
 def run_mass_phase(room, battle_id, state, battle_state, resolve_intents, characters_by_id):
-    from manager.battle.timed_buffs import run_timed_buffs
+    from manager.battle.timed_buffs import process_skill_hit, run_timed_buffs
     _sync_from_core()
-    from manager.battle.resolve_effect_runtime import _snapshot_characters_for_timing, _diff_timing_snapshots
+    from manager.battle.resolve_effect_runtime import _snapshot_characters_for_timing, _diff_timing_snapshots, _run_skill_timing_effects
     from manager.battle.effect_presentation import mass_effect_applied, start_step_effects
     from manager.battle.duel_solver import _consume_duel_skill_cost
     from manager.battle.common_manager import build_select_resolve_state_payload
@@ -87,7 +87,9 @@ def run_mass_phase(room, battle_id, state, battle_state, resolve_intents, charac
                     fissure = int(get_status_value(defender_char, '亀裂') or 0)
                 except Exception:
                     fissure = 0
-                total_damage = max(0, delta_int + fissure + bonus)
+                multipliers = compute_damage_multipliers(
+                    source_actor, defender_char, context={"actor_skill_data": source_skill})
+                total_damage = max(0, int((delta_int + fissure + bonus) * multipliers["final"]))
                 if total_damage <= 0:
                     continue
                 before_hp = int(defender_char.get('hp', 0))
@@ -118,6 +120,7 @@ def run_mass_phase(room, battle_id, state, battle_state, resolve_intents, charac
                         damage_type="mass-summation",
                     ),
                 )
+                process_skill_hit(room, state, defender_char, source_actor, source_skill, before_hp - after_hp)
                 _emit_hp_diff(defender_char, before_hp, after_hp, source='mass-summation')
                 damage_events.append({
                     'target_id': actor_id,
@@ -344,8 +347,8 @@ def run_mass_phase(room, battle_id, state, battle_state, resolve_intents, charac
                 primary_defender_char = _mass_target_char(defender_actor_ids)
                 first_slot = participant_slots[0] if participant_slots else None
                 first_skill = all_skill_data.get((intents.get(first_slot) or {}).get('skill_id'))
-                run_timed_buffs(room, state, attacker_char, "PRE_MATCH",
-                                target=primary_defender_char, skill=attacker_skill_data, target_skill=first_skill)
+                _run_skill_timing_effects(room, state, attacker_char, primary_defender_char, attacker_skill_data,
+                                          "PRE_MATCH", target_skill_data=first_skill, source_slot_id=slot_id)
                 attacker_power = _roll_power_for_slot(battle_state, slot_id)
                 defender_powers = {}
                 participant_entries = []
@@ -362,8 +365,8 @@ def run_mass_phase(room, battle_id, state, battle_state, resolve_intents, charac
                             participant_cost[resource] += value
                     _record_used_skill_for_actor(participant_char, participant_skill_id)
                     if participant_skill_data:
-                        run_timed_buffs(room, state, participant_char, "PRE_MATCH", target=attacker_char,
-                                        skill=participant_skill_data, target_skill=attacker_skill_data)
+                        _run_skill_timing_effects(room, state, participant_char, attacker_char, participant_skill_data,
+                                                  "PRE_MATCH", target_skill_data=attacker_skill_data, source_slot_id=p_slot)
                     defender_powers[p_slot] = _roll_power_for_slot(battle_state, p_slot)
                     if isinstance(participant_char, dict):
                         participant_entries.append({

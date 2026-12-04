@@ -579,8 +579,8 @@
 - テンプレートの`flags`は召喚キャラクターへ引き継ぎ、`immediate_action_used`の既定値だけ補完する。
 - `SCHEDULE_EFFECT`は次ラウンド以降のラウンド開始時にnested effectを実行する予約を作る。
 - 予約には実行済みキーを保存し、RoundStart再実行、再接続、保存復元による二重実行を防ぐ。
-- 予約成立後は召喚元の生死にかかわらず実行する。
-- 現在予約実行できるnested effectは`SUMMON_CHARACTER`。
+- 召喚の予約は成立後、召喚元の生死にかかわらず実行する。
+- 内側の効果は `SUMMON_CHARACTER` または `APPLY_BUFF`。バフの予約は同じ戦闘で出撃中の生存者に、速度決定前に付与する（PR35-21）。
 
 実装: `manager/battle/scheduled_effects.py`、`manager/battle/effect_handlers/action_effects.py`。
 

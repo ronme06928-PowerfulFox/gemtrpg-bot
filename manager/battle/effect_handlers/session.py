@@ -36,6 +36,12 @@ class EffectSession:
             self.simulated_chars[cid] = copy.deepcopy(real_char)
         return self.simulated_chars[cid]
 
+    def fissure_rounds(self, target, rounds):
+        from manager.battle.buff_power import calculate_state_duration_bonus
+
+        actor = self.get_simulated_char(self.actor)
+        return max(1, rounds + calculate_state_duration_bonus(actor, target, "亀裂", context=self.context))
+
     def queue_fissure_round_buff(self, target_obj, sim_target, amount, rounds, source='skill'):
         amount = int(amount or 0)
         rounds = int(rounds or 0)

@@ -9,7 +9,7 @@ from manager.battle.common_manager import _get_round_transition_lock, process_ro
 from manager.battle.progress_authority import can_progress_battle
 from manager.hollow import floor_events, growth
 from manager.hollow.floors import (
-    alive, battle_outcome, floor_resources, map_candidates, new_map, prepare_battle, promote_survivors,
+    _roster, alive, battle_outcome, floor_resources, map_candidates, new_map, prepare_battle, promote_survivors,
     replace_fallen,
 )
 from manager.hollow.map import next_nodes, node_at
@@ -182,16 +182,27 @@ def resolve_event(room, user_id, kind, floor, selection, char_id):
         if dice_message:
             broadcast_log(room, dice_message, "dice_roll", save=False)
         gain = result.get("gain")
+        damage = gain and gain["kind"] == "damage"
         if kind == "chest":
             description = _gain_message(gain) if gain else "宝箱の中身を見送った"
         else:
             label = event["choices"][selection]["label"]
             outcome = "成功" if result["success"] else "失敗"
             description = f"{label}: {outcome}"
-            if gain:
+            if damage:
+                char = _roster(state)[gain["char_id"]]
+                description += f" · {char['name']} は {gain['value']}ダメージを受けた（HP {gain['hp_before']}→{gain['hp_after']}）"
+                if gain["down"]:
+                    description += " · 戦闘不能"
+            elif gain:
                 description += f" · {_gain_message(gain)}"
         broadcast_log(room, f"{floor}F {description}", "system", save=False)
-        _continue_after_floor(room, state, run)
+        roster = _roster(state) if damage else {}
+        if damage and not any(alive(roster.get(key)) for key in run["party_order"]):
+            _finish(room, state, run, "DEFEAT")
+            broadcast_log(room, f"{floor}F パーティ全員が戦闘不能。遠征は敗北で終了", "system", save=False)
+        else:
+            _continue_after_floor(room, state, run)
         save_specific_room_state(room)
         return {"event_result": result}
 

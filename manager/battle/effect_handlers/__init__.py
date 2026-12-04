@@ -57,6 +57,7 @@ TARGET_LABELS = {
     "KILLER": "撃破者",
     "KILLER_TEAM": "撃破者と同陣営の全員",
     "NEXT_ALLY": "次の味方",
+    "PARTY_HP_LOWEST": "出撃中で現在HPが最も低い味方",
 }
 
 

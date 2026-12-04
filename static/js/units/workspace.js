@@ -910,6 +910,10 @@
       }
       if (state.kind === 'relic') {
         if (path === 'rank') value = Number(value);
+        if (path === 'target.n') {
+          const positions = value.split(/[,、，]/).map(position => Number(position.trim()));
+          value = positions.length === 1 ? positions[0] : positions;
+        }
         if (path === 'target.type' || path === 'target.condition' || path === 'target.tag') {
           if (path === 'target.type') setPath('target',value === 'nth' ? {type:value,n:1}
             : value === 'condition' ? {type:value,condition:'hp_lowest'} : {type:'all'});

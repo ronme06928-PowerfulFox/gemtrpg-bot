@@ -187,11 +187,16 @@ def handle_schedule_effect(effect, target_obj, sim_target, session):
         or nested_effect.get("value")
         or nested_type
     )
-    schedule_key = str(effect.get("schedule_key") or nested_id).strip()
+    buff_name = effect.get("_buff_timing_name")
+    default_key = f"{buff_name}:{nested_id}" if buff_name else nested_id
+    schedule_key = str(effect.get("schedule_key") or default_key).strip()
     unique_key = (
         f"{source_slot_id or session.actor.get('id')}:{source_skill_id}:"
         f"{current_round}:{nested_type}:{schedule_key}"
     )
+    if nested_type == "APPLY_BUFF":
+        combat = (room_state or {}).get("combat_session") or {}
+        unique_key = f"{combat.get('id', '')}:{unique_key}:{target_obj.get('id', '')}"
     payload = {
         "unique_key": unique_key,
         "source_actor_id": session.actor.get("id"),
@@ -201,6 +206,8 @@ def handle_schedule_effect(effect, target_obj, sim_target, session):
         "repeat_count": repeat_count,
         "effect": copy.deepcopy(nested_effect),
     }
+    if nested_type == "APPLY_BUFF":
+        payload["target_actor_id"] = target_obj.get("id")
     session.changes_to_apply.append(
         (session.actor, "SCHEDULE_EFFECT", source_skill_id, payload)
     )
@@ -311,7 +318,7 @@ SCHEMAS = {
     "SCHEDULE_EFFECT": {
         "group": "行動・進行",
         "label": "効果を予約",
-        "description": "将来ラウンドの開始に実行する効果を予約する。現在の内側効果はSUMMON_CHARACTERのみ。",
+        "description": "将来ラウンドの開始に実行する効果を予約する。内側の効果には召喚またはバフ付与を指定できる。",
         "internal": False,
         "fields": {
             "effect": {"type": "json", "required": True, "label": "予約する効果", "description": "typeを持つオブジェクト。"},

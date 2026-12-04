@@ -154,6 +154,16 @@ def _condition(value):
                                       or (value.startswith("has_tag:") and bool(value[8:].strip())))
 
 
+def nth_positions(value):
+    return value if isinstance(value, list) else [value]
+
+
+def _valid_positions(value):
+    positions = nth_positions(value)
+    return (bool(positions) and all(_integer(n, 1) and n <= 6 for n in positions)
+            and len(set(positions)) == len(positions))
+
+
 def _inspect_relic(data, errors):
     target = data["target"]
     fields = {"type": lambda value: value in ("all", "condition", "nth")}
@@ -161,8 +171,11 @@ def _inspect_relic(data, errors):
     if mode == "condition":
         fields["condition"] = _condition
     elif mode == "nth":
-        fields["n"] = lambda value: _integer(value, 1) and value <= 6
-    _object(target, fields, tuple(fields), "target", errors)
+        fields["n"] = _valid_positions
+    if _object(target, fields, tuple(fields), "target", errors) and mode == "nth":
+        positions = target.get("n")
+        if isinstance(positions, list) and _valid_positions(positions):
+            target["n"] = sorted(positions)
 
 
 def _inspect_recipe(data, errors):
@@ -187,8 +200,12 @@ def _inspect_event(data, errors):
             errors[f"{path}.difficulty"] = "判定の難易度を指定してください"
         for field, target in (("effect", "target"), ("failure_effect", "failure_target")):
             effect = row.get(field, {})
-            is_buff = isinstance(effect, dict) and effect.get("kind") == "buff"
-            if field in row:
+            kind = effect.get("kind") if isinstance(effect, dict) else None
+            is_buff = kind == "buff"
+            if kind == "damage":
+                _object(effect, {"kind": lambda value: value == "damage", "value": lambda value: _integer(value, 1)},
+                        ("kind", "value"), f"{path}.{field}", errors)
+            elif field in row:
                 effect_fields = {"kind": lambda value: isinstance(value, str) and value in TARGET_PREFIXES, "id": _text}
                 if is_buff:
                     effect_fields["battles"] = lambda value: _integer(value, 1)
@@ -309,7 +326,7 @@ def links(kind, payload):
     elif kind == "hollow_event":
         for index, choice in enumerate(payload.get("choices", [])):
             for field in ("effect", "failure_effect"):
-                if field in choice:
+                if field in choice and choice[field]["kind"] != "damage":
                     effect = choice[field]
                     yield reward_kind(effect["kind"], effect["id"]), effect["id"], f"choices[{index}].{field}.id"
     elif kind == "treasure_chest":

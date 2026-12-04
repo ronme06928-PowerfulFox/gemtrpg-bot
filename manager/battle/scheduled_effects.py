@@ -59,6 +59,27 @@ def apply_schedule_change(state, source_actor, payload):
     return True
 
 
+def _apply_scheduled_buff(actor, effect, room):
+    from manager.battle.action_slot_mode import is_character_targetable
+    from manager.buff_apply import apply_buff
+    from manager.buff_catalog import get_buff_by_id
+
+    buff_id = effect.get("buff_id")
+    definition = get_buff_by_id(buff_id) if buff_id else None
+    name = (definition or {}).get("name") or effect.get("buff_name")
+    if not name or not is_character_targetable(actor):
+        return False
+    data = dict(effect.get("data") or {})
+    if buff_id:
+        data["buff_id"] = buff_id
+    apply_buff(actor, name, effect.get("lasting", 1), 0, data=data, count=effect.get("count"), active_speed=True)
+    if room:
+        from manager.room_manager import broadcast_log
+
+        broadcast_log(room, f"[{name}] が {actor['name']} に付与されました。", "state-change")
+    return True
+
+
 def execute_scheduled_effects(state, round_value, room=None):
     if not isinstance(state, dict):
         return {"executed": 0, "summoned": 0, "failed": 0}
@@ -124,6 +145,12 @@ def execute_scheduled_effects(state, round_value, room=None):
                         unique_key,
                         applied.get("message"),
                     )
+        elif effect_type == "APPLY_BUFF":
+            target_id = entry.get("target_actor_id")
+            target = next((char for char in characters if char.get("id") == target_id), None)
+            for _ in range(repeat_count):
+                if not _apply_scheduled_buff(target, effect, room):
+                    result["failed"] += 1
         else:
             result["failed"] += 1
             logger.warning(

@@ -4,6 +4,7 @@ from collections import defaultdict
 from manager.buff_apply import apply_buff
 from manager.buff_catalog import VALUE_DRIVEN_BUFF_IDS, get_buff_by_id
 from manager.character_tags import get_effective_tag_ids
+from manager.hollow.resources import nth_positions
 from manager.hollow.runtime import available, get_reward
 from manager.utils import normalize_buff_name
 
@@ -14,7 +15,7 @@ def _targets(target, party, run, previous_round):
     if target["type"] == "all":
         return party
     if target["type"] == "nth":
-        return party[target["n"] - 1:target["n"]]
+        return [party[n - 1] for n in nth_positions(target["n"]) if n <= len(party)]
     condition = target["condition"]
     living = [char for char in party if char and char.get("hp", 0) > 0]
     if condition == "hp_lowest":
@@ -35,27 +36,27 @@ def sync_expedition_buffs(state, run, *, previous_round=None):
     party = [roster.get(key) for key in run["party_order"]]
     desired = defaultdict(dict)
 
-    def add(char, key, *, conditional=False, temporary=False):
+    def add(char, key, *, conditional=False, temporary=False, order=None):
         definition = get_buff_by_id(key) if key else None
         if char is not None and definition:
             name = normalize_buff_name(definition["name"])
             lasting = definition.get("default_duration", 1) if temporary else -1
             previous = desired[char["id"]].get(name)
             if previous is None or previous[0] != key or previous[2] != -1:
-                desired[char["id"]][name] = (key, conditional, lasting)
+                desired[char["id"]][name] = (key, conditional, lasting, order)
 
-    for relic_id in run["relics"]:
+    for index, relic_id in enumerate(run["relics"]):
         relic = get_reward("relic", relic_id)
         if relic:
             conditional = relic["target"]["type"] == "condition"
             for char in _targets(relic["target"], party, run, previous_round):
-                add(char, relic["buff_id"], conditional=conditional)
-                add(char, relic.get("cost_buff_id"), conditional=conditional)
+                add(char, relic["buff_id"], conditional=conditional, order=[2, index, 0])
+                add(char, relic.get("cost_buff_id"), conditional=conditional, order=[2, index, 1])
     for stage in load_stages():
         if run["mana_load"] < stage["threshold"]:
             break
         for char in party:
-            add(char, stage["buff_id"])
+            add(char, stage["buff_id"], order=[1, stage["threshold"], 0])
     for row in run["temp_buffs"]:
         if row["battles_left"] > 0 and row["char_id"] in run["party_order"]:
             add(roster.get(row["char_id"]), row["buff_id"], temporary=True)
@@ -69,13 +70,16 @@ def sync_expedition_buffs(state, run, *, previous_round=None):
             or (wanted.get(normalize_buff_name(buff.get("name")), (None, None))[:2]
                 == (buff.get("buff_id"), buff.get("hollow_conditional")))
         ]
-        current = {(normalize_buff_name(buff.get("name")), buff.get("buff_id"))
+        current = {(normalize_buff_name(buff.get("name")), buff.get("buff_id")): buff
                    for buff in buffs if buff.get(_MARKER)}
-        for name, (key, conditional, lasting) in wanted.items():
+        for name, (key, conditional, lasting, order) in wanted.items():
             if previous_round is not None and not conditional:
                 continue
-            if (name, key) not in current:
-                data = {"buff_id": key, _MARKER: True, "hollow_conditional": conditional}
+            existing = current.get((name, key))
+            if existing is not None:
+                existing["timed_order"] = order
+            else:
+                data = {"buff_id": key, _MARKER: True, "hollow_conditional": conditional, "timed_order": order}
                 if key in VALUE_DRIVEN_BUFF_IDS:
                     data["value"] = 0
                 apply_buff(char, name, lasting, 0, data=data)

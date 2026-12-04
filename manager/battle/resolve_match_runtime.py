@@ -26,6 +26,7 @@ from manager.battle.resolve_snapshot_utils import (
     _build_clash_power_snapshot,
 )
 from manager.battle.damage_context import build_damage_context
+from manager.battle.timed_buffs import on_damage_context
 from manager.battle.origin_power import apply_origin_power_floor
 from manager.battle.combat_session import record_combat_damage
 
@@ -328,7 +329,7 @@ def _resolve_one_sided_by_existing_logic(room, state, attacker_char, defender_ch
     skill_deals_damage = _skill_deals_damage(attacker_skill_data)
     final_damage = base_damage + kiretsu + bonus_damage + extra_skill_damage + extra_on_hit
     if skill_deals_damage:
-        mult_info = compute_damage_multipliers(attacker_char, defender_char, context=context)
+        mult_info = compute_damage_multipliers(attacker_char, defender_char, context=effect_context)
         final_damage = int(final_damage * float(mult_info.get('final', 1.0) or 1.0))
         _append_multiplier_logs(log_snippets, mult_info)
 
@@ -339,7 +340,7 @@ def _resolve_one_sided_by_existing_logic(room, state, attacker_char, defender_ch
         curr_hp = int(defender_char.get('hp', 0) or 0)
         defender_char['hp'] = max(0, curr_hp - int(final_damage or 0))
         record_combat_damage(
-            get_room_state(room),
+            state,
             defender_char,
             curr_hp,
             defender_char['hp'],
@@ -368,7 +369,7 @@ def _resolve_one_sided_by_existing_logic(room, state, attacker_char, defender_ch
             "[select_resolve_one_sided]",
             log_snippets,
             attacker_char=attacker_char,
-            context=context,
+            context=on_damage_context(defender_char, attacker_skill_data, context),
         ))
     else:
         final_damage = 0
@@ -986,7 +987,7 @@ def _resolve_hard_attack_followup(
     on_damage_extra = 0
     if not blocked_by_evade and _skill_deals_damage(attacker_skill_data):
         raw_damage = int(base_damage) + int(kiretsu) + int(bd_lose) + int(bd_hit) + int(extra_lose) + int(extra_hit)
-        mult_info = compute_damage_multipliers(attacker_char, defender_char, context=context)
+        mult_info = compute_damage_multipliers(attacker_char, defender_char, context=effect_context)
         final_damage = int(raw_damage * float(mult_info.get('final', 1.0) or 1.0))
         _append_multiplier_logs(log_snippets, mult_info)
         if final_damage > 0:
@@ -1010,7 +1011,7 @@ def _resolve_hard_attack_followup(
                 "[hard_attack]",
                 log_snippets,
                 attacker_char=attacker_char,
-                context=context,
+                context=on_damage_context(defender_char, attacker_skill_data, context),
             ))
     elif blocked_by_evade:
         log_snippets.append("[強硬攻撃] 回避されました")

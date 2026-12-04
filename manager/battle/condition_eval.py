@@ -208,6 +208,10 @@ def _resolve_max_hp_for_condition(source_obj):
 
 
 def _get_value_for_condition(source_obj, param_name, context=None, actor=None, target=None, source_type=None, get_status_value_fn=None):
+    if source_type == "self" and param_name == "宣言属性":
+        return (context or {}).get("declared_attributes", {}).get((source_obj or {}).get("id"), ())
+    if source_type == "battle" and param_name == "出撃全員の宣言属性":
+        return (context or {}).get("party_declared_attributes", {}).get((actor or {}).get("type", "ally"), ())
     if source_type in {"skill", "actor_skill", "target_skill"} and isinstance(source_obj, dict):
         key = str(param_name or "").strip()
         if key in {"属性", "attribute"}:

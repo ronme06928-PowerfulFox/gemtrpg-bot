@@ -46,6 +46,10 @@
       const remaining = {relics: gain.material ? run.relics : []};
       return rewardCard(gain.card, remaining);
     }
+    if (gain.kind === 'damage') return `<article class="he-gain"><div>
+      <strong>${h(memberName(party, gain.char_id))} に ${h(gain.value)}ダメージ</strong>
+      <p>HP ${h(gain.hp_before)} → ${h(gain.hp_after)}${gain.down ? ' · 戦闘不能' : ''}</p>
+      </div></article>`;
     const item = gain.kind === 'item';
     const targets = item ? (gain.char_id ? memberName(party, gain.char_id) : '')
       : `${(gain.char_ids || []).map(id => memberName(party, id)).join('・')} · あと ${gain.battles_left} 戦`;
@@ -131,5 +135,5 @@
       </div></section>`;
   }
 
-  window.HollowEvents = {types, render};
+  window.HollowEvents = {types, render, gainView};
 })();

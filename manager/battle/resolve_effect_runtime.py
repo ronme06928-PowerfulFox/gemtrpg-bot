@@ -29,6 +29,7 @@ from manager.battle.skill_rules import (
 )
 from manager.battle.skill_access import get_effective_skill_cost, mark_gem_protect_used, is_gem_protect_skill
 from manager.battle.damage_context import build_damage_context
+from manager.battle.timed_buffs import on_damage_context
 from manager.battle.combat_session import record_combat_damage
 from manager.battle.scheduled_effects import apply_schedule_change
 
@@ -172,8 +173,8 @@ def _apply_damage(defender, amount, damage_type=None, room=None, damage_context=
     after = max(0, before - dmg)
     defender['hp'] = after
     if room:
-        record_combat_damage(get_room_state(room), defender, before, after, damage_context)
-    if room:
+        state = get_room_state(room)
+        record_combat_damage(state, defender, before, after, damage_context)
         _handle_character_death_transition(
             room,
             defender,
@@ -182,6 +183,11 @@ def _apply_damage(defender, amount, damage_type=None, room=None, damage_context=
             username="[select_resolve]",
             damage_context=damage_context,
         )
+        if state and damage_context:
+            from manager.battle.timed_buffs import process_skill_hit
+
+            process_skill_hit(room, state, defender, damage_context.get("actor"),
+                              damage_context.get("skill_data"), before - after)
     return {
         'target_id': defender.get('id'),
         'hp': before - after,
@@ -831,12 +837,18 @@ def _apply_effect_changes_like_duel(
     on_summon=None,
     timed_buff=False,
 ):
-    def update(_room, char, name, value, **kwargs):
-        if timed_buff and name == "HP" and value < int(char.get("hp", 0)):
+    def update(_room, char, name, value, *, skill_hit=True, **kwargs):
+        before_hp = int(char.get("hp", 0)) if name == "HP" else 0
+        if timed_buff and name == "HP" and value < before_hp:
             kwargs["damage_context"] = build_damage_context(
                 actor=attacker_char, skill_data=attacker_skill_data, damage_type="timed_buff")
         if room is not None or not timed_buff:
             _update_char_stat(room, char, name, value, **kwargs)
+            if skill_hit and name == "HP" and value < before_hp and not timed_buff and attacker_skill_data:
+                from manager.battle.timed_buffs import process_skill_hit
+
+                log_snippets.extend(process_skill_hit(room, state, char, attacker_char, attacker_skill_data,
+                                                      before_hp - int(char.get("hp", 0))))
         else:
             from manager.battle.lifecycle_effects import _set_candidate_status
             _set_candidate_status(char, name, max(0, value), set_status_value)
@@ -913,6 +925,7 @@ def _apply_effect_changes_like_duel(
                     int(char.get('hp', 0)) - int(base_damage),
                     username="[追加ダメージ]",
                     source=DamageSource.SKILL_EFFECT,
+                    skill_hit=False,
                     damage_context=build_damage_context(
                         actor=attacker_char,
                         skill_data=attacker_skill_data,
@@ -927,6 +940,7 @@ def _apply_effect_changes_like_duel(
                     "[select_resolve_one_sided]",
                     temp_logs,
                     attacker_char=attacker_char,
+                    context=on_damage_context(char, attacker_skill_data),
                 )
                 log_snippets.extend(temp_logs)
                 extra_primary_damage += int(base_damage) + int(b_dmg)

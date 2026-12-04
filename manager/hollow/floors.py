@@ -167,11 +167,11 @@ def replace_fallen(state, run):
         if position is None:
             continue
         reserve = next(reserves, None)
-        if reserve is None:
-            break
-        reserve.update(x=position[0], y=position[1])
         if char is not None:
             char.update(x=-1, y=-1)
+        if reserve is None:
+            continue
+        reserve.update(x=position[0], y=position[1])
         run["active"][index] = reserve["id"]
         run["positions"].pop(char_id, None)
         run["positions"][reserve["id"]] = position

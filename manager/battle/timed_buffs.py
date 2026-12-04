@@ -38,9 +38,19 @@ def log_timed_buff_effect(room, lines):
         broadcast_log(room, line, "skill-effect")
 
 
-def buff_rows(actor, timing):
-    for buff in actor.get("special_buffs") or ():
+def buff_timing_order(buff):
+    order = buff.get("timed_order") if isinstance(buff, dict) else None
+    return tuple(order) if order else (0, 0, 0)
+
+
+def buff_rows(actor, timing, *, expedition=None, buffs=None):
+    if buffs is None:
+        buffs = actor.get("special_buffs") or ()
+    for buff in sorted(buffs, key=buff_timing_order):
         if not isinstance(buff, dict):
+            continue
+        order = buff_timing_order(buff)
+        if expedition is not None and bool(order[0]) != expedition:
             continue
         try:
             delayed = int(buff.get("delay", 0) or 0) > 0
@@ -56,12 +66,23 @@ def buff_rows(actor, timing):
             record = get_buff_by_id(key) if isinstance(key, str) else None
             effect = record.get("effect") if record else get_buff_effect(name)
             rows = effect.get("effects") if isinstance(effect, dict) else None
-        for index, row in enumerate(rows if isinstance(rows, list) else ()):
+        rows = rows if isinstance(rows, list) else []
+        if timing == "BATTLE_START" and order[0]:
+            from manager.buff_catalog import resolve_runtime_buff_effect
+
+            legacy = (resolve_runtime_buff_effect(buff) or {}).get("battle_start_effect", [])
+            rows = [{**row, "timing": timing, "target": row.get("target") or "self"}
+                    for row in legacy if isinstance(row, dict)] + rows
+        for index, row in enumerate(rows):
             if isinstance(row, dict) and row.get("timing") == timing:
                 effect_type = str(row.get("type", "")).strip().upper()
                 resolved = {**row, "type": effect_type, "_buff_timing_name": name or key or "バフ"}
+                resolved["_timed_order"] = order
+                row_key = f"{key or name}:{index}"
                 if row.get("once_per_round"):
-                    resolved["_buff_round_key"] = f"{key or name}:{index}"
+                    resolved["_buff_round_key"] = row_key
+                if row.get("once_per_party"):
+                    resolved["_buff_party_key"] = row_key
                 if effect_type in {"APPLY_BUFF", "REMOVE_BUFF", "APPLY_BUFF_PER_N"} and row.get("buff_id") and not row.get("buff_name"):
                     referenced = get_buff_by_id(row["buff_id"])
                     if referenced:
@@ -70,7 +91,8 @@ def buff_rows(actor, timing):
 
 
 def run_timed_buffs(room, state, actor, timing, *, target=None, skill=None, target_skill=None,
-                   base_damage=0, on_summon=None):
+                   base_damage=0, on_summon=None, expedition=None, rows=None,
+                   shared_context=None):
     """Apply on the live room or on the isolated battle-entry candidate."""
     from manager.battle.effect_presentation import step_effects_collector
     from manager.battle.resolve_effect_runtime import _apply_effect_changes_like_duel
@@ -78,13 +100,16 @@ def run_timed_buffs(room, state, actor, timing, *, target=None, skill=None, targ
 
     if not isinstance(actor, dict):
         return [], 0
-    rows = list(buff_rows(actor, timing))
-    if not rows or (timing not in BUFF_SKILL_TIMINGS and timing != "ON_KILL" and not is_character_targetable(actor)):
+    if rows is None:
+        rows = list(buff_rows(actor, timing, expedition=expedition))
+    if not rows or (timing not in BUFF_SKILL_TIMINGS and timing not in {"ON_KILL", "ON_DAMAGE"}
+                    and not is_character_targetable(actor)):
         return [], 0
     context = {"room": room, "room_state": state, "characters": state.get("characters", []),
                "timeline": state.get("timeline", []), "round": state.get("round", 0),
                "trigger_target": target, "fired_effects": step_effects_collector(),
-               "only_timed_buffs": True}
+               "only_timed_buffs": True, **(shared_context or {})}
+    context.setdefault("timed_party_use", set())
     destination = "target" if timing in BUFF_SKILL_TIMINGS or timing == "ON_KILL" else "self"
     rows = [{**row, "target": row.get("target") or destination} for row in rows]
     depth = _entry_depth.get()
@@ -101,6 +126,68 @@ def run_timed_buffs(room, state, actor, timing, *, target=None, skill=None, targ
         if token is not None:
             _entry_depth.reset(token)
     return logs, bonus
+
+
+def run_timed_group(room, state, characters, timing, *, expedition_only=False, on_summon=None, context=None):
+    shared = {"timed_party_use": set(), **(context or {})}
+    logs = []
+    if not expedition_only:
+        for actor in characters:
+            lines, _ = run_timed_buffs(room, state, actor, timing, expedition=False,
+                                      on_summon=on_summon, shared_context=shared)
+            logs.extend(lines)
+    ordered = [(row["_timed_order"], actor, row) for actor in characters
+               for row in buff_rows(actor, timing, expedition=True)]
+    for _, actor, row in sorted(ordered, key=lambda item: item[0]):
+        lines, _ = run_timed_buffs(room, state, actor, timing, rows=[row],
+                                  on_summon=on_summon, shared_context=shared)
+        logs.extend(lines)
+    return logs
+
+
+def run_resolve_start(room, state, battle_state, skills):
+    from manager.battle.action_slot_mode import get_action_unavailable_reason, is_round_action_locked
+    from manager.battle.condition_eval import _get_value_for_condition
+    from manager.battle.party_effects import deployed_party
+
+    characters = list(state.get("characters", []))
+    if not any(any(buff_rows(char, "RESOLVE_START")) for char in characters):
+        return
+    attributes = {}
+    slots = battle_state.get("slots", {})
+    for slot_id, intent in battle_state.get("resolve_snapshot_intents", {}).items():
+        if not intent.get("committed") or not intent.get("skill_id") or intent.get("tags", {}).get("instant"):
+            continue
+        slot = slots.get(slot_id, {})
+        if slot.get("disabled") or slot.get("target_only"):
+            continue
+        actor_id = slot.get("actor_id")
+        skill = skills.get(intent["skill_id"])
+        attribute = _get_value_for_condition(skill, "属性", source_type="skill")
+        if actor_id and attribute:
+            attributes.setdefault(actor_id, set()).add(attribute)
+
+    teams = {}
+    for team in {char.get("type", "ally") for char in characters}:
+        actionable = [attributes.get(char["id"], set()) for char in deployed_party(state, team)
+                      if not get_action_unavailable_reason(char)
+                      and not is_round_action_locked(char, state.get("round"))]
+        teams[team] = set.intersection(*actionable) if actionable else set()
+    run_timed_group(room, state, characters, "RESOLVE_START",
+                    context={"declared_attributes": attributes, "party_declared_attributes": teams})
+
+
+def on_damage_context(target, skill, context=None):
+    if skill and any(buff_rows(target, "ON_DAMAGE")):
+        return {**(context or {}), "actor_skill_data": skill}
+    return context
+
+
+def process_skill_hit(room, state, victim, attacker, skill, damage, *, rows=None):
+    if damage <= 0 or not skill or attacker is victim:
+        return []
+    return run_timed_buffs(room, state, victim, "ON_DAMAGE", target=attacker, skill=skill,
+                           base_damage=damage, rows=rows)[0]
 
 
 def process_kill(room, state, victim, cause):

@@ -492,6 +492,12 @@ def process_skill_effects(
 
             if not select_filtered_characters(actor, (context or {}).get("characters"), effect["if_any_character"]):
                 continue
+        party_key = effect.get("_buff_party_key")
+        party_use = (context or {}).get("timed_party_use")
+        if party_key and party_use is not None:
+            party_key = (actor.get("type", "ally"), party_key)
+            if party_key in party_use:
+                continue
         round_key = effect.get("_buff_round_key")
         if round_key:
             ctx = context or {}
@@ -522,6 +528,13 @@ def process_skill_effects(
 
             if t_str == "self": targets_list = [actor]
             elif t_str == "target": targets_list = [target] if target else []
+            elif t_str == "PARTY_HP_LOWEST" and context:
+                from manager.battle.party_effects import deployed_party
+
+                party_state = context.get("room_state", context)
+                lowest = min(deployed_party(party_state, actor.get("type", "ally")),
+                             key=lambda char: char["hp"], default=None)
+                targets_list = [lowest] if lowest else []
             elif t_str == "ALL_ENEMIES" and context and "characters" in context:
                 actor_type = actor.get("type", "ally")
                 target_type = "enemy" if actor_type == "ally" else "ally"
@@ -650,9 +663,12 @@ def process_skill_effects(
                 lines = [f"[{buff_name}] {line}" for line in log_snippets[log_start:]] or [f"[{buff_name}] {BUFF_TIMING_LABELS.get(timing_to_check, timing_to_check)}"]
                 log_snippets[log_start:] = lines
                 log_timed_buff_effect((context or {}).get("room"), lines)
+                if party_key and party_use is not None:
+                    party_use.add(party_key)
                 if round_key:
                     recent[round_key] = effect_round
-                    break
+                    if not party_key:
+                        break
     return session.total_bonus_damage, session.log_snippets, session.changes_to_apply
 
 def calculate_power_bonus(actor, target, power_bonus_data, context=None):

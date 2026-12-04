@@ -8,6 +8,7 @@ from manager.room_manager import _update_char_stat, broadcast_log
 from manager.battle.core import process_on_damage_buffs
 from manager.constants import DamageSource
 from manager.battle.damage_context import build_damage_context
+from manager.battle.timed_buffs import on_damage_context
 from manager.battle.hidden_passives import reveal_passive
 from manager.summons.service import apply_summon_change
 from manager.granted_skills.service import apply_grant_skill_change
@@ -191,6 +192,7 @@ def apply_skill_effects_bidirectional(
                          username,
                          temp_logs,
                          attacker_char=source_actor,
+                         context=on_damage_context(char, source_skill),
                      )
                      all_logs.extend(temp_logs)
                      custom_damage_applied += damage_val + buff_dmg

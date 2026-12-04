@@ -50,7 +50,7 @@ def _resolve_buff_condition_value(buff_entry):
 
 def compute_damage_multipliers(attacker, defender, context=None, check_condition_fn=None):
     """Calculate outgoing/incoming damage multipliers and their logs."""
-    _ = context
+    skill = (context or {}).get("actor_skill_data")
     outgoing = 1.0
     incoming = 1.0
     outgoing_logs = []
@@ -63,7 +63,7 @@ def compute_damage_multipliers(attacker, defender, context=None, check_condition
             continue
         buff_name = str(buff.get('name', '') or '').strip()
         condition = _resolve_buff_condition_value(buff)
-        if condition and callable(check_condition_fn) and not check_condition_fn(condition, defender, attacker, context=context):
+        if condition and callable(check_condition_fn) and not check_condition_fn(condition, defender, attacker, actor_skill_data=skill, context=context):
             continue
         incoming_value = _resolve_buff_multiplier_value(
             buff,
@@ -83,7 +83,7 @@ def compute_damage_multipliers(attacker, defender, context=None, check_condition
             continue
         buff_name = str(buff.get('name', '') or '').strip()
         condition = _resolve_buff_condition_value(buff)
-        if condition and callable(check_condition_fn) and not check_condition_fn(condition, attacker, defender, context=context):
+        if condition and callable(check_condition_fn) and not check_condition_fn(condition, attacker, defender, actor_skill_data=skill, context=context):
             continue
         outgoing_value = _resolve_buff_multiplier_value(
             buff,

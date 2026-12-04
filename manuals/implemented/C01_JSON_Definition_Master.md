@@ -634,7 +634,7 @@ HPを最大HPとの比で見るときは、`param`に`HP割合`（別名 `HP比�
 
 ### 15.4 `SCHEDULE_EFFECT`
 
-`RESOLVE_START`で予約し、指定ラウンド後のラウンド開始時にnested effectを実行する。
+誘発時に予約し、指定ラウンド後のラウンド開始時に内側の効果を実行する。以下は `RESOLVE_START` での召喚の例。
 
 ```json
 {
@@ -650,7 +650,7 @@ HPを最大HPとの比で見るときは、`param`に`HP割合`（別名 `HP比�
 }
 ```
 
-予約は発生元スロット・スキル・ラウンド・nested effectから作る一意キーで重複を防止する。発生元が実行予定ラウンドまでに戦闘不能になっても、成立済みの予約は実行する。現時点のnested effect実装は`SUMMON_CHARACTER`。
+内側の効果は `SUMMON_CHARACTER` または `APPLY_BUFF`。予約は発生元・ラウンド・内側の効果から作る一意キーで重複を防止する。召喚は発生元の生死にかかわらず実行する。バフの予約は同じ戦闘の出撃中の生存者に付与し、速度決定前に効果が有効になる。
 
 ### 15.5 フィールドキャラクターフィルター
 
@@ -941,7 +941,7 @@ EFFECT_SCHEMASの各タイプはgroupを持つ。配信と管理画面だけの�
 
 ## バフの誘発効果（計画35 PR35-12）
 
-バフの `effect.effects` にスキルの効果と同じ行を配列で記述する。各行の `timing` は `PRE_MATCH`・`HIT`・`WIN`・`LOSE`・`UNOPPOSED`・`END_MATCH`・`START_ROUND`・`END_ROUND`・`BATTLE_START`・`ON_KILL` のいずれか。最後の新タイミングと `START_ROUND` はバフ欄で使う。
+バフの `effect.effects` にスキルの効果と同じ行を配列で記述する。各行の `timing` は `PRE_MATCH`・`HIT`・`WIN`・`LOSE`・`UNOPPOSED`・`END_MATCH`・`START_ROUND`・`END_ROUND`・`BATTLE_START`・`ON_KILL`・`RESOLVE_START`・`ON_DAMAGE` のいずれか。`START_ROUND`・`ON_KILL`・`RESOLVE_START`・`ON_DAMAGE` はバフ欄で使う。
 
 ```json
 {
@@ -961,3 +961,13 @@ EFFECT_SCHEMASの各タイプはgroupを持つ。配信と管理画面だけの�
 `APPLY_BUFF_FROM_CHARACTER_COUNT` に `apply_to: "stack"` を指定すると、条件に合う人数に `value_per_character` を掛けた個数のスタック型バフを付与する。
 
 誘発効果の `if_any_character` にキャラクターフィルターを指定すると、一致するキャラがいる場合に発動する。`once_per_round: true` は持ち主・バフ・行ごとにラウンド内の発動を1回に制限する。`trigger_target` はスキルの誘発でも元の相手を指す。
+
+### 日照の黒鉄のデータ制作で使う効果（PR35-21）
+
+- `PARTY_HP_LOWEST` は処理時点の出撃中の生存者から現在HPの最も低い1人を選ぶ。同値はホロウならラン開始時の編成順、通常戦闘ならキャラ一覧の順。召喚と控えは対象外。
+- バフの効果行の `once_per_party: true` は、そのタイミングのパーティ一括処理で、同一陣営・同一バフ・同一行の成功した発動を1回にする。全体対象なら該当する全員に適用する。
+- `RESOLVE_START` は宣言確定後、最初の行動より前に発動。`{"source":"self","param":"宣言属性","operator":"CONTAINS","value":"打撃"}` は本人の確定宣言を検査する。`{"source":"battle","param":"出撃全員の宣言属性","operator":"CONTAINS","value":"打撃"}` は出撃中で行動可能な同陣営の非召喚キャラ全員に、属性の宣言が1件以上ある場合に成立する。対象者がいない場合は不成立。即時スキルなどの確定宣言を伴わない行動は数えない。
+- `ON_DAMAGE` はスキルによる正の被ダメージで発動。`once_per_round: true` は持ち主ごとに制限する。`SCHEDULE_EFFECT` の `round_offset:1` と `effect:{"type":"APPLY_BUFF","buff_id":"HBu-01","lasting":1}` で翌ラウンド開始時に本人へ付与する。
+- `outgoing_damage_multiplier` と `incoming_damage_multiplier` の `condition` は `skill`（または `actor_skill`）でダメージを発生させたスキルの `属性`・`分類` を参照する。
+- `state_duration_bonus:[{"stat":"亀裂","value":2}]` は付与者のバフに記述し、新規に付与する期限付き亀裂のラウンド数に加える。
+- `APPLY_STATE` の負のHP変化に `min_hp:1` を指定するとHP1まで減少する。すでに下限以下の場合はHPを変えない。発熱は負荷14のバフに威力補正と自傷1、負荷20のバフに追加の自傷1を書く。

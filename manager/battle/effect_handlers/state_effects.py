@@ -26,6 +26,7 @@ def handle_apply_fissure_buffed(effect, target_obj, sim_target, session):
     if final_value <= 0:
         return
 
+    rounds = session.fissure_rounds(sim_target, rounds)
     for b_name in buffs_to_remove:
         remove_buff(sim_actor, b_name)
         changes_to_apply.append((actor, "REMOVE_BUFF", b_name, 0))
@@ -57,6 +58,9 @@ def handle_apply_state(effect, target_obj, sim_target, session):
     stat_name = effect.get("state_name") or effect.get("name")
     value = int(effect.get("value", 0))
     fissure_rounds = helpers.parse_positive_rounds(effect.get("rounds"))
+
+    if stat_name == "亀裂" and value > 0 and fissure_rounds > 0:
+        fissure_rounds = session.fissure_rounds(sim_target, fissure_rounds)
 
     if value > 0:
         if sim_actor:
@@ -94,9 +98,17 @@ def handle_apply_state(effect, target_obj, sim_target, session):
             return
 
         current_val = session.get_status_value(sim_target, stat_name)
-        session.set_status_value(sim_target, stat_name, current_val + value)
-
-        changes_to_apply.append((target_obj, "APPLY_STATE", stat_name, value))
+        if stat_name == "HP" and value < 0 and "min_hp" in effect:
+            cap = sim_target.get("maxHp", 0)
+            current_val = min(current_val, cap) if cap > 0 else current_val
+            value = max(value, min(0, int(effect["min_hp"]) - current_val))
+        if value:
+            simulated_value = current_val + value
+            if stat_name == "HP":
+                cap = sim_target.get("maxHp", 0)
+                simulated_value = max(0, min(simulated_value, cap) if cap > 0 else simulated_value)
+            session.set_status_value(sim_target, stat_name, simulated_value)
+            changes_to_apply.append((target_obj, "APPLY_STATE", stat_name, value))
 
 
 def handle_apply_state_per_n(effect, target_obj, sim_target, session):
@@ -147,6 +159,8 @@ def handle_apply_state_per_n(effect, target_obj, sim_target, session):
 
     stat_name = effect.get("state_name")
     if stat_name and calculated_value > 0:
+        if stat_name == "亀裂" and fissure_rounds > 0:
+            fissure_rounds = session.fissure_rounds(sim_target, fissure_rounds)
         if sim_actor:
             source_bonus, source_buffs_to_remove = calculate_state_apply_bonus(
                 sim_actor, sim_target, stat_name, context=context
@@ -239,6 +253,8 @@ SCHEMAS = {
         "fields": {
             "state_name": {"type": "state_ref", "required": True, "label": "状態", "description": "nameでも指定可能。HP・MP・FPも使用可能。"},
             "value": {"type": "int", "required": True, "label": "量", "description": "負数は減少。省略時0で不発。"},
+            "min_hp": {"type": "int", "required": False, "label": "減少後に残すHP",
+                       "visible_when": {"state_name": "HP"}, "description": "負のHP変化に適用する下限。"},
             "rounds": {"type": "int", "required": False, "label": "亀裂の継続ラウンド", "visible_when": {"state_name": "亀裂"}, "description": "亀裂の正の付与時だけ使用。正数なら期限付き。"},
             "source": {"type": "string", "required": False, "label": "付与元", "visible_when": {"state_name": "亀裂"}, "description": "期限付き亀裂の付与元。省略時skill。"},
         },
