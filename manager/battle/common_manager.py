@@ -320,31 +320,21 @@ def _process_full_round_end_impl(room, username):
         emit('new_log', {"message": "Round end has already been processed.", "type": "error"})
         return False
 
+    current_round = int(state.get('round', 0) or 0)
+    if current_round <= 0:
+        emit('new_log', {"message": "ラウンドが始まっていません。", "type": "error"})
+        return False
+
     broadcast_log(room, f"--- {username} が Round {state.get('round', 0)} の終了処理を実行しました ---", 'info')
     characters_to_process = state.get('characters', [])
 
 
     from plugins.buffs.confusion import ConfusionBuff
-    current_round = int(state.get('round', 0) or 0)
-    actors_with_entries = set()
-    actors_with_pending_entries = set()
-    for entry in state.get('timeline', []) or []:
-        if not isinstance(entry, dict) or not entry.get('char_id'):
-            continue
-        actor_id = str(entry['char_id'])
-        actors_with_entries.add(actor_id)
-        if not entry.get('acted', False):
-            actors_with_pending_entries.add(actor_id)
-
-    completed_actor_ids = actors_with_entries - actors_with_pending_entries
-    battle_state = state.get('battle_state') or {}
-    if battle_state.get('phase') == 'round_end':
-        # PvEの待機枠は宣言を持たず、行動順にも入らない。
-        completed_actor_ids.update(
-            str(slot['actor_id']) for slot in (battle_state.get('slots') or {}).values()
-            if slot.get('target_only') and slot.get('inactive_reason') == INACTIVE_REASON_BEHAVIOR_NO_ACTION
-            and slot.get('actor_id') and str(slot['actor_id']) not in actors_with_entries
-        )
+    # 枠を持たないキャラ（待機のみの敵、途中で戦闘不能から戻ったキャラ）には途中で枠を足せないので妨げない。
+    pending_actor_ids = {
+        str(entry['char_id']) for entry in state.get('timeline', []) or []
+        if isinstance(entry, dict) and entry.get('char_id') and not entry.get('acted', False)
+    }
 
     not_acted_chars = []
     for c in characters_to_process:
@@ -362,7 +352,7 @@ def _process_full_round_end_impl(room, username):
             and not is_action_slot_disabled(c)
         )
 
-        if should_act and str(c.get('id')) not in completed_actor_ids:
+        if should_act and str(c.get('id')) in pending_actor_ids:
             not_acted_chars.append(c.get('name', 'Unknown'))
 
     if not_acted_chars:
