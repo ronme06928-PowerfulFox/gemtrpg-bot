@@ -100,7 +100,6 @@ from manager.battle.timeline_helpers import (
 )
 
 from manager.battle.resolve_snapshot_utils import (
-    _extract_power_pair_from_match_log,
     _estimate_roll_breakdown_from_command_and_total,
     _build_clash_power_snapshot,
     _extract_step_aux_log_lines,
@@ -113,7 +112,6 @@ from manager.battle.runtime_actions import (
     format_skill_display_from_command,
     process_on_damage_buffs,
     process_on_hit_buffs,
-    execute_pre_match_effects,
     proceed_next_turn,
     process_simple_round_end,
 )
@@ -212,7 +210,6 @@ def _sync_resolve_match_runtime_deps():
     _resolve_match_runtime_mod._extract_rule_data_from_skill = _extract_rule_data_from_skill
     _resolve_match_runtime_mod._skill_deals_damage = _skill_deals_damage
     _resolve_match_runtime_mod._extract_skill_id_from_data = _extract_skill_id_from_data
-    _resolve_match_runtime_mod._extract_power_pair_from_match_log = _extract_power_pair_from_match_log
     _resolve_match_runtime_mod._build_clash_power_snapshot = _build_clash_power_snapshot
     _resolve_match_runtime_mod._record_used_skill_for_actor = _record_used_skill_for_actor
     _resolve_match_runtime_mod._snapshot_for_outcome = _snapshot_for_outcome
@@ -222,7 +219,6 @@ def _sync_resolve_match_runtime_deps():
     _resolve_match_runtime_mod._append_multiplier_logs = _append_multiplier_logs
     _resolve_match_runtime_mod.process_on_damage_buffs = process_on_damage_buffs
     _resolve_match_runtime_mod.process_on_hit_buffs = process_on_hit_buffs
-    _resolve_match_runtime_mod._resolve_server_ts = _resolve_server_ts
     _resolve_match_runtime_mod._safe_int = _safe_int
 
 

@@ -62,27 +62,21 @@ def test_other_final_power_debuff_is_not_given_a_floor():
 
 
 @pytest.mark.parametrize("power", [5, 2, 1, 0])
-def test_legacy_match_uses_declared_preview_once_and_keeps_floor(monkeypatch, power):
-    from manager.battle.resolve_snapshot_utils import _extract_power_pair_from_match_log
+def test_select_resolve_clash_damage_uses_corrected_power_once(monkeypatch, power):
     attacker, defender = _make_char("A1", "ally"), _make_char("B1", "enemy")
     defender["params"].append({"label": "出身", "value": "13"})
-    duel = _patch_deterministic_clash(monkeypatch)
-    attack, defense = _skill("ATT", power), _skill("DEF", 1)
+    _patch_deterministic_clash(monkeypatch)
+    monkeypatch.setattr(core, "calculate_skill_preview", calculate_skill_preview)
     state = {"characters": [attacker, defender], "timeline": []}
-    monkeypatch.setattr(duel, "all_skill_data", {"ATT": attack, "DEF": defense})
     monkeypatch.setattr(room_manager, "active_room_states", {"room_t": state})
-    monkeypatch.setattr(duel, "get_room_state", lambda _: state)
-    logs = []
-    monkeypatch.setattr(duel, "broadcast_log", lambda room, message, kind, **kw: logs.append((message, kind)))
-    monkeypatch.setattr(duel, "save_specific_room_state", lambda *a: None)
-    monkeypatch.setattr(duel, "broadcast_state_update", lambda *a: None)
-    monkeypatch.setattr(duel, "proceed_next_turn", lambda *a: None)
-    duel.execute_duel_match("room_t", {"actorIdA": "A1", "actorIdD": "B1", "actorNameA": "A1", "actorNameD": "B1",
-                                      "skillIdA": "ATT", "skillIdD": "DEF",
-                                      "commandA": calculate_skill_preview(attacker, defender, attack)["final_command"],
-                                      "commandD": calculate_skill_preview(defender, attacker, defense)["final_command"]}, "test")
-    powers = [_extract_power_pair_from_match_log(message) for message, kind in logs if kind == "match"]
-    assert powers[-1][0] == _corrected(power)
+
+    result = core._resolve_clash_by_existing_logic(
+        "room_t", state, attacker, defender, _skill("ATT", power), _skill("DEF", 0),
+    )
+
+    assert result["ok"]
+    assert result["summary"]["rolls"]["power_a"] == _corrected(power)
+    assert defender["hp"] == 100 - _corrected(power)
 
 
 @pytest.mark.parametrize("mass_type", ["mass_individual", "mass_summation"])

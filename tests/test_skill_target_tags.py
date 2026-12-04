@@ -130,9 +130,8 @@ def test_summary_has_positive_fp_gain_handles_id_type_mismatch():
     ) is True
 
 
-def test_delegate_mode_does_not_reapply_coloration_bonus_to_command(monkeypatch):
+def test_clash_does_not_reapply_coloration_bonus_to_command(monkeypatch):
     state = {
-        "__select_resolve_delegate__": True,
         "timeline": [],
         "turn_entry_id": None,
         "characters": [
@@ -173,7 +172,6 @@ def test_delegate_mode_does_not_reapply_coloration_bonus_to_command(monkeypatch)
     monkeypatch.setattr(duel_solver, "broadcast_log", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(duel_solver, "broadcast_state_update", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(duel_solver, "save_specific_room_state", lambda *_args, **_kwargs: True)
-    monkeypatch.setattr(duel_solver, "proceed_next_turn", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(duel_solver, "socketio", SimpleNamespace(emit=lambda *_args, **_kwargs: None))
 
     def _stub_update_char_stat(_room, char, stat, value, **_kwargs):
@@ -202,23 +200,10 @@ def test_delegate_mode_does_not_reapply_coloration_bonus_to_command(monkeypatch)
 
     monkeypatch.setattr(duel_solver, "roll_dice", _stub_roll)
 
+    attacker, defender = state["characters"]
     duel_solver.execute_duel_match(
-        "room_t",
-        {
-            "room": "room_t",
-            "match_id": "m1",
-            "actorIdA": "A1",
-            "actorIdD": "B1",
-            "actorNameA": "Attacker",
-            "actorNameD": "Defender",
-            "commandA": "10+1",
-            "commandD": "8",
-            "skillIdA": "ATK",
-            "skillIdD": "DEF",
-            "senritsuPenaltyA": 0,
-            "senritsuPenaltyD": 0,
-        },
-        "[probe]",
+        "room_t", state, attacker, defender, duel_solver.all_skill_data["ATK"], duel_solver.all_skill_data["DEF"],
+        {"final_command": "10+1"}, {"final_command": "8"}, fired_effects=set(),
     )
 
     assert len(rolled_commands) >= 2
@@ -457,7 +442,7 @@ def test_emit_battle_trace_persists_lines_once_per_trace(monkeypatch):
     assert len(room_state["logs"]) == 1
 
 
-def test_clash_delegate_captures_core_broadcast_log_lines(monkeypatch):
+def test_clash_captures_core_broadcast_log_lines(monkeypatch):
     attacker = {
         "id": "A1",
         "name": "Attacker",
@@ -497,9 +482,11 @@ def test_clash_delegate_captures_core_broadcast_log_lines(monkeypatch):
 
     from manager.battle import duel_solver as duel_solver_mod
 
-    def _fake_execute_duel_match(room, _exec_data, _username):
+    def _fake_execute_duel_match(room, *args, **kwargs):
         defender["hp"] = 99
         battle_core.broadcast_log(room, "[色彩] が Defender に付与されました。", "state-change")
+        return {"power_a": 4, "power_d": 3, "roll_a": {}, "roll_d": {}, "log_lines": ["result"]}
+
 
     monkeypatch.setattr(duel_solver_mod, "execute_duel_match", _fake_execute_duel_match)
 

@@ -36,7 +36,7 @@ class TestAdvancedMechanics(unittest.TestCase):
 
         self.mock_state = {
             "characters": [self.mock_char_a, self.mock_char_b, self.mock_char_c, self.mock_char_e],
-            "timeline": ["char_a", "char_b", "char_c"]
+            "timeline": [{"char_id": char_id} for char_id in ("char_a", "char_b", "char_c")]
         }
 
     @patch('manager.room_manager.get_room_state')

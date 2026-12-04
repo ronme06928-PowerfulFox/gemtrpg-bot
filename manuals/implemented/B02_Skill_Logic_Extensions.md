@@ -142,7 +142,7 @@
   - 補助処理は `manager/battle/skill_effect_helpers.py` に分離
 - 効果反映:
   - `manager/battle/core.py`（Select/Resolve）
-  - `manager/battle/duel_solver.py`（通常マッチ/即時）
+  - `manager/battle/duel_solver.py`（1対1の解決と即時発動）
   - `manager/battle/resolve_auto_mass_phase.py`（広域個別・合算の解決）
   - `manager/skill_effects.py`（双方向適用ヘルパー）
 - 付与実体管理: `manager/granted_skills/service.py`

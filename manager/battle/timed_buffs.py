@@ -16,7 +16,7 @@ logger = setup_logger(__name__)
 
 @contextmanager
 def collect_timed_buff_logs():
-    """Keep log lines while the delegated match suppresses legacy broadcasts."""
+    """Keep timed buff log lines until the clash calculation finishes."""
     lines = []
     token = _deferred_logs.set(lines)
     try:

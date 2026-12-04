@@ -68,7 +68,7 @@ RoundStart は次の順序で処理する。
 4. `initiative` 降順で `timeline` を作成する。
 5. 同速が存在する場合、同一 initiative の同速グループのみ追加ロールで順序確定する。
 6. `加速(Bu-11)` / `減速(Bu-12)` は initiative 計算に反映する。付与後1ラウンド待機し、1ラウンド有効。ロール後には解除せず終了時に減衰する（D24）。
-7. 行動順の表示と `NEXT_ALLY` の対象選択に使う `state.timeline` を同スロットIDで再構築し、`hasActed=false` を初期化する。
+7. 行動順の表示と `NEXT_ALLY` の対象選択に使う `state.timeline` を同スロットIDで再構築し、`hasActed=false` を初期化する。1対1の計算中もこの行動順を参照する。`NEXT_ALLY` は使用者の最初の行動枠より後ろから生存している別の味方を探し、末尾に達したら先頭へ戻る。
 8. 行動枠がない場合も宣言フェーズ（`select`）に入る。対象専用の枠は `slots` に持ち、行動順の `timeline` は空のまま配信する。
 
 ## 5. Select（行動可能者のみ、全スロット選択→commitでのみ進行、instantはcommit時発動でスロット消費なし、全公開矢印）

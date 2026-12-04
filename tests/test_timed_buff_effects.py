@@ -151,7 +151,7 @@ def test_resolve_paths_run_buff_hit_and_present_it(monkeypatch, mode):
     actor, enemy = _make_actor("A1", "ally"), _make_actor("B1", "enemy")
     actor["special_buffs"] = fighter("buff", effects=[row("HIT")])["special_buffs"]
     messages = []
-    monkeypatch.setattr(room_manager, "broadcast_log", lambda room, text, *args: messages.append(text))
+    monkeypatch.setattr(room_manager, "broadcast_log", lambda room, text, *args, **kwargs: messages.append(text))
     attack = _skill("atk", 10)
     defense = _skill("def", 1)
     if mode == "clash":

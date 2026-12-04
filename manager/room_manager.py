@@ -6,6 +6,8 @@ import os
 import sys
 import threading
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from flask import current_app, has_app_context
 from sqlalchemy import select
@@ -33,6 +35,18 @@ except Exception:
         return 0
 
 logger = setup_logger(__name__)
+_clash_logs = ContextVar("clash_logs", default=None)
+
+
+@contextmanager
+def collect_clash_logs(room):
+    """Hold logs and room events until the resolver publishes the clash."""
+    logs = []
+    token = _clash_logs.set((room, logs))
+    try:
+        yield logs
+    finally:
+        _clash_logs.reset(token)
 
 
 def _shutdown_log(level, message, *args):
@@ -64,6 +78,9 @@ def _is_bleed_state_change_log(text):
 
 
 def _safe_emit(event_name, payload, **kwargs):
+    pending = _clash_logs.get()
+    if pending is not None and pending[0] == kwargs.get('to'):
+        return
     emit_fn = getattr(socketio, "emit", None)
     if callable(emit_fn):
         try:
@@ -664,6 +681,11 @@ def build_participant_state(state, include_logs=True, *, include_hidden_passives
 
 def broadcast_log(room_name, message, type='info', user=None, secret=False, save=True):
     """Append and broadcast a log entry for the room."""
+    pending = _clash_logs.get()
+    if pending is not None and pending[0] == room_name:
+        if isinstance(message, str):
+            pending[1].append(message)
+        return
     state = get_room_state(room_name)
     if state is None:
         return

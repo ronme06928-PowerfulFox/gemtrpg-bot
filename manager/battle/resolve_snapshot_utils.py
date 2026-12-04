@@ -11,18 +11,6 @@ def _safe_int(value, default=0):
         return default
 
 
-def _extract_power_pair_from_match_log(match_log):
-    if not isinstance(match_log, str):
-        return None, None
-    totals = re.findall(r"dice-result-total[^>]*>(-?\d+)<", match_log)
-    if len(totals) < 2:
-        return None, None
-    try:
-        return int(totals[0]), int(totals[1])
-    except (TypeError, ValueError):
-        return None, None
-
-
 def _estimate_roll_breakdown_from_command_and_total(command_text, total_value, fallback_constant=0):
     expression = str(command_text or "").strip()
     expression = re.sub(r"[縲舌曾[\]]", "", expression).strip()

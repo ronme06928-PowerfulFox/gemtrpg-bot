@@ -1,6 +1,7 @@
 from manager.battle import core as battle_core
-from manager.battle import duel_solver as duel_solver_mod
-from manager.battle import runtime_actions
+from manager import room_manager
+from tests.test_select_resolve_timing_normalization import _patch_deterministic_clash
+from manager.game_logic import calculate_skill_preview
 from manager.utils import apply_buff
 
 
@@ -71,19 +72,10 @@ def test_clash_preview_breakdown_reflects_pre_match_consume_bonus(monkeypatch):
         "rule_data": {"effects": []},
     }
 
-    def _fake_execute_duel_match(room, exec_data, _username):
-        res_a = duel_solver_mod.roll_dice(exec_data.get("commandA", "0"))
-        res_d = duel_solver_mod.roll_dice(exec_data.get("commandD", "0"))
-        duel_solver_mod.broadcast_log(
-            room,
-            (
-                f"<div class='dice-result-total'>{int(res_a.get('total', 0))}</div>"
-                f"<div class='dice-result-total'>{int(res_d.get('total', 0))}</div>"
-            ),
-            "match",
-        )
 
-    monkeypatch.setattr(duel_solver_mod, "execute_duel_match", _fake_execute_duel_match)
+    _patch_deterministic_clash(monkeypatch)
+    monkeypatch.setattr(battle_core, "calculate_skill_preview", calculate_skill_preview)
+    monkeypatch.setattr(room_manager, "active_room_states", {"room_t": state})
 
     result = battle_core._resolve_clash_by_existing_logic(
         room="room_t",
@@ -102,31 +94,4 @@ def test_clash_preview_breakdown_reflects_pre_match_consume_bonus(monkeypatch):
     assert int(pb_a.get("final_power_mod", 0)) == 4
     assert int(pb_a.get("total_flat_bonus", 0)) == 4
     assert int(snap_a.get("flat_power_bonus", 0)) == 4
-
-
-def test_execute_pre_match_effects_skips_when_select_resolve_delegate(monkeypatch):
-    actor = _build_char("A1", "ally")
-    target = _build_char("B1", "enemy")
-    state = {"__select_resolve_delegate__": True, "characters": [actor, target], "timeline": []}
-    called = {"count": 0}
-
-    skill_data = {
-        "id": "T-PRE",
-        "rule_data": {
-            "effects": [
-                {"timing": "PRE_MATCH", "type": "MODIFY_FINAL_POWER", "target": "self", "value": 3}
-            ]
-        },
-    }
-
-    def _stub_process_skill_effects(*_args, **_kwargs):
-        called["count"] += 1
-        return 0, [], [(actor, "MODIFY_FINAL_POWER", None, 3)]
-
-    monkeypatch.setattr(runtime_actions, "get_room_state", lambda _room: state)
-    monkeypatch.setattr(runtime_actions, "process_skill_effects", _stub_process_skill_effects)
-
-    runtime_actions.execute_pre_match_effects("room_t", actor, target, skill_data, target_skill_data=None)
-
-    assert called["count"] == 0
-    assert int(actor.get("_final_power_bonus", 0) or 0) == 0
+    assert rolls["power_a"] == 10

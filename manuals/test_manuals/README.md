@@ -27,7 +27,7 @@
 - `01_select_resolve_core.md`: Select/Resolve 全体の入口とフェーズ遷移
 - `02_mass_phase.md`: mass 解決（mass_individual / mass_summation）
 - `03_single_phase_and_reuse.md`: single 解決、競合、再使用チェーン
-- `04_clash_and_duel_delegate.md`: clash/one-sided/hard followup の委譲解決
+- `04_clash_and_duel_delegate.md`: 1対1の計算・効果と解決ログ
 - `05_pve_ai_and_round_end.md`: PvE意図生成、AI選択、ラウンド終端処理
 - `90_real_machine_checklist.md`: 実機確認の重点チェック
 - `99_new_feature_test_template.md`: 新機能用テスト仕様テンプレート

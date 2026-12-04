@@ -22,9 +22,10 @@ def test_counter_survives_non_attack_hp_restore_only_for_positive_defense_win(mo
     monkeypatch.setattr(duel, "get_room_state", lambda _: state)
     real_execute = duel.execute_duel_match
 
-    def execute(*args):
-        real_execute(*args)
+    def execute(*args, **kwargs):
+        result = real_execute(*args, **kwargs)
         attacker["hp"] -= extra_damage
+        return result
 
     monkeypatch.setattr(duel, "execute_duel_match", execute)
     result = core._resolve_clash_by_existing_logic("room_t", state, attacker, defender, attack, defense)

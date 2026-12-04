@@ -40,7 +40,7 @@ def _skill(key):
 def _power(actor, target, skill):
     if skill is None:
         return Counter({0:1}), 1, '0'
-    # Temporary legacy execution bonuses are reset by execute_duel_match.
+    # Start the drill preview without temporary bonuses from an earlier action.
     actor['_base_power_bonus'] = actor['_final_power_bonus'] = 0
     preview = calculate_skill_preview(actor, target, skill,
         rule_data=_extract_rule_data_from_skill(skill),

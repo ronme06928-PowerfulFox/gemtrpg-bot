@@ -1,6 +1,3 @@
-import copy
-import time
-
 from extensions import all_skill_data as _default_all_skill_data
 from manager.dice_roller import roll_dice as _default_roll_dice
 from manager.game_logic import (
@@ -13,6 +10,7 @@ from manager.game_logic import (
 from manager.room_manager import (
     _update_char_stat as _default_update_char_stat,
     _handle_character_death_transition,
+    collect_clash_logs,
     get_room_state as _default_get_room_state,
 )
 from manager.constants import DamageSource, THORNS_DAMAGE_CATS
@@ -22,7 +20,6 @@ from manager.utils import get_effective_origin_id
 from manager.battle.duel_log_utils import _extract_skill_id_from_data
 from manager.battle.effect_presentation import start_step_effects
 from manager.battle.resolve_snapshot_utils import (
-    _extract_power_pair_from_match_log,
     _build_clash_power_snapshot,
 )
 from manager.battle.damage_context import build_damage_context
@@ -74,10 +71,6 @@ def process_on_damage_buffs(_room, _target_char, _incoming_damage, _source, _log
 
 def process_on_hit_buffs(_attacker_char, _defender_char, _base_damage, _log_snippets):
     return 0
-
-
-def _resolve_server_ts():
-    return int(time.time())
 
 
 def _safe_int(value, default=0):
@@ -485,11 +478,6 @@ def _resolve_clash_by_existing_logic(
         return {'ok': False, 'reason': 'missing_skill'}
 
     from manager.battle import duel_solver as duel_solver_mod
-    from manager.battle import core as core_mod
-    from manager import room_manager as room_manager_mod
-    from manager import skill_effects as skill_effects_mod
-    from manager.battle import runtime_actions as runtime_actions_mod
-
     fired_effects = start_step_effects(attacker_char, defender_char)
     before_a = _snapshot_for_outcome(attacker_char)
     before_d = _snapshot_for_outcome(defender_char)
@@ -564,8 +552,8 @@ def _resolve_clash_by_existing_logic(
         emit_source='before_power_roll',
         fired_effects=fired_effects,
     )
-    preview_a = calculate_skill_preview(attacker_char, defender_char, attacker_skill_data, context=context)
-    preview_d = calculate_skill_preview(defender_char, attacker_char, defender_skill_data, context=context)
+    preview_a = calculate_skill_preview(attacker_char, defender_char, attacker_skill_data, context=context) or {}
+    preview_d = calculate_skill_preview(defender_char, attacker_char, defender_skill_data, context=context) or {}
     command_a = (preview_a or {}).get('final_command') or "0"
     command_d = (preview_d or {}).get('final_command') or "0"
 
@@ -573,163 +561,18 @@ def _resolve_clash_by_existing_logic(
     actor_d_id = defender_char.get('id')
     actor_a_name = attacker_char.get('name', str(actor_a_id))
     actor_d_name = defender_char.get('name', str(actor_d_id))
-    skill_id_a = _extract_skill_id_from_data(attacker_skill_data)
-    skill_id_d = _extract_skill_id_from_data(defender_skill_data)
 
-    captured = {
-        'match_log': None,
-        'damage_logs': [],
-        'effect_logs': [],
-    }
-    synthetic_timeline = [
-        {'id': f"select_resolve_a_{actor_a_id}", 'char_id': actor_a_id, 'acted': False},
-        {'id': f"select_resolve_d_{actor_d_id}", 'char_id': actor_d_id, 'acted': False},
-    ]
-    match_id = f"select_resolve_clash_{actor_a_id}_{actor_d_id}_{_resolve_server_ts()}"
-    exec_data = {
-        'fired_effects': fired_effects,
-        'room': room,
-        'match_id': match_id,
-        'actorIdA': actor_a_id,
-        'actorIdD': actor_d_id,
-        'actorNameA': actor_a_name,
-        'actorNameD': actor_d_name,
-        'commandA': command_a,
-        'commandD': command_d,
-        'skillIdA': skill_id_a,
-        'skillIdD': skill_id_d,
-        'senritsuPenaltyA': int((preview_a or {}).get('senritsu_dice_reduction', 0)),
-        'senritsuPenaltyD': int((preview_d or {}).get('senritsu_dice_reduction', 0)),
-    }
-
-    had_active_match = 'active_match' in state
-    old_active_match = state.get('active_match')
-    old_timeline = state.get('timeline')
-    old_turn_entry = state.get('turn_entry_id')
-    old_turn_char = state.get('turn_char_id')
-    had_last_exec = 'last_executed_match_id' in state
-    old_last_exec = state.get('last_executed_match_id')
-    had_sr_delegate_flag = '__select_resolve_delegate__' in state
-    old_sr_delegate_flag = state.get('__select_resolve_delegate__')
-    had_sr_result_flag = '__sr_delegate_result_timings_applied__' in state
-    old_sr_result_flag = state.get('__sr_delegate_result_timings_applied__')
-    had_sr_pre_bonus = '__sr_delegate_pre_damage_bonus' in state
-    old_sr_pre_bonus = state.get('__sr_delegate_pre_damage_bonus')
-    old_has_acted_a = attacker_char.get('hasActed')
-    old_has_acted_d = defender_char.get('hasActed')
-
-    orig_proceed = duel_solver_mod.proceed_next_turn
-    orig_save = duel_solver_mod.save_specific_room_state
-    orig_state_update = duel_solver_mod.broadcast_state_update
-    orig_emit = duel_solver_mod.socketio.emit
-    orig_blog = duel_solver_mod.broadcast_log
-    orig_core_blog = core_mod.broadcast_log
-    orig_room_blog = room_manager_mod.broadcast_log
-    orig_skill_effects_blog = getattr(skill_effects_mod, 'broadcast_log', None)
-    orig_runtime_actions_blog = getattr(runtime_actions_mod, 'broadcast_log', None)
-    orig_roll_dice = getattr(duel_solver_mod, 'roll_dice', None)
-    captured_roll_results = []
-
-    def _capture_broadcast_log(room_name, message, log_type='system', save=True):
-        if isinstance(message, str):
-            if log_type == 'match':
-                captured['match_log'] = message
-            elif log_type == 'damage':
-                captured['damage_logs'].append(message)
-            else:
-                captured['effect_logs'].append(message)
-        # In select/resolve clash delegation, capture only; do not emit legacy duel logs.
-        return None
-
-    def _capture_roll_dice(command_text):
-        if not callable(orig_roll_dice):
-            return {'total': 0, 'details': '', 'breakdown': {'dice_total': 0, 'constant_total': 0, 'final_total': 0}}
-        result = orig_roll_dice(command_text)
-        try:
-            captured_roll_results.append({
-                'command': str(command_text or ''),
-                'result': copy.deepcopy(result) if isinstance(result, dict) else {'total': _safe_int(result, 0)}
-            })
-        except Exception:
-            pass
-        return result
+    from manager.battle.timed_buffs import collect_timed_buff_logs, log_timed_buff_effect
 
     try:
-        # Isolation for select/resolve mode:
-        # keep duel math intact but suppress turn progression and legacy emissions.
-        state['timeline'] = synthetic_timeline
-        state['turn_entry_id'] = synthetic_timeline[0]['id']
-        state['turn_char_id'] = actor_a_id
-        state['active_match'] = {}
-        state['__select_resolve_delegate__'] = True
-        if 'last_executed_match_id' in state:
-            del state['last_executed_match_id']
-        attacker_char['hasActed'] = False
-        defender_char['hasActed'] = False
-
-        duel_solver_mod.proceed_next_turn = lambda *_args, **_kwargs: None
-        duel_solver_mod.save_specific_room_state = lambda *_args, **_kwargs: None
-        duel_solver_mod.broadcast_state_update = lambda *_args, **_kwargs: None
-        duel_solver_mod.socketio.emit = lambda *_args, **_kwargs: None
-        duel_solver_mod.broadcast_log = _capture_broadcast_log
-        core_mod.broadcast_log = _capture_broadcast_log
-        room_manager_mod.broadcast_log = _capture_broadcast_log
-        if callable(orig_skill_effects_blog):
-            skill_effects_mod.broadcast_log = _capture_broadcast_log
-        if callable(orig_runtime_actions_blog):
-            runtime_actions_mod.broadcast_log = _capture_broadcast_log
-        if callable(orig_roll_dice):
-            duel_solver_mod.roll_dice = _capture_roll_dice
-
-        from manager.battle.timed_buffs import collect_timed_buff_logs
-
-        with collect_timed_buff_logs() as timed_buff_logs:
-            duel_solver_mod.execute_duel_match(room, exec_data, "[select_resolve_clash]")
+        with collect_clash_logs(room) as effect_logs, collect_timed_buff_logs() as timed_buff_logs:
+            clash = duel_solver_mod.execute_duel_match(
+                room, state, attacker_char, defender_char, attacker_skill_data, defender_skill_data,
+                preview_a, preview_d, fired_effects=fired_effects,
+            )
     except Exception as e:
-        logger.exception("[clash_delegate] execute_duel_match failed: %s", e)
+        logger.exception("[clash] execute_duel_match failed: %s", e)
         return {'ok': False, 'reason': f'delegate_error:{e}'}
-    finally:
-        duel_solver_mod.proceed_next_turn = orig_proceed
-        duel_solver_mod.save_specific_room_state = orig_save
-        duel_solver_mod.broadcast_state_update = orig_state_update
-        duel_solver_mod.socketio.emit = orig_emit
-        duel_solver_mod.broadcast_log = orig_blog
-        core_mod.broadcast_log = orig_core_blog
-        room_manager_mod.broadcast_log = orig_room_blog
-        if callable(orig_skill_effects_blog):
-            skill_effects_mod.broadcast_log = orig_skill_effects_blog
-        if callable(orig_runtime_actions_blog):
-            runtime_actions_mod.broadcast_log = orig_runtime_actions_blog
-        if callable(orig_roll_dice):
-            duel_solver_mod.roll_dice = orig_roll_dice
-
-        state['timeline'] = old_timeline
-        state['turn_entry_id'] = old_turn_entry
-        state['turn_char_id'] = old_turn_char
-        if had_active_match:
-            state['active_match'] = old_active_match
-        else:
-            state.pop('active_match', None)
-        if had_last_exec:
-            state['last_executed_match_id'] = old_last_exec
-        else:
-            state.pop('last_executed_match_id', None)
-        if had_sr_delegate_flag:
-            state['__select_resolve_delegate__'] = old_sr_delegate_flag
-        else:
-            state.pop('__select_resolve_delegate__', None)
-        if had_sr_result_flag:
-            state['__sr_delegate_result_timings_applied__'] = old_sr_result_flag
-        else:
-            state.pop('__sr_delegate_result_timings_applied__', None)
-        if had_sr_pre_bonus:
-            state['__sr_delegate_pre_damage_bonus'] = old_sr_pre_bonus
-        else:
-            state.pop('__sr_delegate_pre_damage_bonus', None)
-        attacker_char['hasActed'] = old_has_acted_a
-        defender_char['hasActed'] = old_has_acted_d
-
-    from manager.battle.timed_buffs import log_timed_buff_effect
 
     log_timed_buff_effect(room, timed_buff_logs)
     damage_to_attacker = max(0, _safe_int((before_a or {}).get('hp'), 0) - _safe_int(attacker_char.get('hp'), 0))
@@ -782,69 +625,39 @@ def _resolve_clash_by_existing_logic(
         len(delta_d.get('statuses', []) or [])
     )
 
-    power_a, power_d = _extract_power_pair_from_match_log(captured.get('match_log'))
-    outcome = 'no_effect'
+    power_a, power_d = clash['power_a'], clash['power_d']
     tie_break = None
-    match_log = captured.get('match_log') or ""
-    if power_a is not None and power_d is not None:
-        if power_a > power_d:
-            outcome = 'attacker_win'
-        elif power_a < power_d:
-            outcome = 'defender_win'
-        else:
-            tie_break = 'draw'
-            if '引き分け' in match_log:
-                outcome = 'draw'
-            elif f"{actor_a_name} の勝利" in match_log:
-                outcome = 'attacker_win'
-                tie_break = 'existing_rule_attacker'
-            elif f"{actor_d_name} の勝利" in match_log:
-                outcome = 'defender_win'
-                tie_break = 'existing_rule_defender'
-            else:
-                outcome = 'draw'
+    match_log = clash['log_lines'][0]
+    if power_a > power_d:
+        outcome = 'attacker_win'
+    elif power_a < power_d:
+        outcome = 'defender_win'
     else:
-        if delta_d.get('damage') and not delta_a.get('damage'):
+        tie_break = 'draw'
+        if '引き分け' in match_log:
+            outcome = 'draw'
+        elif f"{actor_a_name} の勝利" in match_log:
             outcome = 'attacker_win'
-        elif delta_a.get('damage') and not delta_d.get('damage'):
+            tie_break = 'existing_rule_attacker'
+        elif f"{actor_d_name} の勝利" in match_log:
             outcome = 'defender_win'
-        elif delta_a.get('damage') or delta_d.get('damage'):
+            tie_break = 'existing_rule_defender'
+        else:
             outcome = 'draw'
 
     if outcome == 'attacker_win' and not _skill_deals_damage(attacker_skill_data):
         _restore_hp_after_non_damage_win(attacker_char, defender_char, attacker_skill_data, before_d, power_a, power_d)
         after_d = _snapshot_for_outcome(defender_char)
         delta_d = _diff_snapshot(before_d, after_d, damage_source='ダメージ')
-        captured['effect_logs'].append('[効果スキル] 攻撃側のHP差分を補正')
+        effect_logs.append('[効果スキル] 攻撃側のHP差分を補正')
     elif outcome == 'defender_win' and not _skill_deals_damage(defender_skill_data):
         _restore_hp_after_non_damage_win(defender_char, attacker_char, defender_skill_data, before_a, power_d, power_a)
         after_a = _snapshot_for_outcome(attacker_char)
         delta_a = _diff_snapshot(before_a, after_a, damage_source='ダメージ')
-        captured['effect_logs'].append('[効果スキル] 防御側のHP差分を補正')
+        effect_logs.append('[効果スキル] 防御側のHP差分を補正')
 
-    roll_a_entry = captured_roll_results[0] if len(captured_roll_results) > 0 else {}
-    roll_d_entry = captured_roll_results[1] if len(captured_roll_results) > 1 else {}
-    roll_result_a = roll_a_entry.get('result') if isinstance(roll_a_entry, dict) else None
-    roll_result_d = roll_d_entry.get('result') if isinstance(roll_d_entry, dict) else None
-    command_a_used = str((roll_a_entry.get('command') if isinstance(roll_a_entry, dict) else None) or command_a or '')
-    command_d_used = str((roll_d_entry.get('command') if isinstance(roll_d_entry, dict) else None) or command_d or '')
-
-    snapshot_a = _build_clash_power_snapshot(
-        preview_a,
-        command_a_used,
-        power_a if power_a is not None else _safe_int((roll_result_a or {}).get('total', 0), 0),
-        roll_result=roll_result_a
-    )
-    snapshot_d = _build_clash_power_snapshot(
-        preview_d,
-        command_d_used,
-        power_d if power_d is not None else _safe_int((roll_result_d or {}).get('total', 0), 0),
-        roll_result=roll_result_d
-    )
-    if power_a is None and isinstance(snapshot_a, dict):
-        power_a = _safe_int(snapshot_a.get('final_power', 0), 0)
-    if power_d is None and isinstance(snapshot_d, dict):
-        power_d = _safe_int(snapshot_d.get('final_power', 0), 0)
+    snapshot_a = _build_clash_power_snapshot(preview_a, command_a, power_a, roll_result=clash['roll_a'])
+    snapshot_d = _build_clash_power_snapshot(preview_d, command_d, power_d, roll_result=clash['roll_d'])
 
     total_cost = {
         'mp': int(cost_a.get('mp', 0)) + int(cost_d.get('mp', 0)),
@@ -860,13 +673,13 @@ def _resolve_clash_by_existing_logic(
         'cost': total_cost,
         'hit': bool(delta_a.get('damage') or delta_d.get('damage')),
         'win': outcome in ['attacker_win', 'defender_win'],
-        'logs': list(captured.get('effect_logs', []) or []),
+        'logs': effect_logs,
         'rolls': {
             'power_a': power_a,
             'power_b': power_d,
             'tie_break': tie_break,
-            'command': command_a_used or command_a,
-            'command_b': command_d_used or command_d,
+            'command': command_a,
+            'command_b': command_d,
             'min_damage_a': (preview_a or {}).get('min_damage'),
             'max_damage_a': (preview_a or {}).get('max_damage'),
             'min_damage_b': (preview_d or {}).get('min_damage'),
@@ -878,12 +691,8 @@ def _resolve_clash_by_existing_logic(
             'roll_breakdown_a': ((snapshot_a or {}).get('raw', {}) or {}).get('roll_breakdown', {}),
             'roll_breakdown_b': ((snapshot_d or {}).get('raw', {}) or {}).get('roll_breakdown', {}),
         },
-        'match_log': captured.get('match_log'),
-        'legacy_log_lines': (
-            ([captured.get('match_log')] if captured.get('match_log') else [])
-            + list(captured.get('damage_logs', []) or [])
-            + list(captured.get('effect_logs', []) or [])
-        ),
+        'match_log': match_log,
+        'legacy_log_lines': clash['log_lines'] + effect_logs,
     }
     logger.info(
         "[clash_apply] attacker=%s defender=%s power_a=%s power_b=%s tie_break=%s outcome=%s",
@@ -915,7 +724,7 @@ def _resolve_hard_attack_followup(
     attacker_rule = _extract_rule_data_from_skill(attacker_skill_data)
     effects_array_a = attacker_rule.get('effects', []) if isinstance(attacker_rule, dict) else []
 
-    preview_a = calculate_skill_preview(attacker_char, defender_char, attacker_skill_data, context=context)
+    preview_a = calculate_skill_preview(attacker_char, defender_char, attacker_skill_data, context=context) or {}
     base_damage = int(((preview_a or {}).get('power_breakdown', {}) or {}).get('final_base_power', 0) or 0)
     if base_damage < 0:
         base_damage = 0
@@ -927,7 +736,7 @@ def _resolve_hard_attack_followup(
     defense_power = None
     blocked_by_evade = False
     if isinstance(defender_skill_data, dict):
-        preview_d = calculate_skill_preview(defender_char, attacker_char, defender_skill_data, context=context)
+        preview_d = calculate_skill_preview(defender_char, attacker_char, defender_skill_data, context=context) or {}
         command_d = (preview_d or {}).get('final_command') or "0"
         roll_d = apply_origin_power_floor(roll_dice(command_d), attacker_char)
         _consume_fear_dice_reduction(room, defender_char, preview_d)

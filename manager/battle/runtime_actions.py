@@ -1,10 +1,8 @@
-from manager.battle.hidden_passives import reveal_passive
 import re
 
 from manager.game_logic import (
     process_skill_effects,
     apply_buff,
-    remove_buff,
     get_status_value,
 )
 from manager.logs import setup_logger
@@ -16,8 +14,8 @@ from manager.room_manager import (
     save_specific_room_state,
     _update_char_stat,
 )
-from manager.summons.service import apply_summon_change, process_summon_round_end
-from manager.granted_skills.service import apply_grant_skill_change, process_granted_skill_round_end
+from manager.summons.service import process_summon_round_end
+from manager.granted_skills.service import process_granted_skill_round_end
 from manager.battle.skill_rules import _extract_rule_data_from_skill
 from manager.battle.duel_log_utils import skill_name_from_commands
 from manager.battle.effect_presentation import snapshot_gains, record_gains
@@ -421,80 +419,6 @@ def process_on_hit_buffs(actor, target, damage_val, log_snippets):
             logger.info(f"[process_on_hit_buffs] No handler or hook for {buff_id} ({buff_entry.get('name')}). Has Handler: {bool(handler_cls)}")
 
     return total_extra_damage
-
-def execute_pre_match_effects(room, actor, target, skill_data, target_skill_data=None):
-    """
-    マッチ解決前の PRE_MATCH 効果を適用する。
-    """
-    if not skill_data or not actor: return
-    state = get_room_state(room)
-    # Select/Resolve delegated clash already applies PRE_MATCH before preview.
-    # Skip legacy PRE_MATCH here to avoid duplicate application.
-    if isinstance(state, dict) and state.get('__select_resolve_delegate__', False):
-        return
-
-    # 直近に使用したスキルID（ログ表示用）
-    skill_id = None
-    if 'used_skills_this_round' in actor and actor['used_skills_this_round']:
-        skill_id = actor['used_skills_this_round'][-1]
-
-    try:
-        rule_data = _extract_rule_data_from_skill(skill_data)
-        effects_array = rule_data.get("effects", []) if isinstance(rule_data, dict) else []
-
-        # Room state for context
-        context = {
-            "characters": state['characters'],
-            "timeline": state.get('timeline', []),
-            "actor_skill_data": skill_data,
-            "skip_timed_buffs": True,
-        } if state else None
-
-        _, logs, changes = process_skill_effects(effects_array, "PRE_MATCH", actor, target, target_skill_data, context=context)
-
-        for (char, type, name, value) in changes:
-            if type == "APPLY_STATE":
-                current_val = get_status_value(char, name)
-                _update_char_stat(room, char, name, current_val + value, username=f"[{format_skill_name_for_log(skill_id, skill_data, actor)}]")
-            elif type == "APPLY_BUFF":
-                apply_buff(char, name, value["lasting"], value["delay"], data=value.get("data"))
-                broadcast_log(room, f"[{name}] が {char['name']} に付与されました。", 'state-change')
-            elif type == "REMOVE_BUFF":
-                remove_buff(char, name)
-            elif type == "SET_FLAG":
-                if 'flags' not in char:
-                    char['flags'] = {}
-                char['flags'][name] = value
-            elif type == "MODIFY_BASE_POWER":
-                # 基礎威力補正を蓄積
-                char['_base_power_bonus'] = char.get('_base_power_bonus', 0) + value
-                broadcast_log(room, f"[{char['name']}] 基礎威力 {value:+}", 'state-change')
-            elif type == "MODIFY_FINAL_POWER":
-                char['_final_power_bonus'] = char.get('_final_power_bonus', 0) + value
-                broadcast_log(room, f"[{char['name']}] 最終威力 {value:+}", 'state-change')
-            elif type == "SUMMON_CHARACTER":
-                res = apply_summon_change(room, state, char, value)
-                if res.get("ok"):
-                    broadcast_log(room, res.get("message", "召喚が発生した。"), "state-change")
-                else:
-                    logger.warning("[pre_match summon failed] %s", res.get("message"))
-            elif type == "REVEAL_PASSIVE":
-                reveal_passive(room, char, name, (state or {}).get("round", 0))
-            elif type == "GRANT_SKILL":
-                grant_payload = dict(value) if isinstance(value, dict) else {}
-                if "skill_id" not in grant_payload:
-                    grant_payload["skill_id"] = name
-                res = apply_grant_skill_change(room, state, actor, char, grant_payload)
-                if res.get("ok"):
-                    broadcast_log(room, res.get("message", "スキル付与が発生した。"), "state-change")
-                else:
-                    logger.warning("[pre_match grant_skill failed] %s", res.get("message"))
-    except Exception:
-        pass
-    from manager.battle.timed_buffs import run_timed_buffs
-
-    run_timed_buffs(room, state, actor, "PRE_MATCH", target=target,
-                   skill=skill_data, target_skill=target_skill_data)
 
 def proceed_next_turn(room, suppress_logs=False, suppress_state_emit=False):
     """

@@ -580,33 +580,22 @@ def process_skill_effects(
                             and str(c.get("type") or "").strip().lower() == killer_team
                             and _is_placed_living_character(c)
                         ]
-            # 笘・眠讖溯・: NEXT_ALLY
-            elif t_str == "NEXT_ALLY" and context and "characters" in context and context.get("room"):
+            elif t_str == "NEXT_ALLY" and context and context.get("room") and actor:
                 from manager.room_manager import get_room_state
-                room_name = context.get("room")
-                if room_name:
-                    state = get_room_state(room_name)
-                    timeline = state.get('timeline', [])
 
-                    if timeline and actor:
-                        my_id = actor.get('id')
-                        my_type = actor.get('type', 'ally')
-                        start_idx = -1
-                        try:
-                            start_idx = timeline.index(my_id)
-                        except ValueError:
-                            pass
-                        target_id = None
-                        search_indices = list(range(start_idx + 1, len(timeline))) + list(range(0, start_idx))
-                        for idx in search_indices:
-                            tid = timeline[idx]
-                            t_char = next((c for c in state['characters'] if c['id'] == tid), None)
-                            if t_char and t_char.get('type') == my_type and t_char.get('hp', 0) > 0:
-                                target_id = tid
-                                break
-                        if target_id:
-                            found = next((c for c in state['characters'] if c['id'] == target_id), None)
-                            if found: targets_list = [found]
+                state = get_room_state(context["room"]) or {}
+                order = [entry["char_id"] for entry in state.get("timeline", []) if isinstance(entry, dict) and "char_id" in entry]
+                actor_id = actor.get("id")
+                if actor_id in order:
+                    index = order.index(actor_id)
+                    order = order[index + 1:] + order[:index]
+                allies = {
+                    c["id"]: c for c in state.get("characters", [])
+                    if c.get("type") == actor.get("type", "ally") and c.get("hp", 0) > 0 and c.get("id") != actor_id
+                }
+                next_ally = next((allies[char_id] for char_id in order if char_id in allies), None)
+                if next_ally is not None:
+                    targets_list = [next_ally]
 
         if not targets_list: continue
 

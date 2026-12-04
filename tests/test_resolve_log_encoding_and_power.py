@@ -3,15 +3,6 @@ from manager.battle.duel_log_utils import (
     format_duel_result_lines,
 )
 from manager.battle.resolve_legacy_log_adapter import to_legacy_duel_log_input
-from manager.battle.resolve_snapshot_utils import _extract_power_pair_from_match_log
-
-
-def test_extract_power_pair_from_match_log_parses_positive_totals():
-    match_log = (
-        "<strong>A</strong> [S] (<span class='dice-result-total'>15</span>) vs "
-        "<strong>D</strong> [T] (<span class='dice-result-total'>9</span>) | <strong>A の勝利</strong>"
-    )
-    assert _extract_power_pair_from_match_log(match_log) == (15, 9)
 
 
 def test_extract_damage_parts_accepts_positive_breakdown_values():

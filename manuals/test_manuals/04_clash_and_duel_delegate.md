@@ -1,4 +1,4 @@
-# 04 Clash And Duel Delegate
+# 04 1対1の解決
 
 ## 責務範囲
 - `manager/battle/resolve_match_runtime.py`
@@ -7,17 +7,17 @@
 - `manager/battle/resolve_effect_runtime.py`
 
 ## 目的
-- duel_solver 委譲の計算を維持しつつ select/resolve 文脈に安全に取り込む
-- 既存ログ形式と新trace形式の整合を保つ
+- 1対1の判定・ダメージ・スキル効果を解決し、表示用のログとトレースを作る。
+- ラウンドの行動順は `NEXT_ALLY` の対象選択に使う。計算結果の配信と保存は解決の進行側で行う。
 
 ## 自動テスト
 ```powershell
-pytest -q tests/test_skill_target_tags.py tests/test_match_integraton.py
+pytest -q tests/test_skill_target_tags.py tests/test_clash_pre_match_breakdown.py tests/test_select_resolve_timing_normalization.py
 ```
 
 ## 重点観点
-- clash 委譲中に turn progression 副作用が漏れない
-- delegate summary から legacy ログ入力への再構成が崩れない
+- 1対1の計算中に行動順と手番が書き換わらない
+- 解決パネルのログに威力・結果とスキル効果が残る
 - バフ付与/解除ログが欠落しない
 - AFTER_DAMAGE_APPLY タイミングが双方に適用される
 

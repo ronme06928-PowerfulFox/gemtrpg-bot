@@ -176,6 +176,37 @@ def _resolve_clash(monkeypatch, attacker, defender, attacker_skill, defender_ski
     )
 
 
+def test_clash_next_ally_uses_round_timeline(monkeypatch):
+    attacker = _make_char("A1", "ally")
+    defender = _make_char("B1", "enemy")
+    earlier_ally = _make_char("A2", "ally")
+    next_ally = _make_char("A3", "ally")
+    timeline = [
+        {"id": "early", "char_id": "A2", "acted": True},
+        {"id": "source", "char_id": "A1", "acted": False},
+        {"id": "opponent", "char_id": "B1", "acted": False},
+        {"id": "source_again", "char_id": "A1", "acted": False},
+        {"id": "later", "char_id": "A3", "acted": False},
+    ]
+    state = {"characters": [attacker, defender, earlier_ally, next_ally], "timeline": timeline}
+    attack = _clash_skill("ATT", [
+        {"timing": "WIN", "type": "APPLY_STATE", "target": "NEXT_ALLY", "state_name": "FP", "value": 3},
+    ])
+    defense = _clash_skill("DEF", [])
+    duel = _patch_deterministic_clash(monkeypatch)
+    monkeypatch.setattr(duel, "all_skill_data", {"ATT": attack, "DEF": defense})
+    monkeypatch.setattr(room_manager, "active_room_states", {"room_t": state})
+    monkeypatch.setattr(duel, "get_room_state", lambda _: state)
+
+    result = battle_core._resolve_clash_by_existing_logic("room_t", state, attacker, defender, attack, defense)
+
+    assert result["ok"]
+    assert _state_value(next_ally, "FP") == 3
+    assert _state_value(earlier_ally, "FP") == 0
+    assert state["timeline"] is timeline
+    assert [entry["acted"] for entry in timeline] == [True, False, False, False, False]
+
+
 def test_one_sided_end_match_fissure_contributes_before_hit_fissure(monkeypatch):
     attacker = _make_char("A1", "ally")
     defender = _make_char("B1", "enemy")
