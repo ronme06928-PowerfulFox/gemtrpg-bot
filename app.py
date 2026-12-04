@@ -242,7 +242,6 @@ def register_socket_handlers():
     import events.socket_char
     import events.socket_preset_deployment
     import events.battle
-    import events.socket_wide_calculate
     import events.socket_items
     import events.socket_exploration
     import events.socket_hollow

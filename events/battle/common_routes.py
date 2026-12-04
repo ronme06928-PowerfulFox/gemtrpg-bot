@@ -22,7 +22,7 @@ except Exception:
     # Keep routes importable in that environment.
     def emit_select_resolve_events(*args, **kwargs):
         return None
-from manager.battle.core import proceed_next_turn, run_select_resolve_auto, format_skill_name_for_log
+from manager.battle.core import run_select_resolve_auto, format_skill_name_for_log
 from manager.battle.skill_access import evaluate_skill_access, mark_gem_protect_used
 from manager.battle.action_slot_mode import get_action_unavailable_reason
 from manager.battle.resolve_presentation import (
@@ -39,10 +39,8 @@ from manager.battle.progress_authority import add_resolve_presence, can_progress
 from manager.hollow.rooms import is_hollow_room
 from manager.battle.common_manager import (
     _get_round_transition_lock,
-    process_full_round_end, reset_battle_logic, force_end_match_logic,
-    move_token_logic, open_match_modal_logic, close_match_modal_logic,
-    sync_match_data_logic, process_round_start,
-    process_wide_modal_confirm, update_battle_background_logic,
+    process_full_round_end, reset_battle_logic, move_token_logic,
+    process_round_start, update_battle_background_logic,
     get_or_create_select_resolve_state, build_select_resolve_state_payload,
     process_select_resolve_round_start
 )
@@ -158,15 +156,6 @@ def _log_battle_emit(event_name, room_id, battle_id, payload):
     )
 
 
-@socketio.on('request_next_turn')
-def on_request_next_turn(data):
-    room = data.get('room')
-    if not room: return
-    if not _require_in_room(room): return
-    state = get_room_state(room)
-    if not is_combat_progression_allowed(state) or (state or {}).get('play_mode') == 'hollow': return
-    proceed_next_turn(room)
-
 @socketio.on('request_new_round')
 def on_request_new_round(data):
     room = data.get('room')
@@ -182,20 +171,6 @@ def on_request_new_round(data):
 
     process_round_start(room, username)
     flush_room_state_now(room)
-
-@socketio.on('request_wide_modal_confirm')
-def on_request_wide_modal_confirm(data):
-    room = data.get('room')
-    if not room: return
-    if not _require_in_room(room): return
-    if not is_combat_progression_allowed(get_room_state(room)): return
-    wide_ids = data.get('wideUserIds', [])
-
-    user_info = get_user_info_from_sid(request.sid)
-    username = user_info.get("username", "System")
-    attribute = user_info.get("attribute", "Player")
-
-    process_wide_modal_confirm(room, username, attribute, wide_ids)
 
 @socketio.on('request_end_round')
 def on_request_end_round(data):
@@ -246,21 +221,6 @@ def on_request_reset_battle(data):
         reset_battle_logic(room, mode, username, options)
         flush_room_state_now(room)
 
-@socketio.on('request_force_end_match')
-def on_request_force_end_match(data):
-    room = data.get('room')
-    if not room: return
-    if not _require_in_room(room): return
-    user_info = get_user_info_from_sid(request.sid)
-    username = user_info.get("username", "System")
-    attribute = user_info.get("attribute", "Player")
-
-    if attribute != 'GM':
-        return
-
-    force_end_match_logic(room, username)
-    flush_room_state_now(room)
-
 @socketio.on('request_move_token')
 def on_request_move_token(data):
     room = data.get('room')
@@ -275,34 +235,6 @@ def on_request_move_token(data):
     attribute = user_info.get("attribute", "Player")
 
     move_token_logic(room, char_id, x, y, username, attribute, move_ts=data.get('ts'), user_id=user_info.get("user_id"))
-
-@socketio.on('open_match_modal')
-def on_open_match_modal(data):
-    room = data.get('room')
-    if not room: return
-    if not _require_in_room(room): return
-    user_info = get_user_info_from_sid(request.sid)
-    username = user_info.get("username", "System")
-    open_match_modal_logic(room, data, username)
-
-@socketio.on('close_match_modal')
-def on_close_match_modal(data):
-    room = data.get('room')
-    if not room: return
-    if not _require_in_room(room): return
-    close_match_modal_logic(room)
-
-@socketio.on('sync_match_data')
-def on_sync_match_data(data):
-    room = data.get('room')
-    if not room: return
-    if not _require_in_room(room): return
-    side = data.get('side')
-    match_data = data.get('data')
-    user_info = get_user_info_from_sid(request.sid)
-    username = user_info.get("username", "System")
-    attribute = user_info.get("attribute", "Player")
-    sync_match_data_logic(room, side, match_data, username, attribute)
 
 @socketio.on('debug_apply_buff')
 def on_debug_apply_buff(data):
@@ -376,27 +308,6 @@ def on_request_switch_battle_mode(data):
     from manager.battle.common_manager import process_switch_battle_mode
     process_switch_battle_mode(room, mode, username)
     flush_room_state_now(room)
-
-# NOTE: AIスキル提案
-# 既存バグ修正（計画書34調査中に発見、2026-07-08）: @socketio.on が欠落しており、
-# フロント（visual_panel.js）からの request_ai_suggest_skill が常にサーバー側で無反応だった。
-@socketio.on('request_ai_suggest_skill')
-def on_request_ai_suggest_skill(data):
-    room = data.get('room')
-    char_id = data.get('charId')
-
-    if not room or not char_id: return
-
-    # 誰でも要求可能。最終的な採用判断はGM側で行う。
-    from manager.battle.common_manager import process_ai_suggest_skill
-    suggested_skill_id = process_ai_suggest_skill(room, char_id)
-
-    emit('ai_skill_suggested', {
-        'charId': char_id,
-        'skillId': suggested_skill_id
-    })
-
-
 
 def _sync_intent_target_context():
     _intent_targets.all_skill_data = all_skill_data

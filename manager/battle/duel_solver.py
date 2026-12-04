@@ -3,7 +3,6 @@ import re
 import json
 from threading import Lock
 from manager.battle.action_slot_mode import is_round_action_locked
-from manager.core.lock_manager import file_lock
 from extensions import all_skill_data, socketio
 
 from manager.room_manager import (
@@ -30,7 +29,6 @@ from manager.battle.core import (
 from manager.battle.skill_rules import _resolve_skill_role, _extract_rule_data_from_skill
 from manager.battle.match_rules import (
     is_feint_skill as _is_feint_skill, is_normal_skill as _is_normal_skill,
-    is_unmatchable_skill as _is_unmatchable_skill,
     is_defense_or_evasion_skill as _is_defense_or_evasion_skill,
     damage_from_rolls as _compute_match_damage_from_rolls,
     feint_damage, scale_damage, decide_match,
@@ -92,41 +90,6 @@ def _apply_total_damage_multiplier(attacker, defender, raw_damage, log_snippets=
             log_snippets.append(f"(攻:{'/'.join(outgoing_logs)} x{outgoing:.2f})")
     return final_damage
 
-def update_duel_declaration(room, data, username):
-    state = get_room_state(room)
-    if not state: return
-    active_match = state.get('active_match')
-    if not active_match or not active_match.get('is_active'): return
-
-    prefix = data.get('prefix')
-    commit = data.get('commit', False)
-
-    updated = False
-    skill_id = data.get('skill_id')
-
-    if prefix == 'attacker':
-        if commit is not None:
-             active_match['attacker_declared'] = commit
-             updated = True
-        if skill_id:
-             active_match['attacker_data'] = active_match.get('attacker_data', {})
-             active_match['attacker_data']['skill_id'] = skill_id
-    elif prefix == 'defender':
-        if commit is not None:
-             active_match['defender_declared'] = commit
-             updated = True
-        if skill_id:
-             active_match['defender_data'] = active_match.get('defender_data', {})
-             active_match['defender_data']['skill_id'] = skill_id
-
-    if updated:
-        save_specific_room_state(room)
-        _safe_emit('match_data_updated', {
-            'side': prefix,
-            'declared': commit
-        }, to=room)
-        broadcast_state_update(room)
-
 def handle_skill_declaration(room, data, username, sid=None):
     state = get_room_state(room)
     if not state: return
@@ -174,184 +137,89 @@ def handle_skill_declaration(room, data, username, sid=None):
         'enableButton': True
     }
 
-    if commit:
+    if commit and prefix.startswith('immediate'):
+        if actor.get('flags', {}).get('immediate_action_used', False):
+            _safe_emit('new_log', {'message': '即時発動は1キャラクターにつき1ラウンドに1回までです。', 'type': 'error'}, to=sid or room)
+            return
+        if is_gem_protect_skill(skill_data) and actor.get('used_gem_protect_this_battle', False):
+            _safe_emit('new_log', {'message': GEM_PROTECT_LIMIT_MESSAGE, 'type': 'error'}, to=sid or room)
+            return
 
-        if prefix and prefix.startswith('immediate'):
+        logger.info(f"[Immediate] Executing {skill_id} for {actor['name']}")
 
-             if actor.get('flags', {}).get('immediate_action_used', False):
-                 _safe_emit('new_log', {'message': '即時発動は1キャラクターにつき1ラウンドに1回までです。', 'type': 'error'}, to=sid or room)
-                 return
-             if is_gem_protect_skill(skill_data) and actor.get('used_gem_protect_this_battle', False):
-                 _safe_emit('new_log', {'message': GEM_PROTECT_LIMIT_MESSAGE, 'type': 'error'}, to=sid or room)
-                 return
+        rule_json_str = (
+            skill_data.get("rule_data_json")
+            or skill_data.get("special_rule")
+            or skill_data.get("特記処理")
+            or "{}"
+        )
+        try:
+            rd = rule_json_str if isinstance(rule_json_str, dict) else json.loads(str(rule_json_str))
+            effects_array = rd.get("effects", [])
 
-             logger.info(f"[Immediate] Executing {skill_id} for {actor['name']}")
+            for cost in rd.get("cost", []):
+                c_val = int(cost.get("value", 0))
+                c_type = cost.get("type")
+                if c_val > 0 and c_type:
+                    curr = get_status_value(actor, c_type)
+                    _update_char_stat(room, actor, c_type, curr - c_val, username=f"[{format_skill_name_for_log(skill_id, skill_data, actor)}]")
+        except:
+            effects_array = []
+            pass
 
-             rule_json_str = (
-                 skill_data.get("rule_data_json")
-                 or skill_data.get("special_rule")
-                 or skill_data.get("特記処理")
-                 or "{}"
-             )
-             try:
-                 rd = rule_json_str if isinstance(rule_json_str, dict) else json.loads(str(rule_json_str))
-                 effects_array = rd.get("effects", [])
+        state = get_room_state(room)
+        context = {'room': room, 'characters': state['characters']}
 
-                 for cost in rd.get("cost", []):
-                     c_val = int(cost.get("value", 0))
-                     c_type = cost.get("type")
-                     if c_val > 0 and c_type:
-                         curr = get_status_value(actor, c_type)
-                         _update_char_stat(room, actor, c_type, curr - c_val, username=f"[{format_skill_name_for_log(skill_id, skill_data, actor)}]")
-             except:
-                 effects_array = []
-                 pass
+        _, logs_imm, changes_imm = process_skill_effects(effects_array, "IMMEDIATE", actor, target, None, context=context)
 
-             state = get_room_state(room)
-             context = {'room': room, 'characters': state['characters']}
+        _, logs_pre, changes_pre = process_skill_effects(effects_array, "PRE_MATCH", actor, target, None, context=context)
 
-             _, logs_imm, changes_imm = process_skill_effects(effects_array, "IMMEDIATE", actor, target, None, context=context)
+        logs = logs_imm + logs_pre
+        changes = changes_imm + changes_pre
 
-             _, logs_pre, changes_pre = process_skill_effects(effects_array, "PRE_MATCH", actor, target, None, context=context)
+        for (c, type, name, value) in changes:
+            if type == "APPLY_STATE":
+                curr = get_status_value(c, name)
+                _update_char_stat(room, c, name, curr + value, username=f"[{format_skill_name_for_log(skill_id, skill_data, actor)}]")
+            elif type == "APPLY_BUFF":
+                apply_buff(c, name, value["lasting"], value["delay"], data=value.get("data"), count=value.get("count"))
+                broadcast_log(room, f"[{name}] applied to {c['name']}", "state-change")
+            elif type == "REMOVE_BUFF":
+                remove_buff(c, name)
+            elif type == "SET_FLAG":
+                if 'flags' not in c: c['flags'] = {}
+                c['flags'][name] = value
+            elif type == "SUMMON_CHARACTER":
+                res = apply_summon_change(room, state, c, value)
+                if res.get("ok"):
+                    broadcast_log(room, res.get("message", "Summon applied"), "state-change")
+                else:
+                    logger.warning("[immediate summon failed] %s", res.get("message"))
+            elif type == "REVEAL_PASSIVE":
+                reveal_passive(room, c, name, (state or {}).get("round", 0))
+            elif type == "GRANT_SKILL":
+                grant_payload = dict(value) if isinstance(value, dict) else {}
+                if "skill_id" not in grant_payload:
+                    grant_payload["skill_id"] = name
+                res = apply_grant_skill_change(room, state, actor, c, grant_payload)
+                if res.get("ok"):
+                    broadcast_log(room, res.get("message", "Grant skill applied"), "state-change")
+                else:
+                    logger.warning("[immediate grant_skill failed] %s", res.get("message"))
 
-             logs = logs_imm + logs_pre
-             changes = changes_imm + changes_pre
+        if 'flags' not in actor: actor['flags'] = {}
+        actor['flags']['immediate_action_used'] = True
+        consume_granted_skill_use(actor, skill_id)
+        mark_gem_protect_used(actor, skill_data)
+        from manager.battle.gem_blessing_presentation import queue_immediate_gem
+        display_name = format_skill_name_for_log(skill_id, skill_data, actor).partition(': ')[2]
+        queue_immediate_gem(state.setdefault('battle_state', {}), actor, skill_id, skill_data, display_name or skill_id)
 
-             for (c, type, name, value) in changes:
-                 if type == "APPLY_STATE":
-                     curr = get_status_value(c, name)
-                     _update_char_stat(room, c, name, curr + value, username=f"[{format_skill_name_for_log(skill_id, skill_data, actor)}]")
-                 elif type == "APPLY_BUFF":
-                     apply_buff(c, name, value["lasting"], value["delay"], data=value.get("data"), count=value.get("count"))
-                     broadcast_log(room, f"[{name}] applied to {c['name']}", "state-change")
-                 elif type == "REMOVE_BUFF":
-                     remove_buff(c, name)
-                 elif type == "SET_FLAG":
-                     if 'flags' not in c: c['flags'] = {}
-                     c['flags'][name] = value
-                 elif type == "SUMMON_CHARACTER":
-                     res = apply_summon_change(room, state, c, value)
-                     if res.get("ok"):
-                         broadcast_log(room, res.get("message", "Summon applied"), "state-change")
-                     else:
-                         logger.warning("[immediate summon failed] %s", res.get("message"))
-                 elif type == "REVEAL_PASSIVE":
-                     reveal_passive(room, c, name, (state or {}).get("round", 0))
-                 elif type == "GRANT_SKILL":
-                     grant_payload = dict(value) if isinstance(value, dict) else {}
-                     if "skill_id" not in grant_payload:
-                         grant_payload["skill_id"] = name
-                     res = apply_grant_skill_change(room, state, actor, c, grant_payload)
-                     if res.get("ok"):
-                         broadcast_log(room, res.get("message", "Grant skill applied"), "state-change")
-                     else:
-                         logger.warning("[immediate grant_skill failed] %s", res.get("message"))
+        broadcast_log(room, f"{actor['name']} used immediate skill: {skill_data.get('name', skill_id)}", "info")
+        broadcast_state_update(room)
+        save_specific_room_state(room)
 
-             if 'flags' not in actor: actor['flags'] = {}
-             actor['flags']['immediate_action_used'] = True
-             consume_granted_skill_use(actor, skill_id)
-             mark_gem_protect_used(actor, skill_data)
-             from manager.battle.gem_blessing_presentation import queue_immediate_gem
-             display_name = format_skill_name_for_log(skill_id, skill_data, actor).partition(': ')[2]
-             queue_immediate_gem(state.setdefault('battle_state', {}), actor, skill_id, skill_data, display_name or skill_id)
-
-             broadcast_log(room, f"{actor['name']} used immediate skill: {skill_data.get('name', skill_id)}", "info")
-             broadcast_state_update(room)
-             save_specific_room_state(room)
-
-             return
-
-        side_key = 'attacker' if 'attacker' in prefix else 'defender'
-        active_match = state.get('active_match')
-        if active_match:
-            active_match[f'{side_key}_declared'] = True
-            active_match[f'{side_key}_data'] = result_data
-            save_specific_room_state(room)
-            broadcast_state_update(room)
-
-            if active_match.get('is_executing'):
-                logger.info(f"[AUTO] Match already executing for room {room}. Skipping.")
-                return
-
-            attacker_id = active_match.get('attacker_id')
-            defender_id = active_match.get('defender_id')
-            attacker_char = next((c for c in state['characters'] if str(c.get('id')) == str(attacker_id)), None)
-            defender_char = next((c for c in state['characters'] if str(c.get('id')) == str(defender_id)), None)
-
-            is_one_sided = defender_char and defender_char.get('hasActed', False)
-
-            both_declared = active_match.get('attacker_declared') and active_match.get('defender_declared')
-
-            can_execute = False
-
-            if both_declared:
-                can_execute = True
-            elif active_match.get('attacker_declared') and is_one_sided:
-                logger.info(f"[AUTO] One-sided Execution! {defender_char['name']} has already acted.")
-
-                if not active_match.get('defender_data'):
-                     active_match['defender_data'] = {
-                         'skill_id': 'No Guard',
-                         'final_command': '0',
-                         'min_damage': 0,
-                         'max_damage': 0,
-                         'skill_details': [],
-                         'declared': True
-                     }
-                can_execute = True
-
-            if can_execute:
-
-                try:
-                    with file_lock(f"duel_exec_{room}", timeout=1.0):
-
-                        state = get_room_state(room)
-                        active_match = state['active_match']
-
-                        if active_match.get('is_executing'):
-                            logger.info(f"[AUTO] Match already executing (file locked check) for room {room}. Skipping.")
-                            return
-
-                        current_match_id = active_match.get('match_id')
-                        last_exec_id = state.get('last_executed_match_id')
-                        if current_match_id and last_exec_id == current_match_id:
-                            logger.warning(f"[AUTO] Match {current_match_id} already executed. Skipping duplicate request.")
-                            return
-
-                        active_match['is_executing'] = True
-                        if current_match_id:
-                            state['last_executed_match_id'] = current_match_id
-                        save_specific_room_state(room)
-
-                        try:
-                            exec_data = {
-                                'room': room,
-                                'actorIdA': attacker_id,
-                                'actorIdD': defender_id,
-                                'actorNameA': attacker_char['name'],
-                                'actorNameD': defender_char['name'],
-                                'commandA': active_match['attacker_data']['final_command'],
-                                'commandD': active_match['defender_data']['final_command'],
-                                'skillIdA': active_match['attacker_data']['skill_id'],
-                                'skillIdD': active_match['defender_data']['skill_id'],
-                                'senritsuPenaltyA': active_match['attacker_data'].get('senritsu_penalty', 0),
-                                'senritsuPenaltyD': active_match['defender_data'].get('senritsu_penalty', 0),
-                                'match_id': active_match.get('match_id')
-                            }
-                            logger.info(f"[AUTO] Both sides declared in {room}. Executing Duel Match...")
-                            execute_duel_match(room, exec_data, "System")
-                        except Exception as e:
-                            logger.error(f"[AUTO] Execution failed: {e}")
-                            raise e
-                        finally:
-
-                            pass
-
-                except TimeoutError:
-                    logger.warning(f"[AUTO] Duplicate execution attempt blocked by file lock for room {room}")
-                    return
-
-                return
+        return
 
     _safe_emit('skill_declaration_result', result_data, to=room)
 

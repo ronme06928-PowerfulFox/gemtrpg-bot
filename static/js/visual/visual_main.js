@@ -19,9 +19,6 @@ window.setupVisualBattleTab = async function () {
     if (window.VisualMapComponent && typeof window.VisualMapComponent.initialize === 'function') {
         window.VisualMapComponent.initialize();
     }
-    if (window.MatchPanelComponent && typeof window.MatchPanelComponent.initialize === 'function') {
-        window.MatchPanelComponent.initialize();
-    }
     if (window.ResolveFlowPanelComponent && typeof window.ResolveFlowPanelComponent.initialize === 'function') {
         window.ResolveFlowPanelComponent.initialize();
     }
@@ -68,9 +65,6 @@ window.setupVisualBattleTab = async function () {
         }
         if (typeof renderVisualTimeline === 'function') {
             renderVisualTimeline();
-        }
-        if (typeof renderMatchPanelFromState === 'function') {
-            renderMatchPanelFromState(battleState.active_match);
         }
         if (typeof renderCombatSessionControls === 'function') {
             renderCombatSessionControls(battleState);

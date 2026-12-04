@@ -10,7 +10,6 @@ from manager.battle import common_manager as battle_common
 from manager.battle import core as battle_core
 from manager.battle import duel_solver
 from manager.battle.battle_result import estimate_battle_result
-from manager.battle import wide_solver
 from manager.battle.battle_ai import ai_suggest_skill
 from manager.battle.system_skills import ensure_system_skills_registered
 from manager.sim.reporting import (
@@ -298,8 +297,7 @@ def _patched_headless_runtime(room: str, state: dict, roll_mode: RollMode):
                 set_attr(module, "roll_dice", deterministic_roll_dice)
 
         if deterministic_roll_dice is not None:
-            for module in (duel_solver, wide_solver):
-                set_attr(module, "roll_dice", deterministic_roll_dice)
+            set_attr(duel_solver, "roll_dice", deterministic_roll_dice)
 
         set_attr(room_manager, "save_specific_room_state", lambda *_args, **_kwargs: True)
         set_attr(room_manager, "broadcast_log", _noop)

@@ -1,8 +1,10 @@
 from types import SimpleNamespace
 
+import pytest
+
 from manager.battle import core as battle_core
 from manager.battle import duel_solver
-from manager.battle import wide_solver
+from tests.test_cost_payment_order import _setup, _skill
 
 
 def _char(char_id, team, hp=100):
@@ -152,56 +154,26 @@ def test_duel_match_passes_attacker_to_on_damage(monkeypatch):
     assert ("ActorD", "ActorA") in captured
 
 
-def test_wide_match_passes_attacker_to_on_damage(monkeypatch):
-    attacker = _char("ActorA", "ally", hp=20)
-    defender = _char("ActorD", "enemy", hp=20)
-    state = {
-        "characters": [attacker, defender],
-        "active_match": {
-            "is_active": True,
-            "match_type": "wide",
-            "mode": "individual",
-            "attacker_id": "ActorA",
-            "attacker_declared": True,
-            "attacker_data": {"skill_id": "S-Unmatchable", "final_command": "10"},
-            "defenders": [
-                {"id": "ActorD", "name": "Defender", "declared": True, "skill_id": "S-Defense", "command": "5"}
-            ],
-        },
-    }
-
-    monkeypatch.setattr(wide_solver, "get_room_state", lambda _room: state)
-    monkeypatch.setattr(wide_solver, "save_specific_room_state", lambda *_args, **_kwargs: True)
-    monkeypatch.setattr(wide_solver, "broadcast_state_update", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(wide_solver, "broadcast_log", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(wide_solver, "_safe_emit", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(wide_solver, "_update_char_stat", _stub_update_char_stat)
-    monkeypatch.setattr(wide_solver, "execute_pre_match_effects", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(wide_solver, "process_on_hit_buffs", lambda *_args, **_kwargs: 0)
-    monkeypatch.setattr(wide_solver, "process_skill_effects", lambda *_args, **_kwargs: (0, [], []))
-    monkeypatch.setattr(
-        wide_solver,
-        "compute_damage_multipliers",
-        lambda *_args, **_kwargs: {"final": 1.0, "incoming": 1.0, "outgoing": 1.0, "incoming_logs": [], "outgoing_logs": []},
-    )
-    monkeypatch.setattr(
-        wide_solver,
-        "all_skill_data",
-        {
-            "S-Unmatchable": {"name": "Unmatchable", "分類": "物理", "tags": ["マッチ不可"]},
-            "S-Defense": {"name": "Defense", "分類": "防御", "tags": ["defense"]},
-        },
-    )
-    monkeypatch.setattr(wide_solver, "roll_dice", lambda _cmd: {"total": 10, "details": "10"})
-
+@pytest.mark.parametrize("mass", [False, True], ids=["clash_delegate", "mass_individual"])
+def test_select_resolve_match_passes_attacker_to_on_damage(monkeypatch, mass):
+    state, routes = _setup(monkeypatch, mass=mass)
+    attacker, defender, observer = state["characters"]
+    catalog = battle_core.all_skill_data
+    catalog["COST_A"] = _skill("COST_A", 10)
+    catalog["COST_B"] = _skill("COST_B", 5)
     captured = []
 
-    def _capture_on_damage(_room, target_char, _incoming_damage, _source, _logs, attacker_char=None, context=None):
-        captured.append((target_char.get("id"), attacker_char.get("id") if attacker_char else None))
+    def capture_on_damage(_room, target, damage, _source, _logs, attacker_char=None, context=None):
+        captured.append((target, attacker_char, damage))
         return 0
 
-    monkeypatch.setattr(wide_solver, "process_on_damage_buffs", _capture_on_damage)
+    monkeypatch.setattr(duel_solver, "process_on_damage_buffs", capture_on_damage)
+    monkeypatch.setattr(battle_core, "process_on_damage_buffs", capture_on_damage)
+    battle_state = state["battle_state"]
+    if mass:
+        routes._consume_mass_costs_on_resolve_start("room_t", battle_state, set(battle_state["slots"]))
+    battle_state["phase"] = "resolve_mass" if mass else "resolve_single"
 
-    wide_solver.execute_wide_match("room_t", "[probe]")
+    battle_core.run_select_resolve_auto("room_t", "battle_test")
 
-    assert captured == [("ActorD", "ActorA")]
+    assert captured == [(defender, attacker, 10)] + ([(observer, attacker, 10)] if mass else [])

@@ -78,66 +78,6 @@
     box-shadow: 0 0 8px rgba(231, 76, 60, 0.5);
 }
 
-/* Default active turn (fallback) */
-.map-token.active-turn {
-    box-shadow: 0 0 20px 5px #00ffff;
-    border-color: #00ffff;
-    z-index: 100;
-    animation: pulse-turn 1.5s infinite alternate;
-}
-
-/* PC/NPC active turn (Ally - Blue) */
-.map-token.PC.active-turn,
-.map-token.NPC.active-turn {
-    box-shadow: 0 0 20px 5px #007bff;
-    border-color: #007bff;
-    animation: pulse-turn-ally 1.5s infinite alternate !important;
-}
-
-/* Enemy active turn (Enemy - Red) */
-.map-token.Enemy.active-turn {
-    box-shadow: 0 0 20px 5px #dc3545;
-    border-color: #dc3545;
-    animation: pulse-turn-enemy 1.5s infinite alternate !important;
-}
-
-
-@keyframes pulse-turn {
-    from {
-        box-shadow: 0 0 10px 2px #00ffff;
-        transform: scale(1.0);
-    }
-
-    to {
-        box-shadow: 0 0 25px 8px #00ffff;
-        transform: scale(1.05);
-    }
-}
-
-@keyframes pulse-turn-ally {
-    from {
-        box-shadow: 0 0 10px 2px #007bff;
-        transform: scale(1.0);
-    }
-
-    to {
-        box-shadow: 0 0 25px 8px #007bff;
-        transform: scale(1.05);
-    }
-}
-
-@keyframes pulse-turn-enemy {
-    from {
-        box-shadow: 0 0 10px 2px #dc3545;
-        transform: scale(1.0);
-    }
-
-    to {
-        box-shadow: 0 0 25px 8px #dc3545;
-        transform: scale(1.05);
-    }
-}
-
 .map-token.selected {
     border-color: #ffeb3b;
     box-shadow: 0 0 15px 5px rgba(255, 235, 59, 0.7);
@@ -462,32 +402,6 @@
 
 .status-thorns .mini-status-badge {
     background-color: #006400;
-}
-
-/* --- ターゲット選択モードのスタイル --- */
-#map-viewport.targeting-mode {
-    outline: 3px solid #ff9800;
-    outline-offset: -3px;
-}
-
-.map-token.targeting-source,
-.map-token.targeting-source.active-turn {
-    box-shadow: 0 0 0 4px #ff9800, 0 0 20px rgba(255, 152, 0, 0.6) !important;
-    border-color: #ff9800 !important;
-    animation: pulse-targeting 1s infinite !important;
-    z-index: 1000;
-}
-
-@keyframes pulse-targeting {
-
-    0%,
-    100% {
-        box-shadow: 0 0 0 4px #ff9800, 0 0 20px rgba(255, 152, 0, 0.6);
-    }
-
-    50% {
-        box-shadow: 0 0 0 6px #ff9800, 0 0 30px rgba(255, 152, 0, 0.8);
-    }
 }
 
 @media (max-width: 980px) {

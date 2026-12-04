@@ -9,8 +9,7 @@ from extensions import socketio, all_skill_data
 from plugins.buffs.registry import buff_registry
 import manager.room_manager as room_manager
 from manager.constants import DamageSource
-from manager.battle.core import proceed_next_turn
-from manager.battle.battle_ai import ai_select_targets, ai_suggest_skill
+from manager.battle.battle_ai import ai_suggest_skill
 from manager.battle.skill_access import list_usable_skill_ids
 from manager.dice_roller import roll_dice
 from manager.logs import setup_logger
@@ -71,23 +70,6 @@ broadcast_state_update = getattr(room_manager, "broadcast_state_update", lambda 
 emit_select_resolve_events = getattr(room_manager, "emit_select_resolve_events", lambda *_args, **_kwargs: None)
 _update_char_stat = getattr(room_manager, "_update_char_stat", lambda *_args, **_kwargs: None)
 is_authorized_for_character = getattr(room_manager, "is_authorized_for_character", lambda *_args, **_kwargs: True)
-get_users_in_room = getattr(room_manager, "get_users_in_room", lambda *_args, **_kwargs: {})
-
-
-def _is_select_resolve_active(state):
-    if not isinstance(state, dict):
-        return False
-    battle_state = state.get('battle_state') or {}
-    if not isinstance(battle_state, dict):
-        return False
-    phase = battle_state.get('phase')
-    if phase not in ['select', 'resolve_mass', 'resolve_single']:
-        return False
-    slots = battle_state.get('slots', {})
-    return (
-        isinstance(slots, dict)
-        and any(not (slot or {}).get('target_only', False) for slot in slots.values())
-    )
 
 
 from manager.game_logic import (
@@ -758,7 +740,6 @@ def reset_battle_logic(room, mode, username, reset_options=None):
 
             char['hasActed'] = False
             char['speedRoll'] = 0
-            char['isWideUser'] = False
 
 
 
@@ -808,29 +789,6 @@ def reset_battle_logic(room, mode, username, reset_options=None):
     if should_clear_select_resolve:
         emit_select_resolve_events(room, include_round_started=False)
     save_specific_room_state(room)
-
-def force_end_match_logic(room, username):
-    state = get_room_state(room)
-    if not state: return
-    if not is_combat_progression_allowed(state):
-        return
-
-    if not state.get('active_match') and not state.get('pending_wide_ids'):
-        emit('new_log', {"message": "There is no active match to force-end.", "type": "error"})
-        return
-
-
-    state['active_match'] = None
-    state['pending_wide_ids'] = []
-
-    save_specific_room_state(room)
-    broadcast_state_update(room)
-
-
-    _safe_emit('match_modal_closed', {}, to=room)
-    _safe_emit('force_close_wide_modal', {}, to=room)
-
-    broadcast_log(room, f"[Force End] GM {username} force-ended the current match.", "match-end")
 
 def move_token_logic(room, char_id, x, y, username, attribute, move_ts=None, *, user_id=None):
     from manager.practice_rooms import is_practice
@@ -888,133 +846,6 @@ def move_token_logic(room, char_id, x, y, username, attribute, move_ts=None, *, 
         'y': next_y,
         'last_move_ts': next_ts,
     }, to=room)
-
-def open_match_modal_logic(room, data, username):
-    state = get_room_state(room)
-    if not state: return
-    if not is_combat_progression_allowed(state):
-        return
-
-    match_type = data.get('match_type')
-    attacker_id = data.get('attacker_id')
-    defender_id = data.get('defender_id')
-    targets = data.get('targets', [])
-
-
-    if match_type == 'duel':
-        attacker_char = next((c for c in state["characters"] if c.get('id') == attacker_id), None)
-        if attacker_char:
-            attacker_type = attacker_char.get('type', 'ally')
-            provoking_enemies = []
-            for c in state["characters"]:
-                if c.get('type') != attacker_type and c.get('hp', 0) > 0:
-                    for buff in c.get('special_buffs', []):
-                         if (buff.get('name') in ['挑発中', '挑発'] or buff.get('buff_id') in ['Bu-Provoke', 'Bu-01']) and buff.get('delay', 0) == 0:
-                             provoking_enemies.append(c['id'])
-                             break
-
-            if provoking_enemies and defender_id not in provoking_enemies:
-                emit('match_error', {'error': '挑発中の敵がいるため、他のキャラクターを攻撃できません。'}, to=request.sid)
-                return
-
-
-    current_match = state.get('active_match')
-    is_resume = False
-
-    if current_match and\
-       current_match.get('attacker_id') == attacker_id and\
-       current_match.get('defender_id') == defender_id and\
-       current_match.get('match_type') == match_type:
-           state['active_match']['is_active'] = True
-           state['active_match']['opened_by'] = username
-           is_resume = True
-    else:
-
-        defender_char = next((c for c in state["characters"] if c.get('id') == defender_id), None)
-        is_one_sided = False
-        if defender_char:
-            from plugins.buffs.dodge_lock import DodgeLockBuff
-            if defender_char.get('hasActed', False) and not DodgeLockBuff.has_re_evasion(defender_char):
-                is_one_sided = True
-
-        attacker_char = next((c for c in state["characters"] if c.get('id') == attacker_id), None)
-
-        state['active_match'] = {
-            'is_active': True,
-            'match_type': match_type,
-            'attacker_id': attacker_id,
-            'defender_id': defender_id,
-            'targets': targets,
-            'attacker_data': {},
-            'defender_data': {},
-            'opened_by': username,
-            'attacker_declared': False,
-            'defender_declared': False,
-            'is_one_sided_attack': is_one_sided,
-            'attacker_snapshot': copy.deepcopy(attacker_char),
-            'defender_snapshot': copy.deepcopy(defender_char),
-            'match_id': str(uuid.uuid4())
-        }
-
-    save_specific_room_state(room)
-    _safe_emit('match_modal_opened', {
-        'match_type': match_type,
-        'attacker_id': attacker_id,
-        'defender_id': defender_id,
-        'targets': targets,
-        'is_resume': is_resume
-    }, to=room)
-    broadcast_state_update(room)
-
-def close_match_modal_logic(room):
-    state = get_room_state(room)
-    if not state: return
-
-    if 'active_match' in state:
-        state['active_match']['is_active'] = False
-
-    save_specific_room_state(room)
-    _safe_emit('match_modal_closed', {}, to=room)
-    broadcast_state_update(room)
-
-def sync_match_data_logic(room, side, data, username, attribute):
-    state = get_room_state(room)
-    if not state: return
-    if not is_combat_progression_allowed(state):
-        return
-    active_match = state.get('active_match', {})
-
-    if not active_match.get('is_active') or active_match.get('match_type') != 'duel':
-        return
-
-
-    target_char_id = None
-    if side == 'attacker':
-        target_char_id = active_match.get('attacker_id')
-    elif side == 'defender':
-        target_char_id = active_match.get('defender_id')
-
-
-    allowed = False
-    if attribute == 'GM':
-        allowed = True
-    elif target_char_id:
-        owners = state.get('character_owners', {})
-        if owners.get(target_char_id) == username:
-            allowed = True
-
-    if not allowed:
-
-        logger.warning(f"Unauthorized sync attempt by {username} for side {side} (CharID: {target_char_id})")
-        return
-
-    if side == 'attacker':
-        state['active_match']['attacker_data'] = data
-    elif side == 'defender':
-        state['active_match']['defender_data'] = data
-
-    save_specific_room_state(room)
-    _safe_emit('match_data_updated', {'side': side, 'data': data}, to=room)
 
 def process_round_start(room, username):
     lock = _get_round_transition_lock(room)
@@ -1083,11 +914,6 @@ def _process_round_start_impl(room, username):
     logger.info(f"[Timeline] Starting generation for Round {state.get('round')}. Total chars: {len(state.get('characters', []))}")
 
     for char in state.get('characters', []):
-
-        char['isWideUser'] = False
-
-
-
         try:
             hp = int(char.get('hp', 0))
             escaped = bool(char.get('is_escaped', False))
@@ -1251,8 +1077,6 @@ def _process_round_start_impl(room, username):
 
 
 
-    state['wide_modal_confirms'] = []
-    state['pending_wide_ids'] = []
 
     battle_state = ensure_battle_state_vNext(
         state,
@@ -1295,145 +1119,7 @@ def _process_round_start_impl(room, username):
 
     broadcast_state_update(room)
     save_specific_room_state(room)
-
-
-    if _is_select_resolve_active(state):
-        logger.info("[round_start] skip legacy wide modal room=%s reason=select_resolve_active", room)
-    else:
-        _safe_emit('open_wide_declaration_modal', {}, to=room)
     return True
-
-def process_wide_declarations(room, wide_user_ids):
-    state = get_room_state(room)
-    if not state: return
-
-
-    if _is_select_resolve_active(state):
-        logger.info("[wide_declarations] ignored room=%s reason=select_resolve_active ids=%s", room, wide_user_ids)
-        return
-
-
-    for char in state.get('characters', []):
-        char['isWideUser'] = False
-
-
-    names = []
-    logger.debug(f"[DEBUG] process_wide_declarations ids: {wide_user_ids}")
-    for uid in wide_user_ids:
-        char = next((c for c in state['characters'] if str(c['id']) == str(uid)), None)
-        if char:
-            char['isWideUser'] = True
-            names.append(char['name'])
-            logger.debug(f"[DEBUG] Set isWideUser=True for {char['name']} ({char['id']})")
-        else:
-            logger.debug(f"[DEBUG] Character not found for uid: {uid}")
-
-    if names:
-        broadcast_log(room, f"広域宣言を適用: {', '.join(names)}", 'info')
-
-        current_timeline = state.get('timeline', [])
-
-
-        valid_wide_char_ids = [str(uid) for uid in wide_user_ids if any(str(c['id']) == str(uid) for c in state['characters'])]
-
-        wide_entries = [entry for entry in current_timeline if str(entry['char_id']) in valid_wide_char_ids]
-        remaining_entries = [entry for entry in current_timeline if str(entry['char_id']) not in valid_wide_char_ids]
-
-
-        state['timeline'] = wide_entries + remaining_entries
-        logger.debug(f"[DEBUG] New timeline len: {len(state['timeline'])}")
-    else:
-        broadcast_log(room, "No pending wide match entries.", "info")
-
-    save_specific_room_state(room)
-    broadcast_state_update(room)
-
-
-
-
-
-
-
-    if _is_select_resolve_active(state):
-        logger.info("[wide_declarations] skip legacy proceed_next_turn room=%s reason=select_resolve_active", room)
-        return
-
-
-    ai_select_targets(state, room)
-    proceed_next_turn(room)
-
-def process_wide_modal_confirm(room, user_id, attribute, wide_ids):
-    state = get_room_state(room)
-    if not state: return
-    if not is_combat_progression_allowed(state):
-        return
-
-
-    if _is_select_resolve_active(state):
-        logger.info(
-            "[wide_modal_confirm] ignored room=%s user=%s reason=select_resolve_active ids=%s",
-            room, user_id, wide_ids
-        )
-        return
-
-
-    if 'wide_modal_confirms' not in state: state['wide_modal_confirms'] = []
-    if 'pending_wide_ids' not in state: state['pending_wide_ids'] = []
-
-
-
-    for wid in wide_ids:
-        if wid not in state['pending_wide_ids']:
-            state['pending_wide_ids'].append(wid)
-
-
-    if attribute == 'GM':
-        logger.info(f"[WideModal] GM {user_id} Forced Confirm. IDs: {wide_ids}")
-
-
-        process_wide_declarations(room, state['pending_wide_ids'])
-
-
-        _safe_emit('close_wide_declaration_modal', {}, to=room)
-
-        broadcast_log(room, "GM requested wide declaration processing.", "info")
-        return
-
-
-    if user_id not in state['wide_modal_confirms']:
-        state['wide_modal_confirms'].append(user_id)
-        broadcast_log(room, f"{user_id} confirmed wide declaration.", "info")
-
-
-
-    current_room_users = get_users_in_room(room)
-
-
-    non_gm_users = set()
-    for sid, u_info in current_room_users.items():
-        if u_info.get('attribute') != 'GM':
-            non_gm_users.add(u_info.get('username'))
-
-
-    confirmed_users = set(state['wide_modal_confirms'])
-
-
-
-
-    all_confirmed = False
-    if len(non_gm_users) > 0:
-        if non_gm_users.issubset(confirmed_users):
-            all_confirmed = True
-
-    if all_confirmed:
-        logger.info("[WideModal] All players confirmed. Executing.")
-        process_wide_declarations(room, state['pending_wide_ids'])
-        _safe_emit('close_wide_declaration_modal', {}, to=room)
-    else:
-
-        logger.info(f"Player {user_id} confirmed. Waiting... ({len(confirmed_users)}/{len(non_gm_users)})")
-        save_specific_room_state(room)
-
 
 
 def update_battle_background_logic(room, image_url, scale, offset_x, offset_y, username, attribute):
@@ -1483,15 +1169,3 @@ def process_switch_battle_mode(room, mode, username):
 
     save_specific_room_state(room)
     broadcast_state_update(room)
-
-
-def process_ai_suggest_skill(room, char_id):
-
-
-    state = get_room_state(room)
-    if not state: return None
-
-    char = next((c for c in state['characters'] if c['id'] == char_id), None)
-    if not char: return None
-
-    return ai_suggest_skill(char)

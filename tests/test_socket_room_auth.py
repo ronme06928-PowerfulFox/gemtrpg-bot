@@ -145,24 +145,10 @@ def _patch_common_routes(monkeypatch, in_room: bool, attribute="GM"):
     monkeypatch.setattr(common_routes, "get_room_state",
                         lambda _r: {"play_mode": "normal", "is_round_ended": False})
     monkeypatch.setattr(common_routes, "emit", capture)
-    monkeypatch.setattr(common_routes, "proceed_next_turn", lambda _r: calls.append("next_turn"))
     monkeypatch.setattr(common_routes, "process_round_start", lambda _r, _u: calls.append("round_start"))
     monkeypatch.setattr(common_routes, "process_full_round_end", lambda _r, _u: calls.append("round_end"))
     monkeypatch.setattr(common_routes, "flush_room_state_now", lambda _r: True)
     return calls, emits
-
-
-def test_next_turn_rejects_non_member(monkeypatch):
-    _calls, emits = _patch_common_routes(monkeypatch, in_room=False)
-    common_routes.on_request_next_turn({"room": "room_t"})
-    assert any(e[0] == "error" for e in emits)
-
-
-def test_next_turn_allows_member(monkeypatch):
-    calls, emits = _patch_common_routes(monkeypatch, in_room=True)
-    common_routes.on_request_next_turn({"room": "room_t"})
-    assert "next_turn" in calls
-    assert not any(e[0] == "error" for e in emits)
 
 
 def test_end_round_rejects_non_member(monkeypatch):

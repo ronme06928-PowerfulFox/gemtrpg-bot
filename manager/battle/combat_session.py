@@ -132,7 +132,6 @@ def _clear_character_combat_state(char):
     char["hasActed"] = False
     char["speedRoll"] = 0
     char["totalSpeed"] = None
-    char["isWideUser"] = False
     char["round_item_usage"] = {}
     char["used_immediate_skills_this_round"] = []
     char["used_skills_this_round"] = []
@@ -148,7 +147,7 @@ def clear_combat_transients(state):
     for char in state.get("characters", []):
         if isinstance(char, dict):
             _clear_character_combat_state(char)
-    state.update({"round": 0, "is_round_ended": False, "timeline": [], "turn_char_id": None, "turn_entry_id": None, "pending_wide_ids": [], "wide_modal_confirms": [], "active_match": None})
+    state.update({"round": 0, "is_round_ended": False, "timeline": [], "turn_char_id": None, "turn_entry_id": None, "active_match": None})
     battle_state = state.get("battle_state")
     if isinstance(battle_state, dict):
         battle_state['pending_gem_blessings'] = []

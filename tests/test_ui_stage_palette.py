@@ -24,12 +24,12 @@ def test_shared_palette_preserves_legacy_values(family):
         actual = _app_theme("stage")
     else:
         common = (CSS / "common_ui.css").read_text(encoding="utf-8")
-        actual = dict(re.findall(r"(--(?:ui|gem)-(?:fx|match)-[\w-]+):\s*([^;]+);", common))
+        actual = dict(re.findall(r"(--(?:ui|gem)-fx-[\w-]+):\s*([^;]+);", common))
     for name, expected in PALETTE[family].items():
         assert actual["--" + name] == expected, name
 
 
-@pytest.mark.parametrize("filename", ["visual_battle.css", "motion_fx.css", "visual_duel.css"])
+@pytest.mark.parametrize("filename", ["visual_battle.css", "motion_fx.css"])
 def test_encounter_css_paints_with_shared_tokens(filename):
     source = re.sub(r"/\*.*?\*/", "", (CSS / filename).read_text(encoding="utf-8"), flags=re.S)
     for selectors, declarations in re.findall(r"([^{}]+)\{([^{}]+)\}", source):

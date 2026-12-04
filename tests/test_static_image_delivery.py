@@ -60,7 +60,7 @@ def test_bundled_image_urls_and_cache_headers(monkeypatch):
 
 def test_status_icon_templates_generate_canonical_image_urls():
     for filename, expected_count in (
-        ('visual/visual_map.js', 2),
+        ('visual/visual_map.js', 1),
         ('battle/components/resolve_flow_fx.js', 2),
         ('battle/components/resolve_stacks.js', 1),
     ):

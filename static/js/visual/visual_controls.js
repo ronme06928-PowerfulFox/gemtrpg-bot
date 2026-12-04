@@ -135,11 +135,6 @@ window.setupMapControls = function () {
     window.addEventListener('mousemove', onMouseMove);
     window.addEventListener('mouseup', onMouseUp);
 
-    // Cancel targeting mode on background click
-    mapViewport.addEventListener('click', (e) => {
-        if (e.target.closest('.map-token')) return;
-        exitAttackTargetingMode();
-    });
 }
 
 /**
@@ -283,41 +278,5 @@ window.setupBattleTokenDrag = function () {
         dragCharId = null;
     });
 }
-
-let closeAttackTargetingNotice;
-function exitAttackTargetingOnEscape(event) {
-    if (event.key === 'Escape') window.exitAttackTargetingMode();
-}
-
-/**
- * Enter Attack Targeting Mode
- */
-window.enterAttackTargetingMode = function (attackerId) {
-    if (window.attackTargetingState.isTargeting) return;
-
-    window.attackTargetingState.isTargeting = true;
-    window.attackTargetingState.attackerId = attackerId;
-
-    closeAttackTargetingNotice = window.showAppNotice('攻撃対象を選択してください（対象をクリック）');
-    document.addEventListener('keydown', exitAttackTargetingOnEscape);
-
-    if (typeof renderVisualMap === 'function') renderVisualMap();
-};
-
-/**
- * Exit Attack Targeting Mode
- */
-window.exitAttackTargetingMode = function () {
-    if (!window.attackTargetingState.isTargeting) return;
-
-    window.attackTargetingState.isTargeting = false;
-    window.attackTargetingState.attackerId = null;
-
-    closeAttackTargetingNotice?.();
-    closeAttackTargetingNotice = null;
-    document.removeEventListener('keydown', exitAttackTargetingOnEscape);
-
-    if (typeof renderVisualMap === 'function') renderVisualMap();
-};
 
 console.log('[visual_controls] Loaded.');

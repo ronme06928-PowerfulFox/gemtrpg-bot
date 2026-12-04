@@ -84,7 +84,7 @@ def test_action_dock_groups_keep_the_same_buttons_and_titles():
     # The exploration-to-battle transition restores the same markup.
     script = (ROOT / "static/js/action_dock.js").read_text(encoding="utf-8")
     assert 'id="dock-immediate-icon"' not in script
-    # The legacy duel panel is never opened by the select/resolve flow (UI-LEGACY-MATCH).
+    # The legacy duel panel is never opened by the select/resolve flow (REPO-LEGACY-MATCH).
     assert "dock-match-icon" not in script
 
 

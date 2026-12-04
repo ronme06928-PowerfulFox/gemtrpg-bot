@@ -1,6 +1,7 @@
 import pytest
 
 from manager.battle import core
+from tests.test_cost_payment_order import _setup
 from manager import room_manager
 from manager.game_logic import calculate_skill_preview
 from manager.dice_roller import roll_dice
@@ -84,28 +85,23 @@ def test_legacy_match_uses_declared_preview_once_and_keeps_floor(monkeypatch, po
     assert powers[-1][0] == _corrected(power)
 
 
-@pytest.mark.parametrize("mode", ["individual", "summation"])
+@pytest.mark.parametrize("mass_type", ["mass_individual", "mass_summation"])
 @pytest.mark.parametrize("power", [5, 2, 1, 0])
-def test_legacy_wide_match_uses_same_valwaire_lower_bound(monkeypatch, mode, power):
-    from manager.battle import wide_solver as wide
-    from tests.test_retaliation_routing import _stub_update_char_stat
-    attacker, defender = _make_char("A1", "ally"), _make_char("B1", "enemy")
+def test_select_resolve_mass_keeps_valwaire_floor(monkeypatch, mass_type, power):
+    state, routes = _setup(monkeypatch)
+    attacker, defender, observer = state["characters"]
     defender["params"].append({"label": "出身", "value": "13"})
-    state = {"characters": [attacker, defender], "timeline": [], "active_match": {
-        "is_active": True, "match_type": "wide", "mode": mode, "attacker_id": "A1", "attacker_declared": True,
-        "attacker_data": {"skill_id": "ATT", "final_command": str(power)},
-        "defenders": [{"id": "B1", "name": "B1", "declared": True, "skill_id": "DEF", "command": "0"}],
-    }}
-    monkeypatch.setattr(room_manager, "active_room_states", {"room_t": state})
-    monkeypatch.setattr(wide, "get_room_state", lambda _: state)
-    for name in ["save_specific_room_state", "broadcast_state_update", "broadcast_log", "_safe_emit", "execute_pre_match_effects"]:
-        monkeypatch.setattr(wide, name, lambda *a, **kw: None)
-    monkeypatch.setattr(wide, "_update_char_stat", _stub_update_char_stat)
-    monkeypatch.setattr(wide, "process_on_hit_buffs", lambda *a, **kw: 0)
-    monkeypatch.setattr(wide, "process_on_damage_buffs", lambda *a, **kw: 0)
-    monkeypatch.setattr(wide, "process_skill_effects", lambda *a, **kw: (0, [], []))
-    monkeypatch.setattr(wide, "compute_damage_multipliers", lambda *a, **kw: {"final": 1.0})
-    monkeypatch.setattr(wide, "all_skill_data", {"ATT": _skill("ATT", power), "DEF": _skill("DEF", 0)})
-    monkeypatch.setattr(wide, "roll_dice", roll_dice)
-    wide.execute_wide_match("room_t", "test")
+    # With one opposing actor, both modes roll against ヴァルヴァイレ.
+    observer["x"] = -1
+    core.all_skill_data.update({"COST_A": _skill("COST_A", power), "COST_B": _skill("COST_B", 0)})
+    battle_state = state["battle_state"]
+    intent = battle_state["intents"]["A"]
+    intent["tags"]["mass_type"] = intent["target"]["type"] = mass_type
+    routes._consume_mass_costs_on_resolve_start("room_t", battle_state, set(battle_state["slots"]))
+    battle_state["phase"] = "resolve_mass"
+
+    core.run_select_resolve_auto("room_t", "battle_test")
+
+    trace, = [trace for trace in battle_state["resolve"]["trace"] if trace["kind"] == mass_type]
+    assert trace["outcome"] == ("attacker_win" if power else "draw")
     assert defender["hp"] == 100 - _corrected(power)

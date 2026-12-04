@@ -19,11 +19,9 @@ import { boardPresentationCoordinator } from './core/BoardPresentationCoordinato
 
 // --- Phase 3: UI Components ---
 import { timeline } from './components/Timeline.js?v=20260204_2';
-import { matchPanelState } from './components/MatchPanelState.js';
 import { actionDock } from './components/ActionDock.js';
 import { mapState } from './components/MapState.js';
 import { visualMap } from './components/VisualMap.js';
-import { matchPanel } from './components/MatchPanel.js';
 import { declarePanel } from './components/DeclarePanel.js';
 import { resolveFlowPanel } from './components/ResolveFlowPanel.js?v=20260223_1';
 

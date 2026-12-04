@@ -235,22 +235,6 @@ class SocketClient {
         });
     }
 
-    /**
-     * マッチ開始リクエスト
-     * @param {string} attackerId - 攻撃者ID
-     * @param {string} defenderId - 防御者ID
-     * @param {boolean} isOneSided - 一方的攻撃かどうか
-     */
-    startMatch(attackerId, defenderId, isOneSided = false) {
-        const roomName = this._getRoomName();
-        this._emit('start_match', {
-            room: roomName,
-            attacker_id: attackerId,
-            defender_id: defenderId,
-            is_one_sided: isOneSided
-        });
-    }
-
     sendIntentPreview(roomId, battleId, slotId, skillId, target) {
         if (!this._ensureSocket()) {
             console.warn(`[emit] battle_intent_preview skip: socket missing slot=${slotId} room=${roomId} battle=${battleId}`);

@@ -135,10 +135,6 @@ window.renderVisualMap = function () {
 
     if (!renderState || !Array.isArray(renderState.characters)) return;
     window.ensureRestoredViewShowsTokens(renderState.characters);
-    const srStateForTurn = _getSelectResolveStateRef();
-    const srPhaseForTurn = srStateForTurn?.phase || null;
-    const suppressLegacyTurnHighlight = ['select', 'resolve_mass', 'resolve_single'].includes(srPhaseForTurn);
-    const currentTurnId = suppressLegacyTurnHighlight ? null : (renderState.turn_char_id || null);
 
     // 1. Map existing tokens
     const existingTokens = {};
@@ -171,35 +167,6 @@ window.renderVisualMap = function () {
             let token = existingTokens[char.id];
 
             if (token) {
-                // Update Existing Token
-                if (char.id === currentTurnId) {
-                    if (!token.classList.contains('active-turn')) token.classList.add('active-turn');
-
-                    // Check and Add Wide Button if missing
-                    const isWideMatchExecuting = renderState.active_match && renderState.active_match.is_active && renderState.active_match.match_type === 'wide';
-                    let wideBtn = token.querySelector('.wide-attack-trigger-btn');
-
-                    if (char.isWideUser && !isWideMatchExecuting) {
-                        if (!wideBtn) {
-                            // Create button
-                            const btnHtml = '<button class="wide-attack-trigger-btn" style="transform: scale(1.2); top: -40px; font-size: 1.1em;" onclick="event.stopPropagation(); window._dragBlockClick = true; setTimeout(() => { window._dragBlockClick = false; }, 100); openSyncedWideMatchModal(\'' + char.id + '\');">⚡ 広域</button>';
-                            // Prepend to token (similar to createMapToken)
-                            const tempDiv = document.createElement('div');
-                            tempDiv.innerHTML = btnHtml;
-                            const newBtn = tempDiv.firstElementChild;
-                            token.insertBefore(newBtn, token.firstChild);
-                        }
-                    } else {
-                        // Remove if exists but shouldn't (e.g. executed)
-                        if (wideBtn) wideBtn.remove();
-                    }
-                } else {
-                    if (token.classList.contains('active-turn')) token.classList.remove('active-turn');
-                    // Cleanup Wide Button if not turn char
-                    const wideBtn = token.querySelector('.wide-attack-trigger-btn');
-                    if (wideBtn) wideBtn.remove();
-                }
-
                 // Update Position (Skip if dragging)
                 const isDragging = token.classList.contains('dragging');
                 const inCooldown = window._dragEndTime && (Date.now() - window._dragEndTime < 100);
@@ -222,7 +189,6 @@ window.renderVisualMap = function () {
             } else {
                 // Create New Token
                 token = createMapToken(char);
-                if (char.id === currentTurnId) token.classList.add('active-turn');
                 tokenLayer.appendChild(token);
             }
             const hasNewPassive = window.HiddenPassiveFx?.newThisRound(char, renderState);
@@ -1484,15 +1450,6 @@ window.createMapToken = function (char) {
     const fp = fpState ? fpState.value : 0;
 
     let iconsHtml = generateMapTokenBadgesHTML(char);
-    const isCurrentTurn = (battleState.turn_char_id === char.id);
-
-    // Wide Match Button
-    let wideBtnHtml = '';
-    const isWideMatchExecuting = battleState.active_match && battleState.active_match.is_active && battleState.active_match.match_type === 'wide';
-    if (isCurrentTurn && char.isWideUser && !isWideMatchExecuting) {
-        wideBtnHtml = '<button class="wide-attack-trigger-btn" style="transform: scale(1.2); top: -40px; font-size: 1.1em;" onclick="event.stopPropagation(); window._dragBlockClick = true; setTimeout(() => { window._dragBlockClick = false; }, 100); openSyncedWideMatchModal(\'' + char.id + '\');">⚡ 広域</button>';
-    }
-
     let tokenBodyStyle = `width: 100%; height: 100%; border-radius: 14px 14px 0 0; overflow: hidden; position: relative; background: #eee;`;
     let tokenBodyContent = `<span style="font-size: 3em; font-weight: bold; color: #555; display: flex; align-items: center; justify-content: center; height: 100%;">${char.name.charAt(0)}</span>`;
 
@@ -1561,7 +1518,6 @@ window.createMapToken = function (char) {
     `;
 
     token.innerHTML = `
-        ${wideBtnHtml}
         ${fpBadgeHtml}
         <div class="token-body" style="${tokenBodyStyle}">
             ${tokenBodyContent}
@@ -1578,11 +1534,10 @@ window.createMapToken = function (char) {
 
     token.addEventListener('dblclick', (e) => {
         e.stopPropagation();
-        exitAttackTargetingMode();
         showCharacterDetail(char.id);
     });
 
-    token.addEventListener('click', async (e) => {
+    token.addEventListener('click', (e) => {
         e.stopPropagation();
         _battleMapLog(`[Click] Token clicked: ${char.name} (${char.id})`);
 
@@ -1616,74 +1571,6 @@ window.createMapToken = function (char) {
                 });
                 _battleMapLog(`[slot_badges] target selected slot=${targetSlotId} actor=${char.id}`);
             }
-            return;
-        }
-
-        // Disable legacy turn-based token-click match flow while Select/Resolve pipeline is active.
-        if (['select', 'resolve_mass', 'resolve_single'].includes(srState.phase)) {
-            _battleMapLog(`[Click] legacy turn-match flow blocked in phase=${srState.phase}`);
-            return;
-        }
-
-        // Active Match Expansion
-        if (battleState.active_match && battleState.active_match.is_active) {
-            const am = battleState.active_match;
-            if (am.attacker_id === char.id || am.defender_id === char.id) {
-                if (typeof expandMatchPanel === 'function') expandMatchPanel();
-                return;
-            }
-        }
-
-        // Targeting Mode
-        if (window.attackTargetingState.isTargeting && window.attackTargetingState.attackerId) {
-            const attackerId = window.attackTargetingState.attackerId;
-            if (attackerId === char.id) return; // Self target
-
-            const attackerChar = battleState.characters.find(c => c.id === attackerId);
-            const attackerName = attackerChar ? attackerChar.name : "不明";
-            const isOwner = attackerChar && attackerChar.owner === currentUsername;
-            const isGM = (typeof currentUserAttribute !== 'undefined' && currentUserAttribute === 'GM');
-
-            if (!isOwner && !isGM) {
-                window.showAppNotice("キャラクターの所有者またはGMのみがマッチを開始できます。", {kind: 'error'});
-                exitAttackTargetingMode();
-                return;
-            }
-
-            if (await window.showAppConfirm(`【攻撃確認】\n「${attackerName}」が「${char.name}」に攻撃を仕掛けますか？`, {
-                title: '攻撃確認',
-                confirmText: '攻撃する',
-            })) {
-                openDuelModal(attackerId, char.id);
-            }
-            exitAttackTargetingMode();
-            return;
-        }
-
-        // Activate Targeting Mode (Turn Player)
-        const currentTurnCharId = battleState.turn_char_id;
-        const isNowTurn = (currentTurnCharId === char.id);
-
-        if (isNowTurn) {
-            const isOwner = char.owner === currentUsername;
-            const isGM = (typeof currentUserAttribute !== 'undefined' && currentUserAttribute === 'GM');
-
-            if (!isOwner && !isGM) return;
-
-            if (window.matchActionInitiated) {
-                window.showAppNotice("1ターンに1回のみマッチを開始できます。\n次のターンまでお待ちください。", {kind: 'error'});
-                return;
-            }
-
-            const isWideMatchExecuting = battleState.active_match && battleState.active_match.is_active && battleState.active_match.match_type === 'wide';
-            if (char.isWideUser && !isWideMatchExecuting) {
-                if (typeof openSyncedWideMatchModal === 'function') {
-                    openSyncedWideMatchModal(char.id);
-                }
-                return;
-            }
-
-            enterAttackTargetingMode(char.id);
         }
     });
 
@@ -1694,39 +1581,6 @@ window.selectVisualToken = function (charId) {
     document.querySelectorAll('.map-token').forEach(el => el.classList.remove('selected'));
     const token = document.querySelector(`.map-token[data-id="${charId}"]`);
     if (token) token.classList.add('selected');
-}
-
-/**
- * Generate Status Icons (Used by Duel Panel as well)
- */
-window.generateStatusIconsHTML = function (char) {
-    if (!char.states && !char.special_buffs) return '';
-    let iconsHtml = '';
-    const iconEntries = [];
-    (Array.isArray(char.states) ? char.states : []).forEach(s => {
-        const normalizedName = normalizeStateName(s.name);
-        if (['HP', 'MP', 'FP'].includes(normalizedName)) return;
-        if (s.value === 0) return;
-        iconEntries.push({ name: normalizedName, value: s.value });
-    });
-    collectSpecialResourceBuffBadges(char).forEach((row) => {
-        iconEntries.push(row);
-    });
-
-    iconEntries.forEach((s) => {
-        const normalizedName = normalizeStateName(s.name);
-        const safeValue = Number.parseInt(s.value, 10);
-        if (!Number.isFinite(safeValue) || safeValue === 0) return;
-        const config = STATUS_CONFIG[normalizedName];
-        if (config) {
-            iconsHtml += `
-                <div class="duel-status-icon">
-                    <img src="/static/images/${config.icon}" alt="${normalizedName}">
-                    <div class="duel-status-badge" style="background-color: ${config.color};">${safeValue}</div>
-                </div>`;
-        }
-    });
-    return iconsHtml;
 }
 
 // --- Menu Functions ---

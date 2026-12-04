@@ -736,11 +736,6 @@ window.setupVisualSocketHandlers = function () {
         const timelineLen = state.timeline ? state.timeline.length : 'undefined';
         const charsLen = state.characters ? state.characters.length : 'undefined';
         _battleLog(`[state_updated] timeline=${timelineLen}, chars=${charsLen}`, state);
-        if (window.lastTurnCharId !== state.turn_char_id) {
-            _battleLog(`[TurnChange] ${window.lastTurnCharId} -> ${state.turn_char_id}. Resetting match flag.`);
-            window.lastTurnCharId = state.turn_char_id;
-            // window.matchActionInitiated = false; // Removed in Phase 2
-        }
 
         // Create a flag to track if we handled this via Store
         const storeMode = hasCoreStoreListeners() ? 'core' : (window.BattleStore ? 'local' : '');
@@ -815,9 +810,6 @@ window.setupVisualSocketHandlers = function () {
                 try { updateActionDock(); } catch (e) { console.error(e); }
             }
 
-            if (!storeMode) {
-                renderMatchPanelFromState(state.active_match);
-            }
         }
     });
 
@@ -986,16 +978,6 @@ window.setupVisualSocketHandlers = function () {
         }
     });
 
-    // --- Wide Match Modals ---
-    registerSocketHandler('open_wide_declaration_modal', () => {
-        openVisualWideDeclarationModal();
-    });
-
-    registerSocketHandler('close_wide_declaration_modal', () => {
-        const el = document.getElementById('visual-wide-decl-modal');
-        if (el) el.remove();
-    });
-
     // --- Differential Stat Updates ---
     if (typeof window.EventBus !== 'undefined' && !window._charStatUpdatedListenerRegistered) {
         window._charStatUpdatedListenerRegistered = true;
@@ -1003,23 +985,6 @@ window.setupVisualSocketHandlers = function () {
             updateCharacterTokenVisuals(data);
         });
     }
-
-    // --- Match Modal Events ---
-    registerSocketHandler('match_modal_opened', (data) => {
-        if (data.match_type === 'duel') {
-            openDuelModal(data.attacker_id, data.defender_id, false, false);
-        }
-    });
-    registerSocketHandler('match_error', (data) => {
-        window.showAppNotice(data.error || '\u30de\u30c3\u30c1\u3092\u958b\u59cb\u3067\u304d\u307e\u305b\u3093\u3002', {kind: 'error'});
-    });
-
-    registerSocketHandler('match_modal_closed', () => {
-        if (typeof window.resetWideMatchState === 'function') {
-            window.resetWideMatchState();
-        }
-        closeMatchPanel(false);
-    });
 
     // --- Skill Declaration Results ---
     registerSocketHandler('skill_declaration_result', (data) => {
@@ -1046,73 +1011,6 @@ window.setupVisualSocketHandlers = function () {
             return;
         }
 
-        if (data.prefix === 'visual_wide_attacker') {
-            const cmdInput = document.getElementById('v-wide-attacker-cmd');
-            const declareBtn = document.getElementById('v-wide-declare-btn');
-            const modeBadge = document.getElementById('v-wide-mode-badge');
-            const descArea = document.getElementById('v-wide-attacker-desc');
-
-            if (data.error) {
-                window.showAppNotice(data.final_command || "\u30a8\u30e9\u30fc\u304c\u767a\u751f\u3057\u307e\u3057\u305f", {kind: 'error'});
-            }
-            if (cmdInput && declareBtn) {
-                if (data.error) {
-                    cmdInput.value = data.final_command || "\u30a8\u30e9\u30fc";
-                    cmdInput.style.color = "red";
-                    if (descArea) descArea.innerHTML = "<span style='color:red;'>\u30a8\u30e9\u30fc</span>";
-                } else {
-                    cmdInput.value = (typeof formatWideResult === 'function') ? formatWideResult(data) : data.final_command;
-                    cmdInput.dataset.raw = data.final_command;
-                    cmdInput.style.color = "black";
-                    cmdInput.style.fontWeight = "bold";
-                    if (modeBadge) modeBadge.style.display = 'inline-block';
-                    declareBtn.disabled = false;
-                    declareBtn.textContent = "\u5ba3\u8a00";
-                    declareBtn.classList.remove('locked');
-                    declareBtn.classList.remove('btn-outline-danger');
-                    declareBtn.classList.add('btn-danger');
-                    if (descArea && data.skill_details) {
-                        descArea.innerHTML = formatSkillDetailHTML(data.skill_details);
-                    }
-                }
-            }
-            return;
-        }
-
-        if (data.prefix.startsWith('visual_wide_def_')) {
-            const charId = data.prefix.replace('visual_wide_def_', '');
-            const row = document.querySelector(`.wide-defender-row[data-id="${charId}"]`);
-            if (row) {
-                const cmdInput = row.querySelector('.v-wide-def-cmd');
-                const statusSpan = row.querySelector('.v-wide-status');
-                const declareBtn = row.querySelector('.v-wide-def-declare');
-                const descArea = row.querySelector('.v-wide-def-desc');
-
-                if (data.error) {
-                    cmdInput.value = data.final_command;
-                    cmdInput.style.color = "red";
-                    statusSpan.textContent = "\u30a8\u30e9\u30fc";
-                    statusSpan.style.color = "red";
-                } else {
-                    cmdInput.value = (typeof formatWideResult === 'function') ? formatWideResult(data) : data.final_command;
-                    cmdInput.dataset.raw = data.final_command;
-                    cmdInput.style.color = "green";
-                    cmdInput.style.fontWeight = "bold";
-                    statusSpan.textContent = "OK";
-                    statusSpan.style.color = "green";
-                    if (declareBtn) {
-                        declareBtn.disabled = false;
-                        declareBtn.classList.remove('btn-outline-success');
-                        declareBtn.classList.add('btn-success');
-                    }
-                    if (descArea && data.skill_details) {
-                        descArea.innerHTML = formatSkillDetailHTML(data.skill_details);
-                    }
-                }
-            }
-            return;
-        }
-
         if (data.prefix && (data.prefix.startsWith('immediate_') || data.prefix.startsWith('gem_'))) {
             if (data.error) {
                 window.showAppNotice(data.final_command || "\u30a8\u30e9\u30fc\u304c\u767a\u751f\u3057\u307e\u3057\u305f", {kind: 'error'});
@@ -1120,47 +1018,7 @@ window.setupVisualSocketHandlers = function () {
             return;
         }
 
-        if (data.is_instant_action && data.prefix.startsWith('visual_')) {
-            closeDuelModal();
-            return;
-        }
-
-        if (data.prefix === 'visual_attacker' || data.prefix === 'visual_defender') {
-            const side = data.prefix.replace('visual_', '');
-            const charId = side === 'attacker' ? battleState.active_match?.attacker_id : battleState.active_match?.defender_id;
-            const canControl = charId ? canControlCharacter(charId) : false;
-            _battleLog(`[skill_declaration_result] ${side} side, charId: ${charId}, canControl: ${canControl}`);
-            updateDuelUI(side, { ...data, enableButton: canControl });
-        }
     }, { replace: true });
 
-    // --- AI Suggestion Result ---
-    registerSocketHandler('ai_skill_suggested', (data) => {
-        if (!data || !data.charId || !data.skillId) return;
-
-        const match = battleState.active_match;
-        if (!match || !match.is_active) return;
-
-        let side = null;
-        if (match.attacker_id === data.charId) side = 'attacker';
-        else if (match.defender_id === data.charId) side = 'defender';
-
-        if (side) {
-            const select = document.getElementById(`duel-${side}-skill`);
-            if (select) {
-                select.value = data.skillId;
-                // Trigger change event to update description
-                select.dispatchEvent(new Event('change'));
-
-                window.showAppNotice('AIの提案を反映しました。', {kind: 'success'});
-            }
-        }
-    });
-
     _battleLog('[visual_socket] Socket handlers registered.');
-
-    // Initialize Wide Match Listeners (Phase 4-5)
-    if (typeof window.initWideMatchSocketListeners === 'function') {
-        window.initWideMatchSocketListeners();
-    }
 }

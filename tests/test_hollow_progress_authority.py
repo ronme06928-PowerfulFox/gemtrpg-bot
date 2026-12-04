@@ -146,8 +146,6 @@ def test_hollow_legacy_mutations_follow_progress_authority(expedition, monkeypat
     monkeypatch.setattr(common_routes, "get_user_info_from_sid", lambda _sid: user)
     monkeypatch.setattr(common_routes, "get_or_create_select_resolve_state", lambda *_a, **_k: battle)
     monkeypatch.setattr(common_routes, "emit", lambda event, body, **_kw: errors.append((event, body["message"])))
-    monkeypatch.setattr(common_routes, "proceed_next_turn", lambda _room: pytest.fail("Hollow advanced a manual turn"))
-    common_routes.on_request_next_turn({"room": ROOM})
     packet = {"room_id": ROOM, "battle_id": "B", "slot_id": "S0", "round": 1}
     common_routes.on_battle_intent_change_skill(packet)
     common_routes.on_battle_intent_change_target(packet)

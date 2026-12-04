@@ -50,7 +50,7 @@ body[data-theme="night"]:has(#main-app-container:not([style*="display: none"])) 
   border: 1px solid var(--ui-primary) !important;
 }
 [data-theme="night"] #visual-room-actions #visual-reset-btn { color: var(--ui-danger) !important; }
-[data-theme="night"] :is(#visual-timeline-area, .match-panel .panel-header, .wide-match-container, .wide-match-header-bar) {
+[data-theme="night"] #visual-timeline-area {
   color: var(--ui-text);
   background: var(--ui-bg);
   border-color: var(--ui-gold);

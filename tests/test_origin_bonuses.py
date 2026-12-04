@@ -238,6 +238,6 @@ def test_legacy_solvers_do_not_add_wadatsumi_bonus_again():
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1]
-    for rel in ("manager/battle/duel_solver.py", "manager/battle/wide_solver.py", "manager/battle/power_preview.py"):
+    for rel in ("manager/battle/duel_solver.py", "manager/battle/power_preview.py"):
         assert "Wadatsumi" not in (root / rel).read_text(encoding="utf-8")
         assert "wadatsumi" not in (root / rel).read_text(encoding="utf-8")

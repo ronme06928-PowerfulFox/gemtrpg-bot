@@ -143,7 +143,7 @@
 - 効果反映:
   - `manager/battle/core.py`（Select/Resolve）
   - `manager/battle/duel_solver.py`（通常マッチ/即時）
-  - `manager/battle/wide_solver.py`（広域）
+  - `manager/battle/resolve_auto_mass_phase.py`（広域個別・合算の解決）
   - `manager/skill_effects.py`（双方向適用ヘルパー）
 - 付与実体管理: `manager/granted_skills/service.py`
   - 付与/上書き、回数消費、ラウンド減衰、コマンド行追加/削除

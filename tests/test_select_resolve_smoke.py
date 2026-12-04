@@ -125,6 +125,28 @@ def test_round_started_delivery_uses_complete_snapshot_without_duplicate_state(m
     assert transition["trace_is_snapshot"] is True
 
 
+def test_round_started_keeps_timeline_empty_with_target_only_slots(monkeypatch):
+    from manager import room_manager
+
+    battle_common, _battle_core = _mods()
+    actor = _make_actor("target", "enemy")
+    actor["action_slot_mode"] = "none"
+    state = _base_state([actor])
+    monkeypatch.setattr(room_manager, "get_room_state", lambda _room: state)
+    monkeypatch.setattr(battle_common, "get_room_state", lambda _room: state)
+    emitted = []
+    monkeypatch.setattr(room_manager, "_safe_emit", lambda event, body, **_: emitted.append((event, body)))
+
+    room_manager.emit_select_resolve_events("room_test", include_round_started=True, include_state_updated=False)
+
+    (event, payload), = emitted
+    assert event == "battle_round_started"
+    assert payload["phase"] == "select"
+    assert payload["timeline"] == []
+    anchor, = payload["slots"].values()
+    assert anchor["target_only"] and anchor["initiative"] is None
+
+
 def _add_slot(state, slot_id, actor_id, team, initiative, index_in_actor=0):
     bs = state["battle_state"]
     bs["slots"][slot_id] = {

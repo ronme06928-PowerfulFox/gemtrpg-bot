@@ -24,14 +24,12 @@
 
 | ファイル名 | 責務・内容 |
 | :--- | :--- |
-| **`visual_globals.js`** | **グローバル状態と定数**。<br>`battleState`, `visualScale`, `visualOffsetX/Y`, `VISUAL_MAX_LOG_ITEMS` などのグローバル変数を定義・初期化します。他の全モジュールから参照されます。 |
+| **`visual_globals.js`** | **共有状態とヘルパー**。<br>`visualScale`、`visualOffsetX/Y`、`VISUAL_MAX_LOG_ITEMS` を初期化し、宣言パネルがキャラクターの操作可否を判定する `window.canControlCharacter` を提供します。 |
 | **`visual_main.js`** | **エントリーポイント**。<br>`setupVisualBattleTab` 関数を定義し、各コンポーネント（マップ、UI、Socket）の初期化順序を制御します。DOMの準備確認や初回描画のトリガーも行います。 |
-| **`visual_map.js`** | **マップ描画**。<br>`renderVisualMap` 関数を含み、背景画像とキャラクタートークン (`createMapToken`) の生成・配置、広域ボタンの制御を行います。 |
+| **`visual_map.js`** | **マップ描画**。<br>`renderVisualMap` 関数を含み、背景画像とキャラクタートークン (`createMapToken`) の生成・配置と更新を行います。 |
 | **`visual_arrows.js`** | **矢印描画**。<br>PvEモードにおける敵の狙い（ターゲット）を可視化するSVG矢印の描画を担当します。 |
 | **`visual_controls.js`** | **入力操作**。<br>マップのパン・ズーム操作 (`setupMapControls`)、トークンのドラッグ＆ドロップ移動ロジック (`setupBattleTokenDrag`)、視点保存 (`localStorage`) を担当します。 |
 | **`visual_ui.js`** | **UIコンポーネント**。<br>アクションドックの初期化、タイムラインの表示制御、バトルログの追記 (`appendVisualLogLine`) を担当します。 |
-| **`visual_panel.js`** | **デュエル（1vs1）パネル**。<br>`renderMatchPanelFromState` を中心に、対決画面の描画、スキル選択、コスト計算、宣言送信ロジックを制御します。 |
-| **`visual_wide.js`** | **広域戦闘（1vsMany）**。<br>広域・乱戦用のモーダル制御 (`openVisualWideMatchModal`)、防御側リストの生成、一括実行処理を担当します。 |
 | **`visual_socket.js`** | **通信ハンドラ**。<br>`socket.on` イベントリスナー（`state_updated`, `skill_declaration_result`, `character_moved` 等）を一元管理し、適切な描画関数を呼び出します。 |
 
 ---
@@ -45,8 +43,7 @@
 | `visualScale` | `number` | `0.7` | マップのズーム倍率。`localStorage` に保存されます。 |
 | `visualOffsetX` | `number` | `-900` | マップのX軸オフセット。`localStorage` に保存されます。 |
 | `visualOffsetY` | `number` | `-900` | マップのY軸オフセット。`localStorage` に保存されます。 |
-| `battleState` | `Object` | `null` | サーバー同期されたルームの最新状態。`match_modal_opened` 等のイベント駆動で更新されます。 |
-| `attackTargetingState` | `Object` | `{isTargeting:false}` | 攻撃対象選択モードの状態管理。 |
+| `battleState` | `Object` | `null` | サーバー同期されたルームの最新状態。`state_updated` 等のイベント駆動で更新されます。 |
 | `VISUAL_MAX_LOG_ITEMS` | `number` | `100` | ビジュアルログの最大表示件数。 |
 
 ---
@@ -94,7 +91,7 @@ D11修正（2026-10-18）：`battle/index.js` はDOM準備後、Socketの有無�
 - 移動は `setupBattleTokenDrag` のマウス操作で処理し、整数マスへの吸着を行わない。移動量は表示倍率で割り、XまたはYが3を超えたらドラッグを開始する。旧記録の「5px」は現行値ではない。
 - ドラッグ中は座標のtransitionを外し、終了後の次の描画フレームで戻す。ドロップ座標は小数第4位に丸め、サーバーも `float` で受け取る。ドラッグ後100msは `window._dragBlockClick` で直後のクリックを抑制する。
 - トークンは角丸の枠に画像と下部HP/MP表示を置き、名前は外側の下へ表示する。具体的な寸法・配色は上記ソースを正とする。
-- `enterAttackTargetingMode` は攻撃元を保持し、対象選択中の案内と再描画を行う。Esc・背景操作で解除できる。対象選択の配色は旧チェックリストの「金色」を仕様として固定せず、現行の描画とCSSを参照する。
+- 宣言パネルでスキルと対象を選ぶ。盤面の対象候補とスロットは宣言中の選択に連動する。
 - 背景の更新は `events/battle/common_routes.py` の `request_update_battle_background` から `update_battle_background_logic` へ渡し、`battle_map_data`へ反映して状態・ログを配信する。現在の背景描画は§8.6を参照する。
 
 今回の統合はコードの読取による文書整備であり、旧チェックリストの検証済み印を新しい実機確認結果として扱わない。権限・移動拒否・保存などの契約は既存の仕様とテストを引き続き参照する。
@@ -118,9 +115,7 @@ D11修正（2026-10-18）：`battle/index.js` はDOM準備後、Socketの有無�
 
 ### 5.3 サーバーサイドロジック
 
-- **ターゲット決定 (`process_round_start`)**:
-  - ラウンド開始時、敵キャラクター（`type: enemy`）は「配置済みの生存している味方（`type: ally`）」からランダムにターゲットを選択します。
-  - 結果は `ai_target_arrows` に保存され、クライアントに配信されます。
+- ラウンド開始時に `pve_intent_planner.py` が敵の宣言を作ります。対象は `ai_target_arrows` に反映され、クライアントに配信されます。
 
 ### 5.4 クライアントサイド実装 (`visual_arrows.js`)
 
@@ -142,12 +137,6 @@ D11修正（2026-10-18）：`battle/index.js` はDOM準備後、Socketの有無�
 - **スクロール**: 横スクロール禁止 (`overflow-x: hidden`)。
 - **パラメータ表示**: 3列×3行のCSS Grid。
 - **特殊効果・スキル**: `<details>` タグを用いた折りたたみ式。
-
-### 6.2 広域マッチモーダル (`visual_wide.js`)
-
-- **同期**: `open_wide_declaration_modal` イベントで全クライアントに一斉に開かれます。
-- **状態保持**: 攻撃者が宣言するまで、他のプレイヤーの選択状態（防御・回避など）は保持されます。
-- **不具合修正**: ラウンド終了時に `isWideUser` フラグがサーバー側でリセットされるようになり、次ラウンドでの暴発を防いでいます。
 
 ---
 
@@ -239,19 +228,9 @@ Manual14 由来の UI 改善のうち、画面構造として恒常化した内�
 - `static/js/tab_battlefield.js` / `static/3_battlefield.html`: 削除。
 - 死にファイル3点を削除: `static/js/wide_match_functions.js`・`static/js/wide_match_dock.js`・
   `static/js/battle/utils/DomUtils_backup.js`。
-- `static/js/visual/visual_wide.js` の `openVisualWideMatchModal`（呼び出し元ゼロの死にコード。内部の
-  `socket.emit('request_wide_match', ...)` はサーバハンドラが存在しない no-op イベントだった）と、
-  その唯一の呼び出し先だった `renderVisualWideDefenders` を削除。広域攻撃の実処理は
-  `wide_match_synced.js` の `wide_declare_skill` / `execute_synced_wide_match` 経由のまま変更なし。
-- サーバ側 `events/battle/common_routes.py` の `request_declare_wide_skill_users` ハンドラを削除
-  （フロント呼び出し元ゼロ・テストなしを確認済み）。
 
 ### 意図的に残したもの
 
-- `events/battle/duel_routes.py` の `declare_skill` ハンドラは**削除しなかった**。フロントからの
-  emit は無いが、`tests/test_match_integraton.py`（253行・267行）が `on_declare_skill` を直接呼び出して
-  権限拒否等の挙動を検証しており、サーバー単体としては検証済みの契約であるため。テストを書き換えて
-  まで削除するのは計画書32のスコープを超えると判断し、「テスト無修正で全通過」を優先した。
 - `static/js/tab_skill_search.js`（呼び出し元ゼロだがバンドルには残存）は計画書32のスコープ外とし、
   存廃判断は計画書28に委ねている。
 

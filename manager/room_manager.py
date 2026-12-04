@@ -119,32 +119,10 @@ def emit_select_resolve_events(
     battle_id = battle_state.get('battle_id') or battle_id
     target = to_sid if to_sid else room_name
 
-    timeline = battle_state.get('timeline', []) or []
-    if not timeline:
-        room_timeline = state.get('timeline', [])
-        if room_timeline and isinstance(room_timeline[0], dict):
-            timeline = [
-                e.get('id') for e in room_timeline
-                if e.get('id') in battle_state.get('slots', {})
-            ]
-        elif room_timeline and isinstance(room_timeline[0], str):
-            timeline = [sid for sid in room_timeline if sid in battle_state.get('slots', {})]
-    if not timeline:
-        slots = battle_state.get('slots', {})
-        timeline = sorted(
-            slots.keys(),
-            key=lambda sid: (-int(slots.get(sid, {}).get('initiative', 0)), str(sid))
-        )
-    battle_state['timeline'] = timeline
-
     payload = build_select_resolve_state_payload(room_name, battle_id=battle_id)
     _t_payload = time.perf_counter()
     if not payload:
         return
-
-    # Add timeline/tiebreak for easier client-side synchronization/debug.
-    payload['timeline'] = timeline
-    payload['tiebreak'] = battle_state.get('tiebreak', [])
 
     # A transition event must carry the same complete snapshot as the state
     # event. Partial round-start payloads temporarily erased intents and

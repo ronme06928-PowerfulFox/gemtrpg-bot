@@ -105,16 +105,14 @@
 }
 
 :is(.dock-icon, .map-btn):not(.room-op),
-.filter-btn,
-#match-panel:has(#wide-match-container:not([hidden])) :is(.panel-toggle-btn, .panel-reload-btn) {
+.filter-btn {
   color: var(--ui-text);
   background: var(--ui-soft);
   border: 1px solid var(--ui-control);
 }
 
 :is(.dock-icon, .map-btn):not(.room-op, .disabled):hover,
-.filter-btn:hover,
-#match-panel:has(#wide-match-container:not([hidden])) :is(.panel-toggle-btn, .panel-reload-btn):hover {
+.filter-btn:hover {
   background: var(--ui-primary-soft);
 }
 
@@ -142,24 +140,6 @@
 }
 
 #visual-timeline-area .sidebar-header:hover { background: var(--ui-primary-soft); }
-
-#wide-match-container[hidden] { display: none; }
-
-#match-panel:has(#wide-match-container:not([hidden])) {
-  background: var(--ui-page);
-  box-shadow: var(--ui-shadow-float);
-}
-
-#match-panel:has(#wide-match-container:not([hidden])) > .panel-header,
-#wide-match-container .wide-match-header-bar {
-  background: var(--ui-bg);
-  color: var(--ui-text);
-  border-bottom: 1px solid var(--ui-gold);
-}
-
-#match-panel:has(#wide-match-container:not([hidden])) > .panel-header h3 { color: inherit; }
-#wide-match-container .wide-status .ready { color: var(--ui-add); }
-#wide-match-container .wide-status .waiting { color: var(--ui-warn); }
 
 #visual-chat-area .log-header {
   display: flex;

@@ -68,7 +68,8 @@ RoundStart は次の順序で処理する。
 4. `initiative` 降順で `timeline` を作成する。
 5. 同速が存在する場合、同一 initiative の同速グループのみ追加ロールで順序確定する。
 6. `加速(Bu-11)` / `減速(Bu-12)` は initiative 計算に反映する。付与後1ラウンド待機し、1ラウンド有効。ロール後には解除せず終了時に減衰する（D24）。
-7. legacy互換として `state.timeline` も同スロットIDで再構築し、`hasActed=false` を初期化する。
+7. 行動順の表示と `NEXT_ALLY` の対象選択に使う `state.timeline` を同スロットIDで再構築し、`hasActed=false` を初期化する。
+8. 行動枠がない場合も宣言フェーズ（`select`）に入る。対象専用の枠は `slots` に持ち、行動順の `timeline` は空のまま配信する。
 
 ## 5. Select（行動可能者のみ、全スロット選択→commitでのみ進行、instantはcommit時発動でスロット消費なし、全公開矢印）
 - 選択可能なのは行動可能キャラクターのみ（混乱・行動不能は除外）。
@@ -85,7 +86,7 @@ RoundStart は次の順序で処理する。
 ### 5.0 通常ルームの戦闘セッション境界（2026-09-08）
 
 - 通常ルームは `combat_phase` を用い、`ready`（戦闘準備中）と `active`（戦闘中）を区別する。探索表示を切り替える既存の `mode` とは別の状態である。
-- `ready` 中は、RoundStart、ラウンド終了、宣言、Resolve、通常・広域マッチの進行要求をサーバー側で拒否する。
+- `ready` 中は、RoundStart、ラウンド終了、宣言、Resolveの進行要求をサーバー側で拒否する。
 - 新規作成した通常ルームは `ready` で始まる。GMの戦闘突入で `active` となり、`combat_session` を新規作成して戦闘内一時状態を初期化する。召喚体は残し、荊棘重絡0化・バフの初期状態への復元は行う（2026-10-21 D25、C1）。既存保存データにこの状態がなければ、互換性のため `active` として扱う。
 - GMの戦闘終結で、結果を`VICTORY`、`DEFEAT`、`RETREAT`、`INTERRUPTED`から必須選択して `ready` に戻す。通常キャラクターのHP、MP、FP、配置は保持し、召喚体を除去し、荊棘重絡を0にする（D25）。timeline、slots、intents、resolve queue、active match、ラウンド制状態、伝授スキル、戦闘内使用フラグを消去する。
 - 行動可能者と行動対象は、HPが正で逃走しておらず、`x` と `y` の両方が0以上の盤面配置済みキャラクターに限る。片方だけ盤外または座標欠損のキャラクターは、timeline、Select/Resolve slot、PvE自動行動、AI対象選択、ラウンド終了時の未行動判定に含めない。

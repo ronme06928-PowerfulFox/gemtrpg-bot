@@ -5,7 +5,7 @@ from manager.room_manager import (
     get_room_state,
     is_authorized_for_character,
 )
-from manager.battle.duel_solver import execute_duel_match, update_duel_declaration, handle_skill_declaration
+from manager.battle.duel_solver import handle_skill_declaration
 from manager.room_access import is_sid_in_room
 from manager.battle.combat_session import is_combat_progression_allowed
 
@@ -40,22 +40,6 @@ def _resolve_user_info():
     if not isinstance(user_info, dict):
         user_info = {}
     return sid, user_info
-
-
-def _resolve_actor_id(room, data):
-    actor_id = data.get('actor_id')
-    if actor_id:
-        return actor_id
-    prefix = str(data.get('prefix', '') or '').strip().lower()
-    if not room:
-        return None
-    state = get_room_state(room) or {}
-    active_match = state.get('active_match') or {}
-    if 'attacker' in prefix:
-        return active_match.get('attacker_id')
-    if 'defender' in prefix:
-        return active_match.get('defender_id')
-    return None
 
 
 def _is_actor_control_allowed(room, actor_id, sid, user_info):
@@ -93,42 +77,6 @@ def _require_combat_active(room, sid):
     return False
 
 
-@socketio.on('request_match')
-def on_request_match(data):
-    room = data.get('room')
-    if not room: return
-    _sid = _resolve_sid()
-    if _sid and not is_sid_in_room(_sid, room):
-        socketio.emit('error', {'message': 'Not in this room'}, to=_sid)
-        return
-    if not _require_combat_active(room, _sid):
-        return
-    username = _resolve_username()
-    execute_duel_match(room, data, username)
-
-@socketio.on('declare_skill')
-def on_declare_skill(data):
-    room = data.get('room')
-    if not room: return
-    sid, user_info = _resolve_user_info()
-    if not is_sid_in_room(sid, room):
-        if sid:
-            socketio.emit('error', {'message': 'Not in this room'}, to=sid)
-        return
-    if not _require_combat_active(room, sid):
-        return
-    actor_id = _resolve_actor_id(room, data)
-    if not _is_actor_control_allowed(room, actor_id, sid, user_info):
-        if sid:
-            socketio.emit(
-                'battle_error',
-                {'message': 'declare_skill permission denied', 'actor_id': actor_id},
-                to=sid
-            )
-        return
-    username = _resolve_username()
-    update_duel_declaration(room, data, username)
-
 @socketio.on('request_skill_declaration')
 def on_request_skill_declaration(data):
     room = data.get('room')
@@ -140,7 +88,7 @@ def on_request_skill_declaration(data):
         return
     if not _require_combat_active(room, sid):
         return
-    actor_id = _resolve_actor_id(room, data)
+    actor_id = data.get('actor_id')
     allow_preview_only = _is_declare_panel_preview_only(data)
     if (not allow_preview_only) and (not _is_actor_control_allowed(room, actor_id, sid, user_info)):
         if sid:

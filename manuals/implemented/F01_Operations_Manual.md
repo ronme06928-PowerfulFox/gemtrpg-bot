@@ -703,7 +703,6 @@ if user_info.get('attribute') != 'GM':
 | `events/socket_exploration.py` | ✅ |
 | `events/battle/common_routes.py` | ✅ |
 | `events/battle/duel_routes.py` | ✅ |
-| `events/battle/wide_routes.py` | ✅ |
 | `events/socket_char.py` | ✅（`request_move_character`・`request_delete_character`・`request_update_token_scale` も §4 の所有者チェック適用済み。基準は `move_token_logic` と同じで、持ち主または GM のみ。拒否時は移動が `move_denied`、削除・サイズ変更が `character_operation_denied` を本人へ返し状態を変えない） |
 | `events/socket_items.py` | ✅ |
 
