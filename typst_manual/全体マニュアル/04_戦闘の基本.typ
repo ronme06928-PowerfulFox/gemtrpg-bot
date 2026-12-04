@@ -26,7 +26,7 @@
 
 #except[確定時に処理される#term(target: <r05-instant>)[即時発動]などの例外は、#section-ref(<rules-battle-rulings>, [第5章「戦闘の裁定」], prefix: "第5章")で扱います。]
 
-== 戦闘開始時の状態 <r04-resources>
+== 戦闘に入る前の状態 <r04-resources>
 
 #book-callout("example", body-size: 11pt)[
 戦闘に入る前に、現在のHP・MP・FPを確認します。作成したキャラクターの最大HPは129、最大MPは12ですが、前の場面で消費しており、今回は*HP110・MP9・FP1*で始めるものとします。

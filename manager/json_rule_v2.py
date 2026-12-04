@@ -23,7 +23,7 @@ BUFF_TIMING_LABELS = {
     "PRE_MATCH": "使用時", "HIT": "的中時", "WIN": "マッチ勝利時", "LOSE": "マッチ敗北時",
     "UNOPPOSED": "一方攻撃時", "END_MATCH": "マッチ終了時", "START_ROUND": "ラウンド開始時",
     "END_ROUND": "ラウンド終了時", "BATTLE_START": "戦闘突入時", "ON_KILL": "相手を戦闘不能にしたとき",
-    "RESOLVE_START": "解決開始時", "ON_DAMAGE": "被弾時",
+    "RESOLVE_START": "戦闘開始時", "ON_DAMAGE": "被弾時",
 }
 
 SKILL_RULE_SOURCE_KEYS = [

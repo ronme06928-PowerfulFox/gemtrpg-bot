@@ -63,7 +63,7 @@ def test_rule_help_covers_timing_names_and_pr35_effect_fields():
 const html=window.CatalogSkillTextHelp.render({}, {jsonOnly:true});
 assert.match(html,/<summary>スキルJSONの早見表<\/summary>/);
 assert.match(html,/<td>BATTLE_START<\/td><td>戦闘突入時/);
-assert.match(html,/<td>RESOLVE_START<\/td><td>解決開始時/);
+assert.match(html,/<td>RESOLVE_START<\/td><td>戦闘開始時/);
 assert.match(html,/SCHEDULE_EFFECT.*SUMMON_CHARACTER.*APPLY_BUFF/);
 for(const key of ['PARTY_HP_LOWEST','APPLY_STATE.min_hp','condition.param: 宣言属性','condition.param: 出撃全員の宣言属性'])
  assert.ok(html.includes(key),key);

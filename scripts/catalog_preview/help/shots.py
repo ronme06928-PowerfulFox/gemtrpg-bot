@@ -81,7 +81,7 @@ def capture_skill_json(page, base, capture):
     page.locator('.cat-toc [data-section="effects"]').click()
     timing = page.locator('select[data-effect-path="timing"]').first
     expect(timing.locator('option[value="BATTLE_START"]')).to_have_text("戦闘突入時")
-    expect(timing.locator('option[value="RESOLVE_START"]')).to_have_text("解決開始時")
+    expect(timing.locator('option[value="RESOLVE_START"]')).to_have_text("戦闘開始時")
 
     page.locator('.cat-toc [data-section="json"]').click()
     help_table = page.locator('.cat-text-help')

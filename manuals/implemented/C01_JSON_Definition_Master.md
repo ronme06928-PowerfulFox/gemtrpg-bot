@@ -494,7 +494,7 @@ Select/Resolve は宣言フェーズ（Select）と解決フェーズ（Resolve�
 | `RESOLVE_END` | Resolve 全処理完了時 | 解決フェーズ終了時の処理 |
 | `END_ROUND` | ラウンド終了時 | ラウンド終了処理 |
 
-効果のタイミング名は `BATTLE_START` が「戦闘突入時」、`RESOLVE_START` が「解決開始時」。スキルの文章から効果を作る際は、行頭の「戦闘開始時」を `RESOLVE_START` として読む。
+効果のタイミング名は `BATTLE_START` が「戦闘突入時」、`RESOLVE_START` が「戦闘開始時」（用語図鑑 W-27）。スキルの文章から効果を作る際は、行頭の「戦闘開始時」を `RESOLVE_START` として読む。
 
 マッチ結果後の順序は `END_MATCH` → `WIN` → `LOSE` → 荊棘処理 → スキルダメージ判定用の状態参照 → `HIT` → HP反映 → `AFTER_DAMAGE_APPLY` を基準とする。この基準は `one_sided` / `clash` / `mass_individual` に適用する。`mass_summation` は複数防御側の合算結果を扱うため、攻撃側スキルは1回、参加防御側スキルは参加者ごとに1回として `END_MATCH` / `WIN` / `LOSE` を評価する。
 

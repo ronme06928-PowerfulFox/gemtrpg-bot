@@ -2,7 +2,7 @@
   const h = window.CatalogGlossary.escape;
   const clone = value => window.CatalogJson.clone(value);
   const object = value => value && typeof value === 'object' && !Array.isArray(value);
-  const timingLabels = {PRE_MATCH:'使用時',BEFORE_POWER_ROLL:'威力ロール前',WIN:'マッチ勝利時',LOSE:'マッチ敗北時',HIT:'的中時',UNOPPOSED:'一方攻撃時',AFTER_DAMAGE_APPLY:'ダメージ適用後',RESOLVE_START:'解決開始時',RESOLVE_STEP_END:'解決手順終了時',RESOLVE_END:'解決終了時',END_MATCH:'マッチ終了時',END_ROUND:'ラウンド終了時',IMMEDIATE:'即時発動',BATTLE_START:'戦闘突入時'};
+  const timingLabels = {PRE_MATCH:'使用時',BEFORE_POWER_ROLL:'威力ロール前',WIN:'マッチ勝利時',LOSE:'マッチ敗北時',HIT:'的中時',UNOPPOSED:'一方攻撃時',AFTER_DAMAGE_APPLY:'ダメージ適用後',RESOLVE_START:'戦闘開始時',RESOLVE_STEP_END:'解決手順終了時',RESOLVE_END:'戦闘終了時',END_MATCH:'マッチ終了時',END_ROUND:'ラウンド終了時',IMMEDIATE:'即時発動',BATTLE_START:'戦闘突入時'};
   const sources = {self:'自分',target:'対象',actor_skill:'自分のスキル',target_skill:'対象のスキル',context:'状況',relation:'陣営の関係'};
   const operators = {GTE:'以上',LTE:'以下',GT:'より大きい',LT:'未満',EQ:'と等しい',EQUALS:'と等しい',NE:'と異なる',NOT_EQUALS:'と異なる',IN:'に含まれる',NOT_IN:'に含まれない'};
   const get = (value, path) => path.split('.').reduce((row, key) => row?.[key], value);
