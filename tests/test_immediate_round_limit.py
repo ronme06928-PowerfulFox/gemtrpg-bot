@@ -35,6 +35,8 @@ def _setup(monkeypatch):
     monkeypatch.setattr(common_manager, '_safe_emit', lambda *a, **k: emitted.append(a))
     from manager import room_manager
     monkeypatch.setattr(room_manager, 'save_specific_room_state', lambda *a: None)
+    # 単独実行でも本物のルーム読み込みへ進まないよう、ルーム側のログも止める。
+    monkeypatch.setattr(room_manager, 'broadcast_log', lambda *a, **k: None)
     return state, actor, emitted, snapshots
 
 
