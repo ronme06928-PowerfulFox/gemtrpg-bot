@@ -14,7 +14,7 @@ import uuid
 from functools import partial
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
@@ -72,12 +72,40 @@ def capture_hidden_passive(page, base, capture):
     capture(page, "10_hidden_passive", selector='.cat-effect-card[data-effect-index="0"]')
 
 
+def capture_skill_json(page, base, capture):
+    page.set_viewport_size({"width": 1440, "height": 1080})
+    open_workspace(page, base)
+    page.locator('[data-kind="skill"]').click()
+    pick(page, "Ps-04")
+    page.locator('#cat-detail [data-action="edit"]').click()
+    page.locator('.cat-toc [data-section="effects"]').click()
+    timing = page.locator('select[data-effect-path="timing"]').first
+    expect(timing.locator('option[value="BATTLE_START"]')).to_have_text("戦闘突入時")
+    expect(timing.locator('option[value="RESOLVE_START"]')).to_have_text("解決開始時")
+
+    page.locator('.cat-toc [data-section="json"]').click()
+    help_table = page.locator('.cat-text-help')
+    help_table.get_by_text("スキルJSONの早見表", exact=True).click()
+    help_table.get_by_text("項目", exact=True).click()
+    for key in ("target: PARTY_HP_LOWEST", "condition.param: 宣言属性",
+                "condition.param: 出撃全員の宣言属性", "APPLY_STATE.min_hp"):
+        expect(help_table.get_by_text(key, exact=True)).to_be_visible()
+    schedule = help_table.get_by_role("row", name="type: SCHEDULE_EFFECT")
+    expect(schedule).to_contain_text("SUMMON_CHARACTER または APPLY_BUFF")
+    help_table.get_by_text("項目", exact=True).click()
+    help_table.get_by_text("timing · タイミング", exact=True).click()
+    expect(help_table.get_by_role("row", name="BATTLE_START")).to_contain_text("戦闘突入時")
+    capture(page, "11_skill_json", selector=".cat-text-help")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", default="http://127.0.0.1:5000")
     parser.add_argument("--db", required=True)
     parser.add_argument("--publish", action="store_true")
-    parser.add_argument("--only-hidden-passive", action="store_true")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--only-hidden-passive", action="store_true")
+    selection.add_argument("--only-skill-json", action="store_true")
     args = parser.parse_args()
     if is_local_db(args.db):
         parser.error("手元の instance/gemtrpg.db は指せません。写しを python app.py --db で起動して、その写しを指してください。")
@@ -94,6 +122,10 @@ def main():
             db.execute("update users set is_catalog_author=1, is_app_admin=1 where name=?", (login,))
         if args.only_hidden_passive:
             capture_hidden_passive(page, args.base, capture)
+            browser.close()
+            return
+        if args.only_skill_json:
+            capture_skill_json(page, args.base, capture)
             browser.close()
             return
         # 承認の写真のために、Ps-01 の下書きを作って申請しておく。
@@ -191,6 +223,7 @@ def main():
         page.locator('[data-mark="known"]').wait_for()
         capture(page, "09_known", selector="#cat-input-content")
         capture_hidden_passive(page, args.base, capture)
+        capture_skill_json(page, args.base, capture)
         browser.close()
 
 

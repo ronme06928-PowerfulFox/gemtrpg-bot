@@ -9,7 +9,7 @@ const STATUSES = ['すべて', '公開中', '下書き', '承認待ち', '却下
 const MOCK_STATUS = { 'Bu-01': '下書き', 'Bu-02': '承認待ち', 'Bu-05': '却下', 'Bu-07': '廃止' };
 const TIMINGS = {
   PRE_MATCH: '使用時', HIT: '的中時', WIN: 'マッチ勝利時', LOSE: 'マッチ敗北時', UNOPPOSED: '一方攻撃時',
-  END_MATCH: 'マッチ終了時', END_ROUND: 'ラウンド終了時', BATTLE_START: '戦闘開始時', IMMEDIATE: '即時発動',
+  END_MATCH: 'マッチ終了時', END_ROUND: 'ラウンド終了時', BATTLE_START: '戦闘突入時', IMMEDIATE: '即時発動',
 };
 const TIMING_ORDER = Object.keys(TIMINGS);
 const TARGETS = { self: '自分', target: '対象' };

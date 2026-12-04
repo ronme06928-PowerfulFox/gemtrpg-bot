@@ -10,7 +10,7 @@
     const COND_SOURCE_MEANINGS = {
       self: "自分（actor）の状態値を参照します。例: HP / MP / FP / 速度値。",
       target: "対象（target）の状態値を参照します。例: targetの破裂や出血。",
-      skill: "発動者側スキル（actor_skill）の情報を参照します。主に param=tags + CONTAINS。",
+      skill: "発動者側のスキルを参照します。actor_skill も同じ意味です。",
       target_skill: "対象側スキル（target_skill）の情報を参照します。主に相手スキルの tags 判定に使います。対抗相手のスキル情報が無い場面では条件は false になります。",
       relation: "actor と target の陣営関係を 0/1 で参照します。param は same_team / target_is_ally / target_is_enemy を使います。",
       battle: "バトルの状態（ラウンド数など）を参照します。param=round でその時点のラウンド数を取得できます。"
@@ -18,8 +18,8 @@
     const COND_SOURCE_PARAM_HINTS = {
       self: "推奨param: name / baseName / tag_ids / HP / MP / FP / 速度値 / 各種状態名 / 凝魔_count / 蓄力_count / buff_count:凝魔 / 状態異常スタック合計:出血,破裂,亀裂,戦慄,荊棘（列挙必須）",
       target: "推奨param: name / baseName / tag_ids / HP / MP / FP / 速度値 / 破裂 / 出血 / 亀裂 / 凝魔_count / 蓄力_count / 状態異常スタック合計:出血,破裂,亀裂（列挙必須）",
-      skill: "推奨param: tags（operator=CONTAINS 推奨）",
-      target_skill: "推奨param: tags（operator=CONTAINS 推奨）",
+      skill: "tags は CONTAINS、属性・分類は EQUALS で比較。",
+      target_skill: "tags は CONTAINS、属性・分類は EQUALS で比較。",
       relation: "推奨param: same_team / target_is_ally / target_is_enemy（EQUALS 0/1）",
       battle: "推奨param: round（現在ラウンド数。例: operator=GTE, value=3 → 3ラウンド以降に発動）"
     };
@@ -31,20 +31,25 @@
       HIT: "命中成立時に発動。",
       UNOPPOSED: "一方攻撃時（無対抗）に発動。",
       AFTER_DAMAGE_APPLY: "ダメージ適用後に発動。",
-      RESOLVE_START: "Resolve開始時に発動。",
+      RESOLVE_START: "解決開始時。スキルの文章では「戦闘開始時」と書くとこのタイミングになります。",
       RESOLVE_STEP_END: "Resolveの各ステップ終了時に発動。",
       RESOLVE_END: "Resolve終了時に発動。",
       END_MATCH: "マッチ処理完了後に発動。",
       END_ROUND: "ラウンド終了時に発動。",
       IMMEDIATE: "即時発動（割り込み系）。",
-      BATTLE_START: "戦闘開始時に発動。"
+      BATTLE_START: "戦闘突入時。戦闘に入ったときのバフ効果で使います。"
     };
+    const SCHEDULE_HELP = "外側の効果が発動したタイミングで予約し、round_offset ラウンド後の開始時に実行。内側の effect.type は SUMMON_CHARACTER または APPLY_BUFF。";
     const HELP_ROWS = [["schema","現行は skill_json_rule_v2 固定で必須"],["id","任意だが推奨。未入力でも実行可能"],["target_scope: same_team","同陣営単体を対象にする"],["tag: ally_target","同陣営単体タグ（互換）"],["tag: no_damage","非ダメージ扱い"],["timing: PRE_MATCH","マッチ前処理"],["timing: HIT/WIN/LOSE","的中時/勝利時/敗北時"],["condition.source: target_skill","対象側が宣言したスキル情報（主に tags）を参照。相手スキル情報が無い場面では条件false"],["condition.source: relation","actor-targetの関係を参照。paramは same_team / target_is_ally / target_is_enemy（0/1判定）"],["condition.param: 蓄力_count","対象の特殊バフcountを参照"],["condition.param: buff_count:凝魔","buff_count接頭辞でも特殊バフcountを参照"],["type: APPLY_BUFF","現行は buff_id 指定で付与"],["type: REMOVE_BUFF","現行は buff_id 指定で解除"],["APPLY_BUFF(Bu-11/Bu-12)","加速/減速は lasting=1, delay=1（次ラウンド有効）を推奨"],["APPLY_BUFF.count","スタック系バフの付与回数（凝魔/蓄力など）"],["type: CONSUME_BUFF_COUNT_FOR_GAIN","指定スタックを消費し、FP/MP/HPやバフ付与を行う"],["type: CONSUME_BUFF_COUNT_FOR_POWER","指定スタックを消費し、基礎/最終威力を増減"],["state_receive_bonus","受け手側の状態付与補正（例: 震盪で受ける破裂付与量+N）"],["type: SUMMON_CHARACTER","summon_template_idを使って召喚"],["power_bonus: FIXED","固定加算（value）"],["power_bonus: FIXED_IF_EXISTS","paramが閾値以上で固定加算"],["power_bonus: PER_N_BONUS","Nごとに加算"],["power_bonus: MULTIPLY","param × value_per_param"],["buff_name: *_AtkN / *_DaInN","旧式の動的バフ命名（新規は非推奨）"]];
     HELP_ROWS.push(["condition.param: 状態異常スタック合計:出血,破裂,...","状態異常スタック合算。省略形（状態名なし）は不可。"]);
     HELP_ROWS.push(["condition.source: battle, param: round","現在のラウンド数を参照。例: source=battle, param=round, operator=GTE, value=3 → 3ラウンド以降のみ発動"]);
     HELP_ROWS.push(["condition.param: name / baseName / tag_ids","名前はEQUALS/CONTAINS、tag_idsはCONTAINSで要素完全一致。disabled_tag_idsは判定から除外"]);
     HELP_ROWS.push(["CUSTOM_EFFECT: DEAL_TARGET_MAX_HP_DAMAGE","対象へmaxHpと同値の倍率・軽減を無視するダメージ。例: 対象の特徴に「瓦礫」があるなら、その最大HPと同じ値のダメージを与える"]);
-    HELP_ROWS.push(["type: SCHEDULE_EFFECT","RESOLVE_STARTでeffectを予約し、round_offset後のラウンド開始時に実行。effect/repeat_countはextra_jsonへ指定"]);
+    HELP_ROWS.push(["target: PARTY_HP_LOWEST","出撃中の同陣営の生存者から現在HPが最も低い1人。召喚と控えは対象外。同じHPならホロウの味方は開始時の編成順、それ以外はキャラ一覧順。"]);
+    HELP_ROWS.push(["condition.param: 宣言属性","バフの RESOLVE_START で使います。source は self、operator は CONTAINS。持ち主の確定宣言に指定した属性があると成立します。"]);
+    HELP_ROWS.push(["condition.param: 出撃全員の宣言属性","バフの RESOLVE_START で使います。source は battle、operator は CONTAINS。出撃中で行動可能な同陣営の非召喚キャラ全員に指定属性の確定宣言が1件以上あれば成立します。候補者が0人なら不成立です。"]);
+    HELP_ROWS.push(["APPLY_STATE.min_hp","HPを減らすときに残す下限（0以上の整数）。現在HPが下限以下なら変化しません。"]);
+    HELP_ROWS.push(["type: SCHEDULE_EFFECT",SCHEDULE_HELP]);
     HELP_ROWS.push(["type: APPLY_BUFF_FROM_CHARACTER_COUNT","character_filterに一致するフィールド上の人数×value_per_characterを最終威力バフへ変換"]);
     HELP_ROWS.push(["effects[].repeat_count","同じエフェクトをN回繰り返す（省略=1）。例: repeat_count=3 で出血+2を3回 → 合計+6相当。ランダム抽選がある場合は毎回抽選される"]);
     HELP_ROWS.push(["target.type: random_single（インテント）","バトルインテントレベルの設定。スキルJSON外（NPC行動定義等）でランダムターゲット指定。random_target_scope: enemy/ally/any"]);
@@ -77,7 +82,7 @@
         value_kind: "flat",
         value_help: "実数値。例: +3 / -2",
         required: ["state_name", "value"],
-        optional: ["target", "condition", "extra_json(rounds)"],
+        optional: ["target", "condition", "rounds", "min_hp"],
         unused: ["source", "source_param", "per_N", "buff_id", "buff_name", "skill_id", "lasting", "delay", "summon_template_id"]
       },
       APPLY_STATE_PER_N: {
@@ -217,11 +222,11 @@
         unused: ["source", "source_param", "per_N", "state_name", "buff_id", "buff_name", "skill_id", "lasting", "delay", "value"]
       },
       SCHEDULE_EFFECT: {
-        meaning: "nested effectを指定ラウンド後のラウンド開始時に予約実行します。",
+        meaning: SCHEDULE_HELP,
         value_kind: "none",
-        value_help: "通常未使用。effect / round_offset / repeat_countはextra_jsonで指定",
-        required: [],
-        optional: ["target", "extra_json(effect,round_offset,repeat_count,schedule_key)"],
+        value_help: "未使用",
+        required: ["effect"],
+        optional: ["target", "condition", "round_offset", "repeat_count", "schedule_key", "source_skill_id"],
         unused: ["source", "source_param", "per_N", "state_name", "buff_id", "buff_name", "skill_id", "lasting", "delay", "summon_template_id", "value"]
       },
       APPLY_BUFF_FROM_CHARACTER_COUNT: {
@@ -237,9 +242,11 @@
   const h=window.CatalogGlossary.escape;
   const table=(head,rows)=>`<div class="cat-text-help-table"><table><thead><tr>${head.map(value=>`<th>${h(value)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(value=>`<td>${h(Array.isArray(value)?value.join('、'):value)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const section=(title,body)=>`<details><summary>${h(title)}</summary>${body}</details>`;
-  function render(refs={}) {
-    return `<details class="cat-text-help"><summary>書ける言い回し・項目の早見表</summary><p class="cat-caption">決まった言い回しだけを読み取ります。区切りは「。」と改行です。読めない行は欄名・原文・理由を表示します。</p>`
-      +section('文章の例',table(['欄','例'],[['コスト','（使用時）FPを2消費。'],['発動時効果','（的中時）3ラウンドの亀裂1を付与。'],['特記','対象に亀裂があるなら基礎威力+1。']]))
+  function render(refs={}, {jsonOnly=false}={}) {
+    const title = jsonOnly ? 'スキルJSONの早見表' : '書ける言い回し・項目の早見表';
+    const textHelp = '<p class="cat-caption">決まった言い回しだけを読み取ります。区切りは「。」と改行です。読めない行は欄名・原文・理由を表示します。</p>'
+      +section('文章の例',table(['欄','例'],[['コスト','（使用時）FPを2消費。'],['発動時効果','（的中時）3ラウンドの亀裂1を付与。'],['特記','対象に亀裂があるなら基礎威力+1。']]));
+    return `<details class="cat-text-help"><summary>${title}</summary>${jsonOnly ? '' : textHelp}`
       +section('項目',table(['key','意味'],HELP_ROWS))
       +section('timing · タイミング',table(['値','意味'],Object.entries(TIMING_MEANINGS)))
       +section('condition · 条件',table(['source','意味','param'],Object.entries(COND_SOURCE_MEANINGS).map(([key,value])=>[key,value,COND_SOURCE_PARAM_HINTS[key]]))+table(['operator','意味'],Object.entries(COND_OP_MEANINGS)))

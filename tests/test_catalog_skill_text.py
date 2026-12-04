@@ -58,6 +58,22 @@ await assert.rejects(()=>window.CatalogSkillText.copyJSON('{}',undefined));
 """)
 
 
+def test_rule_help_covers_timing_names_and_pr35_effect_fields():
+    run_node(r"""
+const html=window.CatalogSkillTextHelp.render({}, {jsonOnly:true});
+assert.match(html,/<summary>スキルJSONの早見表<\/summary>/);
+assert.match(html,/<td>BATTLE_START<\/td><td>戦闘突入時/);
+assert.match(html,/<td>RESOLVE_START<\/td><td>解決開始時/);
+assert.match(html,/SCHEDULE_EFFECT.*SUMMON_CHARACTER.*APPLY_BUFF/);
+for(const key of ['PARTY_HP_LOWEST','APPLY_STATE.min_hp','condition.param: 宣言属性','condition.param: 出撃全員の宣言属性'])
+ assert.ok(html.includes(key),key);
+assert.doesNotMatch(html,/once_per_party|once_per_round|ON_DAMAGE|state_duration_bonus/);
+const parsed=reader.parse({trigger:'戦闘開始時: FPを1得る。'});
+assert.equal(parsed.errors.length,0);
+assert.equal(parsed.rule.effects[0].timing,'RESOLVE_START');
+""")
+
+
 def test_published_skill_text_roundtrip():
     result = subprocess.run(
         ["node", "scripts/catalog_text_roundtrip.mjs", "--check"],

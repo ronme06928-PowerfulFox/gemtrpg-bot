@@ -39,6 +39,12 @@
 - 必須: `schema`, `effects`（配列）
 - 推奨: `id`, `tags`, `target_scope`
 
+### 2.3 効果行の対象（`effects[].target`）
+
+`PARTY_HP_LOWEST` は、効果を処理する時点で出撃中の同陣営の生存者から、現在HPが最も低い1人を選ぶ。召喚と控えは候補から外す。同じHPなら、ホロウの味方はラン開始時の編成順、通常戦闘とホロウの敵はキャラ一覧の順で先の1人を選ぶ。候補がいないときは効果が発動しない。
+
+淵遺物の装着対象は遺物データの `target` で指定する。`{"type":"nth","n":[1,2]}` はラン開始時の並びの1・2番目にバフを装着する。通常のバフ効果を持つ遺物でも使える（[D01 のホロウ専用の資源](D01_Play_Mode_Specs.md#3-ホロウ専用の資源計画35-pr35-3)参照）。
+
 ---
 
 ## 3. バフ付与/解除
@@ -259,7 +265,7 @@
 
 ### 9.1 `condition.source=battle`
 
-ラウンド数を条件にするとき、`source` に `battle` を指定する。
+戦闘の状況を条件にするとき、`source` に `battle` を指定する。ラウンド数を参照する `param: "round"` は `power_bonus_rules` の `condition` にも使用できる。
 
 ```json
 {
@@ -280,8 +286,11 @@
 }
 ```
 
-- 現在対応している `param` は `round` のみ。
-- `power_bonus_rules` の `condition` にも同様に使用可能。
+バフの `RESOLVE_START` では、`param: "出撃全員の宣言属性"` を `CONTAINS` で調べられる。出撃中で行動可能な同陣営の非召喚キャラ全員に、指定属性の確定宣言が1件以上あると成立する。候補者が0人なら不成立。本人の宣言を調べる条件と、宣言の集計範囲は [§14](#14-文字列conditionと最大hpダメージ2026-07-20実装) を参照。
+
+```json
+{"source":"battle","param":"出撃全員の宣言属性","operator":"CONTAINS","value":"打撃"}
+```
 
 ### 9.2 `effects[].repeat_count`
 
@@ -344,7 +353,7 @@
 ## 運用ガイド補足（旧15・旧03統合）
 
 ### よく使うeffect一覧（旧15より）
-- `APPLY_STATE`
+- `APPLY_STATE` の `state_name: "HP"` に負の `value` を指定するときは、`min_hp`（0以上の整数）で減少後に残す最低HPを指定できる。現在HPが下限以下ならHPは変わらない。
 - `APPLY_BUFF`
 - `APPLY_BUFF_PER_N`
 - `REMOVE_BUFF`
@@ -352,6 +361,12 @@
 - `CUSTOM_EFFECT`
 - `GRANT_SKILL`
 - `SUMMON_CHARACTER`
+
+魔力負荷の発熱を作る例では、閾値14のバフに威力補正と次の自傷を設定し、閾値20のバフにも同じ自傷を設定する。自傷は閾値ごとに1ずつ加わり、HPは最低1残る。
+
+```json
+{"timing":"PRE_MATCH","type":"APPLY_STATE","target":"self","state_name":"HP","value":-1,"min_hp":1}
+```
 
 ### テンプレート（貼り付け用）
 
@@ -371,12 +386,18 @@
 - 正本はDBの `catalog_entries`（`kind="buff"`）。空のときだけ `data/cache/buff_catalog_cache.json` の53件を履歴とともに取り込む。Sheetsからは更新しない。修正は制作者の下書き→申請→アプリ管理者の承認を通す。管理APIとロビーのマスターデータ画面で用語・バフを扱う（計画60 PR60-8）。
 - 公開IDは `Bu-` + 2桁以上の数字。項目は必須の内部名 `name`、`display_name`・`description`・`flavor`（文字列、既定空）、`category`（分類、文字列、既定空。PR66-5の5種類）、`effect`（オブジェクト、既定 `{}`）、`default_duration`（整数、既定1）。`-1` は解除まで、1以上はラウンド数。内部名はバフ間で一意で、公開後は変更できない。表示名は変更できる。
 - 管理用の `marks` は下の「マスターデータの印」を参照。
-- 検査は問題の一覧（`level, field, message`）を返す。書きかけは保存でき、申請では形・用語参照先の欠落を止め、承認では仮IDも止める。廃止用語への参照は注意だけ。`effect.type="plugin"` のバフは、そのバフIDが `plugins/buffs/` の `BUFF_IDS` に登録されている必要がある（戦闘はプラグインをバフIDで呼び、`effect.name` は使わない）。新規の仮IDの下書きは申請まで注意、承認で止める。それ以外の効果の内部構造はここでは検査しない。
+- 検査は問題の一覧（`level, field, message`）を返す。書きかけは保存でき、申請では形・用語参照先の欠落を止め、承認では仮IDも止める。廃止用語への参照は注意だけ。`effect.type="plugin"` のバフは、そのバフIDが `plugins/buffs/` の `BUFF_IDS` に登録されている必要がある（戦闘はプラグインをバフIDで呼び、`effect.name` は使わない）。`effect.effects` は[バフの誘発効果](#バフの誘発効果計画35-pr35-12)の書式で検査する。新規の仮IDの下書きは申請まで注意、承認で止める。
 - 配信・戦闘・アイテムはDBから読み込む共有辞書 `all_buff_data` を参照する。廃止後も辞書に残り `deprecated: true` が付き、既存の戦闘で使える。静的定義と動的命名バフの処理は変更しない。
 - バフは `buff_id` で識別する。
 - 判定ロジックは `buff_id` 基準。
 - 表示は `display_name` 優先。
 - `Bu-32`〜`Bu-47` はサーバ実装で固定解釈。
+
+バフの `effect` に `outgoing_damage_multiplier`（与ダメージ倍率）や `incoming_damage_multiplier`（被ダメージ倍率）と同じ階層で `condition` を指定できる。`source: "skill"` または `"actor_skill"` と `param: "属性"` または `"分類"` を使うと、ダメージを発生させたスキルを `EQUALS` で比較する。被ダメージ倍率でも参照先は攻撃側のスキル。
+
+```json
+{"incoming_damage_multiplier":0.8,"condition":{"source":"skill","param":"属性","operator":"EQUALS","value":"打撃"}}
+```
 
 ### GM運用ルール（旧03より）
 - GMバフ付与: `buff_id` 必須
@@ -444,6 +465,14 @@ buff_catalog の `effect` に `state_receive_bonus` リストを定義すると�
 - 付与側 `state_bonus` と受け手側 `state_receive_bonus` は合算される
 - `Bu-29`（震盪）の再付与は `count` 加算・`lasting` 維持の専用挙動（B01 §5.4 参照）
 
+### 10.3 バフ定義の `state_duration_bonus`（付与側の亀裂の期限補正）
+
+付与者が持つバフの `effect` に `state_duration_bonus` の配列を書く。新しく付与する期限付き亀裂のラウンド数に、`stat: "亀裂"` の行の `value` を加算する。補正後の期限は最低1ラウンド。
+
+```json
+{"state_duration_bonus":[{"stat":"亀裂","value":2}]}
+```
+
 ---
 
 ## 11. 2026-06 追補: Select/Resolve 効果タイミング
@@ -464,6 +493,8 @@ Select/Resolve は宣言フェーズ（Select）と解決フェーズ（Resolve�
 | `RESOLVE_STEP_END` | 1 マッチ/一方攻撃/広域処理の表示完了時 | 1 処理単位の後処理 |
 | `RESOLVE_END` | Resolve 全処理完了時 | 解決フェーズ終了時の処理 |
 | `END_ROUND` | ラウンド終了時 | ラウンド終了処理 |
+
+効果のタイミング名は `BATTLE_START` が「戦闘突入時」、`RESOLVE_START` が「解決開始時」。スキルの文章から効果を作る際は、行頭の「戦闘開始時」を `RESOLVE_START` として読む。
 
 マッチ結果後の順序は `END_MATCH` → `WIN` → `LOSE` → 荊棘処理 → スキルダメージ判定用の状態参照 → `HIT` → HP反映 → `AFTER_DAMAGE_APPLY` を基準とする。この基準は `one_sided` / `clash` / `mass_individual` に適用する。`mass_summation` は複数防御側の合算結果を扱うため、攻撃側スキルは1回、参加防御側スキルは参加者ごとに1回として `END_MATCH` / `WIN` / `LOSE` を評価する。
 
@@ -579,6 +610,12 @@ HPを最大HPとの比で見るときは、`param`に`HP割合`（別名 `HP比�
 
 上の例は、自分のHPが最大HPの20%以下なら、使うスキルの最終威力を+1する（特殊パッシブの効果にも書ける）。
 
+バフの `RESOLVE_START` では、以下の条件で持ち主の確定宣言に指定属性が1件以上あるかを調べられる。集計は行動可能な枠の確定宣言を使い、即時スキルや対象専用枠の宣言は含めない。同陣営の全員を調べる条件は [§9.1](#91-conditionsourcebattle) を参照。
+
+```json
+{"source":"self","param":"宣言属性","operator":"CONTAINS","value":"打撃"}
+```
+
 `CUSTOM_EFFECT`の`DEAL_TARGET_MAX_HP_DAMAGE`は、対象の`maxHp`と同じ値のダメージを即時に与える。与ダメージ倍率、被ダメージ倍率、軽減を適用しない。対象不在、`maxHp`不明、0以下では不発となる。
 
 ```json
@@ -634,7 +671,7 @@ HPを最大HPとの比で見るときは、`param`に`HP割合`（別名 `HP比�
 
 ### 15.4 `SCHEDULE_EFFECT`
 
-誘発時に予約し、指定ラウンド後のラウンド開始時に内側の効果を実行する。以下は `RESOLVE_START` での召喚の例。
+外側の効果行を評価するタイミングで予約し、指定ラウンド後のラウンド開始時に内側の効果を実行する。予約のタイミングは `RESOLVE_START` に限らず、ラウンド進行中に外側の効果行が発動するタイミングを使える。`round_offset` と `repeat_count` は1以上で、省略時はどちらも1。以下は `RESOLVE_START` での召喚の例。
 
 ```json
 {
@@ -650,7 +687,18 @@ HPを最大HPとの比で見るときは、`param`に`HP割合`（別名 `HP比�
 }
 ```
 
-内側の効果は `SUMMON_CHARACTER` または `APPLY_BUFF`。予約は発生元・ラウンド・内側の効果から作る一意キーで重複を防止する。召喚は発生元の生死にかかわらず実行する。バフの予約は同じ戦闘の出撃中の生存者に付与し、速度決定前に効果が有効になる。
+内側の `effect.type` は `SUMMON_CHARACTER` または `APPLY_BUFF`。予約は発生元・ラウンド・内側の効果などから作る一意キーで重複を防止する。召喚は発生元の生死にかかわらず実行する。バフは外側の行で予約した対象が同じ戦闘で出撃中かつ生存していれば付与され、速度決定前に有効になる。以下はバフの被弾時効果で、持ち主へ翌ラウンドのバフ付与を予約する例。
+
+```json
+{
+  "timing": "ON_DAMAGE",
+  "type": "SCHEDULE_EFFECT",
+  "target": "self",
+  "once_per_round": true,
+  "round_offset": 1,
+  "effect": {"type":"APPLY_BUFF","buff_id":"Bu-11","lasting":1}
+}
+```
 
 ### 15.5 フィールドキャラクターフィルター
 
@@ -941,7 +989,12 @@ EFFECT_SCHEMASの各タイプはgroupを持つ。配信と管理画面だけの�
 
 ## バフの誘発効果（計画35 PR35-12）
 
-バフの `effect.effects` にスキルの効果と同じ行を配列で記述する。各行の `timing` は `PRE_MATCH`・`HIT`・`WIN`・`LOSE`・`UNOPPOSED`・`END_MATCH`・`START_ROUND`・`END_ROUND`・`BATTLE_START`・`ON_KILL`・`RESOLVE_START`・`ON_DAMAGE` のいずれか。`START_ROUND`・`ON_KILL`・`RESOLVE_START`・`ON_DAMAGE` はバフ欄で使う。
+バフの `effect.effects` にスキルの効果と同じ形の行を配列で記述する。各行の `timing` は `PRE_MATCH`・`HIT`・`WIN`・`LOSE`・`UNOPPOSED`・`END_MATCH`・`START_ROUND`・`END_ROUND`・`BATTLE_START`・`ON_KILL`・`RESOLVE_START`・`ON_DAMAGE` のいずれか。
+
+| バフのタイミング | 発動する場面 | `target` の既定値 |
+|---|---|---|
+| `RESOLVE_START` | 宣言確定後、最初の行動より前。確定宣言の属性を条件にできる | `self`（持ち主） |
+| `ON_DAMAGE` | 他のキャラのスキルで持ち主が正のダメージを受けたとき | `self`（被弾した持ち主）。`target: "target"` で攻撃したキャラを選べる。条件では `source: "trigger_target"` で参照できる |
 
 ```json
 {
@@ -960,14 +1013,17 @@ EFFECT_SCHEMASの各タイプはgroupを持つ。配信と管理画面だけの�
 
 `APPLY_BUFF_FROM_CHARACTER_COUNT` に `apply_to: "stack"` を指定すると、条件に合う人数に `value_per_character` を掛けた個数のスタック型バフを付与する。
 
-誘発効果の `if_any_character` にキャラクターフィルターを指定すると、一致するキャラがいる場合に発動する。`once_per_round: true` は持ち主・バフ・行ごとにラウンド内の発動を1回に制限する。`trigger_target` はスキルの誘発でも元の相手を指す。
+誘発効果の `if_any_character` にキャラクターフィルターを指定すると、一致するキャラがいる場合に発動する。`trigger_target` はスキルの誘発でも元の相手を指す。
 
-### 日照の黒鉄のデータ制作で使う効果（PR35-21）
+| バフの効果行の項目 | `true` を指定したとき |
+|---|---|
+| `once_per_party` | 同じタイミングのパーティ一括処理内で、同一陣営・バフ・行につき成功した発動を1回に制限する。全体対象の行は、その発動で該当する全員に適用する |
+| `once_per_round` | 持ち主・バフ・行につき、同じラウンド内で成功した発動を1回に制限する。単独で指定すると、複数の対象候補のうち最初に発動した1人まで |
 
-- `PARTY_HP_LOWEST` は処理時点の出撃中の生存者から現在HPの最も低い1人を選ぶ。同値はホロウならラン開始時の編成順、通常戦闘ならキャラ一覧の順。召喚と控えは対象外。
-- バフの効果行の `once_per_party: true` は、そのタイミングのパーティ一括処理で、同一陣営・同一バフ・同一行の成功した発動を1回にする。全体対象なら該当する全員に適用する。
-- `RESOLVE_START` は宣言確定後、最初の行動より前に発動。`{"source":"self","param":"宣言属性","operator":"CONTAINS","value":"打撃"}` は本人の確定宣言を検査する。`{"source":"battle","param":"出撃全員の宣言属性","operator":"CONTAINS","value":"打撃"}` は出撃中で行動可能な同陣営の非召喚キャラ全員に、属性の宣言が1件以上ある場合に成立する。対象者がいない場合は不成立。即時スキルなどの確定宣言を伴わない行動は数えない。
-- `ON_DAMAGE` はスキルによる正の被ダメージで発動。`once_per_round: true` は持ち主ごとに制限する。`SCHEDULE_EFFECT` の `round_offset:1` と `effect:{"type":"APPLY_BUFF","buff_id":"HBu-01","lasting":1}` で翌ラウンド開始時に本人へ付与する。
-- `outgoing_damage_multiplier` と `incoming_damage_multiplier` の `condition` は `skill`（または `actor_skill`）でダメージを発生させたスキルの `属性`・`分類` を参照する。
-- `state_duration_bonus:[{"stat":"亀裂","value":2}]` は付与者のバフに記述し、新規に付与する期限付き亀裂のラウンド数に加える。
-- `APPLY_STATE` の負のHP変化に `min_hp:1` を指定するとHP1まで減少する。すでに下限以下の場合はHPを変えない。発熱は負荷14のバフに威力補正と自傷1、負荷20のバフに追加の自傷1を書く。
+どちらも真偽値で、省略時は制限なし。被弾時に翌ラウンドのバフを予約する例は [§15.4](#154-schedule_effect) を参照。
+
+ラウンド終了時に、出撃中で現在HPが最も低い味方1人を、同じ陣営で1回だけ回復する例。
+
+```json
+{"effects":[{"timing":"END_ROUND","type":"APPLY_STATE","target":"PARTY_HP_LOWEST","state_name":"HP","value":5,"once_per_party":true}]}
+```

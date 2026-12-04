@@ -314,11 +314,12 @@
       infoTools.close(); textTools?.destroy(); textTools = null;
       const resource = ['buff','item','passive','radiance'].includes(state.kind);
       const examples = resource ? editor.exampleButtons(state.data.entries) : '';
+      const jsonHelp = state.tab === 'json' && state.kind === 'skill' ? window.CatalogSkillTextHelp.render(state.textReferences,{jsonOnly:true}) : '';
       const requestEntry = author() && effectRequests?.kinds[state.kind] && state.section === 'effects'
         ? '<p class="cat-request-entry">作りたい効果がタイプに無いときは <button type="button" class="cat-link" data-action="request-from-effects">リクエストを出す</button></p>' : '';
       panel.querySelector('#cat-input-content').innerHTML = requestEntry + (state.section === 'preview' ? '<p class="cat-caption cat-wide-preview">右にプレビューを表示しています。</p>'
         : state.tab === 'text' ? window.CatalogSkillText.renderForm(state.payload,state.textTags,state.textResult,state.textReferences)
-        : state.tab === 'json' ? `<h3>JSON</h3><label class="cat-field">${model.label}のJSON<textarea id="cat-json-input" class="cat-source" spellcheck="false">${h(state.jsonText)}</textarea></label><p class="cat-caption">${h(model.jsonHint)}</p>${button('JSONをコピー','copy-json')}${examples}`
+        : state.tab === 'json' ? `<h3>JSON</h3><label class="cat-field">${model.label}のJSON<textarea id="cat-json-input" class="cat-source" spellcheck="false">${h(state.jsonText)}</textarea></label><p class="cat-caption">${h(model.jsonHint)}</p>${button('JSONをコピー','copy-json')}${examples}${jsonHelp}`
         : resource && state.section === 'effects' ? `<h3>効果</h3>${button('JSONで編集','open-json')}${examples}`
         : `<div class="cat-field-grid">${model.form(state.payload,state.errors,{section:state.section,entries:state.data.entries,linkQuery:state.linkQuery,aliasInput:state.aliasInput,tagInput:state.tagInput,published:state.edit.base_revision != null,effectText:state.effectText,skillTagInput:state.skillTagInput,bonusOperation:state.bonusOperation,passiveEntries:state.catalogs.passive?.entries})}${markFields()}</div>`);
       for (const [selector,value] of Object.entries(state.rawValues)) { const node = panel.querySelector(selector); if (node) node.value = value; }
