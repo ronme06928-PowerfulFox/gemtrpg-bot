@@ -75,7 +75,6 @@ class Timeline {
 
         const timeline = (state && state.timeline) ? state.timeline : [];
         const characters = state.characters || [];
-        const currentTurnId = state.turn_char_id;
         const slots = state.slots || {};
         const intents = state.intents || {};
         const selectedSlotId = state.selectedSlotId;
@@ -105,27 +104,25 @@ class Timeline {
             return;
         }
 
-        timeline.forEach((entry, index) => {
+        timeline.forEach(entry => {
             if (slotMode) {
                 const slotId = entry;
                 const slot = slots[slotId];
                 if (!slot) return;
                 const char = characters.find(c => String(c.id) === String(slot.actor_id));
                 const intent = intents[slotId] || null;
-                const item = this._createSlotTimelineItem(slot, char, intent, selectedSlotId, state);
+                const item = this._createSlotTimelineItem(slot, char, intent, selectedSlotId);
                 this._containerEl.appendChild(item);
                 return;
             }
 
-            let charId, entryId, acted, speed;
+            let charId, acted, speed;
             if (typeof entry === 'object' && entry !== null) {
                 charId = entry.char_id;
-                entryId = entry.id;
                 acted = entry.acted;
                 speed = entry.speed;
             } else {
                 charId = entry;
-                entryId = entry;
                 acted = false;
                 speed = '?';
             }
@@ -136,14 +133,14 @@ class Timeline {
                 return;
             }
 
-            const item = this._createTimelineItem(char, entryId, state.turn_entry_id, state.turn_char_id, acted, speed);
+            const item = this._createTimelineItem(char, acted, speed);
             this._containerEl.appendChild(item);
         });
 
         _battleLog('Timeline Render Complete.');
     }
 
-    _createSlotTimelineItem(slot, char, intent, selectedSlotId, state) {
+    _createSlotTimelineItem(slot, char, intent, selectedSlotId) {
         const item = document.createElement('div');
         const isCancelled = (
             slot?.status === 'cancelled'
@@ -197,13 +194,11 @@ class Timeline {
     /**
      * タイムラインアイテムを作成
      * @param {Object} char - キャラクター情報
-     * @param {string} entryId - エントリID
-     * @param {string} currentTurnEntryId - 現在のターンのエントリID
      * @param {boolean} acted - 行動済みフラグ
      * @param {number} speed - 速度値（ラウンド開始時のロール結果）
      * @returns {HTMLElement}
      */
-    _createTimelineItem(char, entryId, currentTurnEntryId, currentTurnCharId, acted, speed) {
+    _createTimelineItem(char, acted, speed) {
         const item = document.createElement('div');
         item.className = `timeline-item ${char.type || 'NPC'}`;
 
@@ -221,22 +216,6 @@ class Timeline {
 
         const typeColor = (char.type === 'ally') ? '#007bff' : '#dc3545';
         item.style.borderLeft = `3px solid ${typeColor}`;
-
-        // 現在のターンのハイライト (Entry ID match OR Char ID match fallback)
-        // If currentTurnEntryId is missing (old state or reconstructed), backup check with char.id
-        const isCurrentTurn = (currentTurnEntryId && String(entryId) === String(currentTurnEntryId)) ||
-            (!currentTurnEntryId && String(char.id) === String(currentTurnCharId));
-
-        if (isCurrentTurn) {
-            Object.assign(item.style, {
-                background: '#fff8e1',
-                fontWeight: 'bold',
-                borderLeft: `6px solid ${typeColor}`,
-                borderTop: '1px solid #ff9800',
-                borderBottom: '1px solid #ff9800',
-                borderRight: '1px solid #ff9800'
-            });
-        }
 
         // 行動済みのスタイル (Entry flag)
         if (acted) {
@@ -276,7 +255,7 @@ class Timeline {
 // シングルトンインスタンス
 export const timeline = new Timeline();
 
-// 後方互換性のためグローバルにも公開
+// クラシックスクリプトから初期化・描画する。
 if (typeof window !== 'undefined') {
     window.TimelineComponent = timeline;
 }

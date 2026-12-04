@@ -297,7 +297,6 @@ def apply_summon_change(room, state, summoner, payload, *, run_battle_start=True
         "tag_ids": tag_ids,
         "disabled_tag_ids": disabled_tag_ids,
         "speedRoll": 0,
-        "hasActed": False,
         "owner": owner_name,
         "owner_id": owner_id,
         "flags": flags,

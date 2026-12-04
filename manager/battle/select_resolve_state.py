@@ -343,7 +343,7 @@ def process_select_resolve_round_start(room, battle_id, round_value):
         round_plan_actors = {}
     slot_entries = []
     non_action_anchors = []
-    legacy_timeline_entries = []
+    room_timeline_entries = []
     from plugins.buffs.speed_mod import SpeedModBuff
 
     for char in characters:
@@ -381,7 +381,6 @@ def process_select_resolve_round_start(room, battle_id, round_value):
             action_count = max(1, action_count)
 
         char['totalSpeed'] = None
-        char['hasActed'] = False
         if action_count <= 0:
             if isinstance(actor_round_plan, dict):
                 anchor = build_non_action_anchor(
@@ -440,7 +439,7 @@ def process_select_resolve_round_start(room, battle_id, round_value):
                 'behavior_plan_index': i if isinstance(actor_round_plan, dict) else None,
                 '_tie_roll': None
             })
-            legacy_timeline_entries.append({
+            room_timeline_entries.append({
                 'id': slot_id,
                 'char_id': actor_id,
                 'speed': initiative,
@@ -482,10 +481,10 @@ def process_select_resolve_round_start(room, battle_id, round_value):
 
     slots_dict = {}
     timeline = []
-    legacy_by_slot_id = {
-        str(entry.get('id')): entry for entry in legacy_timeline_entries if isinstance(entry, dict)
+    room_entry_by_slot_id = {
+        str(entry.get('id')): entry for entry in room_timeline_entries if isinstance(entry, dict)
     }
-    legacy_timeline_sorted = []
+    room_timeline = []
     for slot in slot_entries:
         slot_id = slot['slot_id']
         slots_dict[slot_id] = {
@@ -506,9 +505,9 @@ def process_select_resolve_round_start(room, battle_id, round_value):
         if slot.get('behavior_plan_index') is not None:
             slots_dict[slot_id]['behavior_plan_index'] = slot['behavior_plan_index']
         timeline.append(slot_id)
-        legacy_entry = legacy_by_slot_id.get(slot_id)
-        if isinstance(legacy_entry, dict):
-            legacy_timeline_sorted.append(legacy_entry)
+        room_entry = room_entry_by_slot_id.get(slot_id)
+        if isinstance(room_entry, dict):
+            room_timeline.append(room_entry)
 
     for char in characters:
         anchor = build_target_only_slot(char, round_value)
@@ -541,7 +540,7 @@ def process_select_resolve_round_start(room, battle_id, round_value):
         pve_auto_result.get('preview_rows', []) if isinstance(pve_auto_result, dict) else [],
         round_value=battle_state.get('round')
     )
-    state['timeline'] = legacy_timeline_sorted
+    state['timeline'] = room_timeline
     if isinstance(pve_auto_result, dict) and pve_auto_result.get('skill_visibility_changed'):
         room_manager.broadcast_participant_state(room, state)
 

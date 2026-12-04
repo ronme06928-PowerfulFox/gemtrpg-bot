@@ -326,6 +326,26 @@ def _process_full_round_end_impl(room, username):
 
     from plugins.buffs.confusion import ConfusionBuff
     current_round = int(state.get('round', 0) or 0)
+    actors_with_entries = set()
+    actors_with_pending_entries = set()
+    for entry in state.get('timeline', []) or []:
+        if not isinstance(entry, dict) or not entry.get('char_id'):
+            continue
+        actor_id = str(entry['char_id'])
+        actors_with_entries.add(actor_id)
+        if not entry.get('acted', False):
+            actors_with_pending_entries.add(actor_id)
+
+    completed_actor_ids = actors_with_entries - actors_with_pending_entries
+    battle_state = state.get('battle_state') or {}
+    if battle_state.get('phase') == 'round_end':
+        # PvEの待機枠は宣言を持たず、行動順にも入らない。
+        completed_actor_ids.update(
+            str(slot['actor_id']) for slot in (battle_state.get('slots') or {}).values()
+            if slot.get('target_only') and slot.get('inactive_reason') == INACTIVE_REASON_BEHAVIOR_NO_ACTION
+            and slot.get('actor_id') and str(slot['actor_id']) not in actors_with_entries
+        )
+
     not_acted_chars = []
     for c in characters_to_process:
         if not is_character_deployed(c):
@@ -342,7 +362,7 @@ def _process_full_round_end_impl(room, username):
             and not is_action_slot_disabled(c)
         )
 
-        if should_act and not c.get('hasActed', False):
+        if should_act and str(c.get('id')) not in completed_actor_ids:
             not_acted_chars.append(c.get('name', 'Unknown'))
 
     if not_acted_chars:
@@ -559,8 +579,6 @@ def _process_full_round_end_impl(room, username):
                     expedition_only=True, context=round_party_use)
 
     state['is_round_ended'] = True
-    state['turn_char_id'] = None
-    state['active_match'] = None
     mark_round_completed(state)
 
     battle_state = ensure_battle_state_vNext(
@@ -627,8 +645,6 @@ def reset_battle_logic(room, mode, username, reset_options=None):
         state['timeline'] = []
         state['round'] = 0
         state['is_round_ended'] = False
-        state['turn_char_id'] = None
-        state['turn_entry_id'] = None
     elif mode == 'status':
 
         state['round'] = 0
@@ -738,7 +754,6 @@ def reset_battle_logic(room, mode, username, reset_options=None):
             if 'used_gem_protect_this_battle' in char: char['used_gem_protect_this_battle'] = False
             if 'used_skills_this_round' in char: char['used_skills_this_round'] = []
 
-            char['hasActed'] = False
             char['speedRoll'] = 0
 
 
@@ -755,11 +770,6 @@ def reset_battle_logic(room, mode, username, reset_options=None):
 
             if reset_options.get('buffs'):
                 apply_origin_bonus_buffs(char)
-
-        state['turn_char_id'] = None
-        state['turn_entry_id'] = None
-
-
 
     should_clear_select_resolve = (mode == 'full') or (mode == 'status')
     if should_clear_select_resolve:
@@ -784,7 +794,6 @@ def reset_battle_logic(room, mode, username, reset_options=None):
             battle_state['resolve']['trace'] = []
             logger.info("[reset] cleared select_resolve snapshot room=%s mode=%s", room, mode)
 
-    state['active_match'] = None
     broadcast_state_update(room)
     if should_clear_select_resolve:
         emit_select_resolve_events(room, include_round_started=False)
@@ -968,6 +977,13 @@ def _process_round_start_impl(room, username):
             if not isinstance(action_plans, list):
                 action_plans = []
             action_count = len(action_plans)
+            if not action_count:
+                anchor = build_non_action_anchor(
+                    char, state['round'], reason=INACTIVE_REASON_BEHAVIOR_NO_ACTION,
+                    slot_suffix='idle', index_in_actor=0,
+                )
+                if anchor:
+                    behavior_non_action_anchors.append(anchor)
         else:
             action_plans = []
             try:
@@ -1020,19 +1036,11 @@ def _process_round_start_impl(room, username):
                 char['speedRoll'] = roll
                 char['totalSpeed'] = total_speed
 
-
-        char['hasActed'] = False
-
-
     timeline_unsorted.sort(key=lambda x: x['speed'], reverse=True)
 
 
     state['timeline'] = timeline_unsorted
     logger.info(f"[Timeline] Generated {len(timeline_unsorted)} entries.")
-
-    state['turn_char_id'] = None
-    state['turn_entry_id'] = None
-
 
     log_msg = "行動順が決まりました:<br>"
     for idx, item in enumerate(timeline_unsorted):

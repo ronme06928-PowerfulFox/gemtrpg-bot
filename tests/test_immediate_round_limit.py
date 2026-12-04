@@ -12,7 +12,6 @@ def _setup(monkeypatch):
     actor = _make_actor('A1', 'ally')
     actor['states'] = [{'name': 'FP', 'value': 20}]
     actor['flags'] = {'other_flag': True}
-    actor['hasActed'] = True
     state = _base_state([actor])
     state['play_mode'] = 'normal'
     state['is_round_ended'] = False
@@ -64,6 +63,7 @@ def test_second_immediate_in_same_round_is_rejected_without_payment(monkeypatch)
 def test_new_round_allows_immediate_again_and_broadcasts_unset_flag(monkeypatch):
     state, actor, _emitted, snapshots = _setup(monkeypatch)
     _use()
+    state['timeline'] = [{'id': 'A', 'char_id': actor['id'], 'acted': True}]
     assert common_manager.process_full_round_end('room_t', 'tester') is True
     assert common_manager.process_round_start('room_t', 'tester') is True
     assert state['round'] == 2
@@ -157,6 +157,7 @@ def test_gem_skill_is_limited_to_once_per_battle_even_in_a_new_round(monkeypatch
     _use_gem()
     assert actor['used_gem_protect_this_battle'] is True
     assert actor['mp'] == 49
+    state['timeline'] = [{'id': 'A', 'char_id': actor['id'], 'acted': True}]
     assert common_manager.process_full_round_end('room_t', 'tester') is True
     assert common_manager.process_round_start('room_t', 'tester') is True
     _use_gem()

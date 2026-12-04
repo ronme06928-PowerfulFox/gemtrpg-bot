@@ -205,16 +205,6 @@ def get_room_state(room_name):
                 state['logs'] = []
             if '_log_seq' not in state:
                 state['_log_seq'] = len(state['logs'])
-
-
-            if 'active_match' not in state:
-                state['active_match'] = {
-                    "is_active": False,
-                    "match_type": None,
-                    "attacker_id": None, "defender_id": None,
-                    "targets": [],
-                    "attacker_data": {}, "defender_data": {}
-                }
             if 'character_owners' not in state:
                 state['character_owners'] = {}
 
@@ -234,15 +224,6 @@ def get_room_state(room_name):
                     "backgroundImage": None
                 },
                 "character_owners": {},
-                "active_match": {
-                    "is_active": False,
-                    "match_type": None,
-                    "attacker_id": None,
-                    "defender_id": None,
-                    "targets": [],
-                    "attacker_data": {},
-                    "defender_data": {},
-                },
                 "mode": "battle",
                 "exploration": {
                     "backgroundImage": None,
@@ -258,16 +239,6 @@ def get_room_state(room_name):
 
     if 'character_owners' not in state:
         state['character_owners'] = {}
-    if 'active_match' not in state:
-        state['active_match'] = {
-            "is_active": False,
-            "match_type": None,
-            "attacker_id": None,
-            "defender_id": None,
-            "targets": [],
-            "attacker_data": {},
-            "defender_data": {},
-        }
     if 'battle_mode' not in state:
         state['battle_mode'] = 'pvp'
     if 'ai_target_arrows' not in state:

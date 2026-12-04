@@ -1242,50 +1242,6 @@ def run_single_phase(room, battle_id, state, battle_state, resolve_intents, char
             room, battle_id, remaining_slots, committed_intents
         )
 
-        timeline_before = _snapshot_legacy_timeline_state(state)
-        resolved_slots = battle_state.get('resolve', {}).get('resolved_slots', []) or []
-        sync_slot_ids = [sid for sid in resolved_slots if sid in slots] or list(processed_slots)
-        processed_actor_ids = [
-            slots.get(sid, {}).get('actor_id')
-            for sid in sync_slot_ids
-            if slots.get(sid, {}).get('actor_id')
-        ]
-        consumed_entries = _consume_legacy_timeline_entries_for_slots(state, slots, sync_slot_ids)
-        synced_has_acted = _sync_legacy_has_acted_flags_from_timeline(
-            state,
-            actor_ids=processed_actor_ids
-        )
-        logger.info(
-            "[resolve_single_turn_sync] room=%s battle=%s processed_slots=%d sync_slots=%d actors=%d consumed_entries=%d has_acted_synced=%d",
-            room,
-            battle_id,
-            len(processed_slots),
-            len(sync_slot_ids),
-            len(set(processed_actor_ids)),
-            consumed_entries,
-            synced_has_acted
-        )
-        try:
-            proceed_next_turn(room, suppress_logs=True, suppress_state_emit=True)
-        except Exception as e:
-            logger.warning("[resolve_single_turn_sync] proceed_next_turn failed room=%s battle=%s error=%s", room, battle_id, e)
-        timeline_after = _snapshot_legacy_timeline_state(state)
-        logger.info(
-            "[resolve_single_turn_snapshot] room=%s battle=%s before(total=%d acted=%d turn=%s/%s head=%s) after(total=%d acted=%d turn=%s/%s head=%s)",
-            room,
-            battle_id,
-            int(timeline_before.get('total', 0)),
-            int(timeline_before.get('acted', 0)),
-            timeline_before.get('current_entry_id'),
-            timeline_before.get('current_char_id'),
-            timeline_before.get('head'),
-            int(timeline_after.get('total', 0)),
-            int(timeline_after.get('acted', 0)),
-            timeline_after.get('current_entry_id'),
-            timeline_after.get('current_char_id'),
-            timeline_after.get('head')
-        )
-
         try:
             _apply_phase_timing_for_committed_intents(
                 room=room,
@@ -1305,13 +1261,9 @@ def run_single_phase(room, battle_id, state, battle_state, resolve_intents, char
         battle_state.setdefault('resolve', {})['timing_marks'] = {}
         battle_state.setdefault('resolve', {})['auto_defense_charges'] = {}
 
-        # Stop legacy sequential turn flow after select/resolve round is finished.
-        state['turn_char_id'] = None
-        state['turn_entry_id'] = None
         for entry in state.get('timeline', []) or []:
             if isinstance(entry, dict):
                 entry['acted'] = True
-        _sync_legacy_has_acted_flags_from_timeline(state)
 
         round_finished_payload = {
             'room_id': room,

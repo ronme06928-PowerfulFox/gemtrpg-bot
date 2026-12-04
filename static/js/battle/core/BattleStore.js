@@ -4,7 +4,7 @@
  * すべてのバトル関連データを集中管理し、Observerパターンで
  * UIコンポーネントに状態変更を通知します。
  *
- * 後方互換性のため、状態変更時に window.battleState も更新します。
+ * クラシックスクリプトも window.battleState を参照します。
  */
 const _battleVerbose = () => (typeof window !== 'undefined' && !!window.BATTLE_DEBUG_VERBOSE);
 const _battleLog = (...args) => { if (_battleVerbose()) console.log(...args); };
@@ -14,12 +14,9 @@ const _battleDebug = (...args) => { if (_battleVerbose()) console.debug(...args)
 function createInitialState() {
     return {
         characters: [],
-        active_match: null,
         timeline: [],
         logs: [],
         round: 0,
-        turn_char_id: null,
-        turn_entry_id: null,
         room_name: null,
         phase: 'select',
         slots: {},
@@ -102,7 +99,7 @@ class BattleStore {
             };
         }
         this._initialized = true;
-        this._syncToLegacy();
+        this._publishWindowState();
         this._notify();
         _battleLog('📦 BattleStore: Initialized');
     }
@@ -176,7 +173,7 @@ class BattleStore {
         }
 
         this._state = { ...this._state, ...newState };
-        this._syncToLegacy();
+        this._publishWindowState();
         this._notify();
         this._debugLogSelectResolveSummary('setState');
     }
@@ -191,8 +188,6 @@ class BattleStore {
             room_name: payload.room_id || this._state.room_name,
             round: payload.round ?? this._state.round,
             phase: payload.phase || this._state.phase,
-            turn_char_id: null,
-            turn_entry_id: null,
             slots: payload.slots || {},
             timeline: payload.timeline || [],
             intents: has('intents') ? (payload.intents || {}) : (this._state.intents || {}),
@@ -222,7 +217,7 @@ class BattleStore {
             }
         };
         this._resolveStepSeen.clear();
-        this._syncToLegacy();
+        this._publishWindowState();
         this._notify();
         this._debugLogSelectResolveSummary('battle_round_started');
     }
@@ -230,7 +225,6 @@ class BattleStore {
     applyBattleState(payload) {
         const guardPhases = new Set(['select', 'resolve_mass', 'resolve_single', 'round_end']);
         const phase = payload.phase || this._state.phase;
-        const isSelectResolvePhase = new Set(['select', 'resolve_mass', 'resolve_single', 'round_end']).has(phase);
         const incomingSlots = payload.slots;
         const incomingTimeline = payload.timeline;
         const oldSlots = this._state.slots || {};
@@ -299,12 +293,6 @@ class BattleStore {
             room_name: payload.room_id || this._state.room_name,
             round: payload.round ?? this._state.round,
             phase,
-            turn_char_id: Object.prototype.hasOwnProperty.call(payload, 'turn_char_id')
-                ? (payload.turn_char_id ?? null)
-                : (isSelectResolvePhase ? null : this._state.turn_char_id),
-            turn_entry_id: Object.prototype.hasOwnProperty.call(payload, 'turn_entry_id')
-                ? (payload.turn_entry_id ?? null)
-                : (isSelectResolvePhase ? null : this._state.turn_entry_id),
             slots: preserveSlots ? this._state.slots : (payload.slots || {}),
             timeline: preserveTimeline ? this._state.timeline : (payload.timeline ?? this._state.timeline),
             intents: payload.intents || {},
@@ -340,7 +328,7 @@ class BattleStore {
         if (preserveTimeline) {
             _battleDebug(`[BattleStore] guarded timeline overwrite phase=${phase}`);
         }
-        this._syncToLegacy();
+        this._publishWindowState();
         this._notify();
         this._debugLogSelectResolveSummary('battle_state_updated');
     }
@@ -370,7 +358,7 @@ class BattleStore {
         if (resetResolveForSelect) {
             this._resolveStepSeen.clear();
         }
-        this._syncToLegacy();
+        this._publishWindowState();
         this._notify();
         this._debugLogSelectResolveSummary('battle_phase_changed');
     }
@@ -382,7 +370,7 @@ class BattleStore {
             resolveTrace: [...(this._state.resolveTrace || []), ...nextEntries],
             resolveView: this._appendResolveViewSteps(this._state.resolveView, nextEntries)
         };
-        this._syncToLegacy();
+        this._publishWindowState();
         this._notify();
         this._debugLogSelectResolveSummary('battle_resolve_trace_appended');
     }
@@ -397,8 +385,6 @@ class BattleStore {
                 status: 'finished',
                 phase: 'round_end'
             },
-            turn_char_id: null,
-            turn_entry_id: null,
             resolveReady: false,
             resolveReadyInfo: null,
             targetSelectMode: false,
@@ -413,7 +399,7 @@ class BattleStore {
                 calc: null
             }
         };
-        this._syncToLegacy();
+        this._publishWindowState();
         this._notify();
         this._debugLogSelectResolveSummary('battle_round_finished');
     }
@@ -423,7 +409,7 @@ class BattleStore {
             ...this._state,
             battleError: message || null
         };
-        this._syncToLegacy();
+        this._publishWindowState();
         this._notify();
     }
 
@@ -434,7 +420,7 @@ class BattleStore {
             resolveReady: (info.ready !== undefined) ? !!info.ready : true,
             resolveReadyInfo: info
         };
-        this._syncToLegacy();
+        this._publishWindowState();
         this._notify();
         this._debugLogSelectResolveSummary('battle_resolve_ready');
     }
@@ -452,7 +438,7 @@ class BattleStore {
             ...this._state,
             resolvePresentation: presentation || null
         };
-        this._syncToLegacy();
+        this._publishWindowState();
         this._notify();
     }
 
@@ -462,7 +448,7 @@ class BattleStore {
             ...this._state,
             battleError: null
         };
-        this._syncToLegacy();
+        this._publishWindowState();
         this._notify();
     }
 
@@ -471,7 +457,7 @@ class BattleStore {
             ...this._state,
             selectedSlotId: slotId || null
         };
-        this._syncToLegacy();
+        this._publishWindowState();
         this._notify();
     }
 
@@ -504,7 +490,7 @@ class BattleStore {
             declare: merged,
             selectedSlotId: merged.sourceSlotId || null
         };
-        this._syncToLegacy();
+        this._publishWindowState();
         this._notify();
     }
 
@@ -522,7 +508,7 @@ class BattleStore {
                 calc: null
             }
         };
-        this._syncToLegacy();
+        this._publishWindowState();
         this._notify();
     }
 
@@ -536,7 +522,7 @@ class BattleStore {
                 [sid]: calcPayload || null
             }
         };
-        this._syncToLegacy();
+        this._publishWindowState();
         this._notify();
     }
 
@@ -557,7 +543,7 @@ class BattleStore {
                 calc: calcPayload || null
             }
         };
-        this._syncToLegacy();
+        this._publishWindowState();
         this._notify();
     }
 
@@ -566,7 +552,7 @@ class BattleStore {
             ...this._state,
             targetSelectMode: !!enabled
         };
-        this._syncToLegacy();
+        this._publishWindowState();
         this._notify();
     }
 
@@ -596,7 +582,7 @@ class BattleStore {
                 [slotId]: next
             }
         };
-        this._syncToLegacy();
+        this._publishWindowState();
         this._notify();
     }
 
@@ -849,10 +835,9 @@ class BattleStore {
     }
 
     /**
-     * 後方互換性ブリッジ
-     * 古いコードが window.battleState を参照しているため同期する
+     * クラシックスクリプトが読む window.battleState を更新する。
      */
-    _syncToLegacy() {
+    _publishWindowState() {
         if (typeof window !== 'undefined') {
             window.battleState = this._state;
         }
@@ -904,20 +889,12 @@ class BattleStore {
     getCharacters() {
         return this._state.characters || [];
     }
-
-    /**
-     * アクティブなマッチを取得
-     * @returns {Object|null}
-     */
-    getActiveMatch() {
-        return this._state.active_match;
-    }
 }
 
 // シングルトンインスタンス
 export const store = new BattleStore();
 
-// 後方互換性のためグローバルにも公開
+// クラシックスクリプトのイベント処理から参照する。
 if (typeof window !== 'undefined') {
     window.BattleStore = store;
 }

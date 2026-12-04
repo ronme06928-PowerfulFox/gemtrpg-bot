@@ -79,7 +79,6 @@ function parseCharacterJsonToCharacterData(type, jsonString, options = {}) {
         charData.status = normalizedStatuses;
         charData.initial_status = clone(normalizedStatuses);
         charData.speedRoll = toInt(data.speedRoll, 0);
-        charData.hasActed = false;
         charData.gmOnly = gmOnly;
         charData.SPassive = Array.isArray(data.SPassive) ? clone(data.SPassive) : [];
         charData.inventory = (data.inventory && typeof data.inventory === 'object') ? clone(data.inventory) : {};

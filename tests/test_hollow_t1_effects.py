@@ -129,8 +129,7 @@ def test_leftover_rations_heal_once_after_bleeding_in_party_order(party):
     fourth["hp"] = 30
     reserve["hp"] = 1
     state["characters"][:2] = [second, first]
-    for char in state["characters"]:
-        char["hasActed"] = True
+    state["timeline"] = [{"char_id": char["id"], "acted": True} for char in state["characters"]]
     assert common_manager.process_full_round_end(ROOM, "owner")
     assert [char["hp"] for char in (first, second, third, fourth, reserve)] == [13, 8, 30, 30, 1]
 
@@ -215,8 +214,7 @@ def test_helmet_protects_before_first_action_only_this_round(party, monkeypatch)
         match.setattr(core, "compute_damage_multipliers", compute_damage_multipliers)
         _resolve_one_sided(match, enemy, wearer, _skill("enemy_attack", 25))
     assert wearer["hp"] == wearer["maxHp"] - 23
-    for char in state["characters"]:
-        char["hasActed"] = True
+    state["timeline"] = [{"char_id": char["id"], "acted": True} for char in state["characters"]]
     assert common_manager.process_full_round_end(ROOM, "owner")
     state["round"] += 1
     battle = _resolve_declarations(state, [(enemy, "strike"), (wearer, "slash")])
@@ -250,8 +248,7 @@ def test_empty_cage_reserves_next_round_without_replacing_current_buff(party, bu
 
     hit_twice()
     assert calculate_buff_power_bonus_parts(actor, enemy, {"属性": "打撃"})["dice"] == 0
-    for char in state["characters"]:
-        char["hasActed"] = True
+    state["timeline"] = [{"char_id": char["id"], "acted": True} for char in state["characters"]]
     assert common_manager.process_full_round_end(ROOM, "owner")
     assert common_manager.process_round_start(ROOM, "owner")
     assert SpeedModBuff.get_speed_modifier(actor) == 1
@@ -260,8 +257,7 @@ def test_empty_cage_reserves_next_round_without_replacing_current_buff(party, bu
     hit_twice()
     assert calculate_buff_power_bonus_parts(actor, enemy, {"属性": "打撃"})["dice"] == 1
     assert calculate_buff_power_bonus_parts(actor, enemy, {"属性": "斬撃"})["dice"] == 0
-    for char in state["characters"]:
-        char["hasActed"] = True
+    state["timeline"] = [{"char_id": char["id"], "acted": True} for char in state["characters"]]
     assert common_manager.process_full_round_end(ROOM, "owner")
     assert common_manager.process_round_start(ROOM, "owner")
     assert SpeedModBuff.get_speed_modifier(actor) == 1

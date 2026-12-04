@@ -1,3 +1,5 @@
+import pytest
+
 from manager.battle import common_manager as battle_common
 from manager.battle import pve_intent_planner
 
@@ -534,7 +536,8 @@ def test_normal_round_start_uses_step_action_count(monkeypatch):
     ]
 
 
-def test_step_actions_ignores_character_action_count_and_creates_zero_action_anchor(monkeypatch):
+@pytest.mark.parametrize("start_from_room", [False, True], ids=["select-resolve", "room-round-start"])
+def test_step_actions_ignores_character_action_count_and_creates_zero_action_anchor(monkeypatch, start_from_room):
     behavior_profile = {
         "enabled": True,
         "slot_generation_mode": "step_actions",
@@ -561,11 +564,16 @@ def test_step_actions_ignores_character_action_count_and_creates_zero_action_anc
     monkeypatch.setattr(battle_common, "roll_dice", lambda _cmd: {"total": 1})
     _patch_step_skill_catalog(monkeypatch, {"S-NEXT": {"name": "Next"}})
 
-    battle_common.process_select_resolve_round_start(
-        room="room_t",
-        battle_id="battle_room_t",
-        round_value=1,
-    )
+    def start_round(round_value):
+        if start_from_room:
+            state.update(round=round_value - 1, is_round_ended=True)
+            assert battle_common.process_round_start("room_t", "GM")
+        else:
+            battle_common.process_select_resolve_round_start("room_t", "battle_room_t", round_value)
+
+    monkeypatch.setattr(battle_common, "broadcast_state_update", lambda _room: None)
+    monkeypatch.setattr(battle_common, "emit_select_resolve_events", lambda *_args, **_kwargs: None)
+    start_round(1)
     assert _slot_ids_for_actor(state, "E1") == []
     idle_slot = state["battle_state"]["slots"]["E1:r1:idle"]
     assert idle_slot["target_only"] is True
@@ -574,11 +582,7 @@ def test_step_actions_ignores_character_action_count_and_creates_zero_action_anc
     runtime = state["battle_state"]["behavior_runtime"]["E1"]
     assert runtime["step_index"] == 1
 
-    battle_common.process_select_resolve_round_start(
-        room="room_t",
-        battle_id="battle_room_t",
-        round_value=2,
-    )
+    start_round(2)
     assert len(_slot_ids_for_actor(state, "E1")) == 1
 
 

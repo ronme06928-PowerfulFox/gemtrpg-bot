@@ -1145,7 +1145,7 @@ window.initializeTimelineToggle = function () {
 
 
 /**
- * Legacy Timeline Renderer (Use Timeline.js component usually)
+ * Timeline renderer used before the component is initialized
  */
 window.renderVisualTimeline = function () {
     const timelineEl = document.getElementById('visual-timeline-list');
@@ -1200,7 +1200,6 @@ window.renderVisualTimeline = function () {
         return;
     }
 
-    const currentTurnId = battleState.turn_char_id;
     battleState.timeline.forEach(entry => {
         let charId = entry;
         if (typeof entry === 'object' && entry !== null) {
@@ -1213,15 +1212,7 @@ window.renderVisualTimeline = function () {
         item.style.cssText = "display:flex; justify-content:space-between; padding:6px 8px; border-bottom:1px solid #eee; cursor:pointer; background:#fff;";
         const typeColor = (char.type === 'ally') ? '#007bff' : '#dc3545';
         item.style.borderLeft = `3px solid ${typeColor}`;
-        if (char.id === currentTurnId) {
-            item.style.background = "#fff8e1";
-            item.style.fontWeight = "bold";
-            item.style.borderLeft = `6px solid ${typeColor}`;
-            item.style.borderTop = "1px solid #ff9800";
-            item.style.borderBottom = "1px solid #ff9800";
-            item.style.borderRight = "1px solid #ff9800";
-        }
-        if (char.hasActed) {
+        if (entry?.acted) {
             item.style.opacity = "0.5";
             item.style.textDecoration = "line-through";
         }

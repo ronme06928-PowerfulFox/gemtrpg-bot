@@ -692,7 +692,7 @@ if user_info.get('attribute') != 'GM':
 
 在室チェック → キャラ所有者チェック（`is_authorized_for_character`）の順。
 
-`request_delete_character` と `request_update_token_scale` も移動と同じ基準で検証する。持ち主またはGMだけが実行できる。拒否時は要求元SIDだけに `character_operation_denied`（「このキャラクターを操作する権限がありません。」）を返し、キャラクター・アクティブマッチ・保存状態を変更せず、更新を配信しない。存在しないキャラクターへの要求は何もしない。クライアントは移動拒否と同じ通知表示を使う（E01 §8.5）。未配置一覧のボタン表示は維持し、サーバーで毎回認可する。
+`request_delete_character` と `request_update_token_scale` も移動と同じ基準で検証する。持ち主またはGMだけが実行できる。拒否時は要求元SIDだけに `character_operation_denied`（「このキャラクターを操作する権限がありません。」）を返し、キャラクター・保存状態を変更せず、更新を配信しない。存在しないキャラクターへの要求は何もしない。クライアントは移動拒否と同じ通知表示を使う（E01 §8.5）。未配置一覧のボタン表示は維持し、サーバーで毎回認可する。
 
 ## 5. 適用済みファイル（2026-06-28 実機スモーク確認済み）
 
@@ -1507,6 +1507,6 @@ PR63-5ではactor/targetに任意のskills（スキルIDの配列）を受ける
 | --- | --- |
 | `image_registry` | `url`、`public_id`、`type`、`visibility`。ここに載らない直貼り URL や旧切り抜きもある。 |
 | `owned_characters.data` | `image`、`imageOriginal`。過去に保存した `image` に切り抜きの data URL が入り得る。 |
-| `rooms.data` | `characters[*].image`・`imageOriginal`、`exploration.backgroundImage`、`battle_map_data.background_image`、既存の `map_data.backgroundImage`。`active_match` のキャラ写し、戦闘の再開用データ、待機列の入れ子、`stage_avatar_profile.icon` も走査する。稼働中は `active_room_states` が正本。 |
+| `rooms.data` | `characters[*].image`・`imageOriginal`、`exploration.backgroundImage`、`battle_map_data.background_image`、既存の `map_data.backgroundImage`。戦闘の再開用データ、待機列の入れ子、`stage_avatar_profile.icon` も走査する。稼働中は `active_room_states` が正本。 |
 | `catalog_entries.payload`、`catalog_drafts.payload`、`catalog_history.payload` | ユニットの `image`、ステージの `background`（文字列または辞書の `background_image`、`backgroundImage`、`background_url`、`backgroundUrl`、`image_url`、`image`）と `stage_avatar.icon`。敵・味方の編成は原則 `unit_id` で参照する。 |
 | 履歴・書き出し | `room_log_archives.payload` と JSON 書き出し（持ちキャラ・ユニット・ログ）は別枠で数える。履歴は資料として保持し、再取り込み対象のファイルは移行時に別途照合する。 |

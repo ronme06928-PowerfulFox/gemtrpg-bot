@@ -43,7 +43,6 @@ def normalize_character_for_play(raw, side):
     char.setdefault('color', '#007bff' if side == 'ally' else '#dc3545')
     char['speedRoll'] = number(char.get('speedRoll'))
     char['gmOnly'] = False
-    char['hasActed'] = False
     return char
 
 

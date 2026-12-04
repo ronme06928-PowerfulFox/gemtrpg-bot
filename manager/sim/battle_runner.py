@@ -147,12 +147,6 @@ def _is_active_char(char: dict) -> bool:
         return False
 
 
-def _mark_round_ready_to_end(state: dict) -> None:
-    for char in state.get("characters", []) or []:
-        if isinstance(char, dict) and _is_active_char(char):
-            char["hasActed"] = True
-
-
 def _characters_by_id(state: dict) -> dict[str, dict]:
     result = {}
     for char in state.get("characters", []) or []:
@@ -389,7 +383,6 @@ def run_battle(
             battle_state["phase"] = "resolve_mass"
             battle_core.run_select_resolve_auto(room, battle_id)
 
-            _mark_round_ready_to_end(state)
             battle_common.process_full_round_end(room, "simulator")
             round_result = estimate_battle_result(state)
             rounds_detail.append(round_summary(state, round_value, round_result, committed_intents, hp_before))

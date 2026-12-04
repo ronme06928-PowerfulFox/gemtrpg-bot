@@ -27,7 +27,6 @@ function boardDigest(state = {}) {
         round: state.round,
         is_round_ended: state.is_round_ended,
         phase: state.phase,
-        turn_char_id: state.turn_char_id,
         selectedSlotId: state.selectedSlotId,
         targetSelectMode: state.targetSelectMode,
         declare: {

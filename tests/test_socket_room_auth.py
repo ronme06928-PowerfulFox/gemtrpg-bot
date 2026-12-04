@@ -221,7 +221,6 @@ def test_move_character_allows_gm(monkeypatch, char_id):
 def test_character_edit_rejects_non_owner_without_side_effects(monkeypatch, operation, char_id):
     import copy
     state, emits = _patch_move(monkeypatch, "other_user", "Player")
-    state["active_match"] = {"is_active": True, "attacker_id": char_id}
     before = copy.deepcopy(state)
     effects = []
     monkeypatch.setattr(socket_char, "save_specific_room_state", lambda _r: effects.append("save"))

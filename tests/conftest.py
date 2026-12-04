@@ -50,7 +50,6 @@ def sample_actor():
         ],
         'special_buffs': [],
         'flags': {},
-        'hasActed': False
     }
 
 @pytest.fixture
@@ -79,5 +78,4 @@ def sample_target():
         ],
         'special_buffs': [],
         'flags': {},
-        'hasActed': False
     }

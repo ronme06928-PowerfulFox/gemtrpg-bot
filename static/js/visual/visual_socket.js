@@ -57,7 +57,7 @@ window.setupVisualSocketHandlers = function () {
   registerSocketHandler('move_denied', showCharacterOperationDenied);
   registerSocketHandler('character_operation_denied', showCharacterOperationDenied);
 
-    const renderLegacyBattleUi = (options = {}) => {
+    const renderVisualBattleUi = (options = {}) => {
         const {
             map = false,
             timeline = false,
@@ -576,7 +576,7 @@ window.setupVisualSocketHandlers = function () {
         const tl = Array.isArray(stateLike.timeline) ? stateLike.timeline : [];
         if (tl.length === 0) return 0;
 
-        // Legacy timeline entries: [{ acted: true/false, ... }]
+        // Room timeline entries carry their own acted flag.
         if (typeof tl[0] === 'object' && tl[0] !== null) {
             return tl.filter((e) => !!(e?.acted || e?.spent || e?.consumed || e?.done)).length;
         }
@@ -589,28 +589,11 @@ window.setupVisualSocketHandlers = function () {
         }).length;
     };
 
-    const _activeMarker = (stateLike, payloadLike) => {
-        const s = stateLike || {};
-        const p = payloadLike || {};
-        return (
-            p.active_slot_id ||
-            p.turn_entry_id ||
-            p.turn_char_id ||
-            s.active_slot_id ||
-            s.turn_entry_id ||
-            s.turn_char_id ||
-            null
-        );
-    };
-
-    const syncLegacyBattleStateFromStore = () => {
+    const syncVisualBattleStateFromStore = () => {
         if (typeof battleState === 'undefined') return;
         if (!window.BattleStore || !window.BattleStore.state) return;
         const s = window.BattleStore.state;
         if (s.characters !== undefined) battleState.characters = s.characters;
-        if (s.active_match !== undefined) battleState.active_match = s.active_match;
-        if (s.turn_char_id !== undefined) battleState.turn_char_id = s.turn_char_id;
-        if (s.turn_entry_id !== undefined) battleState.turn_entry_id = s.turn_entry_id;
         if (s.phase !== undefined) battleState.phase = s.phase;
         if (s.round !== undefined) battleState.round = s.round;
         if (s.timeline !== undefined) battleState.timeline = s.timeline;
@@ -623,7 +606,7 @@ window.setupVisualSocketHandlers = function () {
         if (s.battleError !== undefined) battleState.battleError = s.battleError;
     };
 
-    const applyBattlePayloadToLegacy = (payload) => {
+    const applyBattlePayloadToVisualState = (payload) => {
         if (typeof battleState === 'undefined' || !payload) return;
         const prevRound = Number(battleState.round ?? 0);
         const nextRound = (payload.round !== undefined) ? Number(payload.round ?? prevRound) : prevRound;
@@ -749,7 +732,7 @@ window.setupVisualSocketHandlers = function () {
         if (!storeMode && typeof battleState !== 'undefined') {
             battleState = state;
         }
-        syncLegacyBattleStateFromStore();
+        syncVisualBattleStateFromStore();
         if (typeof window.renderCombatSessionControls === 'function') {
             window.renderCombatSessionControls(state);
         }
@@ -832,14 +815,14 @@ window.setupVisualSocketHandlers = function () {
         if (!hasCoreStoreListeners()) clearSlotBadgesIfInactive(payload?.phase, payload?.slots);
         const handled = applyBattleStore('setRoundStarted', payload || {});
         if (handled) {
-            syncLegacyBattleStateFromStore();
+            syncVisualBattleStateFromStore();
             if (handled !== 'core') {
-                renderLegacyBattleUi({ map: true, timeline: true, slotBadges: true, actionDock: true });
+                renderVisualBattleUi({ map: true, timeline: true, slotBadges: true, actionDock: true });
             }
         }
         else {
-            applyBattlePayloadToLegacy(payload || {});
-            renderLegacyBattleUi({ map: true, timeline: true, slotBadges: true, actionDock: true });
+            applyBattlePayloadToVisualState(payload || {});
+            renderVisualBattleUi({ map: true, timeline: true, slotBadges: true, actionDock: true });
         }
     });
 
@@ -849,10 +832,10 @@ window.setupVisualSocketHandlers = function () {
         _battleLog(`[visual_socket] battle_state_updated phase=${payload?.phase} slots=${slotsLen} intents=${intentsLen}`);
         if (!hasCoreStoreListeners()) clearSlotBadgesIfInactive(payload?.phase, payload?.slots);
         const handled = applyBattleStore('applyBattleState', payload || {});
-        if (handled) syncLegacyBattleStateFromStore();
+        if (handled) syncVisualBattleStateFromStore();
         else {
-            applyBattlePayloadToLegacy(payload || {});
-            renderLegacyBattleUi({ map: true, timeline: true, slotBadges: true, actionDock: true });
+            applyBattlePayloadToVisualState(payload || {});
+            renderVisualBattleUi({ map: true, timeline: true, slotBadges: true, actionDock: true });
         }
         if (!shouldDeferResolveLogs() && !_shouldHoldDeferredQueue()) flushDeferredResolveLogs();
 
@@ -860,9 +843,8 @@ window.setupVisualSocketHandlers = function () {
         const observed = (window.BattleStore && window.BattleStore.state) ? window.BattleStore.state : battleState;
         const tlLen = Array.isArray(observed?.timeline) ? observed.timeline.length : 0;
         const spent = _countSpentEntries(observed);
-        const active = _activeMarker(observed, payload);
         _battleInfo(
-            `[OBS] phase=${observed?.phase || payload?.phase || 'n/a'} tl=${tlLen} slots=${Object.keys(observed?.slots || {}).length} intents=${Object.keys(observed?.intents || {}).length} active=${active || 'none'} spent=${spent}`
+            `[OBS] phase=${observed?.phase || payload?.phase || 'n/a'} tl=${tlLen} slots=${Object.keys(observed?.slots || {}).length} intents=${Object.keys(observed?.intents || {}).length} spent=${spent}`
         );
 
     });
@@ -870,10 +852,10 @@ window.setupVisualSocketHandlers = function () {
     registerSocketHandler('battle_resolve_ready', (payload) => {
         _battleLog('[visual_socket] battle_resolve_ready', payload);
         const handled = applyBattleStore('setResolveReady', payload || { ready: true });
-        if (handled) syncLegacyBattleStateFromStore();
+        if (handled) syncVisualBattleStateFromStore();
         else {
-            applyBattlePayloadToLegacy({ resolve_ready: true, resolve_ready_info: payload || {} });
-            renderLegacyBattleUi({ actionDock: true });
+            applyBattlePayloadToVisualState({ resolve_ready: true, resolve_ready_info: payload || {} });
+            renderVisualBattleUi({ actionDock: true });
         }
     });
 
@@ -895,10 +877,10 @@ window.setupVisualSocketHandlers = function () {
             lastFlushedResolveStepKey = null;
         }
         const handled = applyBattleStore('setPhase', (payload || {}).to);
-        if (handled) syncLegacyBattleStateFromStore();
+        if (handled) syncVisualBattleStateFromStore();
         else {
-            applyBattlePayloadToLegacy({ phase: (payload || {}).to });
-            renderLegacyBattleUi({ slotBadges: true, actionDock: true });
+            applyBattlePayloadToVisualState({ phase: (payload || {}).to });
+            renderVisualBattleUi({ slotBadges: true, actionDock: true });
         }
         if (!shouldDeferResolveLogs() && !_shouldHoldDeferredQueue()) flushDeferredResolveLogs();
     });
@@ -910,8 +892,8 @@ window.setupVisualSocketHandlers = function () {
         const trace = (payload && payload.trace) || [];
         _battleLog(`[visual_socket] battle_resolve_trace_appended +${trace.length}`);
         const handled = applyBattleStore('appendResolveTrace', trace);
-        if (handled) syncLegacyBattleStateFromStore();
-        else applyBattlePayloadToLegacy({ trace });
+        if (handled) syncVisualBattleStateFromStore();
+        else applyBattlePayloadToVisualState({ trace });
     });
 
     registerSocketHandler('battle_round_finished', (payload) => {
@@ -919,10 +901,10 @@ window.setupVisualSocketHandlers = function () {
         _battleInfo('[OBS] round_finished payload_keys=', Object.keys(payload || {}));
         if (!hasCoreStoreListeners()) clearSlotBadgesIfInactive('round_end', null);
         const handled = applyBattleStore('setRoundFinished', (payload || {}).round);
-        if (handled) syncLegacyBattleStateFromStore();
+        if (handled) syncVisualBattleStateFromStore();
         else {
-            applyBattlePayloadToLegacy({ round: (payload || {}).round, phase: 'round_end' });
-            renderLegacyBattleUi({ actionDock: true });
+            applyBattlePayloadToVisualState({ round: (payload || {}).round, phase: 'round_end' });
+            renderVisualBattleUi({ actionDock: true });
         }
         if (!shouldDeferResolveLogs() && !_shouldHoldDeferredQueue()) flushDeferredResolveLogs();
         if (!shouldDeferResolveLogs()) {
@@ -941,7 +923,7 @@ window.setupVisualSocketHandlers = function () {
             window.EventBus.emit('battle:error', payload || { message });
         }
         if (!(window.BattleStore && typeof window.BattleStore.setBattleError === 'function')) {
-            renderLegacyBattleUi({ actionDock: true });
+            renderVisualBattleUi({ actionDock: true });
         }
     });
 

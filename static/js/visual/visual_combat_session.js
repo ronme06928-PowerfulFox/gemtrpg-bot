@@ -33,7 +33,6 @@
 
     function unresolvedCombatItems(state) {
         const items = [];
-        if (state && state.active_match) items.push('進行中のマッチ');
         const battle = state && state.battle_state && typeof state.battle_state === 'object'
             ? state.battle_state
             : {};

@@ -508,6 +508,10 @@ def test_case3b_one_sided_tracks_used_skill_and_triggers_end_round(monkeypatch):
 
     _add_slot(state, "A", "A1", "ally", 9, 0)
     _add_slot(state, "B", "B1", "enemy", 5, 0)
+    state["timeline"] = [
+        {"id": "A", "char_id": "A1", "speed": 9, "acted": False},
+        {"id": "B", "char_id": "B1", "speed": 5, "acted": False},
+    ]
     _set_intent(state, "A", "A1", "S-END", "single_slot", "B", committed=True)
     _set_intent(state, "B", "B1", "S-NOOP", "none", None, committed=True)
     state["battle_state"]["phase"] = "resolve_single"
@@ -553,11 +557,8 @@ def test_case3b_one_sided_tracks_used_skill_and_triggers_end_round(monkeypatch):
     actor_a = next(c for c in state["characters"] if c["id"] == "A1")
     assert "S-END" in (actor_a.get("used_skills_this_round") or [])
 
-    for char in state["characters"]:
-        char["hasActed"] = True
-
     fp_before = _state_value(actor_a, "FP")
-    battle_common.process_full_round_end("room_t", "gm")
+    assert battle_common.process_full_round_end("room_t", "gm") is True
     fp_after = _state_value(actor_a, "FP")
     assert fp_after == fp_before + 2
 
@@ -897,7 +898,7 @@ def test_case11_extract_skill_id_from_localized_skill_data():
     assert battle_core._extract_skill_id_from_data(sd4) == "Pb-00"
 
 
-def test_case12_mass_slots_are_included_in_legacy_has_acted_sync(monkeypatch):
+def test_case12_mass_and_single_slots_complete_the_room_timeline(monkeypatch):
     _, battle_core = _mods()
     actors = [
         _make_actor("A1", "ally"),
@@ -905,9 +906,6 @@ def test_case12_mass_slots_are_included_in_legacy_has_acted_sync(monkeypatch):
         _make_actor("B1", "enemy"),
         _make_actor("B2", "enemy"),
     ]
-    for actor in actors:
-        actor["hasActed"] = False
-
     state = _base_state(actors)
     state["timeline"] = [
         {"id": "t1", "char_id": "A1", "acted": False},
@@ -962,7 +960,6 @@ def test_case12_mass_slots_are_included_in_legacy_has_acted_sync(monkeypatch):
 
     assert state["battle_state"]["phase"] == "round_end"
     assert all(entry.get("acted", False) for entry in state["timeline"])
-    assert all(actor.get("hasActed", False) for actor in actors)
 
 
 def test_case13_redirect_does_not_steal_targeting_mass_slot():

@@ -17,7 +17,6 @@ def test_status_reset_removes_summoned_characters(monkeypatch):
         "round": 3,
         "is_round_ended": False,
         "timeline": [],
-        "active_match": {"dummy": True},
         "characters": [
             {
                 "id": "ally_1",
@@ -29,7 +28,6 @@ def test_status_reset_removes_summoned_characters(monkeypatch):
                 "x": 0,
                 "y": 0,
                 "is_escaped": False,
-                "hasActed": False,
                 "states": [],
                 "special_buffs": [],
             },
@@ -43,7 +41,6 @@ def test_status_reset_removes_summoned_characters(monkeypatch):
                 "x": 1,
                 "y": 0,
                 "is_escaped": False,
-                "hasActed": False,
                 "is_summoned": True,
                 "states": [],
                 "special_buffs": [],

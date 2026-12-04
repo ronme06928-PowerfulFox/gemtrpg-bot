@@ -145,8 +145,7 @@ def _resolve_complete(state, username, round_number):
     from events.battle.common_routes import _complete_round_after_resolve
 
     # Model the handoff from the completed Resolve playback.
-    for char in state["characters"]:
-        char["hasActed"] = True
+    state["timeline"] = [{"char_id": char["id"], "acted": True} for char in state["characters"]]
     return _complete_round_after_resolve(ROOM, username, round_number)
 
 

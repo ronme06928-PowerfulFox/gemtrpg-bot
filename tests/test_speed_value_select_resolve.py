@@ -131,7 +131,7 @@ def test_select_resolve_round_start_uses_speed_modifier(monkeypatch):
 
     assert char["speedRoll"] == 1
     assert char["totalSpeed"] == 4
-    assert char["hasActed"] is False
+    assert state["timeline"][0]["acted"] is False
 
     # speed buffs remain; lifecycle is now managed by round-end decay
     remaining_ids = [b.get("buff_id") for b in char.get("special_buffs", [])]

@@ -1,13 +1,13 @@
 <!-- 旧: 09_SelectResolve_Spec.md を B 系列へ移管 (2026-05-09) -->
 # 09 Select/Resolve 確定仕様書 v1.2
 
-**最終更新日**: 2026-10-20
+**最終更新日**: 2026-12-04
 **文書バージョン**: v1.7
 **対象実装**: `events/battle/common_routes.py` / `manager/battle/common_manager.py` / `manager/battle/core.py`
 **版注記**: 本更新で v1.6 相当の仕様差分（`same_team/opposing_team` 記法と同陣営指定タグの固定ルール）を反映
 
 ## 1. 目的・スコープ
-本仕様は、現行の逐次手番式を廃止し、1ラウンドを `RoundStart -> Select -> Resolve` で処理するための確定仕様を定義する。
+戦闘の1ラウンドは `RoundStart -> Select -> Resolve` の順に処理する。
 
 - RoundStart: スロット生成、initiative 決定、timeline 確定
 - Select: 全員が全スロットを選択し commit
@@ -44,7 +44,7 @@ PR4の記録追加仕様（2026-10-29）：
 - `applied.damage` / 広域の `damage_events`: 各行へ `hp_after`（その行の適用後HP）を追加する。`hp_after === 0 && hp_after + hp > 0` が戦闘不能への移行。
 - `self_destructed`: この段の記録送信直後に既存の自滅処理を実行するキャラIDの一覧。判定条件を既存処理と共有し、実際の自滅の順序は変えない。
 - 広域合算の `fired_effects` は既存の `statuses` / `damage_events` と同じ階層にも置き、フロントエンドで共通形式に正規化する。
-- 一方攻撃・マッチ（duel委任含む）・強硬・広域個別・合算の解決段で収録する。`RESOLVE_STEP_END` は送信後、`RESOLVE_START` と宣言時は段外のため表示用一覧へ含めない。旧広域モーダルは任意の収集リストを受け取るが、解決trace自体がない。
+- 一方攻撃・マッチ・強硬・広域個別・合算の解決段で収録する。`RESOLVE_STEP_END` は送信後、`RESOLVE_START` と宣言時は段外のため表示用一覧へ含めない。
 
 ## 3. フェーズと遷移（select / resolve_mass / resolve_single / round_end）
 フェーズは次の固定順で遷移する。
@@ -68,7 +68,7 @@ RoundStart は次の順序で処理する。
 4. `initiative` 降順で `timeline` を作成する。
 5. 同速が存在する場合、同一 initiative の同速グループのみ追加ロールで順序確定する。
 6. `加速(Bu-11)` / `減速(Bu-12)` は initiative 計算に反映する。付与後1ラウンド待機し、1ラウンド有効。ロール後には解除せず終了時に減衰する（D24）。
-7. 行動順の表示と `NEXT_ALLY` の対象選択に使う `state.timeline` を同スロットIDで再構築し、`hasActed=false` を初期化する。1対1の計算中もこの行動順を参照する。`NEXT_ALLY` は使用者の最初の行動枠より後ろから生存している別の味方を探し、末尾に達したら先頭へ戻る。
+7. スロットIDと同じIDでルームの行動順 `state.timeline` を再構築し、各枠を未行動（`acted=false`）にする。`NEXT_ALLY` はこの行動順で、使用者の最初の枠より後ろから生存している別の味方を探し、末尾に達したら先頭へ戻る。デスクトップの行動順欄はCSSで非表示。描画は `battle_state.timeline` の順で行い、プレイヤーが選択した枠を強調する。
 8. 行動枠がない場合も宣言フェーズ（`select`）に入る。対象専用の枠は `slots` に持ち、行動順の `timeline` は空のまま配信する。
 
 ## 5. Select（行動可能者のみ、全スロット選択→commitでのみ進行、instantはcommit時発動でスロット消費なし、全公開矢印）
@@ -622,6 +622,8 @@ Select中の引き寄せ履歴は`battle_state.redirects`にのみ記録し、Re
 宣言操作権と演出進行権は別権限である。Resolveを開始したGMが進行役となる。別のGMは`battle_resolve_flow_claim_request`で明示的に引き継げる。
 
 最後のステップを進めるとサーバーが`completed`を確定し、ラウンド終了処理を一度だけ実行する。クライアントのローカル再生完了をラウンド終了の根拠にしない。traceが0件の場合はResolve計算直後に同じ完了処理へ進む。
+
+解決の計算が完了すると、使わずに終わった枠も含め、ルームの行動順の各枠を処理済み（`acted=true`）にする。ラウンド終了処理は、行動可能なキャラに行動順の枠がないか、未行動の枠が一つでもある場合に、そのキャラ名を示して拒否する。盤外、戦闘不能、逃走、混乱による行動不能、次ラウンドまで行動できないキャラ、行動枠が無効のキャラは判定から外す。PvEの行動パターンが待機のみで対象専用の枠を持つキャラは、解決完了時に終了を妨げない。
 
 実装: `manager/battle/resolve_presentation.py`、`events/battle/resolve_presentation_routes.py`、`events/battle/phase_flow.py`、`static/js/battle/components/ResolveFlowPanel.js`。
 

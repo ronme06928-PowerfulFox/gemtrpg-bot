@@ -129,7 +129,6 @@ def _clear_character_combat_state(char):
     from manager.granted_skills.service import clear_granted_skills
     clear_granted_skills(char)
     char.pop("can_act_from_round", None)
-    char["hasActed"] = False
     char["speedRoll"] = 0
     char["totalSpeed"] = None
     char["round_item_usage"] = {}
@@ -147,7 +146,7 @@ def clear_combat_transients(state):
     for char in state.get("characters", []):
         if isinstance(char, dict):
             _clear_character_combat_state(char)
-    state.update({"round": 0, "is_round_ended": False, "timeline": [], "turn_char_id": None, "turn_entry_id": None, "active_match": None})
+    state.update({"round": 0, "is_round_ended": False, "timeline": []})
     battle_state = state.get("battle_state")
     if isinstance(battle_state, dict):
         battle_state['pending_gem_blessings'] = []

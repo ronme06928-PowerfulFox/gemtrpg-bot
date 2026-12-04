@@ -92,12 +92,7 @@ from manager.battle.trace_helpers import (
     _sanitize_power_breakdown,
     _build_trace_compact_log_message,
 )
-from manager.battle.timeline_helpers import (
-    _consume_legacy_timeline_entries_for_slots,
-    _sync_legacy_has_acted_flags_from_timeline,
-    _snapshot_legacy_timeline_state,
-    _is_actor_placed,
-)
+from manager.battle.timeline_helpers import _is_actor_placed
 
 from manager.battle.resolve_snapshot_utils import (
     _estimate_roll_breakdown_from_command_and_total,
@@ -112,7 +107,6 @@ from manager.battle.runtime_actions import (
     format_skill_display_from_command,
     process_on_damage_buffs,
     process_on_hit_buffs,
-    proceed_next_turn,
     process_simple_round_end,
 )
 

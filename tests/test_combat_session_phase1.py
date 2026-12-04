@@ -20,7 +20,6 @@ def _character(char_id, name, **extra):
         "initial_state": {"special_buffs": [{"name": "permanent", "is_permanent": True}]},
         "commands": "【S-1 テスト】\n【BASE】",
         "granted_skills": [{"skill_id": "S-1", "injected": True}],
-        "hasActed": True,
     }
     char.update(extra)
     return char

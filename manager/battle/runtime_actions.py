@@ -10,8 +10,6 @@ from manager.buff_catalog import resolve_runtime_buff_effect
 from manager.room_manager import (
     get_room_state,
     broadcast_log,
-    broadcast_state_update,
-    save_specific_room_state,
     _update_char_stat,
 )
 from manager.summons.service import process_summon_round_end
@@ -419,90 +417,6 @@ def process_on_hit_buffs(actor, target, damage_val, log_snippets):
             logger.info(f"[process_on_hit_buffs] No handler or hook for {buff_id} ({buff_entry.get('name')}). Has Handler: {bool(handler_cls)}")
 
     return total_extra_damage
-
-def proceed_next_turn(room, suppress_logs=False, suppress_state_emit=False):
-    """
-    ターン進行ロジック。
-    """
-    state = get_room_state(room)
-    if not state: return
-    try:
-        from manager.battle.common_manager import ensure_battle_state_vNext
-        ensure_battle_state_vNext(state, round_value=state.get('round', 0))
-    except Exception as e:
-        logger.error(f"battle_state ensure failed in proceed_next_turn room={room}: {e}")
-
-    timeline = state.get('timeline', [])
-    current_entry_id = state.get('turn_entry_id')
-    current_char_id = state.get('turn_char_id') # Maintain for compatibility
-
-    if not timeline:
-        return
-
-    # 現在のエントリIDからタイムライン上の位置を特定
-    current_idx = -1
-    if current_entry_id:
-        # Find index by entry ID
-        for idx, entry in enumerate(timeline):
-            if entry['id'] == current_entry_id:
-                current_idx = idx
-                break
-
-    next_entry = None
-
-    # 行動不能系バフを評価して次の行動者を探す
-    from plugins.buffs.confusion import ConfusionBuff
-    from plugins.buffs.immobilize import ImmobilizeBuff
-
-    for i in range(current_idx + 1, len(timeline)):
-        entry = timeline[i]
-
-        # 既に処理済みのエントリはスキップ
-        if entry.get('acted', False):
-            continue
-
-        cid = entry['char_id']
-        # キャラクター参照
-        char = next((c for c in state['characters'] if c['id'] == cid), None)
-
-        # 生存者のみ
-        if char and char.get('hp', 0) > 0:
-            # 行動不能（混乱）
-            if ConfusionBuff.is_incapacitated(char):
-                logger.info(f"Skipping {char['name']} due to incapacitation (Confusion)")
-                # entry is skipped but not consumed Or consumed
-                # Usually incapacitation consumes the turn.
-                entry['acted'] = True
-                continue
-
-            # 行動不能（Immobilize/Bu-04）
-            can_act, reason = ImmobilizeBuff.can_act(char, {})
-            if not can_act:
-                logger.info(f"[TurnSkip] Skipping {char['name']} due to Immobilize: {reason}")
-                entry['acted'] = True
-                continue
-
-            next_entry = entry
-            break
-
-    if next_entry:
-        state['turn_entry_id'] = next_entry['id']
-        state['turn_char_id'] = next_entry['char_id'] # Sync for frontend 'currentTurnId'
-
-        next_char = next((c for c in state['characters'] if c['id'] == next_entry['char_id']), None)
-        logger.info(f"[proceed_next_turn] Next turn: {next_char['name']} (EntryID: {next_entry['id']})")
-
-        if not suppress_logs:
-            broadcast_log(room, f"--- {next_char['name']} の行動です ---", 'turn-change')
-    else:
-        state['turn_char_id'] = None
-        state['turn_entry_id'] = None
-        if not suppress_logs:
-            broadcast_log(room, "全ての行動可能キャラクターが行動済みです。ラウンド終了処理を行ってください。", 'info')
-
-    if not suppress_state_emit:
-        broadcast_state_update(room)
-        save_specific_room_state(room)
 
 def process_simple_round_end(state, room):
     """

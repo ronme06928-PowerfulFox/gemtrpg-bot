@@ -133,7 +133,6 @@ def test_summary_has_positive_fp_gain_handles_id_type_mismatch():
 def test_clash_does_not_reapply_coloration_bonus_to_command(monkeypatch):
     state = {
         "timeline": [],
-        "turn_entry_id": None,
         "characters": [
             {
                 "id": "A1",
