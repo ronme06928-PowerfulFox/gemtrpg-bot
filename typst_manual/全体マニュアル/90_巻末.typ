@@ -49,12 +49,12 @@
   [成功], [判定値が目標値以上なら成功。 \ #section-ref(<r03-success>, [第3章「成功と失敗」], prefix: "第3章")],
   [1ラウンド], [開始（速度値）→選択→解決→終了。 \ #section-ref(<r04-round>, [第4章「ラウンドの流れ」], prefix: "第4章")],
   [速度値], [各スロットで#formula[6面ダイス1個＋速度補正]。加速・減速も適用。 \ #section-ref(<r04-speed>, [第4章「速度値を決める」], prefix: "第4章")],
-  [解決順], [広域が先、次に単体を速度値の高い順で処理。 \ #section-ref(<r05-sequence>, [第5章「解決の順番」], prefix: "第5章")],
+  [解決順], [速度値の高い順。ただし広域は単体より先に処理。 \ #section-ref(<r05-sequence>, [第5章「解決の順番」], prefix: "第5章")],
   [コスト・効果], [使用コスト→効果→ダメージ。指定の時機に従います。 \ #section-ref(<r05-timing>, [第5章「コスト・効果・ダメージの順」], prefix: "第5章")],
   [マッチ], [通常単体は相互指定で#term(target: <r05-match>)[マッチ]、一方向の指定で#term(target: <r05-one-sided>)[一方攻撃]。同陣営はマッチにしません。 \ #section-ref(<r05-match>, [第5章「マッチの成立」], prefix: "第5章")],
-  [不発・コスト], [通常単体の実行前不発は未払いコストなし。広域は開始時先払い。*先払い後に不発でも返しません。* \ #section-ref(<r05-cost>, [第5章「不発と使用コスト」], prefix: "第5章")],
+  [不発・コスト], [通常単体の実行前不発は未払いコストなし。広域は戦闘開始時に先払い。*先払い後に不発でも返しません。* \ #section-ref(<r05-cost>, [第5章「不発と使用コスト」], prefix: "第5章")],
   [即時発動], [1キャラクターにつき1ラウンド1回。確定時に処理。 \ #section-ref(<r05-instant>, [第5章「即時発動」], prefix: "第5章")],
-  [宝石の加護], [宝石の加護スキルは1回の戦闘で1回まで。 \ #section-ref(<r05-gem>, [第5章「宝石の加護スキル」], prefix: "第5章")],
+  [宝石の加護], [宝石の加護スキルは1回の戦闘（戦闘突入から戦闘終結まで）で1回まで。 \ #section-ref(<r05-gem>, [第5章「宝石の加護スキル」], prefix: "第5章")],
 )
 
 組合せごとのダメージと勝利FPは、#section-ref(<r05-fp>, [第5章「ダメージと勝利FPの表」], prefix: "第5章")を参照してください。
@@ -105,8 +105,11 @@
   [震盪], index-destination("r06-concussion", [第6章「震盪」]),
   [スロット], index-destination("r04-round", [第4章「ラウンドの流れ」]),
   [選択フェーズ], index-destination("r04-selection", [第4章「スキルと対象の選択」]),
+  [戦闘開始時], index-destination("r05-sequence", [第5章「解決の順番」]),
   [戦闘終結], index-destination("r06-clear", [第6章「戦闘の区切りと解除」]),
+  [戦闘終了時], index-destination("r05-sequence", [第5章「解決の順番」]),
   [戦闘突入], index-destination("r06-clear", [第6章「戦闘の区切りと解除」]),
+  [戦闘突入時], index-destination("r06-clear", [第6章「戦闘の区切りと解除」]),
   [戦闘不能], index-destination("r07-hp-zero", [第7章「HPが0になったとき」]),
   [戦慄], index-destination("r06-fear", [第6章「戦慄」]),
   [戦慄殺到], index-destination("r06-fear-surge", [第6章「戦慄殺到」]),

@@ -119,7 +119,7 @@ tbody th { width: 34%; }
 
 <section id="start">
   <h2><span class="help-num">1</span>はじめに</h2>
-  <p>マスターデータ管理画面は、メインメニューの<b class="ui">マスターデータ</b>から開きます。用語・バフ・スキル・アイテム・特殊パッシブ・輝化スキル・召喚テンプレートの7種類を、ここで見て、直して、公開します。</p>
+  <p>マスターデータ管理画面は、メインメニューの<b class="ui">マスターデータ</b>から開きます。用語・バフ・スキル・アイテム・特殊パッシブ・輝化スキル・召喚テンプレートの7種類を、ここで見て、直して、公開します。ホロウ用のバフ・アイテム・淵遺物などは、メインメニューの「ホロウデータ」で作ります。この画面には出ません。</p>
 
   <h3>できることとロール</h3>
   <p>できることは、アカウントのロールで変わります。ロールはアプリ管理者が付けます。</p>
@@ -161,12 +161,22 @@ tbody th { width: 34%; }
   <p>バフの分類は「能力の増減・状態異常の強化・特殊スタック・出身の恩恵・物語」から選べます。分類は一覧の札と絞り込みにも出ます。分類のないバフは図鑑の「雑録」の本に入ります。</p>
   <p>一覧のチェックで複数を選び、<b>まとめて付ける</b>を押します。「表示中をすべて選ぶ」も使えます。分類（バフ・用語）や印の付け外しを指定し、変わる件数と一覧を確認してください。ほかの中身は変わりません。</p>
   <p>管理者は「確認して公開」で承認まで、制作者は「確認して申請」で申請まで進みます。既存の下書き・検査エラー・同時更新のあった項目は飛ばし、結果に理由を出します。</p>
-  <figure class="help-figure"><img width="1280" height="720" loading="lazy" src="master_data/09_bulk.png" alt="複数のバフの分類と印をまとめて付ける確認の窓"><figcaption>変わる物だけが確認の一覧に出ます。</figcaption></figure>
+  <figure class="help-figure">
+    <img width="1280" height="720" loading="lazy" src="master_data/09_bulk.png" alt="複数のバフの分類と印をまとめて付ける確認の窓">
+    <figcaption><span class="help-fig-no">図2-2</span>まとめて付ける確認の窓。変わる物だけが一覧に出ます。</figcaption>
+  </figure>
   <h3>印で絞る</h3>
   <p>バフ・特殊パッシブ・アイテムでは、名前の近くに「敵専用」の札が出ます。一覧の上の<b class="ui">すべての印</b>から印を選ぶと、その印が付いた項目だけを表示できます。</p>
   <figure class="help-figure">
     <img width="1280" height="720" loading="lazy" src="master_data/08_marks.png" alt="印の絞り込みで敵専用を選んだ画面。一覧とバフの詳細に敵専用の札がある">
-    <figcaption><span class="help-fig-no">図2-2</span>バフを「敵専用」で絞ったところ。</figcaption>
+    <figcaption><span class="help-fig-no">図2-3</span>バフを「敵専用」で絞ったところ。</figcaption>
+  </figure>
+
+  <h3>図鑑に最初から載せる印</h3>
+  <p>敵スキル、敵専用のバフ・特殊パッシブ・アイテムは、編集の<b class="ui">印</b>で「図鑑に最初から載せる」を選べます。保存・申請・承認すると、出会う前から図鑑で読めます。この印も、上の<b class="ui">すべての印</b>で絞り込めます。まとめて付けるときは「分類と印をまとめて付ける」を使います。敵ユニットはユニット管理の基本情報で設定します。</p>
+  <figure class="help-figure help-figure-editor">
+    <img width="557" height="252" loading="lazy" src="master_data/09_known.png" alt="敵専用の項目で図鑑に最初から載せる印を選ぶ欄">
+    <figcaption><span class="help-fig-no">図2-4</span>編集の印の欄。敵専用の項目にだけ「図鑑に最初から載せる」が出ます。</figcaption>
   </figure>
 
   <h3>つながりをたどる</h3>
@@ -174,14 +184,14 @@ tbody th { width: 34%; }
   <p>行を押すと、種類と状態が切り替わり、相手の詳細が開きます。ユニットの行は、区分に応じてユニット管理かホロウデータで開きます。詳細の上の<b>← 元の項目名</b>で一つ前へ戻れます。種類のタブや一覧から選び直すと、それまでにたどった履歴は消えます。</p>
   <figure class="help-figure">
     <img width="773" height="604" loading="lazy" src="master_data/07_connections.png" alt="バフの詳細。上に元のスキルへ戻るボタン、下にこのバフを使うスキルのリンク">
-    <figcaption><span class="help-fig-no">図2-3</span>「力む」からバフへ移ったところ。上から元のスキルに戻れます。</figcaption>
+    <figcaption><span class="help-fig-no">図2-5</span>「力む」からバフへ移ったところ。上から元のスキルに戻れます。</figcaption>
   </figure>
 
   <h3>スキルの画面</h3>
   <p>スキルは件数が多いので、専用の画面で探します。<b class="ui">スキル</b>のタブを押すと、左にカテゴリの列が出ます。カテゴリの数字は、今の検索と状態に合う件数です。<b class="ui">← マスターデータ</b>で、前に見ていた種類に戻ります。</p>
   <figure class="help-figure">
     <img width="1280" height="566" loading="lazy" src="master_data/02_skill.png" alt="スキルの画面。左にカテゴリの列、真ん中に一覧、右に詳細">
-    <figcaption><span class="help-fig-no">図2-4</span>スキルの画面。詳細には、ゲームでの見え方・威力の見込み・効果の説明が並びます。</figcaption>
+    <figcaption><span class="help-fig-no">図2-6</span>スキルの画面。詳細には、ゲームでの見え方・威力の見込み・効果の説明が並びます。</figcaption>
   </figure>
   <h3>威力の見込み</h3>
   <p>スキルの詳細には<b class="ui">威力の見込み</b>が出ます。補正なしで、自分のほかの値はすべて0、相手はいないとして計算した最小・平均・最大です。<b class="ui">補正を適用</b>を入れると、チャットパレットが使う補正の値を入れて計算し直せます。入れた値はこのブラウザーが覚え、ほかのスキルでも同じ値を使います。</p>
@@ -224,7 +234,7 @@ tbody th { width: 34%; }
     <img width="584" height="480" loading="lazy" src="master_data/04_effects.png" alt="効果の節。効果ごとに、効果タイプ・タイミング・対象・値の欄が並ぶ">
     <figcaption><span class="help-fig-no">図4-1</span>効果の節。効果タイプは系統ごとにまとまって並びます。</figcaption>
   </figure>
-  <p>効果のタイミングでは、戦闘に入るときは<b class="ui">戦闘突入時</b>、宣言を確定して解決フェーズを始めるときは<b class="ui">戦闘開始時</b>と表示します。どちらも用語図鑑のタイミングの名前です。</p>
+  <p>効果のタイミングでは、戦闘に入るときは<b class="ui">戦闘突入時</b>、宣言を確定して解決フェーズを始めるときは<b class="ui">戦闘開始時</b>、すべてのスキルを処理して解決フェーズを終えるときは<b class="ui">戦闘終了時</b>と表示します。どれも用語図鑑のタイミングの名前です。バフの効果は、バフの編集の<b class="ui">効果</b>の欄に JSON で書きます。</p>
   <p><b class="ui">JSON</b>の節の<b class="ui">スキルJSONの早見表</b>で、対象や条件のキー、HP減少後の下限、後のラウンドに召喚やバフ付与を予約する書き方を確認できます。</p>
   <figure class="help-figure help-figure-editor">
     <img width="643" height="690" loading="lazy" src="master_data/11_skill_json.png" alt="JSONの節にある早見表。戦闘開始時と戦闘突入時の行が並ぶ">
@@ -232,11 +242,12 @@ tbody th { width: 34%; }
   </figure>
 
   <h3>伏せたパッシブを明かす</h3>
-  <p>ユニットの「パッシブ・輝化スキル・アイテム」か召喚テンプレートの「伏せたパッシブ」で、公開する特殊パッシブを選びます。HP 割合とラウンド数は片方でも両方でも指定できます。</p>
-  <p>行動チャートなら、公開するループで「入った時に明かす」を選びます。スキルからなら「効果」のタイプを「伏せたパッシブを明かす」にして、対象と特殊パッシブを選びます。効果から作った文章には伏せた中身が出ません。</p>
-  <figure class="help-figure">
-    <img width="557" height="295" src="master_data/10_hidden_passive.png" loading="lazy" alt="効果の節で、伏せたパッシブを明かす効果の発動時と対象、特殊パッシブIDを選ぶ欄">
+  <p>スキルで明かすときは、<b class="ui">効果</b>のタイプを<b class="ui">伏せたパッシブを明かす</b>にして、対象と特殊パッシブを選びます。効果から作った文章には伏せた中身が出ません。</p>
+  <figure class="help-figure help-figure-editor">
+    <img width="557" height="295" loading="lazy" src="master_data/10_hidden_passive.png" alt="効果の節で、伏せたパッシブを明かす効果の発動時と対象、特殊パッシブIDを選ぶ欄">
+    <figcaption><span class="help-fig-no">図4-3</span>伏せたパッシブを明かす効果。発動時・対象・特殊パッシブを選びます。</figcaption>
   </figure>
+  <p>伏せる側の設定は、この画面ではなくユニット管理（ユニットの<b class="ui">伏せたパッシブ</b>）か、召喚テンプレートの<b class="ui">伏せたパッシブ</b>で行います。HP 割合とラウンド数による条件は、片方でも両方でも指定できます。行動チャートで明かすときは、明かすループで「入った時に明かす」を選びます。</p>
   <dl class="help-trouble">
     <dt>チャットパレットの注意が出た</dt>
     <dd>チャットパレットが、項目から作る式と違います。<b class="ui">項目から作る</b>で作り直します。補正を付けないスキルは、特記に印の文を書きます（<a href="#no-correction">補正を付けない印</a>）。</dd>
@@ -351,7 +362,6 @@ tbody th { width: 34%; }
   </dl>
 </section>
 
-<section><h2>図鑑に最初から載せる印</h2><p>敵スキル、敵専用のバフ・特殊パッシブ・アイテムは、編集の「印」で「図鑑に最初から載せる」を選べます。保存・申請・承認すると、出会う前から図鑑で読めます。一覧の印の絞り込みでも探せます。敵ユニットはユニット管理の基本情報で設定します。</p><figure><img src="master_data/09_known.png" alt="敵専用の項目で図鑑に最初から載せる印を選ぶ欄" loading="lazy"></figure></section>
 </main>
 </div>
 

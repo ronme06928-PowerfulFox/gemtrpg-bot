@@ -17,6 +17,7 @@
   [ルーム一覧に参加したいルームがない], [#answer-page(<help-common>)],
   [参加コードが通らない], [#answer-page(<help-common>)],
   [間違えて「GM」を押した], [#answer-page(<help-common>)],
+  [「再接続しています…」のまま進まない], [#answer-page(<help-common>)],
   [ログイン画面が表示される], [#answer-page(<help-common>)],
   [パスワードを忘れた], [#answer-page(<help-common>)],
 )
@@ -44,6 +45,7 @@
   chapter-header([*症状*], [*回答のあるページ*]),
   [キャラクター詳細が開かない], [#answer-page(<help-pl2>)],
   [駒が画面の外にある], [#answer-page(<help-pl2>)],
+  [キャラクター詳細に「？？？」の札がある], [#answer-page(<help-pl2>)],
   [能力値が探索の技能に変わった], [#answer-page(<help-pl2>)],
   [効果の説明が見えない], [#answer-page(<help-pl2>)],
   [ログが見つからない], [#answer-page(<help-pl2>)],
@@ -96,6 +98,7 @@
   [参加者からルームが見えない], [#answer-page(<help-gm1>)],
   [コードを失効したのに新規参加できる], [#answer-page(<help-gm1>)],
   [公開設定を変更できない], [#answer-page(<help-gm1>)],
+  [画像を送れない], [#answer-page(<help-gm1>)],
   [GM専用画像が一覧にない], [#answer-page(<help-gm1>)],
 )
 ]
@@ -108,7 +111,8 @@
   columns: (73%, 27%), stroke: 0.6pt + line-c,
   chapter-header([*症状*], [*回答のあるページ*]),
   [R開始・R終了が表示されない], [#answer-page(<help-gm2>)],
-  [⚔️の戦闘開始が押せない], [#answer-page(<help-gm2>)],
+  [砂時計の「戦闘開始」が押せない], [#answer-page(<help-gm2>)],
+  [R終了が断られる], [#answer-page(<help-gm2>)],
   [GMなのに次の表示へ進めない], [#answer-page(<help-gm2>)],
   [成果を代理反映したい], [#answer-page(<help-gm2>)],
 )
