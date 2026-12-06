@@ -3,7 +3,7 @@
   function mountDrill(host, options={}) {
     if (options.snapshot) return window.mountDrillDetail(host,options);
     host.classList.add('drill');
-    host.innerHTML='<header class="drill-header"><h2>演習場</h2><p>2人を選んで、保存しないルームで練習します。値はルームの📝で変更できます。</p></header><div class="drill-sides"></div><p data-drill-message role="status">読み込んでいます…</p><button type="button" class="drill-start" disabled>この2人で練習する</button>';
+    host.innerHTML='<header class="drill-header"><h2>演習場</h2><p>2人を選んで、保存しないルームで練習します。値はルームの「簡易ステータス編集」で変更できます。</p></header><div class="drill-sides"></div><p data-drill-message role="status">読み込んでいます…</p><button type="button" class="drill-start" disabled>この2人で練習する</button>';
     const abort=new AbortController(), sides={}, revisions={actor:0,target:0};
     const button=host.querySelector('.drill-start'), message=host.querySelector('[data-drill-message]');
     let destroyed=false, owned=[], units=[], skills=[];

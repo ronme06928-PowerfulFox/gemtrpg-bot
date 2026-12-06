@@ -65,7 +65,7 @@ def test_action_dock_groups_keep_the_same_buttons_and_titles():
             ("dock-quick-edit-icon", "簡易ステータス編集"),
         ],
         "参照・設定": [
-            ("dock-glossary-icon", "用語図鑑"),
+            ("dock-glossary-icon", "図鑑"),
             ("dock-arrow-toggle-icon", "矢印表示切替"),
             ("dock-sound-toggle-icon", "SE切替"),
             ("dock-motion-fx-icon", "演出の強さ"),
