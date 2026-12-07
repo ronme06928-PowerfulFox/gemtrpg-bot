@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>核片と行商人 試作</title>
+<!--STYLE-->
+</head>
+<body data-viewer="host" data-screen="shop">
+<div class="room">
+  <header class="room-head">
+    <span class="room-brand">ジェムリアTRPGダイスボット</span>
+    <span class="room-name">現在のルーム: 日照の先遣隊</span>
+    <span class="room-user" data-viewer-label></span>
+  </header>
+  <nav class="dock" aria-label="アクションドック">
+    <span class="dock-icon dock-party" title="パーティ">👥</span>
+    <span class="dock-icon dock-relic" title="淵遺物">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 8l8 14 8-14-8-6Zm0 3.2L16.9 9H7.1L12 5.2ZM7.6 11h8.8L12 18.7 7.6 11Z"/></svg>
+      <span class="dock-badge" data-dock-count></span>
+    </span>
+    <span class="dock-icon">⚡</span>
+    <span class="dock-icon">🎒</span>
+    <span class="dock-icon">📚</span>
+  </nav>
+
+  <main class="board">
+    <!-- 行商人の店 -->
+    <section class="screen shop-screen" data-theme="abyss" aria-label="行商人の店">
+      <header class="stage-head">
+        <small data-shop-kicker></small>
+        <h2 data-shop-title></h2>
+      </header>
+      <div class="shop-body">
+        <aside class="merchant">
+          <svg class="merchant-figure" viewBox="0 0 120 150" aria-hidden="true">
+            <defs>
+              <radialGradient id="lamp" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffe7a8"/><stop offset=".5" stop-color="#f0b84a" stop-opacity=".7"/><stop offset="1" stop-color="#f0b84a" stop-opacity="0"/></radialGradient>
+              <linearGradient id="robe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd6d6" stop-opacity=".55"/><stop offset="1" stop-color="#8fd6d6" stop-opacity="0"/></linearGradient>
+            </defs>
+            <path d="M60 14c-13 0-22 10-22 23 0 9 4 15 8 19-14 6-22 22-24 44-1 14 2 30 6 44h64c4-14 7-30 6-44-2-22-10-38-24-44 4-4 8-10 8-19 0-13-9-23-22-23Z" fill="url(#robe)" stroke="#a9e6e6" stroke-opacity=".5"/>
+            <path d="M44 30c4-10 28-10 32 0l-4 12H48Z" fill="#0a1220" opacity=".8"/>
+            <line x1="92" y1="66" x2="92" y2="84" stroke="#a9e6e6" stroke-opacity=".6"/>
+            <circle class="lamp-glow" cx="92" cy="94" r="24" fill="url(#lamp)"/>
+            <rect x="86" y="84" width="12" height="18" rx="3" fill="#f6d27a" stroke="#6b4a12"/>
+          </svg>
+          <p class="merchant-name">灯を提げた先人</p>
+          <p class="merchant-line" data-merchant-line></p>
+          <div class="purse"><span class="shard-icon big"></span><b data-purse></b><small>核片</small></div>
+          <p class="load-line small">魔力負荷 <b data-shop-load></b></p>
+        </aside>
+        <section class="shop-main">
+          <div class="shop-tabs" role="tablist">
+            <button type="button" role="tab" data-tab="buy">買う</button>
+            <button type="button" role="tab" data-tab="sell">売る</button>
+          </div>
+          <div class="shop-goods" data-goods></div>
+          <div class="shop-sell" data-sell></div>
+          <div class="shop-services" data-services></div>
+        </section>
+      </div>
+      <footer class="stage-actions">
+        <p class="host-wait">ホストが選んでいます。品の札を押すと推薦ピンを立てます</p>
+        <button type="button" class="ui-btn primary big" data-leave>店を出る</button>
+      </footer>
+    </section>
+
+    <!-- 通常戦闘の後 -->
+    <section class="screen normal-screen" data-theme="abyss" aria-label="通常戦闘の後">
+      <div class="battle-ghost" aria-hidden="true"></div>
+      <div class="clear-banner">
+        <small>3F 通常戦闘</small>
+        <h2>3F 制圧</h2>
+        <p class="shard-gain"><span class="shard-icon big"></span>核片 <b>+15</b></p>
+        <p class="gain-sub">所持 <span data-normal-before></span> → <b data-normal-after></b></p>
+        <button type="button" class="ui-btn primary big host-only" data-back-map>地図へ戻る</button>
+        <p class="host-wait">ホストが地図へ戻ります</p>
+      </div>
+    </section>
+
+    <!-- 精鋭の報酬 -->
+    <section class="screen reward-screen elite-screen" data-theme="abyss" aria-label="精鋭戦闘の報酬">
+      <header class="stage-head">
+        <small>5F 精鋭戦闘 · 制圧</small>
+        <h2>淵遺物を1つ選ぶ</h2>
+        <p class="elite-gain"><span class="shard-icon"></span>勝利の核片 <b>+30</b>　<span class="load-line">魔力負荷 <b data-elite-load></b></span></p>
+      </header>
+      <div class="reward-cards" data-elite-cards></div>
+      <footer class="stage-actions">
+        <p class="host-wait">ホストが選んでいます</p>
+        <button type="button" class="ui-btn skip-shards" data-elite-skip><span class="shard-icon"></span>見送って核片を <b>+60</b>（2倍）</button>
+        <button type="button" class="ui-btn primary big" data-elite-take disabled>受け取る（核片 +30）</button>
+      </footer>
+    </section>
+
+    <!-- 地図のマス -->
+    <section class="screen mapbit-screen" data-theme="abyss" aria-label="地図の行商人">
+      <header class="stage-head">
+        <small>T1 入穴 · 日照の黒鉄</small>
+        <h2>行商人のマス</h2>
+        <p>各区切りの 4〜7F のどこかに少なくとも1つ。町（10・20・30F）にも同じ店がある</p>
+      </header>
+      <div class="mapbit" data-mapbit></div>
+      <div class="legend" data-legend></div>
+    </section>
+  </main>
+
+  <aside class="side">
+    <section class="hollow-strip" data-theme="abyss" aria-label="ホロウの状態">
+      <div class="strip-line"><span class="strip-state" data-strip-state></span><span class="strip-host">ホスト <b>リオ</b></span></div>
+      <div class="strip-line strip-sub">
+        <span>魔力負荷 <b data-strip-load></b></span>
+        <span class="strip-shards"><span class="shard-icon"></span><b data-strip-shards></b></span>
+      </div>
+    </section>
+    <section class="chat" aria-label="チャット">
+      <div class="chat-tabs"><span class="on">すべて</span><span>会話</span><span>システム</span><span>履歴</span></div>
+      <div class="chat-log" data-log></div>
+    </section>
+  </aside>
+</div>
+
+<dialog class="hollow-dialog confirm-dialog" data-theme="abyss" data-confirm aria-labelledby="confirm-title">
+  <h2 id="confirm-title" data-confirm-title></h2>
+  <div data-confirm-body></div>
+  <div class="confirm-actions">
+    <button type="button" class="ui-btn" data-confirm-cancel>やめる</button>
+    <button type="button" class="ui-btn primary" data-confirm-ok></button>
+  </div>
+</dialog>
+
+<aside class="compare" aria-label="見比べ">
+  <div class="compare-row"><span>見る人</span>
+    <button type="button" data-set="viewer" data-value="host">ホスト</button>
+    <button type="button" data-set="viewer" data-value="player">プレイヤー</button></div>
+  <div class="compare-row"><span>場面</span>
+    <button type="button" data-set="screen" data-value="shop">行商人</button>
+    <button type="button" data-set="screen" data-value="town">町の店</button>
+    <button type="button" data-set="screen" data-value="normal">通常戦闘の後</button>
+    <button type="button" data-set="screen" data-value="elite">精鋭の報酬</button>
+    <button type="button" data-set="screen" data-value="mapbit">地図</button></div>
+  <div class="compare-row"><span>見本</span>
+    <button type="button" data-reset>最初に戻す</button></div>
+</aside>
+<!--SCRIPT-->
+</body>
+</html>

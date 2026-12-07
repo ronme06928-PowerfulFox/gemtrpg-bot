@@ -1,0 +1,127 @@
+/* 地図の試作の骨組みと淵遺物の試作の札に足す分。核片は琥珀（--ui-warn）、魔力負荷は青緑（--ui-primary）で分ける。 */
+body[data-screen="shop"] .shop-screen, body[data-screen="town"] .shop-screen,
+body[data-screen="normal"] .normal-screen, body[data-screen="elite"] .elite-screen,
+body[data-screen="mapbit"] .mapbit-screen { display: flex; }
+.shop-screen, .normal-screen, .mapbit-screen {
+  flex-direction: column; color: var(--ui-text); font-size: 13px; overflow: auto;
+  background: radial-gradient(ellipse at 50% -10%, var(--abyss-light), transparent 60%),
+    linear-gradient(#080d17e8, #080d17f5), var(--cave) center / cover;
+}
+body[data-viewer="player"] .host-only { display: none; }
+
+/* 核片のしるし：琥珀の欠けた結晶 */
+.shard-icon { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; margin-right: 3px;
+  clip-path: polygon(50% 0, 92% 30%, 78% 100%, 20% 88%, 6% 34%);
+  background: linear-gradient(140deg, #fff1c9, var(--ui-warn) 45%, #9a6a24); filter: drop-shadow(0 0 3px #f3c88988); }
+.shard-icon.big { width: 26px; height: 26px; vertical-align: -6px; }
+.price { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; color: var(--ui-warn); }
+.strip-shards b { color: var(--ui-warn) !important; }
+.small { font-size: 12px; }
+
+/* 店 */
+.shop-body { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 22px; max-width: 1060px; width: 100%; margin: 10px auto 0; padding: 0 22px; }
+.merchant { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 14px; border-radius: 12px; border: 1px solid var(--ui-line); background: #0c1320cc; text-align: center; }
+.merchant-figure { width: 120px; height: 150px; }
+.lamp-glow { animation: lamp 3.2s ease-in-out infinite; transform-origin: 92px 94px; }
+@keyframes lamp { 50% { opacity: .55; transform: scale(.92); } }
+@media (prefers-reduced-motion: reduce) { .lamp-glow { animation: none; } }
+.merchant-name { margin: 0; font: 700 16px var(--ui-head-font); }
+.merchant-line { margin: 0; color: var(--ui-sub); font-style: italic; line-height: 1.6; min-height: 3.2em; }
+.purse { display: flex; align-items: baseline; gap: 6px; padding: 6px 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--ui-warn) 55%, var(--ui-line)); background: var(--ui-warn-soft); }
+.purse b { font: 700 26px var(--ui-head-font); color: var(--ui-warn); }
+.purse small { color: var(--ui-sub); }
+.purse.is-bump b { animation: bump .45s ease; }
+@keyframes bump { 40% { transform: scale(1.25); } }
+
+.shop-main { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.shop-tabs { display: flex; gap: 6px; }
+.shop-tabs button { padding: 5px 18px; border-radius: 999px; border: 1px solid var(--ui-line); background: transparent; color: var(--ui-sub); font-weight: 700; cursor: pointer; }
+.shop-tabs button[aria-selected="true"] { border-color: var(--ui-primary); color: var(--ui-text); background: var(--ui-soft); }
+body[data-viewer="player"] .shop-tabs [data-tab="sell"] { display: none; }
+body[data-shop-tab="buy"] .shop-sell, body[data-shop-tab="sell"] .shop-goods { display: none; }
+
+.shop-goods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.good { position: relative; display: grid; justify-items: center; gap: 8px; padding: 16px 14px 14px; text-align: center; border-radius: 12px; border: 1.5px solid var(--ui-control); background: var(--ui-bg); }
+.good h3 { margin: 0; font: 700 17px var(--ui-head-font); }
+.good .meta { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.good .text { margin: 0; line-height: 1.65; font-size: 13px; }
+.good.is-sold { opacity: .45; }
+.good.is-sold::after { content: "売約済み"; position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) rotate(-12deg); padding: 4px 16px; border: 2px solid var(--ui-warn); border-radius: 6px; color: var(--ui-warn); font: 700 18px var(--ui-head-font); background: #080d17cc; }
+body[data-viewer="player"] .good:not(.is-sold) { cursor: pointer; }
+body[data-viewer="player"] .good:not(.is-sold):hover { border-color: var(--ui-primary); }
+.good .ui-btn.buy { display: inline-flex; align-items: center; gap: 6px; }
+.ui-btn.primary .price { color: inherit; }
+body[data-viewer="player"] .good .ui-btn.buy { display: none; }
+.good .player-price { display: none; }
+body[data-viewer="player"] .good .player-price { display: inline-flex; }
+.pins { position: absolute; right: 8px; top: 8px; display: flex; gap: 3px; }
+.pin { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 700 11px sans-serif; color: #0a1320; background: var(--pc); box-shadow: 0 1px 3px #0008; }
+.pin.is-me { outline: 2px solid #fff; }
+
+.shop-services { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.service { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--ui-line); background: var(--ui-soft); }
+.service div { flex: 1; min-width: 0; }
+.service b { display: block; font-size: 14px; }
+.service small { color: var(--ui-sub); }
+body[data-viewer="player"] .service .ui-btn { display: none; }
+.service .ui-btn { display: inline-flex; align-items: center; gap: 4px; }
+
+.shop-sell { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.sell-detail { display: grid; gap: 8px; align-content: start; padding: 14px; border-radius: 10px; border: 1px solid var(--ui-line); background: var(--ui-bg); }
+.sell-detail h4 { margin: 0; font: 700 17px var(--ui-head-font); }
+.sell-detail .note { margin: 0; color: var(--ui-sub); font-size: 12px; }
+
+/* 購入・売却の確認 */
+.confirm-dialog { width: 380px; }
+.confirm-relic { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.confirm-relic small { color: var(--ui-sub); }
+.confirm-rows { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 10px; padding: 10px 12px; border-radius: 8px; background: var(--ui-soft); }
+.confirm-rows dt { color: var(--ui-sub); }
+.confirm-rows dd { margin: 0; font-weight: 700; }
+.load-after { color: var(--ui-primary); }
+.stage-alert { margin: 0 0 10px !important; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--ui-danger); background: var(--ui-danger-soft); color: var(--ui-danger) !important; font-weight: 700; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* 通常戦闘の後：戦闘の盤面の上に幕だけ出す */
+.normal-screen { align-items: center; justify-content: center; }
+.battle-ghost { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, #ffffff07 0 1px, transparent 1px 48px), repeating-linear-gradient(90deg, #ffffff07 0 1px, transparent 1px 48px); }
+.clear-banner { position: relative; display: grid; justify-items: center; gap: 8px; padding: 26px 64px; border-block: 1px solid var(--ui-line); background: linear-gradient(90deg, transparent, #080d17f2 18%, #080d17f2 82%, transparent); width: 100%; text-align: center; animation: banner .6s ease; }
+.clear-banner small { color: var(--ui-sub); letter-spacing: .16em; }
+.clear-banner h2 { margin: 0; font: 700 34px var(--ui-head-font); letter-spacing: .1em; }
+.shard-gain { margin: 4px 0 0; font: 700 22px var(--ui-head-font); }
+.shard-gain b { color: var(--ui-warn); font-size: 30px; }
+.shard-gain .shard-icon { animation: drop .7s cubic-bezier(.3, 1.6, .6, 1) both .25s; }
+.gain-sub { margin: 0; color: var(--ui-sub); }
+.gain-sub b { color: var(--ui-warn); }
+.clear-banner .host-wait { margin-top: 6px; }
+@keyframes banner { from { opacity: 0; transform: scaleX(.6); } }
+@keyframes drop { from { opacity: 0; transform: translateY(-30px) rotate(-40deg); } }
+@media (prefers-reduced-motion: reduce) { .clear-banner, .shard-gain .shard-icon { animation: none; } }
+
+/* 精鋭の報酬 */
+.elite-gain { margin: 6px 0 0 !important; color: var(--ui-text) !important; }
+.elite-gain > b { color: var(--ui-warn); }
+.skip-shards { display: inline-flex; align-items: center; gap: 4px; border-color: var(--ui-warn); color: var(--ui-warn); padding: 9px 18px; font-size: 15px; }
+
+/* 地図の一部 */
+.mapbit { display: grid; gap: 22px; max-width: 560px; width: 100%; margin: 18px auto 0; padding: 0 22px; }
+.mapbit-row { display: grid; grid-template-columns: 44px 1fr; align-items: center; }
+.mapbit-row > span { color: var(--ui-sub); font: 700 12px var(--ui-head-font); }
+.mapbit-row.is-band > span { color: var(--ui-warn); }
+.mapbit-row div { display: flex; justify-content: space-evenly; }
+.mapbit-row.is-band { position: relative; }
+.mapbit-row.is-band::before { content: ""; position: absolute; inset: -8px -10px; border-radius: 10px; background: #f3c88910; border: 1px dashed #f3c88940; }
+.mnode { position: relative; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; border: 1.5px solid var(--ui-control); background: var(--ui-soft); color: var(--ui-text); }
+.mnode svg { width: 24px; height: 24px; fill: currentColor; }
+.mnode.t-elite { color: var(--ui-warn); }
+.mnode.t-merchant { color: #ffe7a8; border-color: var(--ui-warn); box-shadow: 0 0 14px #f3c88955; }
+.legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 16px; margin: 24px auto 20px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; color: var(--ui-sub); }
+.legend .mnode { width: 30px; height: 30px; }
+.legend .mnode svg { width: 16px; height: 16px; }
+
+@media (max-width: 1000px) {
+  .shop-body { grid-template-columns: 1fr; }
+  .shop-goods { grid-template-columns: 1fr; }
+  .shop-sell, .shop-services { grid-template-columns: 1fr; }
+}
