@@ -2,6 +2,7 @@
 import copy
 import json
 import os
+from pathlib import Path
 
 os.environ["GEMTRPG_SKIP_IMPORT_STARTUP"] = "1"
 
@@ -29,6 +30,7 @@ def catalog():
             User(id="author", name="制作者", is_catalog_author=True), User(id="reader", name="一般")])
         db.session.commit()
         repo.seed_kind_if_empty("glossary")
+        repo.load_kind_into_memory("glossary")
         repo.seed_kind_if_empty("buff")
         repo.load_kind_into_memory("buff")
         yield app
@@ -57,6 +59,8 @@ def client(app, actor):
 
 def test_import_138_preserves_runtime_shape_tags_and_system_skills(catalog):
     cache = load_json_cache(SKILLS_CACHE_FILE)
+    fixture = Path(__file__).with_name("fixtures") / "skill_effect_tags.json"
+    effect_tags = json.loads(fixture.read_text(encoding="utf-8"))
     assert repo.seed_kind_if_empty("skill") == 138
     reference = all_skill_data
     repo.load_kind_into_memory("skill")
@@ -71,6 +75,7 @@ def test_import_138_preserves_runtime_shape_tags_and_system_skills(catalog):
         old = copy.deepcopy(row)
         actual["特記処理"] = json.loads(actual["特記処理"]) if actual["特記処理"] else {}
         old["特記処理"] = json.loads(old["特記処理"]) if old["特記処理"] else {}
+        old["tags"] = list(dict.fromkeys([*old["tags"], *effect_tags[skill_id]]))
         assert actual == old, skill_id
     assert all(isinstance(row.payload["特記処理"], dict) and "tags" not in row.payload
                and "スキルID" not in row.payload for row in CatalogEntry.query.filter_by(kind="skill"))
@@ -78,6 +83,18 @@ def test_import_138_preserves_runtime_shape_tags_and_system_skills(catalog):
     result = catalog.test_client().get("/api/get_skill_data").json
     assert len([key for key in result if not key.startswith("SYS-")]) == 138
     assert "SYS-STRUGGLE" in result
+
+
+def test_published_glossary_edit_rebuilds_distributed_skill_tags(catalog):
+    repo.seed_kind_if_empty("skill")
+    repo.load_kind_into_memory("skill")
+    assert "亀裂付与" in all_skill_data["Mp-03"]["tags"]
+    draft = repo.create_draft("glossary", "admin", target_id="W-04")
+    repo.update_draft(draft.id, {**draft.payload, "display_name": "ひび", "synonyms": ["亀裂"]})
+    repo.submit_draft(draft.id)
+    repo.approve_draft(draft.id, "admin")
+    tags = catalog.test_client().get("/api/get_skill_data").json["Mp-03"]["tags"]
+    assert tags == ["攻撃", "ひび付与", "ひび参照"]
 
 
 def test_new_skill_prefix_api_next_number_and_system_survive_publish(catalog):

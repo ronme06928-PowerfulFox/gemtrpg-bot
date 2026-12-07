@@ -133,8 +133,9 @@ def delete_room_from_db(room_name):
 def init_app_data(create_db_tables=True):
     if create_db_tables:
         db.create_all()
+    from manager.catalog.kinds import LOAD_ORDER
     from manager.catalog.repository import seed_kind_if_empty, load_kind_into_memory
-    for kind in ('glossary', 'buff', 'skill', 'item', 'passive', 'radiance', 'summon'):
+    for kind in LOAD_ORDER:
         seed_kind_if_empty(kind)
         load_kind_into_memory(kind)
         print(f"[OK] {kind} data initialized from DB.")

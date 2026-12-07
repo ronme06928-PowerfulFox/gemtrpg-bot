@@ -1030,7 +1030,7 @@ function initializeSocketIO() {
 
     registerAppSocketHandler('catalog_updated', (data) => {
         if (data?.kind === 'buff') reloadBuffCatalogData();
-        if (data?.kind === 'skill') reloadSkillCatalogData();
+        if (['skill', 'buff', 'glossary'].includes(data?.kind)) reloadSkillCatalogData();
         if (['item', 'passive', 'radiance', 'summon'].includes(data?.kind)) {
             const room = typeof currentRoomName !== 'undefined' ? currentRoomName : null;
             reloadResourceCatalogData(data.kind, room);

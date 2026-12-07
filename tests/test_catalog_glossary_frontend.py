@@ -51,10 +51,18 @@ window.fakeSocket = {connected:true,io:{on(){}},on:(name,callback)=>{
 }};
 const main = fs.readFileSync('static/js/main.js','utf8');
 const initialize = main.slice(main.indexOf('function initializeSocketIO()'),main.indexOf('async function attemptLocalTokenRecovery()'));
+const reloads = [];
+context.reloadSkillCatalogData = () => reloads.push('skill');
+context.reloadBuffCatalogData = () => reloads.push('buff');
 vm.runInContext(`let socket=null;let socketInitInFlight=false;const API_BASE_URL='';const io=()=>window.fakeSocket;` + initialize + `initializeSocketIO();initializeSocketIO();`,context);
 assert.equal(handlers.get('catalog_updated').length,1);
-handlers.get('catalog_updated')[0]({kind:'glossary'});
+const publish = handlers.get('catalog_updated')[0];
+publish({kind:'glossary'});
 assert.equal(glossary.getTerm('W-08').display_name,'最新版');
+assert.equal(pending.length,1);
+assert.deepEqual(reloads,['skill']);
+publish({kind:'buff'});
+assert.deepEqual(reloads,['skill','buff','skill']);
 assert.equal(pending.length,1);
 """
     result = subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT,

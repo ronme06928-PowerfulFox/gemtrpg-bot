@@ -9,7 +9,7 @@ CUSTOM_EFFECT_TERMS = {
 }
 
 
-def effect_term(effect, converted_resource=None):
+def effect_term(effect, converted_resource=None, *, glossary=None):
     kind = effect.get("type", "CUSTOM_EFFECT")
     term_id = CUSTOM_EFFECT_TERMS.get(effect.get("value")) if kind == "CUSTOM_EFFECT" else None
     if kind == "USE_SKILL_AGAIN":
@@ -21,6 +21,8 @@ def effect_term(effect, converted_resource=None):
             term_id = "W-79"
         elif resource_id == "Bu-30" or "chikuryoku" in resource_name.lower() or "蓄力" in resource_name:
             term_id = "W-81"
-    term = extensions.all_glossary_data.get(term_id, {})
+    if glossary is None:
+        glossary = extensions.all_glossary_data
+    term = glossary.get(term_id, {})
     name = str(term.get("display_name") or "").strip()
     return (term_id, name) if term_id and name else None

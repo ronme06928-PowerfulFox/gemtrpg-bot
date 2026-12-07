@@ -91,7 +91,7 @@ def apply_bulk(kind, body, actor):
         results.append(result)
     # 読み直しは全員の画面で起きるので、何件変えても1回だけ知らせる。
     if any(row["status"] == "published" for row in results):
-        repository.load_kind_into_memory(kind)
+        repository.refresh_published_kind(kind)
         socketio.emit("catalog_updated", {"kind": kind})
     skipped = sum(row["status"] == "skipped" for row in results)
     return {"results": results, "changed": len(results) - skipped, "skipped": skipped}

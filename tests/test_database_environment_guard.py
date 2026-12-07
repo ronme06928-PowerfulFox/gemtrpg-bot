@@ -16,6 +16,7 @@ import app as app_module
 
 def test_local_ignores_database_url(monkeypatch):
     monkeypatch.setattr(app_module, "IS_RENDER", False)
+    monkeypatch.delenv("GEMTRPG_DB", raising=False)
     monkeypatch.setenv("DATABASE_URL", "postgresql://should/be/ignored")
     assert app_module._get_database_uri() == "sqlite:///gemtrpg.db"
 

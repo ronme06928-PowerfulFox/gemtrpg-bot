@@ -100,6 +100,12 @@ def load_kind_into_memory(kind):
     return memory
 
 
+def refresh_published_kind(kind):
+    load_kind_into_memory(kind)
+    if kind in {"glossary", "buff"}:
+        load_kind_into_memory("skill")
+
+
 def stage_pulled_catalogs(catalogs):
     """取得済みの公開版をステージする。commit/rollbackはファイル反映側が行う。
     変わった行だけ版を進め、履歴は取り込み（import）として残す。"""
@@ -267,7 +273,7 @@ def approve_draft(draft_id, actor_user_id, *, entry_id=None):
     db.session.delete(draft)
     _commit()
     if not _staged.get():
-        load_kind_into_memory(kind)
+        refresh_published_kind(kind)
     return entry
 
 
@@ -283,7 +289,7 @@ def set_deprecated(kind, entry_id, deprecated, actor_user_id):
     entry.updated_by, entry.updated_at = actor_user_id, datetime.utcnow()
     record_history(entry, "deprecate" if deprecated else "undeprecate", actor_user_id)
     db.session.commit()
-    load_kind_into_memory(kind)
+    refresh_published_kind(kind)
     return entry
 
 
@@ -299,7 +305,7 @@ def restore_revision(kind, entry_id, revision, actor_user_id):
     entry.updated_by, entry.updated_at = actor_user_id, datetime.utcnow()
     record_history(entry, "restore", actor_user_id)
     db.session.commit()
-    load_kind_into_memory(kind)
+    refresh_published_kind(kind)
     return entry
 
 

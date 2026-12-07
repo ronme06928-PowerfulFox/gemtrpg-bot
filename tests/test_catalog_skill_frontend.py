@@ -22,8 +22,7 @@ vm.runInContext(`let socket=null;let socketInitInFlight=false;const API_BASE_URL
   + 'initializeSocketIO();',context);
 const updated = handlers.get('catalog_updated');
 updated({kind:'glossary'});
-assert.equal(pending.length,0);
-const initial = vm.runInContext('reloadSkillCatalogData()',context);
+assert.equal(pending.length,1);
 const stale = pending.shift();
 updated({kind:'skill'});
 assert.equal(window.allSkillData['Ps-00'].name,'初版');
@@ -31,7 +30,7 @@ assert.equal(options.at(-1).cache,'no-cache');
 pending.shift()({ok:true,json:async()=>({'Ps-00':{name:'最新版'}})});
 await new Promise(resolve=>setTimeout(resolve,0));
 stale({ok:true,json:async()=>({'Ps-00':{name:'古い応答'}})});
-await initial;
+await new Promise(resolve=>setTimeout(resolve,0));
 assert.equal(window.allSkillData['Ps-00'].name,'最新版');
 updated({kind:'skill'});
 pending.shift()({ok:false,status:500});

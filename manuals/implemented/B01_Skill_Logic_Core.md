@@ -120,6 +120,36 @@
 - `consume_cost`（既定false）
 - `reuse_cost`（任意。差し込み時に支払い判定）
 
+### 効果から導くスキルタグ（計画70 段階1）
+
+`manager/catalog/skill_effect_tags.py` の判定表は、特記処理に書かれた効果からタグを導く。発動条件がある効果と、敵・味方・自分に対する効果を含む。状態の名前は用語図鑑の「状態異常」「バフ」「デバフ」、名前付き効果は `effect_glossary_map.py` が結び付ける用語の「効果」を読む。HP・MP・FP・速度値や、付与するバフの中で起きる処理は対象外。
+
+| 入力 | 出すタグ |
+| :--- | :--- |
+| `APPLY_STATE` | `state_name` の付与（正値）または消費（負値）。0はタグなし |
+| `APPLY_STATE_PER_N` | `state_name` の付与と、`source_param` の参照 |
+| `APPLY_BUFF`、`APPLY_BUFF_PER_N` | `buff_name` または `buff_id` から引いたバフ名の付与。用語に登録された対象だけ |
+| `CONSUME_BUFF_COUNT_FOR_GAIN`、`CONSUME_BUFF_COUNT_FOR_POWER` | `buff_name` の消費。`gains` の状態・バフ処理からも導く |
+| `CUSTOM_EFFECT` | `CUSTOM_EFFECT_TERMS` に対応する出血氾濫・破裂爆発・亀裂崩壊・戦慄殺到・荊棘飛散。`FISSURE_COLLAPSE` は誘発先の効果名も付ける（省略時は破裂爆発） |
+| `CONVERT_STACK_RESOURCE_VARIANT` | `effect_term` が返す血漿転化・爆破誘導 |
+| `MULTIPLY_STATE` | 倍率が1より大きい場合に `state_name` の付与 |
+| `USE_SKILL_AGAIN` | `stack_reuse_cost.buff_name` の消費 |
+| 威力補正の `param`、効果・威力補正の `condition.param` | 対象となる状態・バフの参照。`_count` や `buff_count:` を除いて照合する |
+| コストの `type` | 支払う状態の消費 |
+
+次の効果タイプには、そのタイプ固有のタグを付けない。効果に付いた条件は上の共通規則で読む。
+
+| 効果タイプ | 理由 |
+| :--- | :--- |
+| `APPLY_FISSURE_BUFFED` | 期限付き亀裂の内部処理。スキルの付与は `APPLY_STATE` などで表す |
+| `APPLY_BUFF_FROM_CHARACTER_COUNT` | キャラクター数を基にその場で生成する補正バフ。個別の付与規則の対象外 |
+| `REMOVE_BUFF` | 指定したバフを解除する処理。`stack_reuse_cost` などの資源消費とは別に扱う |
+| `DAMAGE_BONUS`、`MODIFY_ROLL`、`MODIFY_BASE_POWER`、`MODIFY_FINAL_POWER`、`FORCE_UNOPPOSED`、`DRAIN_HP` | ダメージ・威力・攻撃方式・HPの処理 |
+| `GRANT_SKILL`、`REVEAL_PASSIVE`、`SUMMON_CHARACTER`、`SCHEDULE_EFFECT` | スキル付与・公開・召喚・予約の処理。予約した効果は導出時に展開しない |
+| `CUSTOM_EFFECT` の `APPLY_SKILL_DAMAGE_AGAIN`、`END_ROUND_IMMEDIATELY`、`DEAL_TARGET_MAX_HP_DAMAGE` | 再ダメージ・ラウンド進行・HPに基づくダメージの処理 |
+
+`python scripts/skill_effect_tags_report.py` でキャッシュ全件の自動タグとタグ別件数を確認できる。導出の差分は `tests/fixtures/skill_effect_tags.json` と照合する。
+
 ---
 
 ## 4. CUSTOM_EFFECT 実装名

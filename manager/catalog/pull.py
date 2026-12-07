@@ -9,13 +9,13 @@ from urllib.parse import urlsplit
 import requests
 
 from extensions import db
-from .kinds import get_kind
+from .kinds import LOAD_ORDER, get_kind
 from .resources import STRING_LIST_FIELDS
 from .repository import stage_pulled_catalogs, load_kind_into_memory
 
 
 DEFAULT_BASE_URL = "https://gemtrpg-diceapp.onrender.com"
-SOURCES = {kind: f"/api/get_{kind}_data" for kind in ("glossary", "buff", "skill", "item", "passive", "radiance", "summon")}
+SOURCES = {kind: f"/api/get_{kind}_data" for kind in LOAD_ORDER}
 CACHE_FILES = {kind: get_kind(kind)["cache_file"] for kind in SOURCES}
 
 

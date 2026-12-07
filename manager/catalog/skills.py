@@ -6,6 +6,7 @@ import re
 
 from flask import has_app_context
 from manager.cache_paths import SKILLS_CACHE_FILE
+from .skill_effect_tags import derive_skill_effect_tags
 
 _NO_CORRECTION_NOTES = json.loads(
     (Path(__file__).resolve().parents[2] / "data" / "skill_no_correction_notes.json").read_text(encoding="utf-8")
@@ -57,7 +58,9 @@ def to_memory(payload, entry_id):
     elif category == "補助" and "[即時発動]" in payload.get("発動時効果", ""):
         tags.append("即時発動")
     rule_tags = rule.get("tags", [])
-    for tag in rule_tags if isinstance(rule_tags, list) else []:
+    if not isinstance(rule_tags, list):
+        rule_tags = []
+    for tag in [*rule_tags, *derive_skill_effect_tags(rule)]:
         if tag not in tags:
             tags.append(tag)
     result["tags"] = tags

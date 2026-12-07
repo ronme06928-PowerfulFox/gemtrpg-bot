@@ -60,11 +60,11 @@ def load_preset_store_from_path(path: str | None) -> dict:
             register_routes=False,
         )
         with app.app_context():
-            from manager.catalog.kinds import KINDS
+            from manager.catalog.kinds import LOAD_ORDER
             from manager.catalog.repository import load_kind_into_memory
 
             store = deployment_store(include_hollow_rewards=True)
-            for kind in KINDS:
+            for kind in LOAD_ORDER:
                 load_kind_into_memory(kind)
             return store
     with Path(path).open("r", encoding="utf-8") as fh:
