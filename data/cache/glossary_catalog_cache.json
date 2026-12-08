@@ -1348,5 +1348,17 @@
     "sort_order": null,
     "synonyms": [],
     "term_id": "W-82"
+  },
+  "W-83": {
+    "category": "ルール",
+    "deprecated": false,
+    "display_name": "速度スタイル",
+    "flavor": "",
+    "links": [],
+    "long": "キャラクターの速度範囲の広さを決める設定。標準は変化なし。堅実は速度範囲の最小値を1上げ、最大値を1下げる。奔放は最小値を1下げ、最大値を1上げる。最小値の下限は1。",
+    "short": "",
+    "sort_order": null,
+    "synonyms": [],
+    "term_id": "W-83"
   }
 }
