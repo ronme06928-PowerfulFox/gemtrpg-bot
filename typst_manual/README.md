@@ -91,3 +91,41 @@ seguisym.ttf       a4a35dcc62cd30e1a6c97b695ecef83e59d2b149e3af834f6a49f11851d56
 ```
 
 組版時の標準エラー出力が空であることを確認します。検査にはPopplerの `pdftoppm`（例：`pdftoppm -png -scale-to 1500 入力.pdf 出力接頭辞`）と、Pythonのpypdf・pdfplumber・Pillowを使いました。文字コード検査は `python scripts/check_text_encoding.py`、`python scripts/check_mojibake_markers.py --include-manuals`、`git diff --check` です。
+
+## 見た目と言い回しの点検（2026-12-09）
+
+紙面のデザインを磨くときや、言い回しを直すときは、「直す → 組む → 頁を画像で見る → 検査を通す」を繰り返します。決まりの正本は[書き方の手引き](WRITING_GUIDE.md)で、今の路線から外れる変更は先に手引きを直してから本文に入ります。見た目の部品は `manual_theme.typ` にまとまっているので、章ごとに手で直すより共通テーマで直します。
+
+### 頁を画像で見る
+
+```powershell
+python scripts/render_manual_pages.py
+python scripts/render_manual_pages.py --compare HEAD
+```
+
+- 1行目は、今の原稿の2冊を頁ごとのPNGと、12頁ずつ並べた一覧の画像にします。章末の余白・頁送り・表の切れ目は一覧で見て、気になる頁だけ頁ごとの画像を開きます。
+- `--compare <Gitの版>` を付けると、その版の原稿も同じように組み、中身が変わった頁だけを「左が前・右が今」で並べた画像を作ります。変わった範囲は赤い枠で囲み、頁数の増減と変わった頁の番号を表示します。途中で頁がずれると、それ以降の頁はすべて「変わった」と出ます。版をまたいで比べると、柱の版の表示が変わるので全頁が出ます（変わった範囲は柱と本文で別の枠になります）。比べる相手は Git の版で、手元のまだコミットしていない原稿の変更も「今」に含みます。意図しない頁で崩れていないかを確かめるのに使います。
+- `--book book` または `--book guide` で1冊だけ、`--ppi` で解像度を変えられます（既定60）。
+- 出力は `typst_manual/_local/pages/`（Git管理外）です。実行のたびに作り直すので、確認が済んだら消してかまいません。
+
+デザインの候補を見比べたいときは、本物の原稿を直す前に `_local` で候補を組みます。前例は `scripts/build_publication_comparison.py`（版A〜Cの比較）です。行間や余白を変えたら、ルビが罫線や上の行に近づくので `python scripts/check_ruby_clearance.py` も必ず通します。
+
+### 言い回しを確かめる
+
+```powershell
+python scripts/check_manual_wording.py
+```
+
+- 2冊の本文（各 `main.typ` が読み込む章と、`publication_info.typ`・`publication_endmatter.typ`）から、使わない言葉と表記を探します。見つかれば場所と代わりの言葉を表示して失敗します。`//` で始まる行は見ません。
+- 一覧は `typst_manual/wording_rules.txt` です。1行に「探す言葉・代わり・理由」をタブで区切って書きます。探す言葉を `re:` で始めると正規表現になります。手引きの文体・用語の決まりのうち、機械で見つけられるものと、アプリの古い呼び方を載せます。決まりを足したら、ここにも足します。
+- テスト（`tests/test_manual_wording.py`）でも同じ検査をするので、本文に一覧の言葉が入ると `pytest` が失敗します。
+
+機械で見つけられない引っかかりは、次の方法で探します。
+
+- ボタン名や表示の文言は、アプリのソース（`static/js`・`static/*.html`）を検索して一致を確かめます。ルールの記述は、仕様書（B01・D01・E02 など）とコードを先に見ます。
+- 文章の推敲には `ja-prose-polish`（clean）や `japanese-scientific-writing` のスキルが使えます。どちらも論文向けなので、全文を書き換えさせず「直す候補の一覧」を出させて1件ずつ選びます。手引きの文体の決まりと食い違う提案は採りません。
+- 前提を知らない読み手（初めて遊ぶPL・初めてのGM）として頁の画像を読ませ、引っかかった所を挙げてもらいます。最後は PDF で通読します。
+
+### 仕上げの検査
+
+`python scripts/build_publications.py`（組版の警告0件）、`python scripts/check_ruby_clearance.py`、`python scripts/check_manual_wording.py`、`python scripts/check_text_encoding.py`、`python scripts/check_mojibake_markers.py --include-manuals`、`git diff --check`。
