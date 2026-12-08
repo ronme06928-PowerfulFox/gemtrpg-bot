@@ -79,7 +79,7 @@ python scripts/simulate_battle.py --list-presets --json
 `--roll-mode` でダイスの振り方を指定します。
 
 - `low`: すべてのダイスを最小値で扱う。
-- `median`: 通常のダイスは中央値の端数を切り上げ、速度の範囲の中央は端数を切り捨てる。
+- `median`: 通常のダイスは中央値の端数を切り上げ、速度範囲の中央は端数を切り捨てる。
 - `high`: すべてのダイスを最大値で扱う。
 - `random`: 通常の乱数で振る。
 - `all`: `low`、`median`、`high` を順に実行する。

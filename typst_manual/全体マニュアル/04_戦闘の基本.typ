@@ -33,8 +33,8 @@
 
 #book-fig([HP・MPは「現在値／最大値」です。], [
   #pair(
-    card([ナギ], blue, [#hp[110／129] #mp[9／12] #fp[1] \ 速度の範囲4〜7　物理補正3]),
-    card([敵], red, [#hp[30／30] #mp[6／6] #fp[0] \ 速度の範囲3〜6　物理補正2]),
+    card([ナギ], blue, [#hp[110／129] #mp[9／12] #fp[1] \ 速度範囲4〜7　物理補正3]),
+    card([敵], red, [#hp[30／30] #mp[6／6] #fp[0] \ 速度範囲3〜6　物理補正2]),
   )
 ])
 ]
@@ -45,7 +45,7 @@
 
 各#term(target: <r04-round>)[スロット]で、敏捷から求めた範囲内の整数を同じ確率で1つ振ります。最小値は#formula[2＋敏捷÷6]、最大値は#formula[5＋（敏捷＋3）÷6]です。割り算の端数は切り捨てます。
 
-#book-fig([敏捷から速度の範囲を求めます。], [
+#book-fig([敏捷から速度範囲を求めます。], [
   #let bound-table(title, ..rows) = table(
     columns: (1fr, 1fr), inset: (x: 2mm, y: 1mm), stroke: 0.6pt + rgb("dce3e8"),
     chapter-header([*敏捷*], title), ..rows.pos(),

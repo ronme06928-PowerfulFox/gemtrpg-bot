@@ -168,7 +168,7 @@
       const overrides = speedBounds.map(label =>
         field(label,'',p.params?.find(param => param.label === label)?.value,'number',
           'data-speed-bound="' + label + '" placeholder="敏捷から計算"'));
-      return card('HP・MP',vitals) + params + card('速度の範囲',
+      return card('HP・MP',vitals) + params + card('速度範囲',
         grid(...overrides) + '<p class="cat-caption">空欄の側は敏捷から計算します。</p>');
     }
     if (section === 'skills') return '<p class="cat-caption">チャットパレットは配置時にマスターから生成します。</p><div class="unit-skill-ledger">' +
