@@ -25,7 +25,7 @@ def test_skill_deals_damage_false_by_tag():
 
 
 def test_skill_deals_damage_false_by_rule_tag():
-    skill = {"rule_data": {"tags": ["no_damage"]}}
+    skill = {"rule_data": {"tags": ["非ダメージ"]}}
     assert battle_core._skill_deals_damage(skill) is False
 
 
@@ -44,7 +44,7 @@ def test_target_scope_blocks_ally_without_ally_tag(monkeypatch):
 
 
 def test_target_scope_allows_ally_with_tag(monkeypatch):
-    monkeypatch.setattr(common_routes, "all_skill_data", {"S1": {"tags": ["攻撃", "ally_target"]}})
+    monkeypatch.setattr(common_routes, "all_skill_data", {"S1": {"tags": ["攻撃", "同陣営指定"]}})
     state = _state_for_scope_check()
     target, err = common_routes._normalize_target_by_skill(
         "S1",
@@ -75,7 +75,7 @@ def test_defense_loss_damage_uses_difference():
     damage, source = duel_solver._compute_match_damage_from_rolls(
         winner_total=10,
         loser_total=8,
-        loser_skill_data={"tags": ["defense"]},
+        loser_skill_data={"tags": ["防御"]},
     )
     assert damage == 2
     assert source == "差分ダメージ"
@@ -85,7 +85,7 @@ def test_attack_loss_damage_remains_full_power():
     damage, source = duel_solver._compute_match_damage_from_rolls(
         winner_total=10,
         loser_total=8,
-        loser_skill_data={"tags": ["attack"]},
+        loser_skill_data={"tags": ["攻撃"]},
     )
     assert damage == 10
     assert source == "ダイスダメージ"
@@ -188,8 +188,8 @@ def test_clash_does_not_reapply_coloration_bonus_to_command(monkeypatch):
             hit["value"] = int(value)
 
     monkeypatch.setattr(duel_solver, "_update_char_stat", _stub_update_char_stat)
-    monkeypatch.setitem(duel_solver.all_skill_data, "ATK", {"category": "attack", "属性": "打撃", "tags": ["attack"]})
-    monkeypatch.setitem(duel_solver.all_skill_data, "DEF", {"category": "attack", "属性": "打撃", "tags": ["attack"]})
+    monkeypatch.setitem(duel_solver.all_skill_data, "ATK", {"category": "attack", "属性": "打撃", "tags": ["攻撃"]})
+    monkeypatch.setitem(duel_solver.all_skill_data, "DEF", {"category": "attack", "属性": "打撃", "tags": ["攻撃"]})
 
     rolled_commands = []
 
@@ -494,8 +494,8 @@ def test_clash_captures_core_broadcast_log_lines(monkeypatch):
         state=state,
         attacker_char=attacker,
         defender_char=defender,
-        attacker_skill_data={"id": "ATK", "category": "attack", "tags": ["attack"]},
-        defender_skill_data={"id": "DEF", "category": "attack", "tags": ["attack"]},
+        attacker_skill_data={"id": "ATK", "category": "attack", "tags": ["攻撃"]},
+        defender_skill_data={"id": "DEF", "category": "attack", "tags": ["攻撃"]},
     )
 
     assert result.get("ok") is True

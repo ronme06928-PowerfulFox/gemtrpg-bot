@@ -314,16 +314,6 @@ def _sync_intent_target_context():
     _intent_targets._extract_rule_data_from_skill_v2 = _extract_rule_data_from_skill_v2
 
 
-def _extract_skill_rule_data(skill_data):
-    _sync_intent_target_context()
-    return _intent_targets._extract_skill_rule_data(skill_data)
-
-
-def _extract_skill_tags(skill_id):
-    _sync_intent_target_context()
-    return _intent_targets._extract_skill_tags(skill_id)
-
-
 def _infer_mass_type_from_skill(skill_id):
     _sync_intent_target_context()
     return _intent_targets._infer_mass_type_from_skill(skill_id)

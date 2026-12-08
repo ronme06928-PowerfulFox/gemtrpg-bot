@@ -6,6 +6,7 @@ import pytest
 
 from manager.battle import skill_access, skill_rules
 from manager.json_rule_v2 import JsonRuleV2Error
+from manager.skill_tag_names import Tag
 
 
 @pytest.fixture
@@ -70,8 +71,8 @@ def test_slot_specific_constraints_and_block_cost_remain_independent(setup):
 
 
 @pytest.mark.parametrize("tags,used,reason", [
-    (["instant"], False, "instant skill is not allowed here"),
-    ([skill_access.GEM_PROTECT_TAG], True, skill_access.GEM_PROTECT_LIMIT_MESSAGE),
+    ([Tag.INSTANT], False, "instant skill is not allowed here"),
+    ([Tag.GEM_PROTECT], True, skill_access.GEM_PROTECT_LIMIT_MESSAGE),
     ([], False, "invalid probe"),
 ])
 def test_parse_error_keeps_early_rejection_priority(setup, monkeypatch, tags, used, reason):

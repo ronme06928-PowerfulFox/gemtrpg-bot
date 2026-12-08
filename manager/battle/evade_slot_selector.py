@@ -1,4 +1,5 @@
 from extensions import all_skill_data
+from manager.utils import is_evade_skill
 
 def _get_character_by_id(state, actor_id):
     if not state or not actor_id:
@@ -26,22 +27,8 @@ def get_dodge_lock_skill_id(state, actor_id):
         return None
 
 def _is_evade_skill(skill_id):
-    if not skill_id:
-        return False
-    skill_data = all_skill_data.get(skill_id, {})
-    category = str(
-        skill_data.get('分類')
-        or skill_data.get('attribute')
-        or ''
-    )
-    if category in ['回避', '回避']:
-        return True
-    for tag in skill_data.get('tags', []) or []:
-        if isinstance(tag, str) and ('回避' in tag or '回避' in tag):
-            return True
-    if '回避' in str(skill_data.get('name') or ''):
-        return True
-    return False
+    return bool(skill_id) and is_evade_skill(all_skill_data.get(skill_id))
+
 
 def _choose_highest_initiative_slot(slot_ids, slots):
     if not slot_ids:

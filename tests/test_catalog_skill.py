@@ -139,7 +139,7 @@ def test_check_conditions_warns_only_for_impossible_tags(catalog, kind):
 
     repo.seed_kind_if_empty("skill")
     condition = {"source": "skill", "param": "tags", "operator": "CONTAINS", "value": "亀裂ふよ"}
-    valid_tags = ["亀裂付与", "強硬", "宝石の加護スキル", "攻撃", "亀裂消費"]
+    valid_tags = ["亀裂付与", "強硬", "宝石の加護", "攻撃", "亀裂消費"]
     conditions = [{"condition": condition}, {"condition": {"param": "HP", "value": "対象外"}},
                   *({"condition": {**condition, "value": tag}} for tag in valid_tags),
                   {"match": {"tags": [*valid_tags, "亀裂ほよ"]}}]

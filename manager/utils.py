@@ -3,6 +3,8 @@ import re
 from functools import wraps
 from flask import jsonify, session
 from extensions import db
+from manager.battle.skill_rules import _collect_skill_tags, _resolve_skill_category
+from manager.skill_tag_names import Tag
 from manager.logs import setup_logger
 
 logger = setup_logger(__name__)
@@ -951,42 +953,21 @@ def _resolve_actor_round_speed(actor_char, state=None, context=None):
 
 
 def is_attack_skill(skill_data):
-    if not isinstance(skill_data, dict):
+    category = _resolve_skill_category(skill_data)
+    if category in {Tag.DEFENSE, Tag.EVADE, '回復', '補助'}:
         return False
 
-    category = str(skill_data.get('分類') or skill_data.get('category') or '').strip()
-    if category in {'防御', '回避', '回復', '補助'}:
-        return False
+    for tag in _collect_skill_tags(skill_data):
+        if tag == Tag.ATTACK:
+            return True
+        if tag in {Tag.DEFENSE, Tag.EVADE, Tag.GUARD}:
+            return False
 
-    tags = skill_data.get('tags', [])
-    if isinstance(tags, list):
-        for tag in tags:
-            text = str(tag or '').strip()
-            lower = text.lower()
-            if '攻撃' in text or 'attack' in lower:
-                return True
-            if '防御' in text or '回避' in text or '守備' in text:
-                return False
-
-    return category in {'物理', '魔法', '攻撃'}
+    return category in {'物理', '魔法', Tag.ATTACK}
 
 
 def is_evade_skill(skill_data):
-    if not isinstance(skill_data, dict):
-        return False
-
-    category = str(skill_data.get('分類') or skill_data.get('category') or '').strip()
-    if category == '回避':
-        return True
-
-    tags = skill_data.get('tags', [])
-    if isinstance(tags, list):
-        for tag in tags:
-            text = str(tag or '').strip()
-            lower = text.lower()
-            if '回避' in text or 'evade' in lower:
-                return True
-    return False
+    return _resolve_skill_category(skill_data) == Tag.EVADE or Tag.EVADE in _collect_skill_tags(skill_data)
 
 
 def team_has_origin(actor_char, origin_id, state=None, context=None):

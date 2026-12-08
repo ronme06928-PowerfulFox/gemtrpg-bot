@@ -6,7 +6,7 @@ from manager.battle.select_resolve_state import _build_usable_skill_ids
 from tests.test_cost_payment_order import _setup, _skill
 from tests.test_select_resolve_smoke import _add_slot, _base_state, _make_actor, _set_intent
 
-GEM_TAG = '宝石の加護スキル'
+GEM_TAG = '宝石の加護'
 
 
 def _gem_skill(skill_id='GEM', power=10, fp=2, mp=3):

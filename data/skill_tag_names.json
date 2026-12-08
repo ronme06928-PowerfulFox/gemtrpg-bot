@@ -1,0 +1,24 @@
+{
+  "manual": {
+    "WIDE": "広域",
+    "UNMATCHABLE": "マッチ不可",
+    "NO_DAMAGE": "非ダメージ",
+    "HARD": "強硬",
+    "FEINT": "牽制",
+    "SELF_DESTRUCT": "自滅",
+    "SELF_TARGET": "自己対象",
+    "ALLY_TARGET": "同陣営指定",
+    "GEM_PROTECT": "宝石の加護",
+    "ROUND_END": "ラウンド終了"
+  },
+  "automatic": {
+    "ATTACK": "攻撃",
+    "GUARD": "守備",
+    "DEFENSE": "防御",
+    "EVADE": "回避",
+    "INSTANT": "即時発動"
+  },
+  "internal": {
+    "FREE_COST": "free_cost"
+  }
+}

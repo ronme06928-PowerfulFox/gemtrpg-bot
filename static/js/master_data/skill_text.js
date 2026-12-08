@@ -669,7 +669,7 @@
       }
       m=body.match(/対象が守備スキルを使用しているとき.*?基礎威力\s*([+\-−]\s*\d+)/);
       if(m){
-        add({ timing:t.timing, type:"MODIFY_BASE_POWER", target:"target", value:Number(String(m[1]).replace(/\s+/g,"").replace("−","-")), condition:{ source:"target_skill", param:"tags", operator:"CONTAINS", value:"守備" } });
+        add({ timing:t.timing, type:"MODIFY_BASE_POWER", target:"target", value:Number(String(m[1]).replace(/\s+/g,"").replace("−","-")), condition:{ source:"target_skill", param:"tags", operator:"CONTAINS", value:skillTagNames.automatic.GUARD } });
       }
       m=body.match(/対象に.*?被ダメージ時.*?出血\s*(\d+)\s*を得る.*?状態/);
       if(m){
@@ -865,15 +865,15 @@
           _nlPushError(errors,"特記",line,`禁止語彙（${ng}）を含んでいます。`);
           return;
         }
-        if(/マッチ不可/.test(line)) tags.add("マッチ不可");
-        if(/非ダメージ/.test(line)) tags.add("非ダメージ");
-        if(/対象を選択しない/.test(line)) tags.add("自己対象");
-        if(/宝石の加護/.test(line)) tags.add("宝石の加護スキル");
-        if(/強硬スキル/.test(line)) tags.add("強硬");
-        if(/牽制スキル/.test(line)) tags.add("牽制");
-        if(/同陣営指定/.test(line)) tags.add("同陣営指定");
-        if(/このスキルは対象を選択しない/.test(line)){ tags.add("自己対象"); return; }
-        if(/非ダメージスキル/.test(line)){ tags.add("非ダメージ"); return; }
+        if(/マッチ不可/.test(line)) tags.add(skillTagNames.manual.UNMATCHABLE);
+        if(/非ダメージ/.test(line)) tags.add(skillTagNames.manual.NO_DAMAGE);
+        if(/対象を選択しない/.test(line)) tags.add(skillTagNames.manual.SELF_TARGET);
+        if(/宝石の加護/.test(line)) tags.add(skillTagNames.manual.GEM_PROTECT);
+        if(/強硬スキル/.test(line)) tags.add(skillTagNames.manual.HARD);
+        if(/牽制スキル/.test(line)) tags.add(skillTagNames.manual.FEINT);
+        if(/同陣営指定/.test(line)) tags.add(skillTagNames.manual.ALLY_TARGET);
+        if(/このスキルは対象を選択しない/.test(line)){ tags.add(skillTagNames.manual.SELF_TARGET); return; }
+        if(/非ダメージスキル/.test(line)){ tags.add(skillTagNames.manual.NO_DAMAGE); return; }
         if(/^\(?(宝石の加護|マッチ不可|強硬スキル|牽制スキル)\)?$/.test(line)) return;
         if(/^マッチ不可・非ダメージ$/.test(line)) return;
         if(/^同陣営指定スキル$/.test(line)) return;
@@ -1035,7 +1035,7 @@
           return;
         }
         if(/自滅/.test(line)){
-          tags.add("自滅");
+          tags.add(skillTagNames.manual.SELF_DESTRUCT);
           return;
         }
         if(/^このスキルを使用している間[、,，]\s*(?:相手|対象)の破裂威力は減少しない$/.test(line)){
@@ -1152,7 +1152,7 @@
         }else if(/この破裂爆発は対象の破裂威力を半分にする/.test(body) && last?.value==="破裂爆発"){
           last.rupture_remainder_ratio=0.5;
         }else if(/^(?:その後[、,，]\s*)?ラウンド終了$/.test(body)){
-          triggerTags.push("ラウンド終了");
+          triggerTags.push(skillTagNames.manual.ROUND_END);
         }else{
           const parsed=_nlParseTriggerLine(line, allErrors, "発動時効果", timing);
           if(parsed) triggerEffects.push(...parsed);
@@ -1162,8 +1162,7 @@
 
 
       if(allErrors.length) return {rule:null,errors:allErrors};
-      const tagNames={non_damage:"非ダメージ",self_target:"自己対象"};
-      const tags=new Set(parseList(rawTags).map(tag=>tagNames[tag] || tag));
+      const tags=new Set(parseList(rawTags));
       triggerTags.forEach(tag=>tags.add(tag));
       (noteParsed.tags || []).forEach(tag=>tags.add(String(tag)));
       const mergedEffects=[...triggerEffects,...noteParsed.effects];
@@ -1507,9 +1506,9 @@
         if (resources.includes(row?.type) && Number.isInteger(row.value) && row.value > 0 && Object.keys(row).length === 2) costs.push(`${row.type}を${row.value}消費`);
         else unknown.push(row);
       }
-      if (Array.isArray(rule.tags) && rule.tags.includes('ラウンド終了')) {
+      if (Array.isArray(rule.tags) && rule.tags.includes(skillTagNames.manual.ROUND_END)) {
         const timing = [...group.keys()].at(-1) || 'HIT';
-        group.set(timing, [...(group.get(timing) || []), 'その後、'+link('ラウンド終了')]);
+        group.set(timing, [...(group.get(timing) || []), 'その後、'+link(skillTagNames.manual.ROUND_END)]);
       }
       for (const key of ['effects','power_bonus','cost']) {
         if (rule[key] !== undefined && !Array.isArray(rule[key])) unknown.push({unreadable:key});

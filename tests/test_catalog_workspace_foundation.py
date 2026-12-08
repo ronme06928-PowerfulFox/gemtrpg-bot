@@ -13,6 +13,7 @@ class Element {
 }
 const events=new Map(),window={Glossary:{parseMarkupToHTML:value=>value},addEventListener:(t,f)=>events.set(t,f),removeEventListener:t=>events.delete(t)};
 const context=vm.createContext({window,console,setTimeout,clearTimeout});
+context.skillTagNames=JSON.parse(fs.readFileSync('data/skill_tag_names.json','utf8'));
 vm.runInContext('const catalogNoCorrectionNotes = '+fs.readFileSync('data/skill_no_correction_notes.json','utf8'),context);
 for(const name of ['json','glossary','buff','resources','skill_effects','skill_inputs','editor','review','info','skill_notes','skill_text_help','skill_text','skill','text_tools','power','effect_requests','workspace_parts','workspace'])vm.runInContext(fs.readFileSync(`static/js/master_data/${name}.js`,'utf8'),context);
 const tick=()=>new Promise(r=>setTimeout(r,0));

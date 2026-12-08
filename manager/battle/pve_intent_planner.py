@@ -1,5 +1,11 @@
 from manager.battle.hidden_passives import reveal_passive
-import json
+from manager.battle.skill_rules import (
+    _collect_skill_tags,
+    _infer_mass_type_from_skill_data,
+    _infer_target_scope_from_skill_data,
+    _normalize_target_scope,
+)
+from manager.skill_tag_names import Tag
 import time
 import random
 
@@ -80,171 +86,13 @@ def _remove_summoned_characters(state):
 
     return len(removed_ids)
 
-def _extract_skill_rule_data(skill_data):
-    if not isinstance(skill_data, dict):
-        return {}
-
-    for key in ['rule_data', 'rule_json', 'rule', '特記処理']:
-        raw = skill_data.get(key)
-        if not raw:
-            continue
-        if isinstance(raw, dict):
-            return raw
-        if isinstance(raw, str):
-            text = raw.strip()
-            if not text.startswith('{'):
-                continue
-            try:
-                parsed = json.loads(text)
-                if isinstance(parsed, dict):
-                    return parsed
-            except Exception:
-                continue
-    return {}
-
-def _extract_skill_tags(skill_id):
-    if not skill_id:
-        return []
-    skill_data = all_skill_data.get(skill_id, {})
-    if not isinstance(skill_data, dict):
-        return []
-
-    tags = []
-    raw_tags = skill_data.get('tags', [])
-    if isinstance(raw_tags, list):
-        tags.extend(raw_tags)
-
-    rule_data = _extract_skill_rule_data(skill_data)
-    rule_tags = rule_data.get('tags', []) if isinstance(rule_data, dict) else []
-    if isinstance(rule_tags, list):
-        tags.extend(rule_tags)
-
-    normalized = []
-    for tag in tags:
-        text = str(tag or '').strip().lower()
-        if text:
-            normalized.append(text)
-    return normalized
-
-def _coerce_mass_type(raw_value):
-    text = str(raw_value or '').strip().lower()
-    if not text:
-        return None
-    if text in ['mass_summation', 'summation', 'sum']:
-        return 'mass_summation'
-    if text in ['mass_individual', 'individual']:
-        return 'mass_individual'
-    return None
-
-def _infer_mass_type_from_text(text):
-    merged = str(text or '').lower()
-    if not merged:
-        return None
-    if (
-        'mass_summation' in merged
-        or 'summation' in merged
-        or 'sum' in merged
-        or '広域-合算' in merged
-        or '合算' in merged
-    ):
-        return 'mass_summation'
-    if (
-        'mass_individual' in merged
-        or 'individual' in merged
-        or '広域-個別' in merged
-        or '個別' in merged
-        or '広域' in merged
-    ):
-        return 'mass_individual'
-    return None
-
 def _infer_mass_type_from_skill(skill_id):
-    if not skill_id:
-        return None
-    skill_data = all_skill_data.get(skill_id, {})
-    if not isinstance(skill_data, dict):
-        return None
+    return _infer_mass_type_from_skill_data(all_skill_data.get(skill_id))
 
-    rule_data = _extract_skill_rule_data(skill_data)
-    direct_candidates = [
-        skill_data.get('mass_type'),
-        skill_data.get('target_type'),
-        skill_data.get('targeting'),
-        skill_data.get('targetType'),
-        rule_data.get('mass_type') if isinstance(rule_data, dict) else None,
-        rule_data.get('target_type') if isinstance(rule_data, dict) else None,
-        rule_data.get('targeting') if isinstance(rule_data, dict) else None,
-        rule_data.get('targetType') if isinstance(rule_data, dict) else None,
-    ]
-    for raw in direct_candidates:
-        coerced = _coerce_mass_type(raw)
-        if coerced:
-            return coerced
-
-    merged_parts = _extract_skill_tags(skill_id)
-    for key in [
-        'category', 'attribute', 'distance', 'target_scope', 'target', 'target_type', 'targeting', 'mass_type',
-        '分類', '距離', 'カテゴリ',
-    ]:
-        if isinstance(skill_data.get(key), str):
-            merged_parts.append(skill_data.get(key))
-        if isinstance(rule_data, dict) and isinstance(rule_data.get(key), str):
-            merged_parts.append(rule_data.get(key))
-
-    return _infer_mass_type_from_text(' '.join(str(v or '') for v in merged_parts))
-
-def _normalize_target_scope(raw_value, default='enemy'):
-    text = str(raw_value or '').strip().lower()
-    if text in ['', 'default', 'auto']:
-        return str(default or 'enemy')
-    if text in ['self', 'self_only', 'caster', '自分', '自分対象', '自身', '自己対象']:
-        return 'self'
-    if text in [
-        'enemy', 'enemies', 'foe', 'opponent', 'opponents',
-        '敵', '敵対', 'opposing_team', '相手陣営', '相手陣営対象', '相手陣営指定'
-    ]:
-        return 'enemy'
-    if text in ['ally', 'allies', 'friend', 'friends', '味方', '味方全体', 'same_team']:
-        return 'ally'
-    if text in ['同陣営', '同陣営対象', '同陣営指定']:
-        return 'ally'
-    if text in ['any', 'all', 'both', '全体', 'all_targets']:
-        return 'any'
-    return str(default or 'enemy')
 
 def _infer_target_scope_from_skill(skill_id):
-    if not skill_id:
-        return 'enemy'
-    skill_data = all_skill_data.get(skill_id, {})
-    if not isinstance(skill_data, dict):
-        return 'enemy'
-    rule_data = _extract_skill_rule_data(skill_data)
-    candidates = [
-        skill_data.get('target_scope'),
-        skill_data.get('targetScope'),
-        skill_data.get('target_team'),
-        skill_data.get('targetTeam'),
-        rule_data.get('target_scope') if isinstance(rule_data, dict) else None,
-        rule_data.get('targetScope') if isinstance(rule_data, dict) else None,
-        rule_data.get('target_team') if isinstance(rule_data, dict) else None,
-        rule_data.get('targetTeam') if isinstance(rule_data, dict) else None,
-    ]
-    for raw in candidates:
-        if raw not in [None, '']:
-            return _normalize_target_scope(raw, default='enemy')
+    return _infer_target_scope_from_skill_data(all_skill_data.get(skill_id))
 
-    normalized_tags = set(_extract_skill_tags(skill_id))
-    if any(tag in normalized_tags for tag in ['any_target', 'target_any', '任意対象', '対象自由']):
-        return 'any'
-    if any(tag in normalized_tags for tag in ['self_target', 'target_self', '自分対象', '自身対象', '自己対象']):
-        return 'self'
-    if any(tag in normalized_tags for tag in ['ally_target', 'target_ally', '味方対象', '味方指定', '同陣営']):
-        return 'ally'
-    if any(tag in normalized_tags for tag in ['同陣営対象', '同陣営指定']):
-        return 'ally'
-    if any(tag in normalized_tags for tag in ['enemy_target', 'target_enemy', '敵対象', '相手陣営対象', '相手陣営指定']):
-        return 'enemy'
-    return 'enemy'
 
 def _default_intent_tags(existing=None):
     tags = dict(existing or {})
@@ -254,8 +102,7 @@ def _default_intent_tags(existing=None):
     return tags
 
 def _build_pve_intent_tags(skill_id, target_type='single_slot'):
-    tags = _extract_skill_tags(skill_id)
-    tags_text = ' '.join(tags)
+    tags = _collect_skill_tags(all_skill_data.get(skill_id))
     inferred_mass = _infer_mass_type_from_skill(skill_id)
     if inferred_mass in ['mass_individual', 'mass_summation']:
         mass_type = inferred_mass
@@ -264,9 +111,8 @@ def _build_pve_intent_tags(skill_id, target_type='single_slot'):
     else:
         mass_type = None
     return _default_intent_tags({
-        'instant': ('instant' in tags or '即時' in tags_text or '即時発動' in tags_text),
+        'instant': Tag.INSTANT in tags,
         'mass_type': mass_type,
-        'no_redirect': ('no_redirect' in tags or '対象変更不可' in tags_text),
     })
 
 def _resolve_skill_display_name(skill_id):

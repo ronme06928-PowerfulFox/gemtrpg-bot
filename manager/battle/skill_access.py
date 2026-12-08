@@ -2,9 +2,10 @@ import json
 import re
 
 from extensions import all_skill_data
-from manager.battle.skill_rules import _extract_rule_data_from_skill, _extract_skill_cost_entries
+from manager.battle.skill_rules import _collect_skill_tags, _extract_rule_data_from_skill, _extract_skill_cost_entries
 from manager.battle.system_skills import SYS_STRUGGLE_ID, ensure_system_skills_registered
 from manager.game_logic import get_status_value
+from manager.skill_tag_names import Tag
 from manager.json_rule_v2 import JsonRuleV2Error, normalize_skill_constraints_rows
 
 
@@ -44,27 +45,6 @@ def _extract_granted_skill_ids(char):
     return out
 
 
-def _extract_skill_tags(skill_data, rule_data=None):
-    tags = []
-    if isinstance(skill_data, dict):
-        raw_tags = skill_data.get("tags", [])
-        if isinstance(raw_tags, list):
-            tags.extend(raw_tags)
-    if rule_data is None:
-        rule_data = _extract_rule_data_from_skill(skill_data)
-    if isinstance(rule_data, dict):
-        rule_tags = rule_data.get("tags", [])
-        if isinstance(rule_tags, list):
-            tags.extend(rule_tags)
-
-    normalized = []
-    for tag in tags:
-        text = str(tag or "").strip().lower()
-        if text:
-            normalized.append(text)
-    return normalized
-
-
 def _normalize_skill_ids(char):
     commands_text = char.get("commands", "") if isinstance(char, dict) else ""
     skill_ids = _extract_skill_ids_from_commands(commands_text)
@@ -80,12 +60,11 @@ def _normalize_skill_ids(char):
     return out
 
 
-GEM_PROTECT_TAG = "宝石の加護スキル"
 GEM_PROTECT_LIMIT_MESSAGE = "宝石の加護スキルは1回の戦闘で1回までです。"
 
 
 def is_gem_protect_skill(skill_data):
-    return GEM_PROTECT_TAG in _extract_skill_tags(skill_data)
+    return Tag.GEM_PROTECT in _collect_skill_tags(skill_data)
 
 
 def mark_gem_protect_used(char, skill_data, battle_state=None, slot_id=None):
@@ -219,7 +198,7 @@ def _merge_cost_entries(cost_entries):
 
 def build_skill_reference(skill_id, skill_data):
     rule_data = _extract_rule_data_from_skill(skill_data, raise_on_error=True) if isinstance(skill_data, dict) else {}
-    tags = _extract_skill_tags(skill_data if isinstance(skill_data, dict) else {}, rule_data)
+    tags = _collect_skill_tags(skill_data if isinstance(skill_data, dict) else {}, rule_data)
     return _build_skill_reference(skill_id, skill_data, rule_data, tags)
 
 
@@ -368,8 +347,8 @@ def _match_rule(skill_ref, match):
     if isinstance(tags, str):
         tags = [tags]
     if isinstance(tags, list) and tags:
-        normalized = {str(x or "").strip().lower() for x in tags if str(x or "").strip()}
-        if normalized and skill_ref.get("tags", set()).isdisjoint(normalized):
+        requested = {tag for tag in tags if isinstance(tag, str) and tag}
+        if requested and skill_ref.get("tags", set()).isdisjoint(requested):
             return False
 
     return True
@@ -452,16 +431,15 @@ def evaluate_skill_access(actor, skill_id, room_state=None, battle_state=None, s
     except Exception as exc:
         # Preserve early tag rejections before reporting the strict rule error.
         rule_data, rule_error = {}, exc
-    tags = _extract_skill_tags(skill_data, rule_data)
-    is_instant = ("instant" in tags) or ("immediate" in tags) or ("instant" in " ".join(tags))
-    if (not allow_instant) and is_instant:
+    tags = _collect_skill_tags(skill_data, rule_data)
+    if not allow_instant and Tag.INSTANT in tags:
         return {
             "usable": False,
             "blocked_reasons": ["instant skill is not allowed here"],
             "effective_cost": [],
             "matched_rule_ids": [],
         }
-    if GEM_PROTECT_TAG in tags and (
+    if Tag.GEM_PROTECT in tags and (
         actor.get("used_gem_protect_this_battle", False)
         or _gem_protect_committed_in_other_slot(actor, battle_state, slot_id)
     ):

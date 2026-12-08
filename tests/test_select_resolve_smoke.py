@@ -2024,13 +2024,13 @@ def test_case26_hard_followup_is_blocked_when_hard_loser_was_evaded(monkeypatch)
     battle_core.all_skill_data["evade_skill"] = {
         "base_power": 1,
         "dice_power": "1d1",
-        "tags": ["evade"],
+        "tags": ["回避"],
         "rule_data": {"effects": []},
     }
     battle_core.all_skill_data["hard_skill"] = {
         "base_power": 1,
         "dice_power": "1d1",
-        "tags": ["hard_skill"],
+        "tags": ["強硬"],
         "rule_data": {"effects": []},
     }
     battle_common.all_skill_data["evade_skill"] = battle_core.all_skill_data["evade_skill"]
@@ -2078,13 +2078,13 @@ def test_case26b_hard_followup_blocked_by_feint_emits_log(monkeypatch):
     battle_core.all_skill_data["feint_skill"] = {
         "base_power": 1,
         "dice_power": "1d1",
-        "tags": ["feint_skill"],
+        "tags": ["牽制"],
         "rule_data": {"effects": []},
     }
     battle_core.all_skill_data["hard_skill"] = {
         "base_power": 1,
         "dice_power": "1d1",
-        "tags": ["hard_skill"],
+        "tags": ["強硬"],
         "rule_data": {"effects": []},
     }
     battle_common.all_skill_data["feint_skill"] = battle_core.all_skill_data["feint_skill"]
@@ -2131,7 +2131,7 @@ def test_case27_hard_followup_uses_no_defender_slot_when_no_evade_insert(monkeyp
     battle_core.all_skill_data["hard_skill"] = {
         "base_power": 1,
         "dice_power": "1d1",
-        "tags": ["hard_skill"],
+        "tags": ["強硬"],
         "rule_data": {"effects": []},
     }
     battle_common.all_skill_data["normal_skill"] = battle_core.all_skill_data["normal_skill"]
@@ -2232,8 +2232,8 @@ def test_case29_defense_vs_defense_winner_gets_fp_plus_one(monkeypatch):
     _patch_room_and_socket(monkeypatch, state)
     monkeypatch.setattr(battle_core, "_update_char_stat", _stub_update_char_stat)
 
-    battle_core.all_skill_data["def_a"] = {"base_power": 1, "dice_power": "1d1", "tags": ["defense"], "rule_data": {"effects": []}}
-    battle_core.all_skill_data["def_b"] = {"base_power": 1, "dice_power": "1d1", "tags": ["defense"], "rule_data": {"effects": []}}
+    battle_core.all_skill_data["def_a"] = {"base_power": 1, "dice_power": "1d1", "tags": ["防御"], "rule_data": {"effects": []}}
+    battle_core.all_skill_data["def_b"] = {"base_power": 1, "dice_power": "1d1", "tags": ["防御"], "rule_data": {"effects": []}}
 
     def _stub_clash(**_kwargs):
         return {
@@ -2309,8 +2309,8 @@ def test_case30_defense_vs_evade_becomes_no_match_and_no_fp(monkeypatch):
     _patch_room_and_socket(monkeypatch, state)
     monkeypatch.setattr(battle_core, "_update_char_stat", _stub_update_char_stat)
 
-    battle_core.all_skill_data["def_a"] = {"base_power": 1, "dice_power": "1d1", "tags": ["defense"], "rule_data": {"effects": []}}
-    battle_core.all_skill_data["ev_b"] = {"base_power": 1, "dice_power": "1d1", "tags": ["evade"], "rule_data": {"effects": []}}
+    battle_core.all_skill_data["def_a"] = {"base_power": 1, "dice_power": "1d1", "tags": ["防御"], "rule_data": {"effects": []}}
+    battle_core.all_skill_data["ev_b"] = {"base_power": 1, "dice_power": "1d1", "tags": ["回避"], "rule_data": {"effects": []}}
 
     called = {"value": False}
 
@@ -2356,8 +2356,8 @@ def test_case30a_evade_vs_evade_becomes_no_match_and_skips_delegate_damage(monke
     _patch_room_and_socket(monkeypatch, state)
     monkeypatch.setattr(battle_core, "_update_char_stat", _stub_update_char_stat)
 
-    battle_core.all_skill_data["ev_a"] = {"base_power": 1, "dice_power": "1d1", "tags": ["evade"], "rule_data": {"effects": []}}
-    battle_core.all_skill_data["ev_b"] = {"base_power": 1, "dice_power": "1d1", "tags": ["evade"], "rule_data": {"effects": []}}
+    battle_core.all_skill_data["ev_a"] = {"base_power": 1, "dice_power": "1d1", "tags": ["回避"], "rule_data": {"effects": []}}
+    battle_core.all_skill_data["ev_b"] = {"base_power": 1, "dice_power": "1d1", "tags": ["回避"], "rule_data": {"effects": []}}
 
     called = {"value": False}
 
@@ -2406,13 +2406,13 @@ def test_case30aa_intrinsic_fizzle_skips_resolve_start_and_resolve_end(monkeypat
     battle_core.all_skill_data["def_a"] = {
         "base_power": 1,
         "dice_power": "1d1",
-        "tags": ["defense"],
+        "tags": ["防御"],
         "rule_data": {"effects": [{"timing": "RESOLVE_START", "type": "APPLY_STATE", "target": "self", "state_name": "FP", "value": 1}]},
     }
     battle_core.all_skill_data["ev_b"] = {
         "base_power": 1,
         "dice_power": "1d1",
-        "tags": ["evade"],
+        "tags": ["回避"],
         "rule_data": {"effects": [{"timing": "RESOLVE_END", "type": "APPLY_STATE", "target": "self", "state_name": "FP", "value": 1}]},
     }
 

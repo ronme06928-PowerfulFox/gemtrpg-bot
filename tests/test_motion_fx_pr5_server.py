@@ -7,7 +7,7 @@ from manager.battle.resolve_presentation import start_resolve_presentation, adva
 import pytest
 
 
-GEM = {'id': 'G', 'tags': ['宝石の加護スキル']}
+GEM = {'id': 'G', 'tags': ['宝石の加護']}
 
 
 def test_immediate_queue_and_prelude_are_ordered_and_drained():
@@ -59,7 +59,8 @@ def test_e14_round_does_not_replay_a_previous_round_blessing(monkeypatch):
     skills = load_json_cache(SKILLS_CACHE_FILE)
     queue_immediate_gem(rebuilt, {'id': 'enemy'}, 'E-14', skills['E-14'], '死ね')
     assert take_gem_prelude(rebuilt, 123) is None
-    queue_immediate_gem(rebuilt, {'id': 'a'}, 'B-02', skills['B-02'], '守護の輝き')
+    blessing = {**skills['B-02'], 'tags': ['即時発動', '宝石の加護']}
+    queue_immediate_gem(rebuilt, {'id': 'a'}, 'B-02', blessing, '守護の輝き')
     assert take_gem_prelude(rebuilt, 124)['gem_blessings'][0]['skill_id'] == 'B-02'
     queue_immediate_gem(rebuilt, {'id': 'a'}, 'G', GEM, 'reset')
     for name in ['broadcast_log', 'broadcast_state_update', 'save_specific_room_state', 'emit_select_resolve_events']:
@@ -76,7 +77,7 @@ def test_real_immediate_commit_records_only_gem_and_uses_custom_name(monkeypatch
     from manager.battle import duel_solver
     state, actor, emitted, _ = _setup(monkeypatch)
     if gem:
-        duel_solver.all_skill_data['INSTANT']['tags'].append('宝石の加護スキル')
+        duel_solver.all_skill_data['INSTANT']['tags'].append('宝石の加護')
     actor['commands'] = '【INSTANT 私だけの祈り】'
     _use()
     rows = state['battle_state'].get('pending_gem_blessings', [])

@@ -1,5 +1,6 @@
 // スキルの文章と効果の設定が、どれだけ「決まった言い回し」で対応しているかを数える（計画60 PR60-23）。
-// 使い方：node scripts/catalog_text_roundtrip.mjs [--list] [--check]
+// 使い方：node scripts/catalog_text_roundtrip.mjs [--list] [--check] [--tag-overrides]
+// --tag-overrides は標準入力からスキルID別のタグ配列を読み、比較用の写しに反映する。
 // 公開中の138件の文章（コスト・発動時効果・特記・タグ）を「文章から効果を作る」の読み取りにかけ、
 // 保存されている特記処理と同じになるかを比べる。同じなら、その文章は読み取りの言い回しどおりに書かれている。
 import { readFileSync, existsSync } from 'node:fs';
@@ -16,9 +17,16 @@ const exported = spawnSync(python, [path.join(root, 'scripts/catalog_preview/exp
 });
 if (exported.status !== 0) throw new Error(`API の書き出しに失敗: ${exported.stderr || exported.error}`);
 const data = JSON.parse(exported.stdout);
+if (process.argv.includes('--tag-overrides')) {
+  const overrides = JSON.parse(readFileSync(0, 'utf8'));
+  for (const { entry_id, payload } of data.lists.skill.entries) {
+    if (Object.hasOwn(overrides, entry_id)) payload.特記処理.tags = overrides[entry_id];
+  }
+}
 
 const window = {};
-const context = vm.createContext({ window, console });
+const skillTagNames = JSON.parse(readFileSync(path.join(root, 'data/skill_tag_names.json'), 'utf8'));
+const context = vm.createContext({ window, console, skillTagNames });
 context.catalogNoCorrectionNotes = JSON.parse(readFileSync(path.join(root, 'data/skill_no_correction_notes.json'), 'utf8'));
 for (const name of ['json', 'glossary', 'skill_text_help', 'skill_notes', 'skill_text']) {
   vm.runInContext(readFileSync(path.join(root, `static/js/master_data/${name}.js`), 'utf8'), context);

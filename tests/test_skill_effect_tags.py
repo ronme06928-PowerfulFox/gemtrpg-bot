@@ -50,27 +50,54 @@ def test_all_registered_effects_have_tag_rules():
     assert CUSTOM_EFFECT_TAG_RULES.keys() == EFFECT_REGISTRY.keys() | CUSTOM_EFFECT_TERMS.keys()
 
 
-def test_effect_tags_cannot_interfere_with_existing_partial_matches(catalogs):
-    from manager.catalog.skill_effect_tags import derive_skill_effect_tags
+def test_automatic_tags_do_not_collide_with_manual_tags(catalogs):
+    from manager.catalog.skill_effect_tags import derive_skill_effect_tags, effect_tag_names
+    from manager.skill_tag_names import CATEGORY_TAGS, MANUAL_SKILL_TAGS
 
-    # キャッシュにまだ登場しない用語や効果も、導出可能になった時点で衝突を検出する。
-    for term in extensions.all_glossary_data.values():
-        name = term["display_name"]
-        if term["category"] in {"状態異常", "バフ", "デバフ"}:
-            assert_battle_words_absent([name + suffix for suffix in ("付与", "参照", "消費")])
-    for value in CUSTOM_EFFECT_TERMS:
-        assert_battle_words_absent(derive_skill_effect_tags({"effects": [{"type": "CUSTOM_EFFECT", "value": value}]}))
-    for resource in ("凝魔", "蓄力"):
-        assert_battle_words_absent(derive_skill_effect_tags({"effects": [
-            {"type": "CONVERT_STACK_RESOURCE_VARIANT", "resource_name": resource},
-        ]}))
+    automatic = set(CATEGORY_TAGS) | effect_tag_names(extensions.all_glossary_data)
     for payload in catalogs.values():
-        assert_battle_words_absent(derive_skill_effect_tags(payload["特記処理"]))
+        automatic.update(derive_skill_effect_tags(payload["特記処理"]))
+    assert MANUAL_SKILL_TAGS.isdisjoint(automatic)
 
 
-def assert_battle_words_absent(tags):
-    partial_matches = ("攻撃", "防御", "守備", "回避", "ガード", "広域", "マッチ不可")
-    assert not {tag for tag in tags if any(word in tag for word in partial_matches)}
+def test_cache_battle_tag_decisions_match_before_cleanup(catalogs, monkeypatch, sample_actor):
+    from events.battle import intent_targets
+    from manager.battle import evade_slot_selector, match_rules, pve_intent_planner, skill_access, skill_rules
+    from manager.utils import is_attack_skill, is_evade_skill
+
+    defense = {"D-00", "D-02", "D-05", "E-06"}
+    evade = {"D-01", "D-03", "D-04", "D-06"}
+    mass = dict.fromkeys(("E-10", "E-13", "E-30", "E-33"), "mass_individual")
+    mass.update(dict.fromkeys(("E-11", "E-12"), "mass_summation"))
+    gem = {"B-01", "B-02", "B-03", "B-04"}
+    unmatchable = {"C-00", "E-12"}
+    # 判定結果は改修前のキャッシュ全件から採取した。データの変更はこの写しにだけ反映する。
+    for skill_id, tag in {"D-05": "防御", "D-06": "回避", "Ps-14": "攻撃"}.items():
+        catalogs[skill_id]["特記処理"]["tags"].remove(tag)
+    for skill_id in gem:
+        catalogs[skill_id]["特記処理"]["tags"] = ["宝石の加護"]
+    runtime = {skill_id: to_memory(payload, skill_id) for skill_id, payload in catalogs.items()}
+    for module in (intent_targets, pve_intent_planner, evade_slot_selector, skill_access):
+        monkeypatch.setattr(module, "all_skill_data", runtime)
+
+    for skill_id, skill in runtime.items():
+        role = "evade" if skill_id in evade else "defense" if skill_id in defense else "attack"
+        assert skill_rules._resolve_skill_role(skill) == role, skill_id
+        assert is_attack_skill(skill) == (skill_id not in defense | evade | gem | {"C-00", "E-25"}), skill_id
+        assert is_evade_skill(skill) == evade_slot_selector._is_evade_skill(skill_id) == (skill_id in evade), skill_id
+        assert match_rules.is_defense_or_evasion_skill(skill) == (skill_id in defense | evade), skill_id
+        assert match_rules.is_unmatchable_skill(skill) == (skill_id in unmatchable), skill_id
+        for tags in (intent_targets._build_tags(skill_id, None), pve_intent_planner._build_pve_intent_tags(skill_id)):
+            assert tags["mass_type"] == mass.get(skill_id), skill_id
+            assert tags["instant"] == (skill_id in gem), skill_id
+        assert skill_access.is_gem_protect_skill(skill) == (skill_id in gem), skill_id
+        actor = {**sample_actor}
+        if skill_id in gem:
+            assert skill_access.evaluate_skill_access(actor, skill_id, allow_instant=True)["usable"], skill_id
+        skill_access.mark_gem_protect_used(actor, skill)
+        assert bool(actor.get("used_gem_protect_this_battle")) == (skill_id in gem), skill_id
+        if skill_id in gem:
+            assert not skill_access.evaluate_skill_access(actor, skill_id, allow_instant=True)["usable"], skill_id
 
 
 def test_cache_effect_tags_match_reviewed_snapshot(catalogs):

@@ -47,7 +47,7 @@ def test_select_resolve_one_sided_passes_attacker_to_on_damage(monkeypatch):
     attacker = _char("A1", "ally")
     defender = _char("B1", "enemy")
     state = {"characters": [attacker, defender], "timeline": []}
-    skill_a = {"base_power": 6, "dice_power": "1d1", "category": "attack", "tags": ["attack"]}
+    skill_a = {"base_power": 6, "dice_power": "1d1", "category": "attack", "tags": ["攻撃"]}
 
     captured = []
 

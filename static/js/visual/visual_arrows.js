@@ -56,58 +56,8 @@ window.VISUAL_SHOW_ARROWS = (typeof window.VISUAL_SHOW_ARROWS !== 'undefined')
     }
 
     function inferTargetTypeFromSkill(skillId) {
-        if (!skillId) return 'single_slot';
-        const all = window.allSkillData || {};
-        const skill = all[skillId] || {};
-
-        const directCandidates = [
-            skill.mass_type,
-            skill.target_type,
-            skill.targeting,
-            skill.targetType
-        ];
-        for (const raw of directCandidates) {
-            const t = normalizeTargetType(raw);
-            if (isMassTargetType(t)) return t;
-        }
-
-        const tags = []
-            .concat(Array.isArray(skill.tags) ? skill.tags : [])
-            .map((v) => String(v || '').toLowerCase());
-        const cat = String(
-            skill.category
-            || skill.Category
-            || skill['カテゴリ']
-            || ''
-        ).toLowerCase();
-        const dist = String(
-            skill.distance
-            || skill.Distance
-            || skill['射程']
-            || ''
-        ).toLowerCase();
-        const merged = `${tags.join(' ')} ${cat} ${dist}`;
-
-        if (
-            merged.includes('mass_summation')
-            || merged.includes('広域-合算')
-            || merged.includes('範囲-合算')
-            || merged.includes('合算')
-        ) {
-            return 'mass_summation';
-        }
-        if (
-            merged.includes('mass_individual')
-            || merged.includes('広域-個別')
-            || merged.includes('範囲-個別')
-            || merged.includes('個別')
-            || merged.includes('広域')
-            || merged.includes('範囲')
-        ) {
-            return 'mass_individual';
-        }
-
-        return 'single_slot';
+        const skill = window.allSkillData?.[skillId];
+        return window.inferMassSkillType?.(skill) || 'single_slot';
     }
 
     function toSlotArray(rawSlots) {

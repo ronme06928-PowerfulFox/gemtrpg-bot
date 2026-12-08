@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 
 from manager.battle.effect_glossary_map import effect_term, CUSTOM_EFFECT_TERMS
+from manager.skill_tag_names import Tag
 from manager.battle.skill_rules import _has_skill_tag
 
 _step_effects = ContextVar('presentation_step_effects', default=None)
@@ -248,7 +249,7 @@ def record_grants(context, actor_id, before, changes):
 
 def will_self_destruct(actor, skill):
     return (isinstance(actor, dict) and int(actor.get("hp", 0) or 0) > 0
-            and (_has_skill_tag(skill, "自滅") or _has_skill_tag(skill, "自壊")))
+            and _has_skill_tag(skill, Tag.SELF_DESTRUCT))
 
 
 def self_destruct_ids(*actor_skill_pairs):

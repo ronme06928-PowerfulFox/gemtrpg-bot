@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 const window={};const context=vm.createContext({window,console,setTimeout,clearTimeout});
+context.skillTagNames=JSON.parse(fs.readFileSync('data/skill_tag_names.json','utf8'));
 context.catalogNoCorrectionNotes=JSON.parse(fs.readFileSync('data/skill_no_correction_notes.json','utf8'));
 for(const name of ['json','catalog_api','glossary','text_tools','buff','skill_text_help','skill_notes','skill_text']) vm.runInContext(fs.readFileSync(`static/js/master_data/${name}.js`,'utf8'),context);
 const fixture=JSON.parse(fs.readFileSync('tests/fixtures/skill_text_legacy.json','utf8'));
@@ -75,8 +76,10 @@ assert.equal(parsed.rule.effects[0].timing,'RESOLVE_START');
 
 
 def test_published_skill_text_roundtrip():
+    overrides = dict.fromkeys(("B-01", "B-02", "B-03", "B-04"), ["宝石の加護"])
     result = subprocess.run(
-        ["node", "scripts/catalog_text_roundtrip.mjs", "--check"],
+        ["node", "scripts/catalog_text_roundtrip.mjs", "--check", "--tag-overrides"],
+        input=json.dumps(overrides),
         cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=60,
     )
     assert result.returncode == 0, result.stdout + result.stderr

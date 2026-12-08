@@ -106,6 +106,7 @@ global.window = { allSkillData: { INSTANT: { tags: ['即時発動'] } }, canShow
 global.currentUsername = 'tester';
 global.currentUserId = 'u1';
 global.battleState = { mode: 'battle', characters: [] };
+vm.runInThisContext('const skillTagNames = ' + fs.readFileSync('data/skill_tag_names.json', 'utf8'));
 vm.runInThisContext(fs.readFileSync('static/js/action_dock.js', 'utf8'));
 isCurrentUserGM = () => false;
 const char = { id: 'A1', name: 'A1', owner: 'tester', x: 0, y: 0, hp: 100, commands: '【INSTANT instant】', flags: { immediate_action_used: true } };
@@ -147,7 +148,7 @@ def _use_gem():
 
 def _add_gem_skill(monkeypatch):
     gem = _skill('GEM', 0, fp=1, mp=1)
-    gem['tags'] = ['即時発動', '宝石の加護スキル']
+    gem['tags'] = ['即時発動', '宝石の加護']
     catalog = dict(duel_solver.all_skill_data)
     catalog['GEM'] = gem
     monkeypatch.setattr(duel_solver, 'all_skill_data', catalog)
@@ -204,12 +205,13 @@ global.document = {
   createElement: element,
 };
 global.window = { allSkillData: {
-  GEM: { tags: ['即時発動', '宝石の加護スキル'] },
+  GEM: { tags: ['即時発動', '宝石の加護'] },
   INSTANT: { tags: ['即時発動'] },
 }, canShowRoundControls: () => false };
 global.currentUsername = 'tester';
 global.currentUserId = 'u1';
 global.battleState = { mode: 'battle', characters: [] };
+vm.runInThisContext('const skillTagNames = ' + fs.readFileSync('data/skill_tag_names.json', 'utf8'));
 vm.runInThisContext(fs.readFileSync('static/js/action_dock.js', 'utf8'));
 isCurrentUserGM = () => false;
 const gemOnly = { id: 'A1', name: 'A1', owner: 'tester', x: 0, y: 0, hp: 100, commands: '【GEM gem】', flags: {}, used_gem_protect_this_battle: true };

@@ -15,7 +15,8 @@ const exported = spawnSync(python, [path.join(root, 'scripts/catalog_preview/exp
 if (exported.status !== 0) throw new Error(`API の書き出しに失敗: ${exported.stderr || exported.error}`);
 const data = JSON.parse(exported.stdout);
 const window = {};
-const context = vm.createContext({ window, console });
+const skillTagNames = JSON.parse(readFileSync(path.join(root, 'data/skill_tag_names.json'), 'utf8'));
+const context = vm.createContext({ window, console, skillTagNames });
 context.catalogNoCorrectionNotes = JSON.parse(readFileSync(path.join(root, 'data/skill_no_correction_notes.json'), 'utf8'));
 for (const file of ['static/js/master_data/json.js', 'static/js/master_data/glossary.js', 'static/js/master_data/skill_text_help.js',
   'static/js/master_data/skill_notes.js', 'static/js/master_data/skill_text.js', 'scripts/catalog_preview/pr24/writer.js']) {

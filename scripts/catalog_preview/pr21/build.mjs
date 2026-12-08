@@ -19,7 +19,7 @@ const data = exported.stdout.trim().replace(/</g, '\\u003c');
 
 const buildScript = await read('scripts/build_frontend.mjs');
 const classic = [...buildScript.match(/CLASSIC_SCRIPTS = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map(match => match[1]);
-const scripts = [];
+const scripts = [`const skillTagNames = ${await read('data/skill_tag_names.json')};`];
 for (const file of ['js/common/glossary_ui.js', 'js/legacy_globals.js', ...classic.filter(file => file.startsWith('js/master_data/'))]) scripts.push(await read(`static/${file}`));
 scripts.push(await read('scripts/catalog_preview/pr21/overrides.js'));
 scripts.push(await read('scripts/catalog_preview/pr19/harness.js'));

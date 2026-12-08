@@ -2,10 +2,8 @@
 from flask import has_app_context
 
 import extensions
+from manager.skill_tag_names import CATEGORY_TAGS
 from .skill_effect_tags import effect_tag_names
-
-
-CATEGORY_TAGS = {"攻撃", "守備", "防御", "回避", "即時発動"}
 
 
 def walk_objects(value, path):
@@ -46,7 +44,8 @@ def _manual_tags(payload):
 def possible_skill_tags(edited_skill=None):
     """分類・公開用語・実在する手付けタグ・作り得る自動タグを集約する。"""
     glossary = _published_glossary()
-    possible = CATEGORY_TAGS | effect_tag_names(glossary)
+    possible = effect_tag_names(glossary)
+    possible.update(CATEGORY_TAGS)
     possible.update(row["name"] for row in _glossary_tag_options(glossary))
     if has_app_context():
         from models import CatalogEntry

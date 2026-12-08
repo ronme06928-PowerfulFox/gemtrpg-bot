@@ -66,7 +66,7 @@ def test_calculate_skill_preview_grants_final_power_against_coloration_target():
     target["special_buffs"].append({"name": utils.COLORATION_BUFF_NAME})
     skill = {
         "category": "attack",
-        "tags": ["attack"],
+        "tags": ["攻撃"],
     }
 
     preview = game_logic.calculate_skill_preview(
@@ -83,7 +83,7 @@ def test_calculate_skill_preview_grants_final_power_to_any_ally_against_colorati
     target["special_buffs"].append({"name": utils.COLORATION_BUFF_NAME})
     skill = {
         "category": "attack",
-        "tags": ["attack"],
+        "tags": ["攻撃"],
     }
 
     preview = game_logic.calculate_skill_preview(
@@ -100,7 +100,7 @@ def test_compute_origin_skill_modifiers_for_flodias_reads_enemy_team_origin():
     enemy_valwaire = _make_char("V", 13, "enemy")
     skill = {
         "category": "evade",
-        "tags": ["evade"],
+        "tags": ["回避"],
     }
 
     mods = utils.compute_origin_skill_modifiers(
@@ -119,7 +119,7 @@ def test_compute_origin_skill_modifiers_for_emrida_reads_same_speed_peer():
     target = _make_char("T", 0, "enemy", speed=7)
     skill = {
         "category": "attack",
-        "tags": ["attack"],
+        "tags": ["攻撃"],
     }
 
     mods = utils.compute_origin_skill_modifiers(
@@ -142,7 +142,7 @@ def test_compute_origin_skill_modifiers_for_emrida_uses_slot_initiative_fallback
 
     skill = {
         "category": "attack",
-        "tags": ["attack"],
+        "tags": ["攻撃"],
     }
 
     mods = utils.compute_origin_skill_modifiers(

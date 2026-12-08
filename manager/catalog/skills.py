@@ -5,6 +5,7 @@ import json
 import re
 
 from flask import has_app_context
+from manager.skill_tag_names import Tag
 from manager.cache_paths import SKILLS_CACHE_FILE
 from .skill_effect_tags import derive_skill_effect_tags
 from .skill_tag_validation import inspect_tag_conditions, walk_objects
@@ -52,12 +53,12 @@ def to_memory(payload, entry_id):
     result["特記処理"] = json.dumps(rule, ensure_ascii=False) if rule else ""
     tags = []
     category = payload.get("分類", "")
-    if category in ("防御", "回避"):
-        tags.extend(("守備", category))
+    if category in (Tag.DEFENSE, Tag.EVADE):
+        tags.extend((Tag.GUARD, category))
     elif category in ("物理", "魔法"):
-        tags.append("攻撃")
-    elif category == "補助" and "[即時発動]" in payload.get("発動時効果", ""):
-        tags.append("即時発動")
+        tags.append(Tag.ATTACK)
+    elif category == "補助" and f"[{Tag.INSTANT}]" in payload.get("発動時効果", ""):
+        tags.append(Tag.INSTANT)
     rule_tags = rule.get("tags", [])
     if not isinstance(rule_tags, list):
         rule_tags = []

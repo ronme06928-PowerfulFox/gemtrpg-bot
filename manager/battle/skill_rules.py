@@ -1,4 +1,4 @@
-import json
+from manager.skill_tag_names import Tag
 from manager.json_rule_v2 import extract_and_normalize_skill_rule_data, JsonRuleV2Error
 
 
@@ -35,24 +35,7 @@ def _extract_skill_cost_entries(skill_data):
     return []
 
 def _has_skill_tag(skill_data, tag_name):
-    if not isinstance(skill_data, dict):
-        return False
-    tag = str(tag_name or "").strip()
-    if not tag:
-        return False
-
-    tags = []
-    rule_data = _extract_rule_data_from_skill(skill_data)
-    if isinstance(rule_data, dict):
-        raw_tags = rule_data.get('tags')
-        if isinstance(raw_tags, list):
-            tags.extend([str(v).strip() for v in raw_tags if str(v).strip()])
-
-    skill_tags = skill_data.get('tags', [])
-    if isinstance(skill_tags, list):
-        tags.extend([str(v).strip() for v in skill_tags if str(v).strip()])
-
-    return tag in tags
+    return tag_name in _collect_skill_tags(skill_data)
 
 
 def _skill_deals_damage(skill_data):
@@ -61,77 +44,38 @@ def _skill_deals_damage(skill_data):
     direct = skill_data.get('deals_damage')
     if isinstance(direct, bool):
         return direct
-    # Defense/evade-like skills are treated as non-damaging by default.
-    try:
-        resolved_role = _resolve_skill_role(skill_data)
-    except Exception:
-        resolved_role = None
-    if resolved_role in {'defense', 'evade'}:
+    if _resolve_skill_role(skill_data) in {'defense', 'evade'}:
         return False
 
     rule_data = _extract_rule_data_from_skill(skill_data)
     if isinstance(rule_data, dict) and isinstance(rule_data.get('deals_damage'), bool):
         return bool(rule_data.get('deals_damage'))
 
-    # role/category based fallback
-    role_tokens = {'defense', 'evade'}
-    role_values = []
-    for key in ('category',):
-        val = skill_data.get(key)
-        if isinstance(val, str) and val.strip():
-            role_values.append(val.strip())
-        if isinstance(rule_data, dict):
-            rule_val = rule_data.get(key)
-            if isinstance(rule_val, str) and rule_val.strip():
-                role_values.append(rule_val.strip())
-    role_norm = {str(v).strip().lower() for v in role_values if str(v).strip()}
-    if any(str(token).strip().lower() in role_norm for token in role_tokens):
-        return False
-
-    no_damage_tags = {
-        '非ダメージ', '非ダメージスキル', 'no_damage', 'non_damage'
-    }
-    tags = []
-    if isinstance(skill_data.get('tags'), list):
-        tags.extend([str(v).strip() for v in skill_data.get('tags', []) if str(v).strip()])
-    if isinstance(rule_data, dict) and isinstance(rule_data.get('tags'), list):
-        tags.extend([str(v).strip() for v in rule_data.get('tags', []) if str(v).strip()])
-    normalized = {str(v or '').strip().lower() for v in tags}
-    if any(str(tag).strip().lower() in normalized for tag in no_damage_tags):
-        return False
-    return True
+    return Tag.NO_DAMAGE not in _collect_skill_tags(skill_data, rule_data)
 
 
 def _is_hard_skill(skill_data):
-    for tag in ['強硬', '強硬スキル', 'hard_skill']:
-        if _has_skill_tag(skill_data, tag):
-            return True
-    return False
+    return _has_skill_tag(skill_data, Tag.HARD)
 
 
 def _is_feint_skill(skill_data):
-    for tag in ['牽制', '牽制スキル', 'feint_skill']:
-        if _has_skill_tag(skill_data, tag):
-            return True
-    return False
+    return _has_skill_tag(skill_data, Tag.FEINT)
 
 
 def _is_normal_skill(skill_data):
     return (not _is_hard_skill(skill_data)) and (not _is_feint_skill(skill_data))
 
 
-def _collect_skill_tags(skill_data):
-    tags = []
+def _collect_skill_tags(skill_data, rule_data=None):
     if not isinstance(skill_data, dict):
-        return tags
-    direct_tags = skill_data.get('tags', [])
-    if isinstance(direct_tags, list):
-        tags.extend([str(v).strip() for v in direct_tags if str(v).strip()])
-    rule_data = _extract_rule_data_from_skill(skill_data)
-    if isinstance(rule_data, dict):
-        rule_tags = rule_data.get('tags', [])
-        if isinstance(rule_tags, list):
-            tags.extend([str(v).strip() for v in rule_tags if str(v).strip()])
+        return []
+    if rule_data is None:
+        rule_data = _extract_rule_data_from_skill(skill_data)
+    tags = []
+    for source in (skill_data, rule_data):
+        values = source.get('tags') if isinstance(source, dict) else None
+        if isinstance(values, list):
+            tags.extend(tag for tag in values if isinstance(tag, str) and tag)
     return tags
 
 
@@ -140,13 +84,13 @@ def _resolve_skill_category(skill_data):
         return ''
     # Existing rule JSON is primarily Japanese.  Prefer Japanese aliases when
     # mixed keys are present so old definitions keep their intended meaning.
-    for key in ('分類', 'カテゴリ', 'category', 'type'):
+    for key in ('分類', 'カテゴリ', 'category', 'type', 'attribute'):
         value = skill_data.get(key)
         if isinstance(value, str) and value.strip():
             return value.strip()
     rule_data = _extract_rule_data_from_skill(skill_data)
     if isinstance(rule_data, dict):
-        for key in ('分類', 'カテゴリ', 'category', 'type'):
+        for key in ('分類', 'カテゴリ', 'category', 'type', 'attribute'):
             value = rule_data.get(key)
             if isinstance(value, str) and value.strip():
                 return value.strip()
@@ -161,15 +105,17 @@ def _normalize_target_scope(raw_value, default='enemy'):
         return 'self'
     if text in [
         'enemy', 'enemies', 'foe', 'opponent', 'opponents',
-        'opposing_team', '敵', '敵指定', '敵陣営指定',
+        'opposing_team', '敵', '敵指定', '敵陣営指定', '敵側', '敵対', '相手チーム', '相手陣営',
+        '相手チーム対象', '相手チーム指定', '相手陣営対象', '相手陣営指定',
     ]:
         return 'enemy'
     if text in [
         'ally', 'allies', 'friend', 'friends',
-        'same_team', '味方', '味方指定', '同陣営指定',
+        'same_team', '味方', '味方指定', '味方対象', '味方全体', '味方全員',
+        '同陣営', '同陣営対象', '同陣営指定', '同じチーム', '同じチーム対象', '同じチーム指定',
     ]:
         return 'ally'
-    if text in ['any', 'all', 'both', 'all_targets']:
+    if text in ['any', 'all', 'both', '全体', 'all_targets']:
         return 'any'
     return str(default or 'enemy')
 
@@ -192,20 +138,40 @@ def _infer_target_scope_from_skill_data(skill_data):
         if raw not in [None, '']:
             return _normalize_target_scope(raw, default='enemy')
 
-    normalized_tags = {str(v or '').strip().lower() for v in _collect_skill_tags(skill_data)}
-    self_tags = {'self_target', 'target_self', '自分対象', '自身対象', '自己対象'}
-    ally_tags = {'ally_target', 'target_ally', '味方指定', '同陣営指定'}
-    any_tags = {'any_target', 'target_any'}
-    enemy_tags = {'enemy_target', 'target_enemy', '敵指定', '敵陣営指定'}
-    if any(tag.lower() in normalized_tags for tag in any_tags):
-        return 'any'
-    if any(tag.lower() in normalized_tags for tag in self_tags):
+    tags = _collect_skill_tags(skill_data, rule_data)
+    if Tag.SELF_TARGET in tags:
         return 'self'
-    if any(tag.lower() in normalized_tags for tag in ally_tags):
+    if Tag.ALLY_TARGET in tags:
         return 'ally'
-    if any(tag.lower() in normalized_tags for tag in enemy_tags):
-        return 'enemy'
     return 'enemy'
+
+
+_MASS_TYPES = {
+    'mass_summation': 'mass_summation',
+    'summation': 'mass_summation',
+    'sum': 'mass_summation',
+    '広域-合算': 'mass_summation',
+    '合算': 'mass_summation',
+    'mass_individual': 'mass_individual',
+    'individual': 'mass_individual',
+    '広域-個別': 'mass_individual',
+    '個別': 'mass_individual',
+    Tag.WIDE: 'mass_individual',
+}
+
+
+def _infer_mass_type_from_skill_data(skill_data):
+    if not isinstance(skill_data, dict):
+        return None
+    rule = _extract_rule_data_from_skill(skill_data)
+    for keys in (('mass_type', 'target_type', 'targeting', 'targetType'),
+                 ('距離', '射程', 'distance', '分類', 'カテゴリ', 'category', '対象', 'target')):
+        for source in (skill_data, rule):
+            for key in keys:
+                value = source.get(key)
+                if isinstance(value, str) and (mass_type := _MASS_TYPES.get(value.strip().lower())):
+                    return mass_type
+    return 'mass_individual' if Tag.WIDE in _collect_skill_tags(skill_data, rule) else None
 
 
 def _is_ally_target_skill_data(skill_data):
@@ -250,24 +216,12 @@ def is_reciprocal_clash(slots, slot_a, slot_b, intent_b, skill_a, skill_b, *, co
 def _resolve_skill_role(skill_data):
     category = _resolve_skill_category(skill_data)
     tags = _collect_skill_tags(skill_data)
-    category_text = str(category or '').strip()
-    category_lower = category_text.lower()
-    lower_tags = [str(v or '').strip().lower() for v in tags]
-
-    if category_text == '回避' or category_lower in {'evade', 'evasion', 'dodge'}:
+    if category.lower() in {Tag.EVADE, 'evade', 'evasion', 'dodge'} or Tag.EVADE in tags:
         return 'evade'
-    if any(('回避' in t) for t in tags):
-        return 'evade'
-    if any(('evade' in t) for t in lower_tags):
-        return 'evade'
-
-    if category_text == '防御' or category_lower in {'defense', 'defence', 'guard', 'block'}:
+    if category.lower() in {Tag.DEFENSE, 'defense', 'defence', 'guard', 'block'} or (
+        Tag.DEFENSE in tags or Tag.GUARD in tags
+    ):
         return 'defense'
-    if any(('防御' in t or '守備' in t or 'ガード' in t) for t in tags):
-        return 'defense'
-    if any(('defense' in t) for t in lower_tags):
-        return 'defense'
-
     return 'attack'
 
 

@@ -54,11 +54,11 @@ function watchDockWindows() {
 function immediateSkillsFor(char) {
     return Array.from((char.commands || '').matchAll(/【(.*?)\s+(.*?)】/g), ([, id, name]) => ({
         id, name, tags: window.allSkillData?.[id]?.tags,
-    })).filter(skill => skill.tags?.includes('即時発動'));
+    })).filter(skill => Array.isArray(skill.tags) && skill.tags.includes(skillTagNames.automatic.INSTANT));
 }
 
 function isGemSkillSpent(char, skill) {
-    return char.used_gem_protect_this_battle && skill.tags.includes('宝石の加護スキル');
+    return char.used_gem_protect_this_battle && skill.tags.includes(skillTagNames.manual.GEM_PROTECT);
 }
 
 function isOwnPlacedDockCharacter(char) {

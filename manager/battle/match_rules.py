@@ -1,42 +1,23 @@
 """Side-effect-free first-duel decisions, shared by live combat and the drill."""
 from typing import NamedTuple
 
-from manager.battle.skill_rules import _resolve_skill_role
-
-
-def skill_tags(skill):
-    if not isinstance(skill, dict):
-        return []
-    tags = list(skill.get('tags', [])) if isinstance(skill.get('tags'), list) else []
-    rule = skill.get('rule_data')
-    if isinstance(rule, dict) and isinstance(rule.get('tags'), list):
-        tags.extend(rule['tags'])
-    return [str(value).strip() for value in tags if str(value).strip()]
-
-
-def is_hard_skill(skill):
-    return bool(set(skill_tags(skill)) & {'強硬', '強硬スキル', 'hard_skill'})
-
-
-def is_feint_skill(skill):
-    return bool(set(skill_tags(skill)) & {'牽制', '牽制スキル', 'feint_skill'})
-
-
-def is_normal_skill(skill):
-    return not is_hard_skill(skill) and not is_feint_skill(skill)
+from manager.battle.skill_rules import (
+    _collect_skill_tags,
+    _has_skill_tag,
+    _is_feint_skill as is_feint_skill,
+    _is_hard_skill as is_hard_skill,
+    _is_normal_skill as is_normal_skill,
+    _resolve_skill_role,
+)
+from manager.skill_tag_names import Tag
 
 
 def is_unmatchable_skill(skill):
-    joined = ' '.join(skill_tags(skill))
-    name = str((skill or {}).get('name') or '').lower()
-    return 'unmatchable' in joined.lower() or 'マッチ不可' in joined or 'unmatchable' in name
+    return _has_skill_tag(skill, Tag.UNMATCHABLE)
 
 
-def is_defense_or_evasion_skill(skill, skill_id=None):
-    skill = skill or {}
-    category = str(skill.get('分類') or skill.get('attribute') or '')
-    joined = ' '.join(skill_tags(skill) + [category, str(skill.get('name') or ''), str(skill_id or '')]).lower()
-    return any(token in joined for token in ('defense', 'evade', '防御', '回避', '守備'))
+def is_defense_or_evasion_skill(skill):
+    return _resolve_skill_role(skill) in {'defense', 'evade'}
 
 
 def is_damage_reducing_defense_skill(skill):
@@ -89,28 +70,28 @@ class MatchRules:
     def __init__(self, skill_a, skill_d, *, one_sided=False,
                  incapacitated_a=False, incapacitated_d=False):
         self.a, self.d = skill_a or {}, skill_d or {}
-        self.tags_a, self.tags_d = self.a.get('tags', []), self.d.get('tags', [])
+        self.tags_a, self.tags_d = _collect_skill_tags(self.a), _collect_skill_tags(self.d)
         self.cat_a = str(self.a.get('分類') or self.a.get('attribute') or '')
         self.cat_d = str(self.d.get('分類') or self.d.get('attribute') or '')
         self.role_a, self.role_d = _resolve_skill_role(self.a), _resolve_skill_role(self.d)
         self.one_sided = one_sided or skill_d is None
         self.incap_a, self.incap_d = incapacitated_a, incapacitated_d
-        self.unmatchable = is_unmatchable_skill(self.a) or is_unmatchable_skill(self.d)
-        self.half_a = is_feint_skill(self.d) and is_normal_skill(self.a)
-        self.half_d = is_feint_skill(self.a) and is_normal_skill(self.d)
-        self.no_damage_a = is_defense_or_evasion_skill(self.a, self.a.get('id'))
-        self.no_damage_d = is_defense_or_evasion_skill(self.d, self.d.get('id'))
+        self.unmatchable = Tag.UNMATCHABLE in self.tags_a or Tag.UNMATCHABLE in self.tags_d
+        self.half_a = Tag.FEINT in self.tags_d and Tag.HARD not in self.tags_a and Tag.FEINT not in self.tags_a
+        self.half_d = Tag.FEINT in self.tags_a and Tag.HARD not in self.tags_d and Tag.FEINT not in self.tags_d
+        self.no_damage_a = self.role_a in ('defense', 'evade')
+        self.no_damage_d = self.role_d in ('defense', 'evade')
 
     def resolve(self, power_a, power_d):
         a, d = power_a, power_d
-        if 'free_cost' in self.tags_a or 'free_cost' in self.tags_d:
+        if Tag.FREE_COST in self.tags_a or Tag.FREE_COST in self.tags_d:
             return MatchDecision('effects_only', 0)
         if self.incap_a:
             return MatchDecision('incapacitated', -1, d, 0, True)
         if self.incap_d:
             return MatchDecision('incapacitated', 1, 0, a, False, True)
         if self.one_sided:
-            hit = '守備' not in self.tags_a
+            hit = Tag.GUARD not in self.tags_a
             return MatchDecision('one_sided', 1, 0, a if hit else 0, False, hit,
                                  False, self.half_d)
         if self.unmatchable:
@@ -122,7 +103,7 @@ class MatchRules:
             return MatchDecision('defense_evade', 0)
         if self.cat_a == self.cat_d == '回避':
             return MatchDecision('evade_evade', 0)
-        if '守備' in self.tags_d and self.cat_d in ('防御', '回避'):
+        if Tag.GUARD in self.tags_d and self.cat_d in ('防御', '回避'):
             branch = 'guard_defense' if self.cat_d == '防御' else 'guard_evade'
             return MatchDecision(branch, 1 if a > d else -1, 0,
                                  (a - d if self.cat_d == '防御' else a) if a > d else 0,

@@ -25,7 +25,7 @@ const appCss = await read('static/dist/app.bundle.css');
 const notes = await read('data/skill_no_correction_notes.json');
 
 async function frame(title, workspace, extraCss, extraScripts = []) {
-  const scripts = [];
+  const scripts = [`const skillTagNames = ${await read('data/skill_tag_names.json')};`];
   for (const file of ['js/common/glossary_ui.js', 'js/legacy_globals.js', ...masterData]) {
     scripts.push(file === 'js/master_data/workspace.js' ? await read(workspace) : await read(`static/${file}`));
   }

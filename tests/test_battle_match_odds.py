@@ -85,16 +85,16 @@ def test_contention_and_evade_use_existing_selectors(scene,monkeypatch):
     assert call(skill_ids=['atk'])=={'odds':{}}
 
 
-@pytest.mark.parametrize('initiative,tag,expected',[(5,None,True),(3,None,False),(5,'no_redirect',False)])
-def test_faster_declaration_steals_the_match(scene,monkeypatch,initiative,tag,expected):
+@pytest.mark.parametrize('initiative,opponent_locked,expected',[(5,False,True),(3,False,False),(5,True,False)])
+def test_faster_declaration_steals_the_match(scene,initiative,opponent_locked,expected):
     # 相手が別の人を狙っていても、速ければ確定時の引き寄せでマッチを奪える（B03 §6、2026-11-26）。
     battle=scene['battle_state']
     battle['slots']['third']={'actor_id':'third','team':'ally','initiative':1}
     battle['slots']['a1']['initiative']=initiative
     battle['slots']['b1']['initiative']=3
     battle['intents']['b1']['target']['slot_id']='third'
-    if tag:
-        monkeypatch.setitem(all_skill_data,'atk',{'id':'atk','target_scope':'enemy','tags':['対象変更不可']})
+    if opponent_locked:
+        battle['intents']['b1'].setdefault('tags', {})['no_redirect'] = True
     before=copy.deepcopy(scene)
     assert ('atk' in call(skill_ids=['atk'])['odds'])==expected
     assert scene==before

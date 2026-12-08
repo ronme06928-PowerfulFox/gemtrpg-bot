@@ -1,6 +1,7 @@
 import copy
 
 from extensions import all_skill_data
+from manager.skill_tag_names import Tag
 
 
 SYS_STRUGGLE_ID = "SYS-STRUGGLE"
@@ -20,8 +21,8 @@ SYSTEM_SKILLS = {
             "system_skill",
             "system_fallback",
             "auto_defense",
-            "自分対象",
-            "防御",
+            Tag.SELF_TARGET,
+            Tag.DEFENSE,
         ],
         "特記": "物理補正もしくは魔法補正のうち、より高い方の値をこのスキルの威力として扱う。",
         "発動時効果": "(ラウンド終了時):物理補正を参照したなら、FPを1得る。魔法補正を参照したなら、MPを1得る。",
@@ -42,8 +43,8 @@ SYSTEM_SKILLS = {
                 "system_skill",
                 "system_fallback",
                 "auto_defense",
-                "自分対象",
-                "防御",
+                Tag.SELF_TARGET,
+                Tag.DEFENSE,
             ],
             "power_stat_choice": {
                 "mode": "max",

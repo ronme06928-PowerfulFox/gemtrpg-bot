@@ -8,6 +8,7 @@ from manager.room_manager import (
     get_room_state, save_specific_room_state, broadcast_log,
     broadcast_state_update, _update_char_stat
 )
+from manager.skill_tag_names import Tag
 from manager.constants import DamageSource, THORNS_DAMAGE_CATS
 from manager.battle.damage_context import build_damage_context
 from manager.battle.timed_buffs import on_damage_context
@@ -25,7 +26,7 @@ from manager.battle.core import (
     format_skill_name_for_log,
     process_on_hit_buffs
 )
-from manager.battle.skill_rules import _resolve_skill_role, _extract_rule_data_from_skill
+from manager.battle.skill_rules import _has_skill_tag, _resolve_skill_role, _extract_rule_data_from_skill
 from manager.battle.match_rules import (
     is_feint_skill as _is_feint_skill, is_normal_skill as _is_normal_skill,
     is_defense_or_evasion_skill as _is_defense_or_evasion_skill,
@@ -224,7 +225,7 @@ def _consume_duel_skill_cost(room, actor, skill_data):
     spent = {'hp': 0, 'mp': 0, 'fp': 0}
     from manager.battle.gem_blessing_presentation import presentation_battle_state
     mark_gem_protect_used(actor, skill_data, presentation_battle_state(room, get_room_state) if is_gem_protect_skill(skill_data) else None)
-    if 'free_cost' in skill_data.get('tags', []):
+    if _has_skill_tag(skill_data, Tag.FREE_COST):
         return spent
     rule_data = _extract_rule_data_from_skill(skill_data)
     skill_id = skill_data.get('id') or skill_data.get('スキルID')
@@ -455,7 +456,7 @@ def execute_duel_match(
         broadcast_log(room, "相互一方攻撃", "info", save=False)
 
         dmg_a = 0
-        if _is_defense_or_evasion_skill(skill_data_a, skill_id_a):
+        if _is_defense_or_evasion_skill(skill_data_a):
             dmg_a = 0
             log_snippets.append(f"attacker category {attacker_category} causes no damage")
         else:
@@ -497,7 +498,7 @@ def execute_duel_match(
                  if buff_dmg > 0: damage_report['D'].append({'source': 'on_damage', 'value': buff_dmg})
 
         dmg_d = 0
-        if _is_defense_or_evasion_skill(skill_data_d, skill_id_d):
+        if _is_defense_or_evasion_skill(skill_data_d):
             dmg_d = 0
             log_snippets.append(f"defender category {defender_category} causes no damage")
         else:
@@ -657,9 +658,7 @@ def execute_duel_match(
             winner_message = _apply_defensive_win('attacker')
         else:
 
-            defender_loser_category = str((skill_data_d or {}).get("分類") or (skill_data_d or {}).get("attribute") or "")
-            defender_loser_tags = skill_data_d.get("tags", []) if skill_data_d else []
-            is_defender_using_defense = (defender_loser_category in ["防御", "回避"] or "防御" in defender_loser_tags or "回避" in defender_loser_tags or "守備" in defender_loser_tags)
+            is_defender_using_defense = _is_defense_or_evasion_skill(skill_data_d)
 
             if not is_defender_using_defense:
                 grant_win_fp(actor_a_char)
@@ -710,9 +709,7 @@ def execute_duel_match(
             winner_message = _apply_defensive_win('defender')
         else:
 
-            attacker_loser_category = str((skill_data_a or {}).get("分類") or (skill_data_a or {}).get("attribute") or "")
-            attacker_loser_tags = skill_data_a.get("tags", []) if skill_data_a else []
-            is_attacker_using_defense = (attacker_loser_category in ["防御", "回避"] or "防御" in attacker_loser_tags or "回避" in attacker_loser_tags or "守備" in attacker_loser_tags)
+            is_attacker_using_defense = _is_defense_or_evasion_skill(skill_data_a)
 
             if not is_attacker_using_defense:
                 grant_win_fp(actor_d_char)

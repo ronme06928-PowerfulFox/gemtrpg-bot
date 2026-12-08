@@ -957,7 +957,7 @@ function openBehaviorFlowEditorModal(char, options = {}) {
                 <div>・<strong>動的な対象</strong>: 対象はラウンド開始時の戦場から検索します。次ラウンド開始時の召喚物は候補に含まれ、確定後に消滅しても別対象へ変更しません。</div>
                 <div>・<strong>対象不在</strong>: 候補がなければ、そのスキル行だけをキャンセルします。</div>
                 <div>・<strong>手順遷移</strong>: 手順ごとに「スキル使用後にループ遷移」を有効化すると、次ラウンドから指定ループへ進みます。</div>
-                <div>・<strong>同陣営対象の指定</strong>: 新規定義は <code>target_scope: "same_team"</code> を推奨。互換として <code>同陣営対象</code> / <code>同陣営指定</code> / <code>味方対象</code> / <code>味方指定</code> / <code>ally_target</code> / <code>target_ally</code> を受理します。</div>
+                <div>・<strong>同陣営対象の指定</strong>: <code>target_scope: "same_team"</code> またはタグ <code>同陣営指定</code> を使います。</div>
                 <div>・<strong>条件遷移</strong>: 優先度が高い順に判定し、最初に成立した遷移だけ適用します。</div>
                 <div>・<strong>判定元</strong>: 自身（HP/MP/状態値）または戦闘全体（ラウンド/フェーズなど）。</div>
                 <div>・<strong>未保存確認</strong>: 変更後に閉じると確認ダイアログが表示されます。</div>

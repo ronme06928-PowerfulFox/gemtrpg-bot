@@ -1136,7 +1136,7 @@
         "cost": "([[W-19|使用時]]):MPを5消費",
         "trigger": "[即時発動]:このラウンドで、自分の使用する[[W-38|攻撃]]スキルの[[W-52|最終威力]]+5",
         "note": "([[W-33|宝石の加護]])",
-        "tags": "即時発動, 宝石の加護スキル",
+        "tags": "宝石の加護",
         "id": "SKILL_B00",
         "target_scope": "opposing_team"
       },
@@ -1145,8 +1145,7 @@
           "schema": "skill_json_rule_v2",
           "id": "SKILL_B00",
           "tags": [
-            "即時発動",
-            "宝石の加護スキル"
+            "宝石の加護"
           ],
           "target_scope": "opposing_team",
           "cost": [
@@ -1179,7 +1178,7 @@
         "cost": "([[W-19|使用時]]):MPを5消費",
         "trigger": "[即時発動]:このラウンドで、自分の使用する[[W-39|守備]]スキルの[[W-52|最終威力]]+5",
         "note": "([[W-33|宝石の加護]])",
-        "tags": "即時発動, 宝石の加護スキル",
+        "tags": "宝石の加護",
         "id": "SKILL_B01",
         "target_scope": "opposing_team"
       },
@@ -1188,8 +1187,7 @@
           "schema": "skill_json_rule_v2",
           "id": "SKILL_B01",
           "tags": [
-            "即時発動",
-            "宝石の加護スキル"
+            "宝石の加護"
           ],
           "target_scope": "opposing_team",
           "cost": [
@@ -1222,7 +1220,7 @@
         "cost": "([[W-19|使用時]]):MPを5消費",
         "trigger": "[即時発動]:FPを3獲得する",
         "note": "([[W-33|宝石の加護]])",
-        "tags": "即時発動, 宝石の加護スキル",
+        "tags": "宝石の加護",
         "id": "SKILL_B02",
         "target_scope": "opposing_team"
       },
@@ -1231,8 +1229,7 @@
           "schema": "skill_json_rule_v2",
           "id": "SKILL_B02",
           "tags": [
-            "即時発動",
-            "宝石の加護スキル"
+            "宝石の加護"
           ],
           "target_scope": "opposing_team",
           "cost": [
@@ -1261,7 +1258,7 @@
         "cost": "([[W-19|使用時]]):FPを2消費",
         "trigger": "[即時発動]:MPを10回復する",
         "note": "([[W-33|宝石の加護]])",
-        "tags": "即時発動, 宝石の加護スキル",
+        "tags": "宝石の加護",
         "id": "SKILL_B03",
         "target_scope": "opposing_team"
       },
@@ -1270,8 +1267,7 @@
           "schema": "skill_json_rule_v2",
           "id": "SKILL_B03",
           "tags": [
-            "即時発動",
-            "宝石の加護スキル"
+            "宝石の加護"
           ],
           "target_scope": "opposing_team",
           "cost": [

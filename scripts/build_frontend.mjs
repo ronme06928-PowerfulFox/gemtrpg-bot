@@ -139,7 +139,8 @@ function shortHash(content) {
 
 async function buildClassicBundle() {
   const notes = await readFile(path.join(ROOT, 'data/skill_no_correction_notes.json'), 'utf8');
-  const parts = [`const catalogNoCorrectionNotes = ${notes};`];
+  const tagNames = await readFile(path.join(ROOT, 'data/skill_tag_names.json'), 'utf8');
+  const parts = [`const catalogNoCorrectionNotes = ${notes};`, `const skillTagNames = ${tagNames};`];
   for (const rel of CLASSIC_SCRIPTS) {
     const abs = path.join(STATIC, rel);
     const src = await readFile(abs, 'utf8');

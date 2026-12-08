@@ -2,7 +2,7 @@ import { store } from '../core/BattleStore.js';
 import { socketClient } from '../core/SocketClient.js';
 import { intentPerformance } from '../core/IntentPerformance.js';
 import { MatchOdds } from './MatchOdds.js';
-import { skillNameFromCommands } from '../utils/SkillUtils.js';
+import { inferMassSkillType, isInstantSkillData, skillNameFromCommands, targetScopeFromSkillTags } from '../utils/SkillUtils.js';
 
 class DeclarePanel {
     constructor() {
@@ -1600,14 +1600,7 @@ class DeclarePanel {
     }
 
     _isInstantSkillData(skillData) {
-        if (!skillData || typeof skillData !== 'object') return false;
-        const tags = Array.isArray(skillData.tags) ? skillData.tags : [];
-        if (tags.some((t) => String(t || '').trim() === '即時発動')) return true;
-
-        const rule = this._extractRuleData(skillData) || {};
-        const ruleTags = Array.isArray(rule.tags) ? rule.tags : [];
-        if (ruleTags.some((t) => String(t || '').trim() === '即時発動')) return true;
-        return false;
+        return isInstantSkillData(skillData, this._extractRuleData(skillData));
     }
 
     _formatSlotLabel(state, slotId) {
@@ -1856,16 +1849,7 @@ class DeclarePanel {
             if (['any', 'all', 'both', '全体', 'all_targets'].includes(text)) return 'any';
         }
 
-        const tags = []
-            .concat(Array.isArray(skill.tags) ? skill.tags : [])
-            .concat(Array.isArray(rule.tags) ? rule.tags : [])
-            .map((t) => String(t || '').trim().toLowerCase())
-            .filter(Boolean);
-        if (tags.some((t) => ['any_target', 'target_any', '任意対象', '対象自由'].includes(t))) return 'any';
-        if (tags.some((t) => ['self_target', 'target_self', '自分対象', '自身対象', '自己対象'].includes(t))) return 'self';
-        if (tags.some((t) => ['ally_target', 'target_ally', '味方対象', '味方指定', '同陣営', '同陣営対象', '同陣営指定'].includes(t))) return 'ally';
-        if (tags.some((t) => ['enemy_target', 'target_enemy', '敵対象', '相手陣営対象', '相手陣営指定'].includes(t))) return 'enemy';
-        return 'enemy';
+        return targetScopeFromSkillTags(skill, rule);
     }
 
     _isMassTargetType(type) {
@@ -1887,55 +1871,7 @@ class DeclarePanel {
         if (!skillId) return 'single_slot';
         const all = window.allSkillData || {};
         const skill = all[skillId] || {};
-        const directCandidates = [
-            skill.mass_type,
-            skill.target_type,
-            skill.targeting,
-            skill.targetType
-        ];
-        for (const raw of directCandidates) {
-            const t = this._normalizeTargetType(raw);
-            if (this._isMassTargetType(t)) return t;
-        }
-
-        const rule = this._extractRuleData(skill) || {};
-        const ruleCandidates = [rule.mass_type, rule.target_type, rule.targeting, rule.targetType];
-        for (const raw of ruleCandidates) {
-            const t = this._normalizeTargetType(raw);
-            if (this._isMassTargetType(t)) return t;
-        }
-
-        const tags = []
-            .concat(Array.isArray(skill.tags) ? skill.tags : [])
-            .concat(Array.isArray(rule.tags) ? rule.tags : [])
-            .map((v) => String(v || '').toLowerCase());
-        const cat = String(skill['category'] || skill['分類'] || skill['カテゴリ'] || '').toLowerCase();
-        const dist = String(skill['distance'] || skill['距離'] || skill['射程'] || '').toLowerCase();
-        const merged = `${tags.join(' ')} ${cat} ${dist}`;
-
-        if (
-            merged.includes('mass_summation')
-            || merged.includes('広域-合算')
-            || merged.includes('合算')
-        ) {
-            return 'mass_summation';
-        }
-        if (
-            merged.includes('mass_individual')
-            || merged.includes('広域-個別')
-            || merged.includes('個別')
-        ) {
-            return 'mass_individual';
-        }
-
-        if (merged.includes('広域')) {
-            return 'mass_individual';
-        }
-
-        if (typeof window.isWideSkillData === 'function' && window.isWideSkillData(skill)) {
-            return 'mass_individual';
-        }
-        return 'single_slot';
+        return inferMassSkillType(skill, this._extractRuleData(skill) || {}) || 'single_slot';
     }
 
     _resolveDeclareMode(targetType, targetSlotId) {

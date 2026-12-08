@@ -282,7 +282,10 @@ def _get_value_for_condition(source_obj, param_name, context=None, actor=None, t
         return get_effective_tag_ids(source_obj)
 
     if normalized_param_name == "tags":
-        return source_obj.get("tags", [])
+        tags = source_obj.get("tags", [])
+        if source_type in {"skill", "actor_skill", "target_skill"} and not isinstance(tags, list):
+            return []
+        return tags
 
     if normalized_param_name in {"lost_hp", "失ったHP", "HP欠損"}:
         max_hp = _resolve_max_hp_for_condition(source_obj)

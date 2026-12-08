@@ -1084,7 +1084,7 @@ def test_select_resolve_round_start_behavior_profile_targets_ally_fastest(monkey
     monkeypatch.setattr(
         battle_common,
         "all_skill_data",
-        {"S-BHV": {"name": "BehaviorSkill", "tags": ["ally_target"]}},
+        {"S-BHV": {"name": "BehaviorSkill", "tags": ["同陣営指定"]}},
     )
 
     payload = battle_common.process_select_resolve_round_start(
