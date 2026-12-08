@@ -2248,7 +2248,7 @@
         "cost": "",
         "trigger": "([[W-21|マッチ勝利時]]):対象の[[W-02|破裂]]が6以上なら[[W-03|破裂爆発]]。",
         "note": "([[W-65|強硬スキル]])",
-        "tags": "強硬",
+        "tags": "強硬スキル",
         "id": "SKILL_E23",
         "target_scope": "opposing_team"
       },
@@ -2257,7 +2257,7 @@
           "schema": "skill_json_rule_v2",
           "id": "SKILL_E23",
           "tags": [
-            "強硬"
+            "強硬スキル"
           ],
           "target_scope": "opposing_team",
           "power_bonus": [],
@@ -2285,7 +2285,7 @@
         "cost": "",
         "trigger": "",
         "note": "([[W-66|牽制スキル]])",
-        "tags": "牽制",
+        "tags": "牽制スキル",
         "id": "SKILL_E24",
         "target_scope": "opposing_team"
       },
@@ -2294,7 +2294,7 @@
           "schema": "skill_json_rule_v2",
           "id": "SKILL_E24",
           "tags": [
-            "牽制"
+            "牽制スキル"
           ],
           "target_scope": "opposing_team",
           "power_bonus": [],

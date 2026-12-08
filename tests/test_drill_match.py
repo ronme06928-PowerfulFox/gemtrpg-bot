@@ -102,7 +102,7 @@ def test_probabilities_and_damage_equal_all_rolls(masters):
 
 
 def test_one_sided_fissure_multiplier_and_feint(masters,monkeypatch):
-    monkeypatch.setitem(all_skill_data,'TEST-A',skill(tags=['牽制'],base=5,dice='0'))
+    monkeypatch.setitem(all_skill_data,'TEST-A',skill(tags=['牽制スキル'],base=5,dice='0'))
     target=character(states=[{'name':'亀裂','value':2}],
         special_buffs=[{'name':'boost','data':{'incoming_damage_multiplier':1.5}}])
     result=calculate_match(character(),target,'TEST-A')
@@ -111,7 +111,7 @@ def test_one_sided_fissure_multiplier_and_feint(masters,monkeypatch):
 
 
 def test_excluded_effect_reasons(masters,monkeypatch):
-    monkeypatch.setitem(all_skill_data,'TEST-A',skill(tags=['強硬'],effects=[
+    monkeypatch.setitem(all_skill_data,'TEST-A',skill(tags=['強硬スキル'],effects=[
         {'timing':'PRE_MATCH','type':'MODIFY_BASE_POWER','value':100}]))
     result=calculate_match(character(),character(),'TEST-A','TEST-D')
     assert result['has_excluded_effects']

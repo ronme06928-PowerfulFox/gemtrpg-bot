@@ -2,7 +2,7 @@
 from flask import has_app_context
 
 import extensions
-from manager.skill_tag_names import CATEGORY_TAGS
+from manager.skill_tag_names import CATEGORY_TAGS, MANUAL_SKILL_TAGS
 from .skill_effect_tags import effect_tag_names
 
 
@@ -42,10 +42,10 @@ def _manual_tags(payload):
 
 
 def possible_skill_tags(edited_skill=None):
-    """分類・公開用語・実在する手付けタグ・作り得る自動タグを集約する。"""
+    """分類・戦闘が読む手付けタグ・公開用語・実在する手付けタグ・作り得る自動タグを集約する。"""
     glossary = _published_glossary()
     possible = effect_tag_names(glossary)
-    possible.update(CATEGORY_TAGS)
+    possible.update(CATEGORY_TAGS | MANUAL_SKILL_TAGS)
     possible.update(row["name"] for row in _glossary_tag_options(glossary))
     if has_app_context():
         from models import CatalogEntry

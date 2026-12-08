@@ -64,7 +64,7 @@ def test_on_death_effect_can_target_killer_and_read_killing_skill(monkeypatch):
                     "source": "target_skill",
                     "param": "tags",
                     "operator": "CONTAINS",
-                    "value": "強硬",
+                    "value": "強硬スキル",
                 },
             }]
         },
@@ -76,7 +76,7 @@ def test_on_death_effect_can_target_killer_and_read_killing_skill(monkeypatch):
         "System",
         death_context={
             "actor": killer,
-            "skill_data": {"id": "SK-01", "tags": ["強硬"]},
+            "skill_data": {"id": "SK-01", "tags": ["強硬スキル"]},
             "damage_type": "skill_effect",
         },
     )

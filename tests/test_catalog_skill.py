@@ -106,13 +106,13 @@ def test_management_api_derives_effect_tags_for_each_version(catalog):
 
     draft = author.post("/api/catalog/skill/drafts", json={"target_id": "Mp-03"}).json
     data = draft["payload"]
-    data["特記処理"] = {"schema": "skill_json_rule_v2", "tags": ["強硬"]}
+    data["特記処理"] = {"schema": "skill_json_rule_v2", "tags": ["強硬スキル"]}
     inspection = author.post("/api/catalog/skill/inspect", json={"payload": data, "entry_id": "Mp-03"}).json
     assert inspection["effect_tags"] == []
     url = f'/api/catalog/drafts/{draft["id"]}'
     saved = author.put(url, json={"payload": data}).json
     assert saved["effect_tags"] == []
-    assert saved["payload"]["特記処理"]["tags"] == ["強硬"]
+    assert saved["payload"]["特記処理"]["tags"] == ["強硬スキル"]
     pending = author.post(url + "/submit").json
     assert pending["status"] == "pending"
     listing = author.get("/api/catalog/skill").json
@@ -139,7 +139,7 @@ def test_check_conditions_warns_only_for_impossible_tags(catalog, kind):
 
     repo.seed_kind_if_empty("skill")
     condition = {"source": "skill", "param": "tags", "operator": "CONTAINS", "value": "亀裂ふよ"}
-    valid_tags = ["亀裂付与", "強硬", "宝石の加護", "攻撃", "亀裂消費"]
+    valid_tags = ["亀裂付与", "強硬スキル", "宝石の加護", "攻撃", "亀裂消費"]
     conditions = [{"condition": condition}, {"condition": {"param": "HP", "value": "対象外"}},
                   *({"condition": {**condition, "value": tag}} for tag in valid_tags),
                   {"match": {"tags": [*valid_tags, "亀裂ほよ"]}}]

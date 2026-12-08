@@ -21,14 +21,14 @@ def catalogs(monkeypatch):
 
 def test_tags_are_appended_in_order_without_changing_saved_rule(catalogs):
     payload = {"分類": "魔法", "特記処理": {
-        "tags": ["強硬", "攻撃", "亀裂付与"],
+        "tags": ["強硬スキル", "攻撃", "亀裂付与"],
         "effects": [{"type": "APPLY_STATE", "state_name": "亀裂", "value": 1},
                     {"type": "APPLY_BUFF", "buff_id": "Bu-12"}],
     }}
     record = to_memory(payload, "Mp-01")
-    assert record["tags"] == ["攻撃", "強硬", "亀裂付与", "減速付与"]
+    assert record["tags"] == ["攻撃", "強硬スキル", "亀裂付与", "減速付与"]
     assert json.loads(record["特記処理"]) == payload["特記処理"]
-    assert payload["特記処理"]["tags"] == ["強硬", "攻撃", "亀裂付与"]
+    assert payload["特記処理"]["tags"] == ["強硬スキル", "攻撃", "亀裂付与"]
 
 
 def test_buff_dice_power_reads_derived_skill_tag(catalogs, sample_actor, sample_target):

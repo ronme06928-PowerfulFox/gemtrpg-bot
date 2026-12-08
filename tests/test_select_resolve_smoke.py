@@ -2030,7 +2030,7 @@ def test_case26_hard_followup_is_blocked_when_hard_loser_was_evaded(monkeypatch)
     battle_core.all_skill_data["hard_skill"] = {
         "base_power": 1,
         "dice_power": "1d1",
-        "tags": ["強硬"],
+        "tags": ["強硬スキル"],
         "rule_data": {"effects": []},
     }
     battle_common.all_skill_data["evade_skill"] = battle_core.all_skill_data["evade_skill"]
@@ -2078,13 +2078,13 @@ def test_case26b_hard_followup_blocked_by_feint_emits_log(monkeypatch):
     battle_core.all_skill_data["feint_skill"] = {
         "base_power": 1,
         "dice_power": "1d1",
-        "tags": ["牽制"],
+        "tags": ["牽制スキル"],
         "rule_data": {"effects": []},
     }
     battle_core.all_skill_data["hard_skill"] = {
         "base_power": 1,
         "dice_power": "1d1",
-        "tags": ["強硬"],
+        "tags": ["強硬スキル"],
         "rule_data": {"effects": []},
     }
     battle_common.all_skill_data["feint_skill"] = battle_core.all_skill_data["feint_skill"]
@@ -2131,7 +2131,7 @@ def test_case27_hard_followup_uses_no_defender_slot_when_no_evade_insert(monkeyp
     battle_core.all_skill_data["hard_skill"] = {
         "base_power": 1,
         "dice_power": "1d1",
-        "tags": ["強硬"],
+        "tags": ["強硬スキル"],
         "rule_data": {"effects": []},
     }
     battle_common.all_skill_data["normal_skill"] = battle_core.all_skill_data["normal_skill"]

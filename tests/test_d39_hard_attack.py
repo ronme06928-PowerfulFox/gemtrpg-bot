@@ -14,9 +14,9 @@ def test_hard_attack_after_loss_depends_on_winner_kind_not_slot_side(monkeypatch
     loser_skill = "COST_B" if winner_side == "A" else "COST_A"
     catalog[winner_skill] = _skill(winner_skill, 20)
     catalog[loser_skill] = _skill(loser_skill, 5)
-    catalog[loser_skill]["tags"] = ["攻撃", "強硬"]
+    catalog[loser_skill]["tags"] = ["攻撃", "強硬スキル"]
     if winner_kind in {"強硬", "牽制"}:
-        catalog[winner_skill]["tags"].append(winner_kind)
+        catalog[winner_skill]["tags"].append(winner_kind + "スキル")
     if winner_kind == "回避":
         catalog[winner_skill].update({"分類": "回避", "tags": ["守備", "回避"]})
     state["battle_state"]["phase"] = "resolve_single"
@@ -33,7 +33,7 @@ def test_hard_attack_after_loss_depends_on_winner_kind_not_slot_side(monkeypatch
 def test_hard_skills_draw_does_not_trigger_hard_attack(monkeypatch):
     state, _ = _setup(monkeypatch, mass=False)
     for sid in ["COST_A", "COST_B"]:
-        core.all_skill_data[sid] = {**_skill(sid, 10), "tags": ["攻撃", "強硬"]}
+        core.all_skill_data[sid] = {**_skill(sid, 10), "tags": ["攻撃", "強硬スキル"]}
     state["battle_state"]["phase"] = "resolve_single"
     core.run_select_resolve_auto("room_t", "battle_test")
     assert not any(t["kind"] == "hard_attack" for t in state["battle_state"]["resolve"]["trace"])
@@ -43,7 +43,7 @@ def test_hard_skills_draw_does_not_trigger_hard_attack(monkeypatch):
 def test_hard_vs_hard_winner_can_evade_the_hard_attack(monkeypatch):
     state, _ = _setup(monkeypatch, mass=False)
     for sid, power in [("COST_A", 20), ("COST_B", 5)]:
-        core.all_skill_data[sid] = {**_skill(sid, power), "tags": ["攻撃", "強硬"]}
+        core.all_skill_data[sid] = {**_skill(sid, power), "tags": ["攻撃", "強硬スキル"]}
     core.all_skill_data["DODGE"] = {**_skill("DODGE", 5), "分類": "回避", "tags": ["守備", "回避"]}
     from manager.battle import common_manager
     monkeypatch.setattr(common_manager, "all_skill_data", core.all_skill_data)
