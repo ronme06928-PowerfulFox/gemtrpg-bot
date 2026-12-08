@@ -216,6 +216,14 @@ button.dock-icon {
     width: 100%;
 }
 
+.immediate-skill-detail {
+    grid-column: 1 / -1;
+}
+
+.immediate-skill-detail[hidden] {
+    display: none;
+}
+
 .immediate-skill-select:disabled {
     background: #f5f5f5;
     cursor: not-allowed;

@@ -333,6 +333,7 @@ function refreshImmediateSkillList() {
         const select = row.querySelector('select');
         const previous = selections.get(char.id);
         if ([...select.options].some(option => option.value === previous)) select.value = previous;
+        select.onchange();
         return row;
     }));
 }
@@ -388,6 +389,20 @@ function createImmediateCharRow(char, skills = immediateSkillsFor(char)) {
         });
     }
 
+    // 選んだスキルの説明（コマンドの【ID 名前】はキャラが付けた名前にそろえる）
+    const detail = document.createElement('div');
+    detail.className = 'immediate-skill-detail';
+    select.onchange = () => {
+        const skill = immediateSkills.find(item => item.id === select.value);
+        const data = skill && window.allSkillData?.[skill.id];
+        const palette = data?.['チャットパレット'];
+        detail.innerHTML = data ? window.formatSkillDetailHTML(palette
+            ? { ...data, 'チャットパレット': String(palette).replace(/【[^】]*】/, `【${skill.id} ${skill.name}】`) }
+            : data) : '';
+        detail.hidden = !detail.innerHTML;
+    };
+    select.onchange();
+
     // 実行ボタン
     const executeBtn = document.createElement('button');
     executeBtn.className = 'immediate-execute-btn';
@@ -421,6 +436,7 @@ function createImmediateCharRow(char, skills = immediateSkillsFor(char)) {
     row.appendChild(nameDiv);
     row.appendChild(select);
     row.appendChild(executeBtn);
+    row.appendChild(detail);
 
     return row;
 }

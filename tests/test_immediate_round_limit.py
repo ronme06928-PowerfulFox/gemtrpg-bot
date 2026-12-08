@@ -236,3 +236,76 @@ assert.ok(!values.includes('GEM'));
         capture_output=True, text=True, encoding='utf-8', timeout=30,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_immediate_window_shows_selected_skill_detail_and_keeps_it_on_refresh():
+    script = r"""
+const fs = require('node:fs');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+function element(tag) {
+  return {
+    tag, children: [], style: {}, dataset: {}, className: '', innerHTML: '', hidden: false, value: '',
+    get options() { return this.children; },
+    setAttribute(key, value) { this[key] = value; },
+    removeAttribute(key) { delete this[key]; },
+    appendChild(child) { this.children.push(child); },
+    replaceChildren(...children) { this.children = children; },
+    querySelector(selector) {
+      for (const child of this.children) {
+        if (selector === child.tag || selector === '.' + child.className) return child;
+        const found = child.querySelector?.(selector);
+        if (found) return found;
+      }
+      return null;
+    },
+  };
+}
+const list = element('div');
+global.document = {
+  getElementById: id => id === 'immediate-skill-list' ? list : null,
+  createElement: element,
+};
+global.window = {
+  allSkillData: { INSTANT: { tags: ['即時発動'], 'チャットパレット': '【INSTANT 元の名前】', '効果': '自分のFPを2回復' } },
+  formatSkillDetailHTML: skill => `<card>${skill['チャットパレット']}|${skill['効果']}</card>`,
+};
+global.currentUsername = 'tester';
+global.currentUserId = 'u1';
+vm.runInThisContext('const skillTagNames = ' + fs.readFileSync('data/skill_tag_names.json', 'utf8'));
+vm.runInThisContext(fs.readFileSync('static/js/action_dock.js', 'utf8'));
+const char = { id: 'A1', name: 'A1', owner: 'tester', x: 0, y: 0, hp: 100, commands: '【INSTANT 自分の名前】', flags: {} };
+global.battleState = { mode: 'battle', characters: [char] };
+
+refreshImmediateSkillList();
+let row = list.children[0];
+let select = row.querySelector('select');
+let detail = row.querySelector('.immediate-skill-detail');
+assert.equal(detail.hidden, true, 'nothing is selected yet');
+assert.equal(detail.innerHTML, '');
+
+select.value = 'INSTANT';
+select.onchange();
+assert.equal(detail.hidden, false);
+assert.equal(detail.innerHTML, '<card>【INSTANT 自分の名前】|自分のFPを2回復</card>');
+
+select.value = '';
+select.onchange();
+assert.equal(detail.hidden, true, 'clearing the selection hides the detail');
+
+select.value = 'INSTANT';
+select.onchange();
+// A state update that rebuilds the rows keeps the chosen skill and its detail.
+battleState = { mode: 'battle', characters: [{ ...char, name: 'A1改' }] };
+refreshImmediateSkillList();
+row = list.children[0];
+assert.equal(row.querySelector('select').value, 'INSTANT');
+detail = row.querySelector('.immediate-skill-detail');
+assert.equal(detail.hidden, false);
+assert.match(detail.innerHTML, /自分のFPを2回復/);
+"""
+    result = subprocess.run(
+        ['node', '-e', script], cwd=Path(__file__).resolve().parents[1],
+        capture_output=True, text=True, encoding='utf-8', timeout=30,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
