@@ -22,6 +22,26 @@ def test_stage_speed_roll_mod_applies_by_scope():
     assert get_stage_speed_roll_mod(state, enemy) == 0
 
 
+def test_stage_speed_roll_mod_adds_to_active_buffs_before_floor(monkeypatch):
+    from manager.battle import speed
+
+    state = _stage_state_with_rules([
+        {"rule_id": "fog", "type": "SPEED_ROLL_MOD", "scope": "ALL", "value": -4},
+    ])
+    actor = {
+        "params": [{"label": "敏捷", "value": 12}],
+        "special_buffs": [
+            {"name": "加速", "buff_id": "Bu-11", "count": 2, "delay": 0, "lasting": 1},
+            {"name": "減速", "buff_id": "Bu-12", "count": 5, "delay": 0, "lasting": 1},
+        ],
+    }
+    monkeypatch.setattr(speed, "roll_speed_range", lambda minimum, maximum: maximum)
+    result = speed.roll_speed(state, actor)
+    assert result["speed_roll"] == 7
+    assert result["speed_modifier"] == -7
+    assert result["speed"] == 1
+
+
 def test_stage_damage_bonus_is_added_in_skill_resolution():
     actor = {"id": "a1", "type": "ally", "hp": 20, "states": [], "status": []}
     target = {"id": "e1", "type": "enemy", "hp": 20, "states": [], "status": []}

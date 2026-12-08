@@ -75,7 +75,7 @@ is_authorized_for_character = getattr(room_manager, "is_authorized_for_character
 from manager.game_logic import (
     get_status_value, process_skill_effects, apply_buff, remove_buff, process_battle_start
 )
-from manager.field_effects import get_stage_speed_roll_mod
+from manager.battle.speed import build_speed_log, roll_speed, sort_speed_timeline
 from manager.bleed_logic import resolve_bleed_tick, get_bleed_maintenance_count_from_buff
 import manager.utils as _utils_mod
 from manager.battle.enemy_behavior import (
@@ -935,28 +935,6 @@ def _process_round_start_impl(room, username):
 
         char['totalSpeed'] = None
 
-        speed_val = 0
-        try:
-            speed_val = int(get_status_value(char, "敏捷"))
-        except Exception:
-            speed_val = 0
-
-
-        from plugins.buffs.speed_mod import SpeedModBuff
-        speed_modifier = SpeedModBuff.get_speed_modifier(char)
-        stage_speed_modifier = get_stage_speed_roll_mod(state, char)
-        total_speed_modifier = speed_modifier + stage_speed_modifier
-
-        initiative = (speed_val // 6) + total_speed_modifier
-
-        if speed_modifier != 0:
-            mod_text = f"+{speed_modifier}" if speed_modifier > 0 else str(speed_modifier)
-            broadcast_log(room, f"{char['name']} の速度補正: {mod_text} (基礎敏捷に加算)", 'info')
-        if stage_speed_modifier != 0:
-            mod_text = f"+{stage_speed_modifier}" if stage_speed_modifier > 0 else str(stage_speed_modifier)
-            broadcast_log(room, f"{char['name']} のステージ速度補正: {mod_text} (source=stage)", 'info')
-
-
         actor_round_plan = round_plan_actors.get(str(char.get('id')))
         if isinstance(actor_round_plan, dict):
             action_plans = actor_round_plan.get('plans', [])
@@ -983,8 +961,6 @@ def _process_round_start_impl(room, username):
                     action_count = 1
             action_count = max(1, action_count)
 
-        logger.debug(f"[SPEED ROLL] {char['name']}: speed={speed_val} (init={initiative}), count={action_count}")
-
         for i in range(action_count):
             plan = action_plans[i] if i < len(action_plans) else {}
             if str((plan or {}).get('action_type') or 'skill').strip().lower() == 'no_action':
@@ -999,52 +975,25 @@ def _process_round_start_impl(room, username):
                 if anchor:
                     behavior_non_action_anchors.append(anchor)
                 continue
-            roll = random.randint(1, 6)
-            total_speed = initiative + roll
-
-
-            total_speed = max(1, total_speed)
-
-            entry_id = str(uuid.uuid4())
+            speed = roll_speed(state, char)
             timeline_unsorted.append({
-                'id': entry_id,
+                'id': str(uuid.uuid4()),
                 'char_id': char['id'],
-                'speed': total_speed,
-                'stat_speed': initiative,
-                'roll': roll,
+                **speed,
+                'index_in_actor': i,
                 'acted': False,
                 'is_extra': (i > 0),
                 'behavior_plan_index': i if isinstance(actor_round_plan, dict) else None,
             })
 
-
             if i == 0:
-                char['speedRoll'] = roll
-                char['totalSpeed'] = total_speed
+                char['speedRoll'] = speed['speed_roll']
+                char['totalSpeed'] = speed['speed']
 
-    timeline_unsorted.sort(key=lambda x: x['speed'], reverse=True)
-
-
+    tiebreak = sort_speed_timeline(timeline_unsorted, roll_dice)
     state['timeline'] = timeline_unsorted
     logger.info(f"[Timeline] Generated {len(timeline_unsorted)} entries.")
-
-    log_msg = "行動順が決まりました:<br>"
-    for idx, item in enumerate(timeline_unsorted):
-        char = next((c for c in state['characters'] if c['id'] == item['char_id']), None)
-        if char:
-            roll = item.get('roll', 0)
-            stat = item.get('stat_speed', 0)
-            total = item.get('speed', 0)
-            sign = "+" if stat >= 0 else ""
-
-
-            breakdown = f"1d6({roll}){sign}{stat} = {total}"
-
-            log_msg += f"{idx+1}. {char['name']} ({breakdown})<br>"
-
-    broadcast_log(room, log_msg, 'info')
-
-
+    broadcast_log(room, build_speed_log(timeline_unsorted, state['characters']), 'info')
 
     latium_gain_targets = []
     latium_no_gain_targets = []
@@ -1083,6 +1032,7 @@ def _process_round_start_impl(room, username):
             anchor_id = str(anchor.get('slot_id') or '').strip()
             if anchor_id:
                 battle_state['slots'][anchor_id] = anchor
+        battle_state['tiebreak'] = tiebreak
         battle_state['phase'] = 'select'
         battle_state['intents'] = {}
         battle_state['redirects'] = []

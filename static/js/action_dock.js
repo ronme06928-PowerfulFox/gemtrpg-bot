@@ -709,7 +709,7 @@ function renderQuickEditList(container) {
         nameDiv.className = 'qe-name-area';
         nameDiv.innerHTML = `
             <div class="qe-name" style="color: ${char.color || '#333'}">${char.name}</div>
-            <div class="qe-sub">${isAlly ? '味方' : '敵'} / Init: ${char.speedRoll || '-'}</div>
+            <div class="qe-sub">${isAlly ? '味方' : '敵'} / Init: ${char.totalSpeed || '-'}</div>
         `;
 
         // 3. Stats Section
@@ -1533,7 +1533,7 @@ function renderStagingOverlayList(container) {
         if (isDead) nameSpan.style.color = '#c0392b';
 
         const statsSpan = document.createElement('span');
-        statsSpan.textContent = `HP: ${char.hp} / SPD: ${char.speedRoll || '-'}`;
+        statsSpan.textContent = `HP: ${char.hp} / SPD: ${char.totalSpeed || '-'}`;
         statsSpan.style.fontSize = '0.9em';
         statsSpan.style.color = '#666';
         statsSpan.style.display = 'block';

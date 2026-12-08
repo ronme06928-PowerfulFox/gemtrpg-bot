@@ -1222,7 +1222,7 @@ window.renderVisualTimeline = function () {
         }
         item.innerHTML = `
             <span class="name">${char.name}</span>
-            <span class="speed" style="font-size:0.85em; color:#666;">SPD:${char.totalSpeed || char.speedRoll || 0}</span>
+            <span class="speed" style="font-size:0.85em; color:#666;">SPD:${char.totalSpeed || 0}</span>
         `;
         // Use Global Helper for Detail
         item.addEventListener('click', () => {

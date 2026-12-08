@@ -191,7 +191,13 @@
         : rewards.supports(state.kind) ? rewards.preview(state.kind,payload(),state.records,masters)
         : views.preview(state.kind,state.draft,state.records,masters);
       if (isFloor) floors.update(get('.unit-section'),payload(),state.check?.errors || {});
-      if (canEdit()) get('.unit-check').innerHTML = state.check ? views.issues(state.check) : '<p class="cat-caption">確認中…</p>';
+      if (canEdit()) {
+        const speedWarning = state.kind === 'unit' && forms.speedRangeWarning(payload().params);
+        const check = speedWarning
+          ? {...state.check,warnings:{...state.check?.warnings,speed_range:speedWarning}}
+          : state.check;
+        get('.unit-check').innerHTML = check ? views.issues(check) : '<p class="cat-caption">確認中…</p>';
+      }
       const refs = state.refs;
       get('.unit-references').innerHTML = !state.selected ? '<p>未保存</p>' : !refs ? '<p>確認中…</p>' :
         ([...new Map(refs.references.map(ref => [ref.kind + ':' + ref.entry_id, ref])).values()]
@@ -897,8 +903,26 @@
           return;
         }
       }
+      if (!canEdit() || !state.draft || state.busy) return;
+      const speedBound = input.dataset.speedBound;
+      if (speedBound) {
+        if (input.validity.badInput) return;
+        const params = payload().params || [];
+        if (input.value === '') {
+          setPath('params',params.filter(param => param.label !== speedBound));
+          update(true);
+          get('[data-speed-bound="' + speedBound + '"]')?.focus({preventScroll:true});
+        } else {
+          const value = Math.trunc(input.valueAsNumber);
+          const param = params.find(param => param.label === speedBound);
+          if (param) param.value = value;
+          else addRow('params',{label:speedBound,value});
+          update();
+        }
+        return;
+      }
       const path = input.dataset.path;
-      if (!path || !canEdit() || !state.draft || state.busy) return;
+      if (!path) return;
       let value = input.type === 'checkbox' ? input.checked : input.type === 'number' ? Number(input.value || 0) : input.value;
       if (path === 'other_lines') value = input.value.split(/\r?\n/).filter(line => line.trim());
       if (path.endsWith('.pattern_id')) value ||= null;

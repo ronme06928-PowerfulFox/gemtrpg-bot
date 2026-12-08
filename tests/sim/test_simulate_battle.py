@@ -273,6 +273,7 @@ def test_run_battle_roll_mode_controls_round_start_initiative():
             seen[mode] = {
                 "speed_roll": slot.get("speed_roll"),
                 "initiative": slot.get("initiative"),
+                "range": (slot.get("speed_min"), slot.get("speed_max")),
             }
 
         run_battle(_base_state(), max_rounds=1, roll_mode=mode, intent_provider=_provider)
@@ -281,9 +282,9 @@ def test_run_battle_roll_mode_controls_round_start_initiative():
     _capture("median")
     _capture("high")
 
-    assert seen["low"] == {"speed_roll": 1, "initiative": 2}
-    assert seen["median"] == {"speed_roll": 4, "initiative": 5}
-    assert seen["high"] == {"speed_roll": 6, "initiative": 7}
+    assert seen["low"] == {"speed_roll": 3, "initiative": 3, "range": (3, 6)}
+    assert seen["median"] == {"speed_roll": 4, "initiative": 4, "range": (3, 6)}
+    assert seen["high"] == {"speed_roll": 6, "initiative": 6, "range": (3, 6)}
 
 
 def test_auto_commit_ally_intents_selects_lowest_hp_enemy_and_preserves_existing(monkeypatch):

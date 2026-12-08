@@ -78,12 +78,12 @@ def seed(*, battle_only=False):
         return lambda other: other.get("name") == payload["name"]
 
     units = {}
-    for key, (name, grade, hp, physical, speed, skills) in UNITS.items():
+    for key, (name, grade, hp, physical, speed_bonus, skills) in UNITS.items():
         payload = {
             "name": f"{PREFIX} {name}", "hp": hp, "mp": 0, "tags": [f"等級:{grade}"],
             "allow_ally": False, "allow_enemy": True,
             "params": [{"label": "物理補正", "value": physical}, {"label": "魔法補正", "value": 0},
-                       {"label": "速度補正", "value": speed}],
+                       {"label": "敏捷", "value": speed_bonus * 6}],
             "skills": [{"id": skill} for skill in skills],
             "behavior": {"auto_target": True, "auto_skill": True, "show_planned": True},
             "patterns": [{"id": "basic", "name": "基本", "profile": {

@@ -67,6 +67,12 @@ const context = {kind:'unit',row:unit,edit:true,masters:{skill:skillRows},record
 assert.ok(!('states' in UnitForms.defaults('unit')));
 assert.doesNotMatch(UnitForms.render('status',context), /初期状態|states\./);
 assert.match(UnitForms.render('status',context), /initial_hp/);
+assert.match(UnitForms.render('status',context), /data-speed-bound="速度最小値"/);
+assert.match(UnitForms.render('status',context), /data-speed-bound="速度最大値"/);
+assert.equal(UnitForms.speedRangeWarning([{label:'敏捷',value:'24'}]), '');
+assert.equal(UnitForms.speedRangeWarning([{label:'敏捷',value:9},{label:'速度最大値',value:'4'}]), '');
+assert.match(UnitForms.speedRangeWarning([{label:'敏捷',value:24},{label:'速度最大値',value:4}]), /6〜6/);
+assert.match(UnitForms.speedRangeWarning([{label:'速度最小値',value:0},{label:'速度最大値',value:0}]), /1〜1/);
 assert.match(UnitForms.render('skills',context), /unit-skill-row.*[\s\S]*外す/);
 assert.deepEqual(UnitForms.sections.unit.find(([id]) => id === 'gear')[1], ['パッシブ・','輝化スキル・','アイテム']);
 assert.ok(!UnitForms.sections.unit.some(([id]) => id === 'params'));

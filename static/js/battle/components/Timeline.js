@@ -231,7 +231,7 @@ class Timeline {
 
         // Display multiple actions count or similar?
         // Just showing speed is enough as they are separate entries.
-        const speedDisplay = (speed !== undefined && speed !== '?') ? speed : (char.totalSpeed || char.speedRoll || 0);
+        const speedDisplay = (speed !== undefined && speed !== '?') ? speed : (char.totalSpeed || 0);
 
         item.innerHTML = `
             <span class="name">${char.name}</span>

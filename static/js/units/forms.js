@@ -55,6 +55,25 @@
   const imageField = (value, edit) => card('画像', image(value) + '<div class="unit-row-actions">' +
     (edit ? button('画像を選択','image') + (value ? button('解除','clear-image') : '') : '') + '</div>');
 
+  const speedBounds = ['速度最小値', '速度最大値'];
+
+  function speedRangeWarning(params = []) {
+    const values = new Map();
+    for (const {label, value} of params) {
+      const key = label === '速度' ? '敏捷' : label;
+      const number = typeof value === 'number' ? Math.trunc(value)
+        : /^[+-]?\d+$/.test(String(value).trim()) ? Number(value) : NaN;
+      if (Number.isFinite(number) && !values.has(key)) values.set(key,number);
+    }
+    const agility = values.get('敏捷') ?? 0;
+    const minimum = Math.max(1, values.get('速度最小値') ?? (2 + Math.floor(agility / 6)));
+    const maximum = values.get('速度最大値') ?? (5 + Math.floor((agility + 3) / 6));
+    if (minimum > maximum) {
+      return '速度最小値（' + minimum + '）が速度最大値（' + maximum + '）を超えています。戦闘では ' + minimum + '〜' + minimum + ' で振ります。';
+    }
+    return '';
+  }
+
   function defaults(kind, side) {
     if (kind === 'unit') return {name:'', domain:'session', image:'', allow_ally: true, allow_enemy: true, scenario:false,
       gm_only:false, hp:0, mp:0, params:[], skills:[], other_lines:[], passives:[], radiance:[],
@@ -143,10 +162,14 @@
       const cell = (param, i) => `<label class="cat-field">${h(param.label || '（名前なし）')}
         <input data-path="params.${i}.value" value="${h(param.value)}"></label>`;
       const params = [...Object.keys(groups), 'その他'].map(group => {
-        const cells = (p.params || []).map((param,i) => categorise(param.label) === group ? cell(param,i) : '').join('');
+        const cells = (p.params || []).map((param,i) => !speedBounds.includes(param.label) && categorise(param.label) === group ? cell(param,i) : '').join('');
         return cells ? card(group,`<div class="unit-param-grid">${cells}</div>`) : '';
       }).join('') || '<p class="cat-caption">パラメータはありません。JSONインポートで取り込めます。</p>';
-      return card('HP・MP',vitals) + params;
+      const overrides = speedBounds.map(label =>
+        field(label,'',p.params?.find(param => param.label === label)?.value,'number',
+          'data-speed-bound="' + label + '" placeholder="敏捷から計算"'));
+      return card('HP・MP',vitals) + params + card('速度の範囲',
+        grid(...overrides) + '<p class="cat-caption">空欄の側は敏捷から計算します。</p>');
     }
     if (section === 'skills') return '<p class="cat-caption">チャットパレットは配置時にマスターから生成します。</p><div class="unit-skill-ledger">' +
       (p.skills || []).map((skill,i) => {
@@ -244,5 +267,5 @@
     return '';
   }
 
-  window.UnitForms = {sections, sides, button, options, field, select, grid, card, remove, badges, sectionAction, defaults, overwriteUnit, palette, render, nameOf, image, imageField, plain, markLabels, configureMarks};
+  window.UnitForms = {sections, sides, button, options, field, select, grid, card, remove, badges, sectionAction, defaults, overwriteUnit, palette, render, nameOf, image, imageField, plain, markLabels, configureMarks, speedRangeWarning};
 })();

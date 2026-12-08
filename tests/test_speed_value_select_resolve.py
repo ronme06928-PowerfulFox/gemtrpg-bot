@@ -1,3 +1,5 @@
+import pytest
+
 from manager.utils import (
     apply_buff,
     get_status_value,
@@ -108,7 +110,9 @@ def test_select_resolve_round_start_uses_speed_modifier(monkeypatch):
         "broadcast_log",
         lambda room, message, log_type="info": logs.append((room, message, log_type)),
     )
-    monkeypatch.setattr(battle_common, "roll_dice", lambda _cmd: {"total": 1})
+    from manager.battle import speed
+
+    monkeypatch.setattr(speed, "roll_speed_range", lambda minimum, maximum: 6)
 
     payload = battle_common.process_select_resolve_round_start(
         room="room_a",
@@ -122,15 +126,14 @@ def test_select_resolve_round_start_uses_speed_modifier(monkeypatch):
     slot_id = payload["timeline"][0]
     slot = payload["slots"][slot_id]
 
-    # speed 12 -> 12//6=2, modifier(+2-1)=+1, 1d6=1 => initiative 4
-    assert slot["initiative"] == 4
+    assert slot["initiative"] == 7
     assert slot["speed_stat"] == 12
-    assert slot["speed_base"] == 3
+    assert (slot["speed_min"], slot["speed_max"]) == (4, 7)
     assert slot["speed_modifier"] == 1
-    assert slot["speed_roll"] == 1
+    assert slot["speed_roll"] == 6
 
-    assert char["speedRoll"] == 1
-    assert char["totalSpeed"] == 4
+    assert char["speedRoll"] == 6
+    assert char["totalSpeed"] == 7
     assert state["timeline"][0]["acted"] is False
 
     # speed buffs remain; lifecycle is now managed by round-end decay
@@ -148,9 +151,104 @@ def test_select_resolve_round_start_uses_speed_modifier(monkeypatch):
     assert len(state["timeline"]) == 1
     assert state["timeline"][0]["id"] == slot_id
     assert state["timeline"][0]["char_id"] == "A1"
-    assert state["timeline"][0]["speed"] == 4
+    assert state["timeline"][0]["speed"] == 7
 
-    assert any("速度補正" in message for _, message, _ in logs)
+    assert any("4〜7(6)+1 = 7" in message for _, message, _ in logs)
+
+
+@pytest.mark.parametrize(("agility", "minimum", "maximum"), [
+    (0, 2, 5), (2, 2, 5), (3, 2, 6), (5, 2, 6),
+    (6, 3, 6), (8, 3, 6), (9, 3, 7), (11, 3, 7),
+    (12, 4, 7), (14, 4, 7), (15, 4, 8), (24, 6, 9),
+])
+def test_speed_roll_uses_agility_bounds(monkeypatch, agility, minimum, maximum):
+    from manager.battle import speed
+
+    def roll(low, high):
+        assert (low, high) == (minimum, maximum)
+        return high
+
+    monkeypatch.setattr(speed, "roll_speed_range", roll)
+    result = speed.roll_speed({}, {"params": [{"label": "敏捷", "value": agility}]})
+    assert result == {
+        "speed_stat": agility, "speed_min": minimum, "speed_max": maximum,
+        "speed_roll": maximum, "speed_modifier": 0, "speed": maximum,
+    }
+
+
+@pytest.mark.parametrize(("agility", "overrides", "bounds"), [
+    (9, {"速度最大値": "4"}, (3, 4)),
+    (9, {"速度最小値": "5"}, (5, 7)),
+    (24, {"速度最小値": 1, "速度最大値": 2}, (1, 2)),
+    (24, {"速度最大値": 4}, (6, 6)),
+    (9, {"速度最小値": 0, "速度最大値": 0}, (1, 1)),
+])
+def test_speed_roll_applies_each_override_and_repairs_bounds(agility, overrides, bounds):
+    from manager.battle.speed import roll_speed
+
+    params = [{"label": label, "value": value} for label, value in {"敏捷": agility, **overrides}.items()]
+    result = roll_speed({}, {"params": params})
+    assert (result["speed_min"], result["speed_max"]) == bounds
+    assert bounds[0] <= result["speed_roll"] <= bounds[1]
+
+
+@pytest.mark.parametrize("route", ["common", "select_resolve"])
+def test_round_start_routes_share_speed_rolls_and_only_break_ties(monkeypatch, route):
+    from manager.battle import speed
+
+    state = {
+        "round": 0,
+        "combat_phase": "active",
+        "characters": [
+            {"id": actor, "name": actor, "type": team, "x": index, "y": 1, "hp": 100,
+             "params": [{"label": "敏捷", "value": 12}]}
+            for index, (actor, team) in enumerate((("A", "ally"), ("B", "enemy"), ("C", "enemy")), 1)
+        ],
+        "stage_field_effect_profile": {
+            "version": 1, "rules": [{"type": "SPEED_ROLL_MOD", "scope": "ALLY", "value": 1}],
+        },
+    }
+    range_rolls = iter([6, 5, 7])
+    tie_rolls = iter([2, 5])
+    logs = []
+
+    def roll_range(low, high):
+        assert (low, high) == (4, 7)
+        return next(range_rolls)
+
+    def roll_tie(expression):
+        assert expression == "1d6"
+        return {"total": next(tie_rolls)}
+
+    monkeypatch.setattr(speed, "roll_speed_range", roll_range)
+    monkeypatch.setattr(battle_common, "roll_dice", roll_tie)
+    monkeypatch.setattr(battle_common, "get_room_state", lambda room: state)
+    monkeypatch.setattr(battle_common, "save_specific_room_state", lambda room: True)
+    monkeypatch.setattr(battle_common, "broadcast_state_update", lambda room: None)
+    monkeypatch.setattr(battle_common, "emit_select_resolve_events", lambda *args, **kwargs: None)
+    monkeypatch.setattr(battle_common, "broadcast_log", lambda _room, message, _kind: logs.append(message))
+
+    if route == "common":
+        assert battle_common.process_round_start("room_a", "GM")
+    else:
+        assert battle_common.process_select_resolve_round_start("room_a", "battle_room_a", 1)
+
+    battle = state["battle_state"]
+    ordered_slots = [battle["slots"][slot_id] for slot_id in battle["timeline"]]
+    assert [(s["actor_id"], s["initiative"], s["speed_roll"], s["speed_modifier"]) for s in ordered_slots] == [
+        ("C", 7, 7, 0), ("A", 7, 6, 1), ("B", 5, 5, 0),
+    ]
+    assert all((s["speed_stat"], s["speed_min"], s["speed_max"]) == (12, 4, 7) for s in ordered_slots)
+    assert [entry["char_id"] for entry in state["timeline"]] == ["C", "A", "B"]
+    assert next(range_rolls, None) is None
+    assert next(tie_rolls, None) is None
+    assert len(battle["tiebreak"]) == 1
+    assert battle["tiebreak"][0]["initiative"] == 7
+    assert battle["tiebreak"][0]["rolls"] == {ordered_slots[0]["slot_id"]: 5, ordered_slots[1]["slot_id"]: 2}
+    assert logs[-1] == (
+        "行動順が決まりました:<br>1. C (4〜7(7) = 7)<br>"
+        "2. A (4〜7(6)+1 = 7)<br>3. B (4〜7(5) = 5)<br>"
+    )
 
 
 def test_speed_value_condition_reads_battle_state_slots():

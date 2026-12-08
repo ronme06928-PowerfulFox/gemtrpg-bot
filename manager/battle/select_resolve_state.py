@@ -3,6 +3,7 @@ import copy
 import time
 
 from manager.dice_roller import roll_dice
+from manager.battle.speed import build_speed_log, roll_speed, sort_speed_timeline
 from manager.logs import setup_logger
 from manager.game_logic import get_status_value
 import manager.room_manager as room_manager
@@ -52,18 +53,22 @@ def _build_select_resolve_slots_from_timeline(room_state):
         char = char_map.get(actor_id, {})
         index_in_actor = actor_slot_count.get(actor_id, 0)
         actor_slot_count[actor_id] = index_in_actor + 1
+        is_alive = _utils_mod._safe_int(char.get('hp')) > 0
 
         slots[slot_id] = {
             'slot_id': slot_id,
             'actor_id': actor_id,
             'team': char.get('type', 'unknown'),
-            'index_in_actor': index_in_actor,
+            'index_in_actor': entry.get('index_in_actor', index_in_actor),
             'initiative': entry.get('speed', 0),
             'disabled': False,
             'locked_target': False,
-            'status': 'ready' if char.get('hp', 0) > 0 else 'down',
-            'is_alive': bool(char.get('hp', 0) > 0)
+            'status': 'ready' if is_alive else 'down',
+            'is_alive': is_alive
         }
+        for field in ('speed_stat', 'speed_min', 'speed_max', 'speed_roll', 'speed_modifier'):
+            if field in entry:
+                slots[slot_id][field] = entry[field]
         if entry.get('behavior_plan_index') is not None:
             slots[slot_id]['behavior_plan_index'] = entry.get('behavior_plan_index')
 
@@ -315,13 +320,6 @@ def process_select_resolve_round_start(room, battle_id, round_value):
     execute_scheduled_effects(state, round_value, room=room)
     reveal_round_conditions(room, state)
 
-    def _roll_1d6():
-        result = roll_dice("1d6")
-        try:
-            return int(result.get('total', 1))
-        except Exception:
-            return 1
-
     battle_state = ensure_battle_state_vNext(
         state,
         battle_id=battle_id,
@@ -341,10 +339,8 @@ def process_select_resolve_round_start(room, battle_id, round_value):
     round_plan_actors = behavior_round_plan.get('actors', {})
     if not isinstance(round_plan_actors, dict):
         round_plan_actors = {}
-    slot_entries = []
     non_action_anchors = []
     room_timeline_entries = []
-    from plugins.buffs.speed_mod import SpeedModBuff
 
     for char in characters:
         try:
@@ -394,17 +390,6 @@ def process_select_resolve_round_start(room, battle_id, round_value):
                     non_action_anchors.append(anchor)
             continue
 
-        try:
-            speed_val = int(get_status_value(char, "敏捷"))
-        except Exception:
-            speed_val = 0
-        speed_modifier = SpeedModBuff.get_speed_modifier(char)
-        base_initiative = (speed_val // 6) + speed_modifier
-
-        if speed_modifier != 0:
-            mod_text = f"+{speed_modifier}" if speed_modifier > 0 else str(speed_modifier)
-            broadcast_log(room, f"{char.get('name', actor_id)} の速度補正: {mod_text} (基礎敏捷に加算)", 'info')
-
         for i in range(action_count):
             plan = plans[i] if isinstance(actor_round_plan, dict) and i < len(plans) else {}
             if str((plan or {}).get('action_type') or 'skill').strip().lower() == 'no_action':
@@ -419,100 +404,26 @@ def process_select_resolve_round_start(room, battle_id, round_value):
                 if anchor:
                     non_action_anchors.append(anchor)
                 continue
-            slot_id = f"{actor_id}:r{round_value}:s{i}"
-            roll = _roll_1d6()
-            initiative = max(1, base_initiative + roll)
-            slot_entries.append({
-                'slot_id': slot_id,
-                'actor_id': actor_id,
-                'team': char.get('type', 'unknown'),
-                'index_in_actor': i,
-                'initiative': initiative,
-                'speed_stat': speed_val,
-                'speed_base': base_initiative,
-                'speed_modifier': speed_modifier,
-                'speed_roll': roll,
-                'disabled': False,
-                'locked_target': False,
-                'status': 'ready',
-                'is_alive': True,
-                'behavior_plan_index': i if isinstance(actor_round_plan, dict) else None,
-                '_tie_roll': None
-            })
+            speed = roll_speed(state, char)
             room_timeline_entries.append({
-                'id': slot_id,
+                'id': f"{actor_id}:r{round_value}:s{i}",
                 'char_id': actor_id,
-                'speed': initiative,
-                'stat_speed': base_initiative,
-                'roll': roll,
+                **speed,
+                'index_in_actor': i,
                 'acted': False,
-                'is_extra': (i > 0)
+                'is_extra': (i > 0),
+                'behavior_plan_index': i if isinstance(actor_round_plan, dict) else None,
             })
             if i == 0:
-                char['speedRoll'] = roll
-                char['totalSpeed'] = initiative
+                char['speedRoll'] = speed['speed_roll']
+                char['totalSpeed'] = speed['speed']
 
-    grouped_by_init = {}
-    for entry in slot_entries:
-        grouped_by_init.setdefault(entry['initiative'], []).append(entry)
+    tiebreak_payload = sort_speed_timeline(room_timeline_entries, roll_dice)
+    state['timeline'] = room_timeline_entries
+    slots_dict = _build_select_resolve_slots_from_timeline(state)
+    timeline = [entry['id'] for entry in room_timeline_entries]
+    broadcast_log(room, build_speed_log(room_timeline_entries, characters), 'info')
 
-    tiebreak_payload = []
-    for initiative, group in grouped_by_init.items():
-        if len(group) <= 1:
-            continue
-        rolls = {}
-        for slot in group:
-            tie_roll = _roll_1d6()
-            slot['_tie_roll'] = tie_roll
-            rolls[slot['slot_id']] = tie_roll
-        tiebreak_payload.append({
-            'initiative': initiative,
-            'group': sorted([slot['slot_id'] for slot in group]),
-            'rolls': rolls
-        })
-
-    slot_entries.sort(
-        key=lambda x: (
-            -x['initiative'],
-            -(x['_tie_roll'] if x['_tie_roll'] is not None else -1),
-            x['slot_id']
-        )
-    )
-
-    slots_dict = {}
-    timeline = []
-    room_entry_by_slot_id = {
-        str(entry.get('id')): entry for entry in room_timeline_entries if isinstance(entry, dict)
-    }
-    room_timeline = []
-    for slot in slot_entries:
-        slot_id = slot['slot_id']
-        slots_dict[slot_id] = {
-            'slot_id': slot_id,
-            'actor_id': slot['actor_id'],
-            'team': slot['team'],
-            'index_in_actor': slot['index_in_actor'],
-            'initiative': slot['initiative'],
-            'speed_stat': slot['speed_stat'],
-            'speed_base': slot['speed_base'],
-            'speed_modifier': slot['speed_modifier'],
-            'speed_roll': slot['speed_roll'],
-            'disabled': slot['disabled'],
-            'locked_target': slot['locked_target'],
-            'status': slot['status'],
-            'is_alive': slot['is_alive']
-        }
-        if slot.get('behavior_plan_index') is not None:
-            slots_dict[slot_id]['behavior_plan_index'] = slot['behavior_plan_index']
-        timeline.append(slot_id)
-        room_entry = room_entry_by_slot_id.get(slot_id)
-        if isinstance(room_entry, dict):
-            room_timeline.append(room_entry)
-
-    for char in characters:
-        anchor = build_target_only_slot(char, round_value)
-        if anchor:
-            slots_dict[anchor['slot_id']] = anchor
     for anchor in non_action_anchors:
         slots_dict[anchor['slot_id']] = anchor
 
@@ -540,7 +451,6 @@ def process_select_resolve_round_start(room, battle_id, round_value):
         pve_auto_result.get('preview_rows', []) if isinstance(pve_auto_result, dict) else [],
         round_value=battle_state.get('round')
     )
-    state['timeline'] = room_timeline
     if isinstance(pve_auto_result, dict) and pve_auto_result.get('skill_visibility_changed'):
         room_manager.broadcast_participant_state(room, state)
 

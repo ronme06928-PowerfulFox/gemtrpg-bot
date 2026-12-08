@@ -1,66 +1,22 @@
-
 import json
-import uuid
-import random
 
-def test_structure():
-    # Mocking data
+from manager.battle.select_resolve_state import _build_select_resolve_slots_from_timeline
+
+
+def test_timeline_speed_details_are_preserved_in_slots():
     state = {
-        'characters': [
-            {'id': 'char1', 'name': 'Hero', 'x': 1, 'y': 1, 'hp': 100, 'params': [{'label': '敏捷', 'value': 10}], 'states': []},
-            {'id': 'char2', 'name': 'Boss', 'x': 2, 'y': 2, 'hp': 1000, 'params': [{'label': '敏捷', 'value': 5}], 'states': [{'name': '行動回数', 'value': 2}]}
-        ],
-        'timeline': []
+        "characters": [{"id": "A", "type": "ally", "hp": "100"}],
+        "timeline": [{
+            "id": "s1", "char_id": "A", "index_in_actor": 1, "acted": False,
+            "speed": 7, "speed_stat": 13, "speed_min": 4, "speed_max": 7,
+            "speed_roll": 6, "speed_modifier": 1,
+        }],
     }
 
-    # Mocking get_status_value
-    def get_status_value(char, name):
-         # Simplified mock
-         if name == '行動回数':
-             for s in char.get('states', []):
-                 if s['name'] == name: return int(s['value'])
-             return 1
-         if name == '敏捷':
-             return 10
-         return 0
-
-    timeline_unsorted = []
-
-    # Simulating process_round_start logic (from common_manager.py)
-    for char in state['characters']:
-        action_count = get_status_value(char, '行動回数')
-        action_count = max(1, action_count)
-
-        speed_param = get_status_value(char, '敏捷')
-        initiative = speed_param // 6
-
-        for i in range(action_count):
-            roll = 3 # Fixed
-            total_speed = initiative + roll
-            entry_id = str(uuid.uuid4())
-
-            timeline_unsorted.append({
-                'id': entry_id,
-                'char_id': char['id'],
-                'speed': total_speed,
-                'stat_speed': initiative,
-                'roll': roll,
-                'acted': False,
-                'is_extra': (i > 0)
-            })
-
-    timeline_unsorted.sort(key=lambda x: x['speed'], reverse=True)
-    state['timeline'] = timeline_unsorted
-
-    # Serialize to JSON (simulate socket emit)
-    serialized = json.dumps(state['timeline'], indent=2)
-    print("Serialized Timeline:")
-    print(serialized)
-
-    # Check if char_id matches
-    decoded = json.loads(serialized)
-    for entry in decoded:
-        print(f"Entry ID: {entry['id']}, Char ID: {entry['char_id']}, Acted: {entry['acted']}")
-
-if __name__ == "__main__":
-    test_structure()
+    slots = json.loads(json.dumps(_build_select_resolve_slots_from_timeline(state)))
+    assert slots["s1"] == {
+        "slot_id": "s1", "actor_id": "A", "team": "ally", "index_in_actor": 1,
+        "disabled": False, "locked_target": False, "status": "ready", "is_alive": True,
+        "initiative": 7, "speed_stat": 13, "speed_min": 4, "speed_max": 7,
+        "speed_roll": 6, "speed_modifier": 1,
+    }
