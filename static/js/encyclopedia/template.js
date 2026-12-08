@@ -2,7 +2,7 @@ window.encyclopediaTemplate = `
   <main class="cabinet">
     <header class="cabinet-head">
       <div class="cabinet-title"><h1>ジェムリア図鑑</h1><p id="total-count" aria-live="polite"></p></div>
-      <div class="search-row"><label for="query">横断検索</label><input type="search" id="query" placeholder="すべての本から ID・名前・説明を探す"></div>
+      <div class="search-row"><label for="query">横断検索</label><input type="search" id="query" placeholder="ID・名前・説明・スキルの札を探す"></div>
     </header>
     <section id="search-results" aria-label="横断検索結果" hidden></section>
     <div id="doors">

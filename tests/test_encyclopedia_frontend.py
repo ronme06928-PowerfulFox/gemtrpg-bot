@@ -61,6 +61,83 @@ def test_production_sources_and_lifecycle():
     assert ".replace(variablePattern, 'X')" in view
 
 
+def test_skill_specimen_tags_drive_cross_book_search():
+    script = r"""
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+
+const window = {
+  CatalogSkill: {groups: [['スキル', ['Ps', 'Pb', 'Pp', 'Ms', 'Mb', 'Mp', 'B', 'C', 'D', 'E'].map(key => [key, key])]]},
+  EncyclopediaArt: {
+    jewels: {aquamarine: {}, ruby: {}, sapphire: {}, tourmaline: {}, garnet: {}, onyx: {}, spinel: {}, moonstone: {}},
+    jewelDefinitions: () => '', jewelArt: () => '', PROP_KEYS: new Set(['candle', 'dice', 'quill', 'hourglass']),
+  },
+  formatSkillDetailHTML: () => '',
+};
+const context = vm.createContext({window, document: {createElement: () => ({})}});
+for (const name of ['data', 'view']) {
+  vm.runInContext(fs.readFileSync(`static/js/encyclopedia/${name}.js`, 'utf8'), context);
+}
+
+const nodes = new Map();
+function node(selector) {
+  if (!nodes.has(selector)) {
+    nodes.set(selector, {
+      events: {}, value: '', open: false, isConnected: true, innerHTML: '', style: {}, dataset: {},
+      classList: {toggle() {}},
+      addEventListener(event, callback) { this.events[event] = callback; },
+      querySelectorAll: () => [], insertAdjacentHTML() {}, replaceChildren() {},
+      showModal() { this.open = true; },
+      close() { this.open = false; this.events.close(); },
+      focus() { focused = selector; },
+    });
+  }
+  return nodes.get(selector);
+}
+let focused;
+const panel = {...node('panel'), querySelector: node, closest: () => null};
+const masters = {skill: {
+  'Mp-01': {分類:'補助', tags:['強化', '手付け参照', '亀裂付与', '亀裂参照'], 特記処理:'{"tags":["強化","手付け参照"]}'},
+  'Mp-11': {tags:['亀裂参照']},
+  'E-01': {デフォルト名称:'未解禁の技', tags:['亀裂付与', '未解禁タグ']},
+}};
+const extra = {can_view_all:false, encounters:[], units:[], mark_labels:{}};
+const query = node('#query');
+const results = node('#search-results');
+const dialog = node('#book-window');
+const search = text => { query.value = text; query.events.input(); return hits(); };
+const hits = () => [...results.innerHTML.matchAll(/data-entry="([^"]+)"/g)].map(match => match[1]);
+const view = window.createEncyclopediaView(panel, window.EncyclopediaData.build(masters, extra, false));
+for (const tag of ['補助', '強化', '手付け参照', '亀裂付与']) assert.deepEqual(search(tag), ['Mp-01']);
+assert.deepEqual(search('亀裂参照'), []);
+assert.deepEqual(search('未解禁タグ'), []);
+assert.deepEqual(search('未解禁の技'), []);
+assert.deepEqual(search('E-01'), ['E-01']);
+assert.match(results.innerHTML, /disabled>\s*<code>E-01<\/code><strong>？？？<\/strong>/);
+assert.equal(view.openEntry('E-01'), false);
+
+// 検索結果から標本を開き、札を押す。棚の経路に依存しない。
+search('Mp-01');
+panel.events.click({target: {closest: () => ({dataset: {entry:'Mp-01'}})}, preventDefault() {}});
+const spread = node('#spread');
+assert.equal(dialog.open, true);
+assert.match(spread.innerHTML, /<button[^>]*data-search-tag="亀裂付与"[^>]*>亀裂付与<\/button>/);
+assert.doesNotMatch(spread.innerHTML, /亀裂参照/);
+spread.events.click({target: {closest: () => ({dataset: {searchTag:'亀裂付与'}})}});
+assert.equal(dialog.open, false);
+assert.equal(query.value, '亀裂付与');
+assert.equal(focused, '#query');
+assert.deepEqual(hits(), ['Mp-01']);
+
+window.createEncyclopediaView(panel, window.EncyclopediaData.build(masters, {...extra, can_view_all:true}, false));
+assert.deepEqual(search('亀裂付与'), ['Mp-01', 'E-01']);
+"""
+    result = subprocess.run(["node", "--input-type=module", "-e", script],
+                            cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 def test_buff_volumes_omit_empty_and_keep_uncategorized():
     script = r"""
 import fs from 'node:fs';

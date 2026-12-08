@@ -118,8 +118,9 @@ window.createEncyclopediaView = function (panel, DATA) {
     return output + variables(h(text.slice(start)));
   }
 
-  const searchable = new Map(all.map(row => [row.id, [row.id, row.name, description(row), row.data.short, row.data.flavor,
-    ...(row.data.synonyms || []), row.data.コスト, row.data.特記].map(plain).join(' ').normalize('NFKC').toLowerCase()]));
+  const searchable = new Map(all.filter(readable).map(row => [row.id, [row.id, row.name, description(row), row.data.short, row.data.flavor,
+    ...(row.data.synonyms || []), row.data.コスト, row.data.特記,
+    ...(row.kind === 'skill' ? specimenTags(row) : [])].map(plain).join(' ').normalize('NFKC').toLowerCase()]));
 
   const titled = book => book.kind === 'skill' ? `${book.key} ${book.title}` : book.title;
   const jewelStyle = color => {
@@ -212,7 +213,7 @@ window.createEncyclopediaView = function (panel, DATA) {
       <div class="contents contents-right">${grid(entries.slice(cardsPerPage))}</div>`;
   }
 
-  function specimenNotes(row) {
+  function specimenTags(row) {
     const data = row.data;
     const range = data.射程 || data.距離;
     const marks = (data.marks || []).filter(mark => mark !== 'known').map(mark => DATA.markLabels[mark]).filter(Boolean);
@@ -223,9 +224,16 @@ window.createEncyclopediaView = function (panel, DATA) {
         ...(data.tags || []).filter(tag => !tag.endsWith('参照') || manualTags.includes(tag))]
       : [data.category, ...(data.tags || []), ...(data.granted_tag_ids || [])])
       .filter(tag => tag && tag !== '---').concat(marks);
+    return [...new Set(tags)];
+  }
+
+  function specimenNotes(row) {
+    const tags = specimenTags(row).map(tag => row.kind === 'skill'
+      ? `<li><button type="button" class="specimen-tag" data-search-tag="${h(tag)}">${h(tag)}</button></li>`
+      : `<li class="specimen-tag">${h(tag)}</li>`);
     const date = row.firstSeenAt ? new Date(row.firstSeenAt).toLocaleDateString('ja-JP') : '未記録';
-    return `${tags.length ? `<ul class="specimen-tags">${[...new Set(tags)].map(tag => `<li>${h(tag)}</li>`).join('')}</ul>` : ''}
-      ${data.flavor ? `<p class="flavor">${markup(data.flavor)}</p>` : ''}
+    return `${tags.length ? `<ul class="specimen-tags">${tags.join('')}</ul>` : ''}
+      ${row.data.flavor ? `<p class="flavor">${markup(row.data.flavor)}</p>` : ''}
       ${row.gated ? `<dl class="encounter-date"><dt>初めて出会った日</dt><dd>${date}</dd></dl>` : ''}`;
   }
 
@@ -359,6 +367,14 @@ window.createEncyclopediaView = function (panel, DATA) {
     door.focus();
   });
   query.addEventListener('input', renderSearch);
+  spread.addEventListener('click', event => {
+    const tag = event.target.closest('button[data-search-tag]');
+    if (!tag) return;
+    query.value = tag.dataset.searchTag;
+    renderSearch();
+    openFrom = query;
+    dialog.close();
+  });
   $('#close-book').addEventListener('click', () => dialog.close());
   $('#show-contents').addEventListener('click', () => {
     clearTurn();
