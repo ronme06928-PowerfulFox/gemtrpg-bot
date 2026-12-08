@@ -276,15 +276,19 @@ def test_run_battle_roll_mode_controls_round_start_initiative():
                 "range": (slot.get("speed_min"), slot.get("speed_max")),
             }
 
-        run_battle(_base_state(), max_rounds=1, roll_mode=mode, intent_provider=_provider)
+        state = _base_state()
+        state["characters"][0]["params"] = [
+            {"label": "敏捷", "value": 13}, {"label": "速度スタイル", "value": "奔放"},
+        ]
+        run_battle(state, max_rounds=1, roll_mode=mode, intent_provider=_provider)
 
     _capture("low")
     _capture("median")
     _capture("high")
 
-    assert seen["low"] == {"speed_roll": 3, "initiative": 3, "range": (3, 6)}
-    assert seen["median"] == {"speed_roll": 4, "initiative": 4, "range": (3, 6)}
-    assert seen["high"] == {"speed_roll": 6, "initiative": 6, "range": (3, 6)}
+    assert seen["low"] == {"speed_roll": 3, "initiative": 3, "range": (3, 8)}
+    assert seen["median"] == {"speed_roll": 5, "initiative": 5, "range": (3, 8)}
+    assert seen["high"] == {"speed_roll": 8, "initiative": 8, "range": (3, 8)}
 
 
 def test_auto_commit_ally_intents_selects_lowest_hp_enemy_and_preserves_existing(monkeypatch):

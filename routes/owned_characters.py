@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from flask import Blueprint, jsonify, request, session
 
 from extensions import db, all_skill_data
+from manager.battle.speed import SPEED_STYLE_LABEL, SPEED_STYLES, get_speed_style
 from manager.character_tags import (
     CharacterTagValidationError,
     apply_character_tag_policy,
@@ -336,6 +337,40 @@ def delete_owned_character(character_id):
     return jsonify({"message": "削除しました。"})
 
 
+@owned_characters_bp.route('/api/owned_characters/<character_id>/speed_style', methods=['PUT'])
+@session_required
+def change_owned_speed_style(character_id):
+    payload = request.get_json(silent=True)
+    style = payload.get("speed_style") if isinstance(payload, dict) else None
+    if style not in SPEED_STYLES:
+        return jsonify({"error": "速度スタイルは標準・堅実・奔放から選んでください。"}), 400
+
+    character = _get_owned_character_or_404(character_id, session.get('user_id'), write=True)
+    if not character:
+        return _owned_write_error({"error": "指定された持ちキャラが見つかりません。"}, 404)
+
+    data = copy.deepcopy(character.data or {})
+    params = data.get("params") or []
+    before = get_speed_style(params)
+    style_rows = [p for p in params if isinstance(p, dict) and p.get("label") == SPEED_STYLE_LABEL]
+    if len(style_rows) == 1 and style_rows[0].get("value") == style:
+        db.session.rollback()
+        return jsonify({"character": _character_to_dict_with_exp(character)})
+
+    data["params"] = [p for p in params if not isinstance(p, dict) or p.get("label") != SPEED_STYLE_LABEL]
+    data["params"].append({"label": SPEED_STYLE_LABEL, "value": style})
+    character.data = data
+    character.growth_log = [*(character.growth_log or []), {
+        "date": datetime.now(timezone.utc).isoformat(),
+        "kind": "speed_style",
+        "from": before,
+        "to": style,
+    }]
+    character.updated_at = datetime.utcnow()
+    db.session.commit()
+    return jsonify({"character": _character_to_dict_with_exp(character)})
+
+
 @owned_characters_bp.route('/api/owned_characters/<character_id>/growth', methods=['POST'])
 @session_required
 def grow_owned_character(character_id):
@@ -359,6 +394,8 @@ def grow_owned_character(character_id):
     param_increases_raw = payload.get('param_increases') if isinstance(payload.get('param_increases'), dict) else {}
     param_increases = {}
     for label, delta in param_increases_raw.items():
+        if normalize_status_name(label) == SPEED_STYLE_LABEL:
+            return _owned_write_error({"error": "速度スタイルは専用の変更操作で選んでください。"}, 400)
         try:
             delta_int = int(delta)
         except (TypeError, ValueError):

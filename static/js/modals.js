@@ -559,6 +559,7 @@ function renderCharacterCard(char) {
         </div>
         <div class="params-container params-battle" style="display:${displayBattle};">
             ${renderParamsGrid(coreStats)}
+            <p class="character-speed-range">${SpeedRange.describe(SpeedRange.calculate(charParams))}</p>
         </div>
         <div class="params-container params-exploration" style="display:${displayExploration};">
             ${renderParamsGrid(explorationStats)}

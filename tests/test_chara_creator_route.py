@@ -1,5 +1,7 @@
 """計画36 Phase 2: キャラ作成ツール配信ルートの回帰テスト。"""
 import os
+from pathlib import Path
+from urllib.parse import urljoin, urlsplit
 
 os.environ["GEMTRPG_SKIP_IMPORT_STARTUP"] = "1"
 
@@ -37,6 +39,27 @@ def test_chara_creator_route_serves_html_without_login(client):
     assert "account-save-btn" in body
     assert "saveToAccount" in body
     assert "applyCharacterJsonToForm" in body
+
+
+def test_chara_creator_loads_the_same_speed_script_as_the_bundle(client):
+    from html.parser import HTMLParser
+
+    class Scripts(HTMLParser):
+        sources = []
+
+        def handle_starttag(self, tag, attrs):
+            if tag == "script" and dict(attrs).get("src"):
+                self.sources.append(dict(attrs)["src"])
+
+    parser = Scripts()
+    parser.feed(client.get("/chara_creator").get_data(as_text=True))
+    sources = [urlsplit(urljoin("http://localhost/chara_creator", src)).path for src in parser.sources]
+    url = "/static/js/common/speed_range.js"
+    assert sources.count(url) == 1
+    response = client.get(url)
+    assert response.status_code == 200
+    assert response.data == Path(url.lstrip("/")).read_bytes()
+    assert "js/common/speed_range.js" in Path("scripts/build_frontend.mjs").read_text(encoding="utf-8")
 
 
 def test_chara_creator_route_not_shadowed_by_static_catch_all(client):

@@ -397,6 +397,8 @@ button.dock-icon {
     flex-direction: column;
     align-items: center;
 }
+.qe-speed-style { grid-column: 1 / -1; flex-direction: row; gap: 0.5rem; }
+.qe-speed-style select { width: auto; }
 .qe-label {
     font-size: 0.75em;
     font-weight: bold;

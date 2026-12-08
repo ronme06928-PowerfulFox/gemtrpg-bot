@@ -9,6 +9,19 @@ from manager.utils import _safe_int, get_status_value
 from plugins.buffs.speed_mod import SpeedModBuff
 
 
+SPEED_STYLE_LABEL = "速度スタイル"
+SPEED_STYLES = ("標準", "堅実", "奔放")
+
+
+def get_speed_style(params):
+    value = next(
+        (param.get("value") for param in params
+         if isinstance(param, dict) and param.get("label") == SPEED_STYLE_LABEL),
+        None,
+    )
+    return value if value in SPEED_STYLES else SPEED_STYLES[0]
+
+
 def roll_speed(state, char):
     try:
         agility = get_status_value(char, "敏捷")
@@ -17,8 +30,9 @@ def roll_speed(state, char):
 
     minimum = 2 + agility // 6
     maximum = 5 + (agility + 3) // 6
+    params = char.get("params") or []
     overrides = {}
-    for param in char.get("params", []):
+    for param in params:
         label = param.get("label")
         if label in ("速度最小値", "速度最大値") and label not in overrides:
             value = _safe_int(param.get("value"), None)
@@ -26,6 +40,14 @@ def roll_speed(state, char):
                 overrides[label] = value
     minimum = max(1, overrides.get("速度最小値", minimum))
     maximum = max(minimum, overrides.get("速度最大値", maximum))
+
+    style = get_speed_style(params)
+    if style == "堅実" and maximum - minimum >= 3:
+        minimum += 1
+        maximum -= 1
+    elif style == "奔放":
+        minimum = max(1, minimum - 1)
+        maximum += 1
 
     roll = roll_speed_range(minimum, maximum)
     modifier = SpeedModBuff.get_speed_modifier(char) + get_stage_speed_roll_mod(state, char)

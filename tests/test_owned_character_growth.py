@@ -130,6 +130,53 @@ def _make_owned_character(exp_total=5, commands=""):
     )
 
 
+@pytest.mark.parametrize("style", ["標準", "堅実", "奔放"])
+def test_change_speed_style_updates_owned_character_without_spending_exp(client, app_ctx, style):
+    character = _make_owned_character(exp_total=0, commands="1d6 【Ps-01 斬撃】")
+    character.data["params"].append({"label": "速度スタイル", "value": "疾風"})
+    db.session.add(character)
+    db.session.commit()
+    _login(client, "owner")
+    url = "/api/owned_characters/owned_1"
+    before = client.get(url).json["character"]
+
+    response = client.put(url + "/speed_style", json={"speed_style": style})
+    assert response.status_code == 200, response.json
+    saved = client.get(url).json["character"]
+    assert saved["data"]["params"] == [
+        {"label": "筋力", "value": "3"}, {"label": "速度スタイル", "value": style},
+    ]
+    assert saved["exp_total"] == before["exp_total"]
+    assert saved["remaining_exp"] == before["remaining_exp"]
+    assert saved["radiance_remaining"] == before["radiance_remaining"]
+    assert len(saved["growth_log"]) == 1
+    assert {k: v for k, v in saved["growth_log"][0].items() if k != "date"} == {
+        "kind": "speed_style", "from": "標準", "to": style,
+    }
+    assert client.put(url + "/speed_style", json={"speed_style": style}).json["character"] == saved
+
+
+@pytest.mark.parametrize("style", ["疾風", "", None, 3, ["堅実"]])
+def test_change_speed_style_rejects_invalid_value_without_changes(client, app_ctx, style):
+    db.session.add(_make_owned_character())
+    db.session.commit()
+    _login(client, "owner")
+    url = "/api/owned_characters/owned_1"
+    before = client.get(url).json["character"]
+
+    response = client.put(url + "/speed_style", json={"speed_style": style})
+    assert response.status_code == 400
+    assert client.get(url).json["character"] == before
+
+
+def test_change_speed_style_requires_owner(client, app_ctx):
+    db.session.add(_make_owned_character())
+    db.session.commit()
+    _login(client, "stranger")
+    url = "/api/owned_characters/owned_1/speed_style"
+    assert client.put(url, json={"speed_style": "堅実"}).status_code == 404
+
+
 def test_growth_adds_skill_within_budget(client, app_ctx):
     with app_ctx.app_context():
         db.session.add(_make_owned_character(exp_total=5))

@@ -264,6 +264,10 @@
 #menu-portal .owned-chars-icon-btn--delete { color: var(--ui-danger); background-color: var(--ui-danger-soft); }
 .owned-chars-empty { padding: 36px 16px; text-align: center; color: var(--ui-sub); border: 1px dashed var(--ui-control); border-radius: 10px; background: var(--ui-soft); }
 .owned-chars-growth-panel { margin-top: 10px; padding: 12px; border: 1px solid var(--ui-add); border-radius: 8px; background: var(--ui-add-soft); }
+.owned-chars-growth-speed { margin: 12px 0 0; padding: 8px 12px; border: 1px solid var(--ui-line); border-radius: 6px; }
+.owned-chars-growth-speed legend { font-weight: 600; }
+.owned-chars-growth-speed p { margin: 0 0 6px; }
+.owned-chars-growth-speed [data-speed-preview] { margin-top: 6px; }
 .owned-chars-growth-lead,
 .owned-chars-growth-budget { margin-bottom: 8px; font-size: .82em; color: var(--ui-add); }
 .owned-chars-growth-preview { margin-bottom: 8px; padding: 8px; font-size: .82em; line-height: 1.6; border: 1px solid var(--ui-line); border-radius: 6px; background: var(--ui-bg); }

@@ -115,6 +115,7 @@
   [戦慄殺到], index-destination("r06-fear-surge", [第6章「戦慄殺到」]),
   [即時発動], index-destination("r05-instant", [第5章「即時発動」]),
   [速度値], index-destination("r04-speed", [第4章「速度値を決める」]),
+  [速度スタイル], index-destination("r02-speed-style", [第2章「速度スタイル」]),
   [速度範囲], index-destination("r04-speed", [第4章「速度値を決める」]),
   [探索判定], index-destination("r03-formula", [第3章#section-ref(<r03-formula>, [「判定値の求め方」], prefix: "")]),
   [蓄力], index-destination("r06-stacks", [第6章「蓄力・凝魔」]),

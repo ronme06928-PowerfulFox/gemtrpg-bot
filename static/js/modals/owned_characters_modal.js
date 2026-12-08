@@ -153,6 +153,7 @@
                 const cleared = c.cleared_hollow_tiers?.at(-1);
                 const initial = escapeHtml(String(c.name || '?').trim().charAt(0) || '?');
                 const avatarColor = avatarColorFor(c.name);
+                const speedRange = SpeedRange.calculate(c.data?.params);
                 return `
                     <div class="owned-chars-card" style="border-left-color:${avatarColor};" data-id="${escapeHtml(c.id)}">
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
@@ -164,7 +165,7 @@
                                 </div>
                             </div>
                             <div style="flex:0 0 auto; display:flex; gap:6px;">
-                                <button class="owned-chars-icon-btn owned-chars-icon-btn--growth owned-chars-growth-btn" data-id="${escapeHtml(c.id)}" title="成長（輝化スキル・戦闘スキルの習得）">🌱</button>
+                                <button class="owned-chars-icon-btn owned-chars-icon-btn--growth owned-chars-growth-btn" data-id="${escapeHtml(c.id)}" title="成長（スキル習得・速度スタイル）">🌱</button>
                                 <button class="owned-chars-icon-btn owned-chars-icon-btn--edit owned-chars-edit-btn" data-id="${escapeHtml(c.id)}" title="キャラ作成ツールで編集">📝</button>
                                 <button class="owned-chars-icon-btn owned-chars-icon-btn--export owned-chars-export-btn" data-id="${escapeHtml(c.id)}" title="JSONを出力">📤</button>
                                 <button class="owned-chars-icon-btn owned-chars-icon-btn--delete owned-chars-delete-btn" data-id="${escapeHtml(c.id)}" title="削除">🗑️</button>
@@ -196,6 +197,14 @@
                             </div>
                             <button class="bo-btn bo-btn--sm owned-chars-growth-apply-btn" data-id="${escapeHtml(c.id)}">成長を適用</button>
                             <span class="owned-chars-growth-msg" style="margin-left:8px; font-size:0.85em;"></span>
+                            <fieldset class="owned-chars-growth-speed">
+                                <legend>速度スタイル（消費なし）</legend>
+                                <p data-speed-current>${SpeedRange.describe(speedRange)}</p>
+                                <label>速度スタイル <select data-owned-speed-style>${SpeedRange.options(speedRange.style)}</select></label>
+                                <button type="button" class="bo-btn bo-btn--sm" data-save-speed-style disabled>速度スタイルを保存</button>
+                                <p data-speed-preview role="status" hidden></p>
+                                <span data-speed-message role="status"></span>
+                            </fieldset>
                         </div>
                     </div>
                 `;
@@ -211,6 +220,7 @@
                     if (willOpen && !panelEl.dataset.initialized) {
                         panelEl.dataset.initialized = '1';
                         initGrowthPicker(panelEl);
+                        initSpeedStyle(panelEl, characters.find(character => String(character.id) === id));
                     }
                 });
             });
@@ -328,6 +338,46 @@
 
                 const tone = over => over ? 'error' : 'ok';
                 budgetEl.innerHTML = `消費予定 経験値: <strong data-tone="${tone(skillCost > remainingExp)}">${skillCost}</strong> / 残り ${remainingExp} ・ 消費予定 通過点: <strong data-tone="${tone(radianceCost > remainingRadiance)}">${radianceCost}</strong> / 残り ${remainingRadiance}`;
+            }
+
+            function initSpeedStyle(panelEl, character) {
+                const select = panelEl.querySelector('[data-owned-speed-style]');
+                const save = panelEl.querySelector('[data-save-speed-style]');
+                const current = panelEl.querySelector('[data-speed-current]');
+                const preview = panelEl.querySelector('[data-speed-preview]');
+                const message = panelEl.querySelector('[data-speed-message]');
+                const render = () => {
+                    const range = SpeedRange.calculate(character.data?.params);
+                    const proposed = SpeedRange.calculate(character.data?.params, select.value);
+                    current.textContent = SpeedRange.describe(range);
+                    save.disabled = preview.hidden = proposed.style === range.style;
+                    preview.textContent = '変更後 ' + SpeedRange.describe(proposed);
+                };
+                select.addEventListener('change', () => {
+                    message.textContent = '';
+                    render();
+                });
+                save.addEventListener('click', async () => {
+                    select.disabled = save.disabled = true;
+                    message.textContent = '';
+                    try {
+                        const id = encodeURIComponent(character.id);
+                        const resp = await fetchJson('/api/owned_characters/' + id + '/speed_style', {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ speed_style: select.value }),
+                        });
+                        const body = await resp.json();
+                        if (!resp.ok) throw new Error(body.error || '速度スタイルを保存できませんでした。');
+                        character.data = body.character.data;
+                        message.textContent = '速度スタイルを保存しました。';
+                    } catch (err) {
+                        message.textContent = err.message || String(err);
+                    } finally {
+                        select.disabled = false;
+                        render();
+                    }
+                });
             }
 
             async function initGrowthPicker(panelEl) {

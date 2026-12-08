@@ -17,8 +17,9 @@ from manager.room_manager import (
 from manager.game_logic import process_battle_start, process_skill_effects
 from manager.battle.combat_session import mark_combat_arrival
 from manager.battle.common_manager import _get_round_transition_lock
+from manager.battle.speed import SPEED_STYLE_LABEL, SPEED_STYLES, get_speed_style
 from manager.utils import (
-    get_status_value, set_status_value, apply_buff, remove_buff,
+    get_status_value, set_status_value, apply_buff, remove_buff, normalize_status_name,
 )
 from manager.json_rule_audit import append_audit
 from manager.room_access import is_sid_in_room
@@ -619,18 +620,28 @@ def handle_state_update(data):
 
     track_visibility = attribute == 'GM' and char.get('type') == 'enemy'
     previous_hidden = char.get('hidden_skills') if track_visibility else None
-    if 'changes' in data:
-        for stat_name, new_value in data.get('changes', {}).items():
-            if stat_name == 'gmOnly' and attribute != 'GM':
-                print(f"⚠️ Security: Player {username} tried to change gmOnly. Denied.")
-                continue
-            _update_char_stat(room, char, stat_name, new_value, username=username)
-    else:
-        stat_name = data.get('statName')
+    changes = data.get('changes')
+    flags = {}
+    if not isinstance(changes, dict):
+        changes = {data.get('statName'): data.get('newValue')}
+        flags = {"is_new": data.get('isNew', False), "is_delete": data.get('isDelete', False)}
+
+    for stat_name, new_value in changes.items():
+        stat_name = normalize_status_name(stat_name)
         if stat_name == 'gmOnly' and attribute != 'GM':
             print(f"⚠️ Security: Player {username} tried to change gmOnly. Denied.")
-            return
-        _update_char_stat(room, char, data.get('statName'), data.get('newValue'), data.get('isNew', False), data.get('isDelete', False), username=username)
+            continue
+        if stat_name == SPEED_STYLE_LABEL:
+            if attribute != 'GM' or new_value not in SPEED_STYLES:
+                emit('error', {'message': '速度スタイルはGMが標準・堅実・奔放から変更できます。'}, to=request.sid)
+                continue
+            params = char.get("params") or []
+            before = get_speed_style(params)
+            if new_value != before:
+                char["params"] = [p for p in params if p.get("label") != SPEED_STYLE_LABEL]
+                char["params"].append({"label": SPEED_STYLE_LABEL, "value": new_value})
+        elif stat_name:
+            _update_char_stat(room, char, stat_name, new_value, username=username, **flags)
 
     hidden = char.get('hidden_skills')
     if isinstance(previous_hidden, list) and isinstance(hidden, list) and previous_hidden != hidden:

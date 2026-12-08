@@ -1,3 +1,7 @@
+import json
+import subprocess
+from pathlib import Path
+
 import pytest
 
 from manager.utils import (
@@ -192,6 +196,71 @@ def test_speed_roll_applies_each_override_and_repairs_bounds(agility, overrides,
     assert bounds[0] <= result["speed_roll"] <= bounds[1]
 
 
+@pytest.mark.parametrize(("agility", "style", "overrides", "expected"), [
+    (13, "標準", {}, (4, 7)),
+    (13, "堅実", {}, (5, 6)),
+    (13, "奔放", {}, (3, 8)),
+    (13, "", {}, (4, 7)),
+    (13, "疾風", {}, (4, 7)),
+    (13, None, {}, (4, 7)),
+    (9, "堅実", {"速度最大値": 5}, (3, 5)),
+    (0, "堅実", {"速度最大値": 3}, (2, 3)),
+    (6, "堅実", {}, (4, 5)),
+    (9, "奔放", {"速度最小値": 1, "速度最大値": 2}, (1, 3)),
+    (9, "奔放", {"速度最大値": 4}, (2, 5)),
+    (24, "奔放", {"速度最大値": 4}, (5, 7)),
+])
+def test_speed_styles_apply_after_overrides(monkeypatch, agility, style, overrides, expected):
+    from manager.battle import speed
+
+    def roll(minimum, maximum):
+        assert (minimum, maximum) == expected
+        return maximum
+
+    monkeypatch.setattr(speed, "roll_speed_range", roll)
+    params = [{"label": label, "value": value} for label, value in {
+        "敏捷": agility, "速度スタイル": style, **overrides,
+    }.items()]
+    result = speed.roll_speed({}, {"params": params})
+    assert (result["speed_min"], result["speed_max"]) == expected
+    assert result["speed_roll"] == expected[1]
+
+
+def test_browser_speed_range_matches_battle_roll():
+    from manager.battle.speed import roll_speed
+
+    cases = [
+        [{"label": "敏捷", "value": str(agility)}, {"label": "速度スタイル", "value": style}]
+        for agility in (0, 2, 3, 5, 6, 8, 9, 11, 12, 13, 14, 15, 24)
+        for style in ("標準", "堅実", "奔放", "", "疾風")
+    ]
+    for minimum, maximum in ((1, 2), (3, 5), (2, 3), (6, 4)):
+        for style in ("標準", "堅実", "奔放"):
+            cases.append([{"label": "速度最小値", "value": minimum},
+                          {"label": "速度最大値", "value": maximum},
+                          {"label": "速度スタイル", "value": style}])
+
+    expected = []
+    for params in cases:
+        result = roll_speed({}, {"params": params})
+        expected.append([result["speed_min"], result["speed_max"]])
+
+    script = """
+const fs = require('node:fs');
+require('node:vm').runInThisContext(fs.readFileSync('static/js/common/speed_range.js', 'utf8'));
+const cases = JSON.parse(fs.readFileSync(0, 'utf8'));
+process.stdout.write(JSON.stringify(cases.map(params => {
+  const result = SpeedRange.calculate(params);
+  return [result.minimum, result.maximum];
+})));
+"""
+    completed = subprocess.run(
+        ["node", "-e", script], cwd=Path(__file__).resolve().parents[1], timeout=30,
+        input=json.dumps(cases), capture_output=True, encoding="utf-8", check=True,
+    )
+    assert json.loads(completed.stdout) == expected
+
+
 @pytest.mark.parametrize("route", ["common", "select_resolve"])
 def test_round_start_routes_share_speed_rolls_and_only_break_ties(monkeypatch, route):
     from manager.battle import speed
@@ -201,20 +270,23 @@ def test_round_start_routes_share_speed_rolls_and_only_break_ties(monkeypatch, r
         "combat_phase": "active",
         "characters": [
             {"id": actor, "name": actor, "type": team, "x": index, "y": 1, "hp": 100,
-             "params": [{"label": "敏捷", "value": 12}]}
-            for index, (actor, team) in enumerate((("A", "ally"), ("B", "enemy"), ("C", "enemy")), 1)
+             "params": [{"label": "敏捷", "value": 13}, {"label": "速度スタイル", "value": style}]}
+            for index, (actor, team, style) in enumerate(
+                (("A", "ally", "標準"), ("B", "enemy", "堅実"), ("C", "enemy", "奔放")), 1
+            )
         ],
         "stage_field_effect_profile": {
             "version": 1, "rules": [{"type": "SPEED_ROLL_MOD", "scope": "ALLY", "value": 1}],
         },
     }
-    range_rolls = iter([6, 5, 7])
+    range_rolls = iter([((4, 7), 7), ((5, 6), 5), ((3, 8), 8)])
     tie_rolls = iter([2, 5])
     logs = []
 
     def roll_range(low, high):
-        assert (low, high) == (4, 7)
-        return next(range_rolls)
+        expected, value = next(range_rolls)
+        assert (low, high) == expected
+        return value
 
     def roll_tie(expression):
         assert expression == "1d6"
@@ -236,18 +308,20 @@ def test_round_start_routes_share_speed_rolls_and_only_break_ties(monkeypatch, r
     battle = state["battle_state"]
     ordered_slots = [battle["slots"][slot_id] for slot_id in battle["timeline"]]
     assert [(s["actor_id"], s["initiative"], s["speed_roll"], s["speed_modifier"]) for s in ordered_slots] == [
-        ("C", 7, 7, 0), ("A", 7, 6, 1), ("B", 5, 5, 0),
+        ("C", 8, 8, 0), ("A", 8, 7, 1), ("B", 5, 5, 0),
     ]
-    assert all((s["speed_stat"], s["speed_min"], s["speed_max"]) == (12, 4, 7) for s in ordered_slots)
+    assert [(s["speed_stat"], s["speed_min"], s["speed_max"]) for s in ordered_slots] == [
+        (13, 3, 8), (13, 4, 7), (13, 5, 6),
+    ]
     assert [entry["char_id"] for entry in state["timeline"]] == ["C", "A", "B"]
     assert next(range_rolls, None) is None
     assert next(tie_rolls, None) is None
     assert len(battle["tiebreak"]) == 1
-    assert battle["tiebreak"][0]["initiative"] == 7
+    assert battle["tiebreak"][0]["initiative"] == 8
     assert battle["tiebreak"][0]["rolls"] == {ordered_slots[0]["slot_id"]: 5, ordered_slots[1]["slot_id"]: 2}
     assert logs[-1] == (
-        "行動順が決まりました:<br>1. C (4〜7(7) = 7)<br>"
-        "2. A (4〜7(6)+1 = 7)<br>3. B (4〜7(5) = 5)<br>"
+        "行動順が決まりました:<br>1. C (3〜8(8) = 8)<br>"
+        "2. A (4〜7(7)+1 = 8)<br>3. B (5〜6(5) = 5)<br>"
     )
 
 
@@ -339,3 +413,37 @@ def test_speed_modifier_counts_only_active_delay_zero_bucket():
     # active only: +3 -1 = +2
     assert SpeedModBuff.get_speed_modifier(char) == 2
 
+
+
+@pytest.mark.parametrize(("attribute", "style", "allowed"), [
+    ("GM", "堅実", True), ("GM", "疾風", False), ("Player", "奔放", False),
+])
+def test_room_status_edit_limits_speed_style_to_gm(monkeypatch, attribute, style, allowed):
+    from types import SimpleNamespace
+
+    from events import socket_char
+
+    char = {"id": "A", "name": "ナギ", "params": [{"label": "敏捷", "value": "13"}], "states": []}
+    state = {"characters": [char]}
+    monkeypatch.setattr(socket_char, "request", SimpleNamespace(sid="sid"))
+    monkeypatch.setattr(socket_char, "_require_in_room", lambda room: True)
+    monkeypatch.setattr(socket_char, "get_user_info_from_sid",
+                        lambda sid: {"username": "編集者", "attribute": attribute})
+    monkeypatch.setattr(socket_char, "is_authorized_for_character", lambda *args: True)
+    monkeypatch.setattr(socket_char, "get_room_state", lambda room: state)
+    logs, events = [], []
+    monkeypatch.setattr(socket_char, "broadcast_log", lambda *args, **kwargs: logs.append(args))
+    monkeypatch.setattr(socket_char, "emit", lambda *args, **kwargs: events.append(args))
+    monkeypatch.setattr(socket_char, "broadcast_state_update", lambda room: None)
+    monkeypatch.setattr(socket_char, "save_specific_room_state", lambda room: None)
+
+    socket_char.handle_state_update({"room": "test", "charId": "A", "changes": {"速度スタイル": style}})
+
+    assert char["states"] == []
+    if allowed:
+        assert char["params"][-1] == {"label": "速度スタイル", "value": style}
+        assert not logs
+        assert not events
+    else:
+        assert char["params"] == [{"label": "敏捷", "value": "13"}]
+        assert events[0][0] == "error"

@@ -742,6 +742,17 @@ function renderQuickEditList(container) {
         statsDiv.appendChild(mpGrp.box);
         statsDiv.appendChild(fpGrp.box);
 
+        let speedStyleInput;
+        const currentStyle = isGMView ? SpeedRange.getStyle(char.params) : null;
+        if (isGMView) {
+            const styleField = document.createElement('label');
+            styleField.className = 'qe-stat-box qe-speed-style';
+            styleField.innerHTML = '<span class="qe-label">速度スタイル</span><select class="qe-input">' +
+                SpeedRange.options(currentStyle) + '</select>';
+            speedStyleInput = styleField.querySelector('select');
+            statsDiv.appendChild(styleField);
+        }
+
         // 4. Button Section
         const btnDiv = document.createElement('div');
         const btn = document.createElement('button');
@@ -763,6 +774,9 @@ function renderQuickEditList(container) {
             if (newHp !== char.hp) changes.HP = newHp;
             if (newMp !== char.mp) changes.MP = newMp;
             if (newFp !== fpVal) changes.FP = newFp;
+            if (speedStyleInput && speedStyleInput.value !== currentStyle) {
+                changes[SpeedRange.styleLabel] = speedStyleInput.value;
+            }
 
             if (Object.keys(changes).length > 0) {
                 const socketToUse = window.socket || (typeof socket !== 'undefined' ? socket : null);

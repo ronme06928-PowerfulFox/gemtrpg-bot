@@ -16,6 +16,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const context = vm.createContext({window: {}, console});
+vm.runInContext(fs.readFileSync('static/js/common/speed_range.js', 'utf8'), context);
 vm.runInContext(fs.readFileSync('static/js/modals.js', 'utf8'), context);
 const bucket = (lasting, count, delay = 0) => ({
   name: `亀裂_R${lasting}`, buff_id: 'Bu-Fissure', lasting, count, delay,
@@ -63,7 +64,9 @@ if (scenario === 'grouped') {
   context.markupToHtml = text => text;
   const c = char(6, [bucket(1, 4), bucket(2, 2),
     {name: '別のバフ', lasting: 3, count: 2, description: '別の効果'}]);
+  c.params = [{label:'敏捷',value:13}, {label:'速度スタイル',value:'奔放'}];
   const html = context.renderCharacterCard(c);
+  assert.ok(html.includes('速度範囲 3〜8（奔放）'));
   assert.equal((html.match(/data-fissure-detail/g) || []).length, 1);
   assert.ok(html.includes('6重'));
   assert.ok(html.includes('4重'));

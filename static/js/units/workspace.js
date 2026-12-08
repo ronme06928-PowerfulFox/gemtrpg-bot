@@ -192,11 +192,13 @@
         : views.preview(state.kind,state.draft,state.records,masters);
       if (isFloor) floors.update(get('.unit-section'),payload(),state.check?.errors || {});
       if (canEdit()) {
-        const speedWarning = state.kind === 'unit' && forms.speedRangeWarning(payload().params);
+        const range = state.kind === 'unit' ? SpeedRange.calculate(payload().params) : null;
+        const speedWarning = range && forms.speedRangeWarning(range);
         const check = speedWarning
           ? {...state.check,warnings:{...state.check?.warnings,speed_range:speedWarning}}
           : state.check;
-        get('.unit-check').innerHTML = check ? views.issues(check) : '<p class="cat-caption">確認中…</p>';
+        const speedSummary = range ? '<p class="cat-caption">' + SpeedRange.describe(range) + '</p>' : '';
+        get('.unit-check').innerHTML = speedSummary + (check ? views.issues(check) : '<p class="cat-caption">確認中…</p>');
       }
       const refs = state.refs;
       get('.unit-references').innerHTML = !state.selected ? '<p>未保存</p>' : !refs ? '<p>確認中…</p>' :
@@ -904,6 +906,14 @@
         }
       }
       if (!canEdit() || !state.draft || state.busy) return;
+      if (input.hasAttribute('data-unit-speed-style')) {
+        const params = (payload().params || []).filter(param => param.label !== SpeedRange.styleLabel);
+        if (input.value !== '標準') params.push({label:SpeedRange.styleLabel,value:input.value});
+        setPath('params',params);
+        update(true);
+        get('[data-unit-speed-style]')?.focus({preventScroll:true});
+        return;
+      }
       const speedBound = input.dataset.speedBound;
       if (speedBound) {
         if (input.validity.badInput) return;
