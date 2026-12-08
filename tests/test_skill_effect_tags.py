@@ -71,11 +71,7 @@ def test_cache_battle_tag_decisions_match_before_cleanup(catalogs, monkeypatch, 
     mass.update(dict.fromkeys(("E-11", "E-12"), "mass_summation"))
     gem = {"B-01", "B-02", "B-03", "B-04"}
     unmatchable = {"C-00", "E-12"}
-    # 判定結果は改修前のキャッシュ全件から採取した。データの変更はこの写しにだけ反映する。
-    for skill_id, tag in {"D-05": "防御", "D-06": "回避", "Ps-14": "攻撃"}.items():
-        catalogs[skill_id]["特記処理"]["tags"].remove(tag)
-    for skill_id in gem:
-        catalogs[skill_id]["特記処理"]["tags"] = ["宝石の加護"]
+    # 判定結果は改修前のキャッシュ全件から採取した。
     runtime = {skill_id: to_memory(payload, skill_id) for skill_id, payload in catalogs.items()}
     for module in (intent_targets, pve_intent_planner, evade_slot_selector, skill_access):
         monkeypatch.setattr(module, "all_skill_data", runtime)

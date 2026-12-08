@@ -998,7 +998,7 @@
     "term_id": "W-58"
   },
   "W-59": {
-    "category": "効果",
+    "category": "スキルタグ",
     "deprecated": false,
     "display_name": "自滅",
     "flavor": "",
@@ -1078,7 +1078,7 @@
     "term_id": "W-64"
   },
   "W-65": {
-    "category": "ルール",
+    "category": "スキルタグ",
     "deprecated": false,
     "display_name": "強硬スキル",
     "flavor": "",
@@ -1095,7 +1095,7 @@
     "term_id": "W-65"
   },
   "W-66": {
-    "category": "ルール",
+    "category": "スキルタグ",
     "deprecated": false,
     "display_name": "牽制スキル",
     "flavor": "",

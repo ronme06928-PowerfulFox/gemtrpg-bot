@@ -167,6 +167,8 @@
 | `GRANT_SKILL`、`REVEAL_PASSIVE`、`SUMMON_CHARACTER`、`SCHEDULE_EFFECT` | スキル付与・公開・召喚・予約の処理。予約した効果は導出時に展開しない |
 | `CUSTOM_EFFECT` の `APPLY_SKILL_DAMAGE_AGAIN`、`END_ROUND_IMMEDIATELY`、`DEAL_TARGET_MAX_HP_DAMAGE` | 再ダメージ・ラウンド進行・HPに基づくダメージの処理 |
 
+導出は特記処理だけを読み、バフの中身はたどらない。付与量を上げるバフを付けるだけのスキル（Pp-03 の Bu-41 など）には付与のタグを付けない。判定が意図と合わないスキルには個別の例外を設けず、判定表を直して写しとの差分で確かめる。
+
 `python scripts/skill_effect_tags_report.py` でキャッシュ全件の自動タグとタグ別件数を確認できる。導出の差分は `tests/fixtures/skill_effect_tags.json` と照合する。
 
 ---

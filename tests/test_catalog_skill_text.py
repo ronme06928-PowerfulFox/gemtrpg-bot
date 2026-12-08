@@ -76,11 +76,8 @@ assert.equal(parsed.rule.effects[0].timing,'RESOLVE_START');
 
 
 def test_published_skill_text_roundtrip():
-    overrides = dict.fromkeys(("B-01", "B-02", "B-03", "B-04"), ["宝石の加護"])
-    overrides.update({"E-23": ["強硬スキル"], "E-24": ["牽制スキル"]})
     result = subprocess.run(
-        ["node", "scripts/catalog_text_roundtrip.mjs", "--check", "--tag-overrides"],
-        input=json.dumps(overrides),
+        ["node", "scripts/catalog_text_roundtrip.mjs", "--check"],
         cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=60,
     )
     assert result.returncode == 0, result.stdout + result.stderr
