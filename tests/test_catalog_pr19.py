@@ -10,7 +10,8 @@ let counts={list:0,overview:0,effectSchemas:0,history:0,references:0};for(const 
 }
 await click({kind:'buff'});await click({kind:'skill'});
 let html=panel.querySelector('.cat-scene').innerHTML;
-assert.match(html,/スキルのカテゴリ/);assert.equal((html.match(/data-skill-category=/g)||[]).length,10);
+assert.match(html,/スキルのカテゴリ/);assert.equal((html.match(/data-skill-category="[A-Z][a-z]?"/g)||[]).length,10);
+assert.match(html,/data-skill-category="" aria-pressed="true"><span>すべてのカテゴリ/);
 assert.doesNotMatch(html,/data-kind=|下書き 0 · 承認待ち 0/);
 await click({skillCategory:'Pb'});assert.match(panel.querySelector('.cat-scene').innerHTML,/data-skill-category="Pb" aria-pressed="true"/);
 await click({action:'master-back'});assert.match(panel.querySelector('.cat-scene').innerHTML,/バフ一覧/);

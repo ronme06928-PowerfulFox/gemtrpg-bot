@@ -2,7 +2,7 @@
 
 import extensions
 from manager.battle.condition_eval import _parse_state_stack_sum_param
-from manager.battle.effect_glossary_map import effect_term
+from manager.battle.effect_glossary_map import CONVERT_RESOURCE_TERMS, CUSTOM_EFFECT_TERMS, effect_term
 
 
 STATE_CATEGORIES = {"状態異常", "バフ", "デバフ"}
@@ -33,13 +33,30 @@ def _number(effect, convert, default):
         return default
 
 
+def _state_terms(glossary):
+    return [row for row in glossary.values()
+            if row.get("category") in STATE_CATEGORIES and row.get("display_name")]
+
+
+def effect_tag_names(glossary):
+    """現在のスキルが使っていない名前も含め、用語から作れる効果タグを返す。"""
+    tags = {row["display_name"] + suffix for row in _state_terms(glossary)
+            for suffix in ("付与", "参照", "消費")}
+    term_ids = {CUSTOM_EFFECT_TERMS[effect] for effect, rule in CUSTOM_EFFECT_TAG_RULES.items() if rule}
+    term_ids.update(term_id for _, _, term_id in CONVERT_RESOURCE_TERMS.values())
+    for term_id in term_ids:
+        term = glossary.get(term_id, {})
+        if term.get("category") == "効果" and (name := term.get("display_name", "").strip()):
+            tags.add(name)
+    return tags
+
+
 class _TagDerivation:
     def __init__(self, glossary, buffs):
         self.glossary = glossary
         self.buffs = buffs
         self.tags = {}
-        states = [row for row in glossary.values()
-                  if row.get("category") in STATE_CATEGORIES and row.get("display_name")]
+        states = _state_terms(glossary)
         self.state_names = {alias: row["display_name"] for row in states for alias in row.get("synonyms", [])}
         # 表示名と同義語が重なる場合は表示名を優先する。
         self.state_names.update({row["display_name"]: row["display_name"] for row in states})
@@ -153,6 +170,8 @@ EFFECT_TAG_RULES = {
 
 def derive_skill_effect_tags(rule, *, glossary=None, buffs=None):
     """効果、威力補正、コストの順に読み、最初に出たタグを残す。"""
+    if not isinstance(rule, dict):
+        return []
     derivation = _TagDerivation(
         extensions.all_glossary_data if glossary is None else glossary,
         extensions.all_buff_data if buffs is None else buffs,

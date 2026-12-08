@@ -7,6 +7,10 @@ CUSTOM_EFFECT_TERMS = {
     "亀裂崩壊_DAMAGE": "W-05", "FISSURE_COLLAPSE": "W-05",
     "戦慄殺到": "W-07", "荊棘飛散": "W-09",
 }
+CONVERT_RESOURCE_TERMS = {
+    "Bu-31": ("gyoma", "凝魔", "W-79"),
+    "Bu-30": ("chikuryoku", "蓄力", "W-81"),
+}
 
 
 def effect_term(effect, converted_resource=None, *, glossary=None):
@@ -17,10 +21,10 @@ def effect_term(effect, converted_resource=None, *, glossary=None):
     elif kind == "CONVERT_STACK_RESOURCE_VARIANT" and isinstance(converted_resource, dict):
         resource_id = converted_resource.get("buff_id") or (converted_resource.get("data") or {}).get("buff_id")
         resource_name = str(converted_resource.get("name") or "")
-        if resource_id == "Bu-31" or "gyoma" in resource_name.lower() or "凝魔" in resource_name:
-            term_id = "W-79"
-        elif resource_id == "Bu-30" or "chikuryoku" in resource_name.lower() or "蓄力" in resource_name:
-            term_id = "W-81"
+        for buff_id, (alias, name, mapped_term) in CONVERT_RESOURCE_TERMS.items():
+            if resource_id == buff_id or alias in resource_name.lower() or name in resource_name:
+                term_id = mapped_term
+                break
     if glossary is None:
         glossary = extensions.all_glossary_data
     term = glossary.get(term_id, {})

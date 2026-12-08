@@ -7,6 +7,7 @@ import re
 from flask import has_app_context
 from manager.cache_paths import SKILLS_CACHE_FILE
 from .skill_effect_tags import derive_skill_effect_tags
+from .skill_tag_validation import inspect_tag_conditions, walk_objects
 
 _NO_CORRECTION_NOTES = json.loads(
     (Path(__file__).resolve().parents[2] / "data" / "skill_no_correction_notes.json").read_text(encoding="utf-8")
@@ -78,16 +79,6 @@ SKILL_DEFINITION = {
 }
 
 
-def _walk(value, path="特記処理"):
-    if isinstance(value, dict):
-        yield path, value
-        for key, child in value.items():
-            yield from _walk(child, f"{path}.{key}")
-    elif isinstance(value, list):
-        for index, child in enumerate(value):
-            yield from _walk(child, f"{path}[{index}]")
-
-
 def inspect_skill(payload, entry_id, stage, add):
     from manager.json_rule_v2 import (extract_and_normalize_skill_rule_data, JsonRuleV2Error,
                                       EFFECT_TIMINGS, EFFECT_TARGETS)
@@ -109,11 +100,12 @@ def inspect_skill(payload, entry_id, stage, add):
 
     rule = payload.get("特記処理", {})
     passive_ids = set(all_passive_data)
-    rule_objects = list(_walk(rule))
+    rule_objects = list(walk_objects(rule, "特記処理"))
     if has_app_context() and any(str(row.get("type", "")).upper() == "REVEAL_PASSIVE" for _, row in rule_objects):
         passive_ids = {row.entry_id for row in CatalogEntry.query.filter_by(kind="passive", deprecated=False)}
     if "tags" in rule and (not isinstance(rule["tags"], list) or any(not isinstance(tag, str) for tag in rule["tags"])):
         add("特記処理.tags", "文字列の配列が必要です")
+    inspect_tag_conditions(rule, "特記処理", add, edited_skill=payload)
     for path, row in rule_objects:
         if str(row.get("type", "")).upper() == "REVEAL_PASSIVE":
             key = row.get("passive_id")

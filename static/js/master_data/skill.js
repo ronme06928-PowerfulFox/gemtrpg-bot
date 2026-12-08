@@ -32,7 +32,7 @@
       return `<div class="${spec.type === 'textarea' ? 'cat-field-wide' : ''}">${control}<span class="cat-field-error" id="cat-error-${key}">${h(errors[`input:${key}`] || errors[key])}</span>${key === 'チャットパレット' ? '<button type="button" class="cat-button" data-skill-action="palette">項目から作る</button>' : ''}</div>`;
     }).join('');
     if (options.section === 'description') return `<div class="cat-field-wide"><div class="cat-writer-top"><h3 class="cat-heading-info">文章${window.CatalogInfo.render('効果から文章を作る','「効果」の節の設定から、ゲームの書き方の文章を作ります。今の文章と欄ごとに見比べて、置き換えるかを選べます。保存はしません。')}</h3><button type="button" class="cat-button" data-action="writer-open">効果から文章を作る</button></div><div id="cat-writing-result"></div></div>${input}`;
-    const tags = () => `<section class="cat-field-wide">${payload.特記処理 === undefined || effects.object(payload.特記処理) ? window.CatalogSkillInputs.tagForm(payload.特記処理 || {},references,options.skillTagInput) : window.CatalogSkillInputs.jsonLink()}</section>`;
+    const tags = () => `<section class="cat-field-wide">${payload.特記処理 === undefined || effects.object(payload.特記処理) ? window.CatalogSkillInputs.tagForm(payload.特記処理 || {},references,options.skillTagInput) : window.CatalogSkillInputs.jsonLink()}${effectTagsSection(options.effectTags)}</section>`;
     if (options.section === 'body') return input + tags();
     const section = options.section;
     const rule = payload.特記処理;
@@ -51,15 +51,27 @@
     const effectForm = `<h3>効果</h3>${effects.keyToggle()}${rootInput}${extra}${Array.isArray(list) ? list.map((effect,index)=>effects.form(effect,index,schemas,references)).join('') : list === undefined ? '' : fallback()}<button type="button" class="cat-button" data-effect-action="add">効果を追加</button>`;
     return input + `<section class="cat-field-wide cat-rule-editor">${!section ? '<h3>特記処理</h3>'+tags()+costForm+bonus() : ''}${effectForm}<span class="cat-field-error" id="cat-error-特記処理">${h(errors['特記処理'])}</span><span class="cat-field-error" data-skill-error></span></section>`;
   }
+  function effectTagChips(tags) {
+    if (tags === undefined) return '<span class="cat-caption">確認中…</span>';
+    if (tags === null) return '<span class="cat-caption">確認できません</span>';
+    return tags.length ? tags.map(tag => `<span class="cat-chip">${h(tag)}</span>`).join('') : '<span class="cat-caption">なし</span>';
+  }
+  function effectTagsSection(tags) {
+    return `<section class="bo-workspace__card"><h4>自動タグ</h4><div class="cat-chips" data-skill-effect-tags aria-live="polite">${effectTagChips(tags)}</div></section>`;
+  }
+  function rowTags(row) {
+    const manual = row.payload.特記処理?.tags;
+    return [...(Array.isArray(manual) ? manual.filter(tag => typeof tag === 'string' && tag) : []), ...(row.effect_tags || [])];
+  }
   function preview(payload, options = {}) {
     const detail = window.formatSkillDetailHTML ? window.formatSkillDetailHTML(Object.fromEntries(fields.slice(0,-1).map(([key])=>[key,String(payload[key] ?? '')]))) : `<p class="cat-description">${h(payload.発動時効果 || '')}</p>`;
     const list = payload.特記処理?.effects;
     const writer = window.CatalogSkillText?.createWriter(options.textReferences);
     const lines = Array.isArray(list) && writer ? writer.describe(list) : (Array.isArray(list) ? list.map(row=>({row,text:null})) : []);
     const descriptions = lines.map(({row,text})=>`<li>${h(text === null ? effects.summary(row,schemas) : writer.plain(text))}<small>${h(effects.timingLabels[row?.timing] || 'タイミング未指定')}${text === null && row?.condition ? ' · '+h(effects.conditionText(row.condition)) : ''}</small></li>`).join('');
-    return `<section class="bo-workspace__card cat-skill-preview"><h4>ゲームでの見え方</h4>${detail}</section>${options.power || ''}<section class="bo-workspace__card"><h4 class="cat-heading-info">効果の説明${window.CatalogInfo.render('効果の説明','「効果」の節の設定を文にしたもの。上の文章と食い違いがないかを見比べます。')}</h4>${lines.length ? `<ol class="cat-effect-list">${descriptions}</ol>` : '<p class="cat-caption">効果なし</p>'}</section>`;
+    return `${effectTagsSection(options.effectTags)}<section class="bo-workspace__card cat-skill-preview"><h4>ゲームでの見え方</h4>${detail}</section>${options.power || ''}<section class="bo-workspace__card"><h4 class="cat-heading-info">効果の説明${window.CatalogInfo.render('効果の説明','「効果」の節の設定を文にしたもの。上の文章と食い違いがないかを見比べます。')}</h4>${lines.length ? `<ol class="cat-effect-list">${descriptions}</ol>` : '<p class="cat-caption">効果なし</p>'}</section>`;
   }
-  window.CatalogSkill = {...base, kind:'skill', label:'スキル', fields, groups, categories:[], defaults, form, preview, configure, palette, diceControl, diceValue,
+  window.CatalogSkill = {...base, kind:'skill', label:'スキル', fields, groups, categories:[], defaults, form, preview, configure, palette, diceControl, diceValue, effectTagChips, rowTags,
     displayName: payload=>payload.デフォルト名称,
     validatePayload: () => {}, parseField: (_,value)=>value,
     detail: (payload,options)=>preview(payload,options), externalLink:()=>'',
@@ -70,6 +82,7 @@
       const needle=(filters.search || '').toLocaleLowerCase();
       return rows.filter(row=>(filters.status === 'all' || row.status === filters.status)
         && (!filters.category || (row.id_prefix || row.target_id.split('-')[0]) === filters.category)
+        && (!filters.tag || rowTags(row).includes(filters.tag))
         && [row.target_id,row.payload.デフォルト名称,row.payload.コスト,row.payload.発動時効果,row.payload.特記].join(' ').toLocaleLowerCase().includes(needle));
     },
   };

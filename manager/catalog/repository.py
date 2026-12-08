@@ -14,6 +14,7 @@ from models import CatalogEntry, CatalogDraft, CatalogHistory, CatalogEffectRequ
 from manager.cache_paths import load_json_cache
 from .kinds import (get_kind, validate_entry_id, validate_payload, to_memory_entry,
                     validate_public_payload, replace_draft_id, CatalogValidationError)
+from .skill_tag_validation import manual_tag_error
 
 
 class CatalogConflictError(ValueError):
@@ -197,6 +198,8 @@ def update_draft(draft_id, payload):
     # 不完全なフォームも保存できる。項目とリンクの検査は申請時に行う。
     if not isinstance(payload, dict):
         raise CatalogValidationError({"payload": "オブジェクトが必要です"})
+    if draft.kind == "skill" and (error := manual_tag_error(payload)):
+        raise CatalogValidationError({"特記処理.tags": error})
     draft.payload = deepcopy(payload)
     draft.status, draft.reject_reason, draft.submitted_at = "draft", None, None
     draft.updated_at = datetime.utcnow()

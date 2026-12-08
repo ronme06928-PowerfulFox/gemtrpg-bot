@@ -5,6 +5,7 @@ import re
 from manager.cache_paths import GLOSSARY_CACHE_FILE, BUFF_CATALOG_CACHE_FILE
 from .skills import SKILL_DEFINITION
 from .resources import RESOURCE_DEFINITIONS, inspect_resource
+from .skill_tag_validation import inspect_tag_conditions, manual_tag_error
 
 
 class CatalogValidationError(ValueError):
@@ -118,6 +119,7 @@ def inspect_buff_effect(payload, entry_id, stage, add):
     if type(duration) is int and duration != -1 and duration < 1:
         add("default_duration", "-1 または1以上の整数が必要です")
     effect = payload.get("effect", {})
+    inspect_tag_conditions(effect, "effect", add)
     if isinstance(effect, dict) and "effects" in effect:
         from manager.json_rule_v2 import JsonRuleV2Error, normalize_timed_buff_effects
 
@@ -168,11 +170,16 @@ def inspect_payload(kind, payload, *, entry_id=None, id_prefix=None, stage, publ
     for field, choices in definition.get("choices", {}).items():
         if field in payload and field not in invalid and payload[field] not in choices:
             add(field, "未定義の選択肢です")
-    if kind == "skill" and not invalid:
-        from .skills import inspect_skill
-        inspect_skill(payload, entry_id, stage, add)
+    if kind == "skill":
+        if error := manual_tag_error(payload):
+            add("特記処理.tags", error)
+        if not invalid:
+            from .skills import inspect_skill
+            inspect_skill(payload, entry_id, stage, add)
     if kind in RESOURCE_DEFINITIONS:
         inspect_resource(kind, payload, invalid, add)
+        if kind in ("item", "passive", "radiance"):
+            inspect_tag_conditions(payload.get("effect"), "effect", add)
     glossary, drafts, buffs = _reference_context()
     published = set(glossary) if published_ids is None or kind != "glossary" else set(published_ids)
     drafts = drafts if draft_ids is None or kind != "glossary" else set(draft_ids)

@@ -58,7 +58,7 @@
     const trail = [...(options.trail || [])];
     function listen(type, handler) { panel.addEventListener(type, handler); listeners.push([type, handler]); }
     const state = { kind: model.kind, catalogs: {}, user: {}, data: { entries: [], drafts: [] }, selected: '', scene: 'browse',
-      views: {}, masterKind: 'glossary', overview: {counts:{}}, section: 'body', rawValues: {}, filters: { status: 'published', category: model.kind === 'skill' ? 'Ps' : '', search: '' }, busy: false, dirty: false,
+      views: {}, masterKind: 'glossary', overview: {counts:{}}, section: 'body', rawValues: {}, filters: { status: 'published', category: '', search: '' }, busy: false, dirty: false,
       linkQuery: '', linkIndex: -1, linkOpen: false, aliasInput: '',
       listRequest: 0, detailRequest: 0, tab: 'form', errors: {}, payload: {}, jsonText: '' };
     const author = () => !!(state.user.is_app_admin || state.user.is_catalog_author);
@@ -136,7 +136,7 @@
       const references = {};
       for (const [key, data] of [['buff', buffs], ['glossary', glossary], ['skill', state.data], ['summon', summons], ['passive', passives]]) references[key] = data.entries.filter(row=>!row.deprecated).map(row => ({id:row.entry_id,name:nameOf(row.payload)}));
       references.state = [...['FP','MP','HP'].map(name=>({id:name,name})),...glossary.entries.filter(row=>!row.deprecated && row.payload.category === '状態異常').map(row=>({id:row.payload.display_name,name:row.payload.display_name}))];
-      references.tags = glossary.entries.filter(row=>!row.deprecated && row.payload.category === 'スキルタグ').map(row=>({id:row.entry_id,name:row.payload.display_name}));
+      references.tags = state.data.manual_tag_options || [];
       state.textReferences = {
         buff_refs: buffs.entries.map(row=>({id:row.entry_id,name:row.payload.name})),
         glossary_refs: glossary.entries.map(row=>({id:row.entry_id,...row.payload})),
@@ -178,6 +178,7 @@
         state.filters.status = published.deprecated ? 'deprecated' : 'published';
         if (!model.filter(rows().filter(row => row.key === state.selected), state.filters).length) {
           state.filters.category = ''; state.filters.search = '';
+          state.filters.tag = '';
         }
       }
       if (state.scene === 'browse') renderBrowse();
@@ -198,17 +199,19 @@
         : model.categories.length ? `<label class="cat-field"><span class="cat-visually-hidden">分類</span><select data-filter="category"><option value="">すべての分類</option>${model.categories.map(value=>`<option ${state.filters.category === value ? 'selected' : ''}>${h(value)}</option>`).join('')}</select></label>` : '';
       const labels = markLabels();
       const marks = labels ? `<label class="cat-field"><span class="cat-visually-hidden">印</span><select data-filter="mark"><option value="">すべての印</option>${Object.entries(labels).map(([key,label])=>`<option value="${h(key)}" ${state.filters.mark === key ? 'selected' : ''}>${h(label)}</option>`).join('')}</select></label>` : '';
+      const tags = state.kind === 'skill' ? '<div class="cat-field"><select data-filter="tag" aria-label="タグ"></select></div>' : '';
       const tabs = state.kind === 'skill' ? '' : `<nav class="cat-kind-tabs" aria-label="種類">${Object.values(models).filter(Boolean).map(definition=>{
         const tally = state.overview.counts[definition.kind] || {};
         const extra = author() ? [['draft','下書き'],['pending','承認待ち']].filter(([key])=>tally[key]).map(([key,label])=>`<span class="cat-tab-count" data-count="${key}">${label}${tally[key]}</span>`).join('') : '';
         return `<button type="button" data-kind="${definition.kind}" aria-pressed="${state.kind === definition.kind}">${definition.label} <strong>${tally.published || 0}</strong>${extra}</button>`;
       }).join('')}</nav>`;
-      return `${tabs}<div class="cat-filters"><label class="cat-field cat-search"><span class="cat-visually-hidden">探す</span><input type="search" data-filter="search" value="${h(state.filters.search)}" placeholder="ID・名前・説明"></label><nav class="cat-statuses" aria-label="状態">${statuses.map(status=>`<button type="button" data-status="${status}" class="${state.filters.status === status ? 'is-active' : ''}" aria-pressed="${state.filters.status === status}">${model.statuses[status]} ${counts[status] || 0}</button>`).join('')}</nav>${category}${marks}${author() ? button('＋新しく作る','new') : ''}</div>`;
+      return `${tabs}<div class="cat-filters"><label class="cat-field cat-search"><span class="cat-visually-hidden">探す</span><input type="search" data-filter="search" value="${h(state.filters.search)}" placeholder="ID・名前・説明"></label><nav class="cat-statuses" aria-label="状態">${statuses.map(status=>`<button type="button" data-status="${status}" class="${state.filters.status === status ? 'is-active' : ''}" aria-pressed="${state.filters.status === status}">${model.statuses[status]} ${counts[status] || 0}</button>`).join('')}</nav>${category}${marks}${tags}${author() ? button('＋新しく作る','new') : ''}</div>`;
     }
     function renderBrowse() {
       header();
       infoTools.close(); textTools?.destroy(); textTools = null;
-      const categories = state.kind !== 'skill' ? '' : `<nav class="cat-skill-categories" aria-label="スキルのカテゴリ">${model.groups.map(([group,items])=>`<section><h3>${h(group)}</h3>${items.map(([prefix,label])=>`<button type="button" data-skill-category="${prefix}" aria-pressed="${state.filters.category === prefix}"><span><code>${prefix}</code> ${label}</span><span class="cat-nav-count">${model.filter(rows(),{...state.filters,category:prefix}).length}</span></button>`).join('')}</section>`).join('')}</nav>`;
+      const categoryButton = (prefix, label) => `<button type="button" data-skill-category="${prefix}" aria-pressed="${state.filters.category === prefix}"><span>${prefix ? `<code>${prefix}</code> ` : ''}${h(label)}</span><span class="cat-nav-count"></span></button>`;
+      const categories = state.kind !== 'skill' ? '' : `<nav class="cat-skill-categories" aria-label="スキルのカテゴリ">${categoryButton('', 'すべてのカテゴリ')}${model.groups.map(([group,items])=>`<section><h3>${h(group)}</h3>${items.map(([prefix,label])=>categoryButton(prefix, label)).join('')}</section>`).join('')}</nav>`;
       scene.innerHTML = `<div class="cat-browser ${state.kind === 'skill' ? 'is-skill' : ''}">${state.kind === 'skill' ? `<div class="cat-skill-layout">${categories}<div class="cat-skill-main">` : ''}${toolbar()}${bulkAllowed() ? `<div class="cat-bulk-toolbar">${button('表示中をすべて選ぶ','bulk-all')}${button('選択を解除','bulk-clear')}${button(`まとめて付ける（${bulkSelected.size}件）`,'bulk-open', '', bulkSelected.size ? '' : 'disabled')}</div>` : ''}<div class="bo-workspace__body"><section class="bo-workspace__list-pane" aria-label="${model.label}一覧"><div class="cat-list-heading"><h3>${model.label}</h3><span class="cat-caption" id="cat-list-count"></span></div><div id="cat-records" class="bo-workspace__record-list"></div></section><aside id="cat-detail" class="bo-workspace__detail-pane" aria-label="選択した${model.label}の詳細"></aside></div>${state.kind === 'skill' ? '</div></div>' : ''}</div>`;
       renderList();
     }
@@ -218,8 +221,23 @@
       scene.innerHTML = `<section class="cat-pending"><div class="cat-editbar">${button('← 戻る','back')}<h3>承認待ち（すべての種類）</h3></div><div class="cat-pending-list">${(state.overview.pending || []).map(row=>`<button type="button" class="bo-workspace__record" data-ui-kind="${h(row.kind)}" data-ui-skill-prefix="${row.kind === 'skill' ? h(row.target_id.split('-')[0]) : ''}" data-pending-id="${row.id}" data-pending-kind="${h(row.kind)}"><strong>${h(models[row.kind].label)} · ${h(row.target_id)} ${h(nameOf(row.payload))}</strong><span>${h(row.created_by_name || '削除済みユーザー')}</span></button>`).join('') || '<p class="cat-empty">承認待ちはありません。</p>'}</div></section>`;
     }
     function renderList() {
-      const mark = state.filters.mark;
-      const filtered = model.filter(rows(), state.filters).filter(row => !mark || marksOf(row.payload).includes(mark));
+      const {mark, tag} = state.filters;
+      const visibleRows = rows().filter(row => !mark || marksOf(row.payload).includes(mark));
+      const filtered = model.filter(visibleRows, state.filters);
+      if (state.kind === 'skill') {
+        const tagFilter = panel.querySelector('[data-filter="tag"]');
+        const candidates = model.filter(visibleRows, {...state.filters, tag: ''});
+        const tags = [...new Set(candidates.flatMap(model.rowTags))].sort((left, right) => left.localeCompare(right, 'ja'));
+        // 絞り込み中のタグが他の条件で0件になっても、選択と件数は残す。
+        tagFilter.innerHTML = '<option value="">すべてのタグ</option>'
+          + (tag && !tags.includes(tag) ? `<option value="${h(tag)}" disabled>${h(tag)}</option>` : '')
+          + tags.map(name => `<option value="${h(name)}">${h(name)}</option>`).join('');
+        tagFilter.value = tag || '';
+        for (const control of panel.querySelectorAll('[data-skill-category]')) {
+          control.querySelector('.cat-nav-count').textContent =
+            model.filter(visibleRows, {...state.filters, category: control.dataset.skillCategory}).length;
+        }
+      }
       if (!filtered.some(row => row.key === state.selected)) state.selected = filtered[0]?.key || '';
       panel.querySelector('#cat-list-count').textContent = `${filtered.length}件`;
       panel.querySelector('#cat-records').innerHTML = filtered.length ? filtered.map(row => `<div class="cat-selectable-record">${bulkAllowed() && !row.isDraft ? `<input type="checkbox" data-bulk-select="${h(row.target_id)}" aria-label="${h(row.target_id)} を選ぶ" ${bulkSelected.has(row.target_id) ? 'checked' : ''}>` : ''}<button type="button" class="bo-workspace__record ${row.key === state.selected ? 'is-selected' : ''}" data-ui-kind="${state.kind}" data-ui-skill-prefix="${state.kind === 'skill' ? h(row.target_id.split('-')[0]) : ''}" data-record="${h(row.key)}" aria-pressed="${row.key === state.selected}"><div class="cat-record-top"><code class="cat-id">${h(row.target_id)}</code><strong class="bo-workspace__record-title">${h(nameOf(row.payload))}</strong>${badge(row.status)}</div><span class="cat-record-line">${markBadges(row.payload)}<span class="cat-caption">${h(model.recordMeta(row.payload))}</span> ${h(model.recordDescription(row.payload) || '説明未入力')}</span></button></div>`).join('') : `<p class="cat-empty">条件に一致する${model.label}はありません。</p>`;
@@ -253,7 +271,7 @@
       }
       const previous = trail.at(-1);
       target.innerHTML = `${previous ? button(`← ${h(previous.name)}`, 'reference-back', 'cat-reference-back') : ''}<div class="cat-detail-head"><div class="cat-detail-title"><code class="cat-id">${h(row.target_id)}</code><h3>${h(nameOf(row.payload))}</h3><div>${markBadges(row.payload)}${badge(row.status)} <span class="cat-caption">${row.isDraft ? `作成：${h(row.created_by_name || '削除済みユーザー')} / 元の版：${row.base_revision ?? '新規'}` : `版 ${row.revision} / 更新：${h(row.updated_by_name || '初回取り込み')}`}</span></div></div>
-        <div class="cat-actions">${actions.join('')}${!row.isDraft ? model.externalLink(row.target_id) : ''}</div></div>${row.isDraft ? '<div id="cat-request-links"></div>' : ''}${row.reject_reason ? `<p class="cat-callout">却下の理由：${h(row.reject_reason)}</p>` : ''}${model.detail(row.payload, { links, textReferences: state.textReferences, power: powerCard(row.payload, row.target_id, row.isDraft ? JSON.stringify(['skill', row.target_id, row.base_revision, row.payload]) : `skill:${row.target_id}:${row.revision}`), entryId: row.target_id, skillEntries: state.catalogs.skill?.entries || [] })}${jsonBlock(row.payload)}<div id="cat-metadata"><p class="cat-caption">履歴・参照箇所を読み込み中…</p></div>${!row.isDraft && state.user.is_app_admin ? `<section class="cat-other-actions"><h4>その他の操作</h4>${button(row.deprecated ? '廃止を取り消す' : '廃止', 'deprecate', 'cat-danger')}</section>` : ''}`;
+        <div class="cat-actions">${actions.join('')}${!row.isDraft ? model.externalLink(row.target_id) : ''}</div></div>${row.isDraft ? '<div id="cat-request-links"></div>' : ''}${row.reject_reason ? `<p class="cat-callout">却下の理由：${h(row.reject_reason)}</p>` : ''}${model.detail(row.payload, { links, textReferences: state.textReferences, power: powerCard(row.payload, row.target_id, row.isDraft ? JSON.stringify(['skill', row.target_id, row.base_revision, row.payload]) : `skill:${row.target_id}:${row.revision}`), entryId: row.target_id, effectTags: row.effect_tags, skillEntries: state.catalogs.skill?.entries || [] })}${jsonBlock(row.payload)}<div id="cat-metadata"><p class="cat-caption">履歴・参照箇所を読み込み中…</p></div>${!row.isDraft && state.user.is_app_admin ? `<section class="cat-other-actions"><h4>その他の操作</h4>${button(row.deprecated ? '廃止を取り消す' : '廃止', 'deprecate', 'cat-danger')}</section>` : ''}`;
       if (row.isDraft) showRequestLinks(row.id);
       const published = entry(row.target_id);
       if (!published) { target.querySelector('#cat-metadata').innerHTML = '<p class="cat-caption">新規の下書きです。公開後に履歴が残ります。</p>'; return; }
@@ -268,7 +286,7 @@
       state.data.drafts = [...(state.data.drafts || []).filter(row => row.id !== draft.id), draft];
       state.selected = `draft:${draft.id}`;
       state.filters.status = draft.status;
-      if (!model.filter(model.rows({ drafts: [draft] }), state.filters).length) { state.filters.category = ''; state.filters.search = ''; }
+      if (!model.filter(model.rows({ drafts: [draft] }), {...state.filters, tag: ''}).length) { state.filters.category = ''; state.filters.search = ''; }
     }
     async function startEdit(row) {
       const existing = row?.isDraft ? row : row && state.data.drafts.find(draft => draft.target_id === row.target_id);
@@ -286,6 +304,7 @@
         state.payload = model.defaults();
         if (state.kind === 'skill') state.payload.分類 = draft.id_prefix?.startsWith('M') ? '魔法' : ['B','C'].includes(draft.id_prefix) ? '補助' : draft.id_prefix === 'D' ? '防御' : '物理';
       }
+      state.effectTagInspection = {rule: effectTagRule(), tags: existing?.effect_tags ?? row?.effect_tags ?? []};
       state.jsonText = editor.jsonText(state.kind,state.payload);
       state.effectText = pretty(state.payload.effect ?? {});
       state.linkQuery = ''; state.linkIndex = -1; state.linkOpen = false; state.aliasInput = ''; state.tagInput = '';
@@ -321,7 +340,7 @@
         : state.tab === 'text' ? window.CatalogSkillText.renderForm(state.payload,state.textTags,state.textResult,state.textReferences)
         : state.tab === 'json' ? `<h3>JSON</h3><label class="cat-field">${model.label}のJSON<textarea id="cat-json-input" class="cat-source" spellcheck="false">${h(state.jsonText)}</textarea></label><p class="cat-caption">${h(model.jsonHint)}</p>${button('JSONをコピー','copy-json')}${examples}${jsonHelp}`
         : resource && state.section === 'effects' ? `<h3>効果</h3>${button('JSONで編集','open-json')}${examples}`
-        : `<div class="cat-field-grid">${model.form(state.payload,state.errors,{section:state.section,entries:state.data.entries,linkQuery:state.linkQuery,aliasInput:state.aliasInput,tagInput:state.tagInput,published:state.edit.base_revision != null,effectText:state.effectText,skillTagInput:state.skillTagInput,bonusOperation:state.bonusOperation,passiveEntries:state.catalogs.passive?.entries})}${markFields()}</div>`);
+        : `<div class="cat-field-grid">${model.form(state.payload,state.errors,{section:state.section,entries:state.data.entries,linkQuery:state.linkQuery,aliasInput:state.aliasInput,tagInput:state.tagInput,published:state.edit.base_revision != null,effectText:state.effectText,skillTagInput:state.skillTagInput,effectTags:currentEffectTags(),bonusOperation:state.bonusOperation,passiveEntries:state.catalogs.passive?.entries})}${markFields()}</div>`);
       for (const [selector,value] of Object.entries(state.rawValues)) { const node = panel.querySelector(selector); if (node) node.value = value; }
       if (state.tab === 'form') renderCandidates();
       mountTextTools();
@@ -444,6 +463,17 @@
       panel.querySelector('#cat-synonym-input').value = '';
       panel.querySelector('#cat-synonym-input').focus();
     }
+    function effectTagRule() { return JSON.stringify(state.payload.特記処理 ?? {}); }
+    function currentEffectTags() {
+      return state.kind === 'skill' && state.effectTagInspection?.rule === effectTagRule() ? state.effectTagInspection.tags : undefined;
+    }
+    function updateEffectTagChips(tags) {
+      if (state.kind !== 'skill') return;
+      const chips = model.effectTagChips(tags);
+      for (const node of panel.querySelectorAll('[data-skill-effect-tags]')) {
+        if (node.innerHTML !== chips) node.innerHTML = chips;
+      }
+    }
     function renderPreview() {
       infoTools.close();
       syncDirtyStatus();
@@ -454,7 +484,8 @@
       const live = state.overview.marks && (state.kind === 'skill' || markLabels());
       const problems = renderProblems(state.edit.problems, model);
       preview.innerHTML = (live ? `<div id="cat-live-problems">${problems}</div>` : problems + (state.dirty ? '<p class="cat-caption">入力を変更しました。保存すると検査結果が更新されます。</p>' : ''))
-        + model.preview(payload, { links, textReferences: state.textReferences, power: powerCard(payload, state.edit.target_id), entryId: state.edit.target_id, skillEntries: state.catalogs.skill?.entries || [] });
+        + model.preview(payload, { links, textReferences: state.textReferences, power: powerCard(payload, state.edit.target_id), entryId: state.edit.target_id, effectTags: currentEffectTags(), skillEntries: state.catalogs.skill?.entries || [] });
+      updateEffectTagChips(currentEffectTags());
       if (live) inspectPreview();
     }
     function inspectPreview() {
@@ -464,16 +495,22 @@
       const output = panel.querySelector('#cat-live-problems');
       if (Object.keys(state.errors).some(key => key.startsWith('input:'))) {
         output.innerHTML = '<p class="cat-caption">入力欄の誤りを直すと検査できます。</p>';
+        updateEffectTagChips(null);
         return;
       }
       const isCurrent = () => alive() && state.scene === 'edit' && state.edit === edit && token === inspectionToken;
       inspectionTimer = setTimeout(async () => {
         if (!isCurrent()) return;
         try {
-          const {problems} = await request('inspect', kind, payload, edit.target_id, edit.id_prefix);
-          if (isCurrent()) output.innerHTML = renderProblems(problems, model);
+          const {problems, effect_tags} = await request('inspect', kind, payload, edit.target_id, edit.id_prefix);
+          if (!isCurrent()) return;
+          output.innerHTML = renderProblems(problems, model);
+          if (kind === 'skill') state.effectTagInspection = {rule: effectTagRule(), tags: effect_tags};
+          updateEffectTagChips(effect_tags);
         } catch (error) {
-          if (isCurrent()) output.textContent = `検査結果を読み込めませんでした。${error.message}`;
+          if (!isCurrent()) return;
+          output.textContent = `検査結果を読み込めませんでした。${error.message}`;
+          updateEffectTagChips(null);
         }
       }, 250);
     }
@@ -565,7 +602,7 @@
       if (state.kind !== 'skill') state.masterKind = state.kind;
       state.listRequest++; state.detailRequest++;
       state.kind = kind; model = models[kind]; state.selected = '';
-      state.filters = state.views[kind]?.filters || { status: 'published', category: kind === 'skill' ? 'Ps' : '', search: '' };
+      state.filters = state.views[kind]?.filters || { status: 'published', category: '', search: '' };
       state.selected = state.views[kind]?.selected || '';
       state.data = { entries: [], drafts: [] };
       scene.innerHTML = '<p class="cat-empty">読み込み中…</p>';
@@ -932,7 +969,7 @@
         });return;
       }
       if (control.dataset.kind) { trail.length = 0; run(() => switchKind(control.dataset.kind)); return; }
-      if (control.dataset.skillCategory) { trail.length = 0; state.filters.category = control.dataset.skillCategory; renderBrowse(); return; }
+      if (control.dataset.skillCategory !== undefined) { trail.length = 0; state.filters.category = control.dataset.skillCategory; renderBrowse(); return; }
       if (control.dataset.linkAdd) { addLink(control.dataset.linkAdd); return; }
       if (control.dataset.arrayRemove) {
         const key = control.dataset.arrayRemove;
@@ -1022,7 +1059,7 @@
         if (mark === 'enemy') renderInput();
         return;
       }
-      if (control.dataset.filter) { state.filters[control.dataset.filter] = control.value; renderList(); if (state.kind === 'skill') for (const [,items] of model.groups) for (const [prefix] of items) panel.querySelector(`[data-skill-category="${prefix}"] .cat-nav-count`).textContent = model.filter(rows(),{...state.filters,category:prefix}).length; return; }
+      if (control.dataset.filter) { state.filters[control.dataset.filter] = control.value; renderList(); return; }
       if (control.id === 'cat-official-id') state.reviewId = control.value;
       if (control.id === 'cat-reject-reason') state.rejectReason = control.value;
       if (control.id === 'cat-json-input') {

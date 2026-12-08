@@ -97,6 +97,74 @@ def test_published_glossary_edit_rebuilds_distributed_skill_tags(catalog):
     assert tags == ["攻撃", "ひび付与", "ひび参照"]
 
 
+def test_management_api_derives_effect_tags_for_each_version(catalog):
+    repo.seed_kind_if_empty("skill")
+    author = client(catalog, "author")
+    published = author.get("/api/catalog/skill").json["entries"]
+    expected = json.loads((Path(__file__).with_name("fixtures") / "skill_effect_tags.json").read_text(encoding="utf-8"))
+    assert {row["entry_id"]: row["effect_tags"] for row in published} == expected
+
+    draft = author.post("/api/catalog/skill/drafts", json={"target_id": "Mp-03"}).json
+    data = draft["payload"]
+    data["特記処理"] = {"schema": "skill_json_rule_v2", "tags": ["強硬"]}
+    inspection = author.post("/api/catalog/skill/inspect", json={"payload": data, "entry_id": "Mp-03"}).json
+    assert inspection["effect_tags"] == []
+    url = f'/api/catalog/drafts/{draft["id"]}'
+    saved = author.put(url, json={"payload": data}).json
+    assert saved["effect_tags"] == []
+    assert saved["payload"]["特記処理"]["tags"] == ["強硬"]
+    pending = author.post(url + "/submit").json
+    assert pending["status"] == "pending"
+    listing = author.get("/api/catalog/skill").json
+    assert next(row for row in listing["drafts"] if row["id"] == draft["id"])["effect_tags"] == []
+    assert next(row for row in listing["entries"] if row["entry_id"] == "Mp-03")["effect_tags"] == expected["Mp-03"]
+
+
+@pytest.mark.parametrize("tag", ["亀裂付与", "亀裂崩壊", "亀裂消費"])
+def test_handwritten_effect_tag_is_rejected_even_without_a_matching_effect(catalog, tag):
+    author = client(catalog, "author")
+    draft = author.post("/api/catalog/skill/drafts", json={"id_prefix": "Ps"}).json
+    data = payload(特記処理={"schema": "skill_json_rule_v2", "tags": [tag]})
+    result = author.post("/api/catalog/skill/inspect", json={"payload": data}).json
+    assert any(p["level"] == "error" and p["field"] == "特記処理.tags" and tag in p["message"]
+               for p in result["problems"])
+    response = author.put(f'/api/catalog/drafts/{draft["id"]}', json={"payload": data})
+    assert response.status_code == 422
+    assert db.session.get(CatalogDraft, draft["id"]).payload == {}
+
+
+@pytest.mark.parametrize("kind", ["skill", "buff", "item", "passive", "radiance", "hollow_buff"])
+def test_check_conditions_warns_only_for_impossible_tags(catalog, kind):
+    from manager.hollow.resources import inspect_payload as inspect_hollow
+
+    repo.seed_kind_if_empty("skill")
+    condition = {"source": "skill", "param": "tags", "operator": "CONTAINS", "value": "亀裂ふよ"}
+    valid_tags = ["亀裂付与", "強硬", "宝石の加護スキル", "攻撃", "亀裂消費"]
+    conditions = [{"condition": condition}, {"condition": {"param": "HP", "value": "対象外"}},
+                  *({"condition": {**condition, "value": tag}} for tag in valid_tags),
+                  {"match": {"tags": [*valid_tags, "亀裂ほよ"]}}]
+    root = {"checks": conditions}
+    if kind == "skill":
+        data = payload(特記処理={"schema": "skill_json_rule_v2", **root})
+        prefix = "特記処理"
+    else:
+        data = {"name": "タグ検査", "effect": root}
+        prefix = "effect"
+    if kind == "hollow_buff":
+        errors, warnings = {}, {}
+        inspect_hollow(kind, data, "HBu-01", errors, warnings)
+        assert not errors
+    else:
+        author = client(catalog, "author")
+        response = author.post(f"/api/catalog/{kind}/inspect", json={"payload": data})
+        warnings = {p["field"]: p["message"] for p in response.json["problems"] if p["level"] == "warning"}
+        draft = repo.create_draft(kind, "author", id_prefix="Ps" if kind == "skill" else None)
+        assert repo.update_draft(draft.id, data).payload == data
+    tag_warnings = {field: message for field, message in warnings.items() if field.startswith(f"{prefix}.checks")}
+    assert set(tag_warnings) == {f"{prefix}.checks[0].condition.value", f"{prefix}.checks[7].match.tags[5]"}
+    assert "亀裂ふよ" in tag_warnings[f"{prefix}.checks[0].condition.value"]
+
+
 def test_new_skill_prefix_api_next_number_and_system_survive_publish(catalog):
     repo.seed_kind_if_empty("skill")
     author, admin, reader = [client(catalog, actor) for actor in ("author", "admin", "reader")]

@@ -10,6 +10,8 @@ from models import User, CatalogEntry, CatalogDraft, CatalogHistory, CatalogEffe
 from manager.catalog import effect_requests, repository
 from manager.catalog.kinds import KINDS, MARK_KINDS, MARK_LABELS, CatalogValidationError, inspect_payload
 from manager.catalog.references import find_outgoing, find_references
+from manager.catalog.skill_effect_tags import derive_skill_effect_tags
+from manager.catalog.skill_tag_validation import manual_tag_options
 from manager.utils import session_required
 
 
@@ -76,9 +78,17 @@ def _time(value):
     return value.isoformat() + "Z" if value else None
 
 
+def _effect_tag_fields(kind, payload):
+    if kind != "skill":
+        return {}
+    rule = payload.get("特記処理") if isinstance(payload, dict) else None
+    return {"effect_tags": derive_skill_effect_tags(rule)}
+
+
 def _entry_json(row):
     return {"id": row.id, "kind": row.kind, "entry_id": row.entry_id,
             "payload": row.payload, "revision": row.revision, "deprecated": row.deprecated,
+            **_effect_tag_fields(row.kind, row.payload),
             "updated_by": row.updated_by, "updated_by_name": _name(row.updated_by),
             "updated_at": _time(row.updated_at)}
 
@@ -86,6 +96,7 @@ def _entry_json(row):
 def _draft_json(row):
     return {"id": row.id, "kind": row.kind, "target_id": row.target_id,
             "payload": row.payload, "id_prefix": row.id_prefix,
+            **_effect_tag_fields(row.kind, row.payload),
             "problems": inspect_payload(row.kind, row.payload, entry_id=row.target_id, id_prefix=row.id_prefix, stage="submit"),
             "status": row.status, "base_revision": row.base_revision,
             "created_by": row.created_by, "created_by_name": _name(row.created_by),
@@ -144,6 +155,8 @@ def list_catalog(kind):
               if row.entry_id not in hidden]}
     if not staff:
         return jsonify(redact_hidden_passives(result))
+    if kind == "skill":
+        result["manual_tag_options"] = manual_tag_options()
     result["drafts"] = [_draft_json(row) for row in
                         CatalogDraft.query.filter_by(kind=kind).order_by(CatalogDraft.id).all()]
     return jsonify(result)
@@ -192,8 +205,10 @@ def inspect(kind):
     for field in ("entry_id", "id_prefix"):
         if data.get(field) is not None and not isinstance(data[field], str):
             raise CatalogValidationError({field: "文字列が必要です"})
-    return jsonify(problems=inspect_payload(kind, data.get("payload"), entry_id=data.get("entry_id"),
-                                            id_prefix=data.get("id_prefix"), stage="submit"))
+    payload = data.get("payload")
+    problems = inspect_payload(kind, payload, entry_id=data.get("entry_id"),
+                               id_prefix=data.get("id_prefix"), stage="submit")
+    return jsonify(problems=problems, **_effect_tag_fields(kind, payload))
 
 
 @catalog_bp.post("/api/catalog/<kind>/drafts")

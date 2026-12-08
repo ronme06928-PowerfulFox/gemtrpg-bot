@@ -98,6 +98,22 @@ def capture_skill_json(page, base, capture):
     capture(page, "11_skill_json", selector=".cat-text-help")
 
 
+def capture_skill_tags(page, base, capture):
+    open_workspace(page, base)
+    page.locator('[data-kind="skill"]').click()
+    page.get_by_label("タグ", exact=True).select_option("亀裂付与")
+    pick(page, "Mp-01")
+    expect(page.locator("#cat-detail [data-skill-effect-tags]")).to_contain_text("亀裂付与")
+    capture(page, "02_skill")
+
+    page.locator('#cat-detail [data-action="edit"]').click()
+    expect(page.locator("#cat-preview [data-skill-effect-tags]")).to_contain_text("亀裂付与")
+    tags = page.locator("#cat-input-content [data-skill-effect-tags]")
+    expect(tags).to_contain_text("亀裂付与")
+    tags.scroll_into_view_if_needed()
+    capture(page, "03_editor")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", default="http://127.0.0.1:5000")
@@ -106,6 +122,7 @@ def main():
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--only-hidden-passive", action="store_true")
     selection.add_argument("--only-skill-json", action="store_true")
+    selection.add_argument("--only-skill-tags", action="store_true", help="タグの絞り込みと自動タグの札の写真だけ更新する")
     args = parser.parse_args()
     if is_local_db(args.db):
         parser.error("手元の instance/gemtrpg.db は指せません。写しを python app.py --db で起動して、その写しを指してください。")
@@ -128,6 +145,10 @@ def main():
             capture_skill_json(page, args.base, capture)
             browser.close()
             return
+        if args.only_skill_tags:
+            capture_skill_tags(page, args.base, capture)
+            browser.close()
+            return
         # 承認の写真のために、Ps-01 の下書きを作って申請しておく。
         page.evaluate("""async () => {
             const api = (url, method = 'GET', body) => fetch(url, {method, headers: {'Content-Type': 'application/json'}, body: body && JSON.stringify(body)}).then(r => r.json());
@@ -142,12 +163,12 @@ def main():
         open_workspace(page, args.base)
         capture(page, "01_browse")
 
+        capture_skill_tags(page, args.base, capture)
+        open_workspace(page, args.base)
         page.locator('[data-kind="skill"]').click(); wait(page, 1200)
         pick(page, "Ps-04"); wait(page, 1200)
-        capture(page, "02_skill")
 
         page.locator('#cat-detail [data-action="edit"]').click(); wait(page, 1200)
-        capture(page, "03_editor")
 
         page.locator('[data-section="effects"]').click(); wait(page)
         capture(page, "04_effects")
