@@ -1,6 +1,6 @@
 import pytest
 
-from manager.buff_catalog import resolve_runtime_buff_effect
+from manager.buffs.catalog import resolve_runtime_buff_effect
 from manager.game_logic import (
     calculate_buff_power_bonus_parts,
     calculate_state_apply_bonus,

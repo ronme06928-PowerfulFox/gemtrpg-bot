@@ -373,11 +373,11 @@ def _safe_int(value, default=0):
 
 
 # 亀裂ラウンド/加速減速スタックの解決ヘルパーと apply_buff 本体は
-# manager/buff_apply.py へ移設済み（計画書33 Phase 1）。
+# manager/buffs/apply.py へ移設済み（計画書33 Phase 1）。
 # この3ヘルパーは apply_buff 内でのみ使われていたため utils.py 側の re-export は不要。
 # apply_buff は `from manager.utils import apply_buff` という既存の呼び出し全てを
 # 無改変で保つために re-export する。
-from manager.buff_apply import apply_buff
+from manager.buffs.apply import apply_buff
 
 
 def remove_buff(char_obj, buff_name):
@@ -504,7 +504,7 @@ def get_buff_stat_mod(char_obj, stat_name):
 
         # キャッシュされていない場合、または動的パターンの可能性がある場合は解決を試みる
         if not stat_mods:
-            from manager.buff_catalog import resolve_runtime_buff_effect
+            from manager.buffs.catalog import resolve_runtime_buff_effect
             effect_data = resolve_runtime_buff_effect(buff)
             if effect_data:
                 stat_mods = effect_data.get('stat_mods')
@@ -667,7 +667,7 @@ def get_buff_stat_mod_details(char_obj, stat_name):
             stat_mods = buff['data'].get('stat_mods')
 
         if not stat_mods:
-            from manager.buff_catalog import resolve_runtime_buff_effect
+            from manager.buffs.catalog import resolve_runtime_buff_effect
             effect_data = resolve_runtime_buff_effect(buff)
             if effect_data:
                 stat_mods = effect_data.get('stat_mods')

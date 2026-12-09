@@ -1,4 +1,4 @@
-# plugins/buffs/burst_no_consume.py
+# manager/buffs/handlers/burst_no_consume.py
 """
 破裂威力減少無効バフプラグイン
 

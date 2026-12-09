@@ -1,4 +1,4 @@
-from manager.bleed_logic import (
+from manager.buffs.bleed import (
     resolve_bleed_tick,
     get_bleed_maintenance_count,
 )

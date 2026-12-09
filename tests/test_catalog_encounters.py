@@ -9,7 +9,7 @@ from app import create_app
 from events import socket_char
 from extensions import active_room_states, db, user_sids
 from manager import encounters
-from manager.buff_apply import apply_buff
+from manager.buffs.apply import apply_buff
 from models import CatalogEncounter, User
 
 

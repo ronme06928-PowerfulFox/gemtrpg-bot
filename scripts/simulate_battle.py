@@ -223,7 +223,7 @@ def _report_payload(report: BattleReport, roll_mode: str, run_index: int | None 
 def _run_cli_reports(args) -> list[tuple[str, list[BattleReport]]]:
     if args.runs <= 0:
         raise ValueError("--runs must be positive")
-    from plugins.buffs.registry import buff_registry
+    from manager.buffs.handlers.registry import buff_registry
 
     buff_registry.auto_discover()
     with seeded_unit_ids(args.seed):

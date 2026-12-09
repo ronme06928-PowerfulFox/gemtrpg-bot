@@ -129,7 +129,7 @@ def inspect_buff_effect(payload, entry_id, stage, add):
             add(exc.path, str(exc))
     if isinstance(effect, dict) and effect.get("type") == "plugin":
         # 戦闘はプラグインをバフIDで呼ぶ（BUFF_IDS）。effect.name は判定に使わない。
-        from plugins.buffs.registry import buff_registry
+        from manager.buffs.handlers.registry import buff_registry
         if not buff_registry.list_registered():
             buff_registry.auto_discover()
         if buff_registry.get_handler(entry_id) is None:

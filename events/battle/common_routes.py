@@ -44,8 +44,8 @@ from manager.battle.common_manager import (
     get_or_create_select_resolve_state, build_select_resolve_state_payload,
     process_select_resolve_round_start
 )
-from plugins.buffs.confusion import ConfusionBuff
-from plugins.buffs.immobilize import ImmobilizeBuff
+from manager.buffs.handlers.confusion import ConfusionBuff
+from manager.buffs.handlers.immobilize import ImmobilizeBuff
 from events.battle import intent_targets as _intent_targets
 from events.battle import phase_flow as _phase_flow
 from events.battle import pve_intents as _pve_intents

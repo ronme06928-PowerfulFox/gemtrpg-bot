@@ -28,7 +28,7 @@
 - `manager/game_logic.py` の分割（旧計画29）は**実装完了**。`process_skill_effects` は
   `manager/battle/effect_handlers/` へ分割済み（正本: `B01_Skill_Logic_Core.md` 追補）。
 - `manager/utils.py` の分割（計画書33）も**実装完了**。`apply_buff` は
-  `manager/buff_apply.py` へ分割済み（正本: `B01_Skill_Logic_Core.md` 追補）。utils.py は
+  `manager/buffs/apply.py` へ分割済み（正本: `B01_Skill_Logic_Core.md` 追補）。utils.py は
   1510→1105行、`LEGACY_FILE_CEILINGS` から削除済み。
 - `events/battle/common_routes.py` の分割（計画書34）も**実装完了**。リダイレクト処理は
   `events/battle/redirect_flow.py` へ分割済み（正本: `B03_SelectResolve_Spec.md` 追補）。
@@ -134,7 +134,7 @@ HPを減らす**全経路**（core/duel_solver/wide_solver/skill_effects/追撃/
 
 ### 13_Charge_Kiai_Plan.md（気合い）
 
-完全未実装。新規バフ`Bu-Charge`（`plugins/buffs/charge.py`）＋気合いスキル定義の2点が要作業。
+完全未実装。新規バフ`Bu-Charge`（`manager/buffs/handlers/charge.py`）＋気合いスキル定義の2点が要作業。
 「次のダメージスキル1回だけ2.5倍、非ダメージでは消費しない、`expire_round`で1R後失効」という
 仕様は確定済みなので、設計議論は不要ですぐ実装に入れる。
 

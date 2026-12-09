@@ -1,4 +1,4 @@
-# plugins/buffs/__init__.py
+# manager/buffs/handlers/__init__.py
 """
 バフプラグインシステム
 

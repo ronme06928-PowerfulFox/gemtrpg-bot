@@ -1,5 +1,5 @@
 """バフの効果は DB のカタログ（HBu- は遺物）と値で決まるバフ表だけで決まる（REPO-EFFECT-LAYOUT 段階1）。"""
-from manager.buff_catalog import get_buff_effect, resolve_runtime_buff_effect
+from manager.buffs.catalog import get_buff_effect, resolve_runtime_buff_effect
 from manager.catalog.skills import inspect_skill
 
 

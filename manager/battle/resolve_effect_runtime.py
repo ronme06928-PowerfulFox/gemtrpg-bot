@@ -2,7 +2,7 @@ from manager.battle.hidden_passives import redact_hidden_passives, reveal_passiv
 import manager.utils as _utils_mod
 from extensions import all_skill_data as _default_all_skill_data
 from extensions import socketio as _default_socketio
-from manager.buff_catalog import get_buff_effect
+from manager.buffs.catalog import get_buff_effect
 from manager.constants import DamageSource as _DamageSource
 from manager.logs import setup_logger
 from manager.room_manager import (
@@ -16,7 +16,7 @@ from manager.granted_skills.service import (
     apply_grant_skill_change as _default_apply_grant_skill_change,
     consume_granted_skill_use as _default_consume_granted_skill_use,
 )
-from manager.bleed_logic import consume_bleed_maintenance_stack as _default_consume_bleed_maintenance_stack
+from manager.buffs.bleed import consume_bleed_maintenance_stack as _default_consume_bleed_maintenance_stack
 from manager.game_logic import (
     process_skill_effects as _default_process_skill_effects,
     apply_buff as _default_apply_buff,

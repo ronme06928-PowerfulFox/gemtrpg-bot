@@ -95,7 +95,7 @@ class FissureEffect(BaseEffect):
 
         # 破裂消費無効バフのチェック
         # (循環参照を避けるため、文字列で探すか、utilsを使うか... ここではBurstNoConsumeBuffをインポート)
-        from .buffs.burst_no_consume import BurstNoConsumeBuff
+        from manager.buffs.handlers.burst_no_consume import BurstNoConsumeBuff
         has_no_consume = BurstNoConsumeBuff.has_burst_no_consume(target)
 
         for i in range(num_triggers):

@@ -1,4 +1,4 @@
-# plugins/buffs/stat_mod.py
+# manager/buffs/handlers/stat_mod.py
 """
 ステータス補正バフプラグイン
 

@@ -1,4 +1,4 @@
-# plugins/buffs/speed_mod.py
+# manager/buffs/handlers/speed_mod.py
 """
 Speed modifier helpers for Bu-11 (haste) and Bu-12 (slow).
 

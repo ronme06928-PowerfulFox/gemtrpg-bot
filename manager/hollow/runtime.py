@@ -81,7 +81,7 @@ def available(kind):
 
 
 def _buff_display(key, *, description=False):
-    from manager.buff_catalog import get_buff_by_id
+    from manager.buffs.catalog import get_buff_by_id
 
     if not key:
         return ""

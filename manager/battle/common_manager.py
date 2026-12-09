@@ -6,7 +6,7 @@ import uuid
 import threading
 from flask_socketio import emit
 from extensions import socketio, all_skill_data
-from plugins.buffs.registry import buff_registry
+from manager.buffs.handlers.registry import buff_registry
 import manager.room_manager as room_manager
 from manager.constants import DamageSource
 from manager.battle.battle_ai import ai_suggest_skill
@@ -76,7 +76,7 @@ from manager.game_logic import (
     get_status_value, process_skill_effects, apply_buff, remove_buff, process_battle_start
 )
 from manager.battle.speed import build_speed_log, roll_speed, sort_speed_timeline
-from manager.bleed_logic import resolve_bleed_tick, get_bleed_maintenance_count_from_buff
+from manager.buffs.bleed import resolve_bleed_tick, get_bleed_maintenance_count_from_buff
 import manager.utils as _utils_mod
 from manager.battle.enemy_behavior import (
     normalize_behavior_profile,
@@ -325,7 +325,7 @@ def _process_full_round_end_impl(room, username):
     characters_to_process = state.get('characters', [])
 
 
-    from plugins.buffs.confusion import ConfusionBuff
+    from manager.buffs.handlers.confusion import ConfusionBuff
     # 枠を持たないキャラ（待機のみの敵、途中で戦闘不能から戻ったキャラ）には途中で枠を足せないので妨げない。
     pending_actor_ids = {
         str(entry['char_id']) for entry in state.get('timeline', []) or []

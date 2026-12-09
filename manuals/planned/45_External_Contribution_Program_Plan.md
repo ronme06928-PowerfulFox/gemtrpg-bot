@@ -47,7 +47,7 @@ Discordサーバーの数人程度の協力者が、リポジトリもスプレ�
 ### 3.3 対象外
 
 - Python コード、フロントエンド JS、CSS、DBスキーマの変更
-- `CUSTOM_EFFECT` の新しい実装名、`plugins/buffs/` のバフプラグイン追加
+- `CUSTOM_EFFECT` の新しい実装名、`manager/buffs/handlers/` のバフプラグイン追加
 - 未実装 effect type の新規設計
 - 寄稿者へのリポジトリ配布、`data/cache/*.json` の配布
 - 寄稿専用のアップロードUI、投稿フォーム、レビュー管理画面

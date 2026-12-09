@@ -63,7 +63,7 @@ def handle_apply_buff_per_n(effect, target_obj, sim_target, session):
     buff_name = effect.get("buff_name")
     buff_id = effect.get("buff_id")
     if not buff_name and buff_id:
-        from manager.buff_catalog import get_buff_by_id
+        from manager.buffs.catalog import get_buff_by_id
         buff_data = get_buff_by_id(buff_id)
         if buff_data:
             buff_name = buff_data.get("name")
@@ -105,7 +105,7 @@ def handle_apply_buff_per_n(effect, target_obj, sim_target, session):
 
 
 def handle_apply_buff(effect, target_obj, sim_target, session):
-    from manager.buff_catalog import get_buff_by_id, get_buff_effect
+    from manager.buffs.catalog import get_buff_by_id, get_buff_effect
 
     changes_to_apply = session.changes_to_apply
     log_snippets = session.log_snippets

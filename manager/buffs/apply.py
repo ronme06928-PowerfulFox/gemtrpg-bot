@@ -1,4 +1,4 @@
-# manager/buff_apply.py
+# manager/buffs/apply.py
 # バフ付与本体（計画書33 Phase 1で manager/utils.py から移設）。
 # ロジック・分岐・ログは移設前と同一。utils.py 側は本モジュールを re-export する。
 #
@@ -84,7 +84,7 @@ def apply_buff(char_obj, buff_name, lasting, delay, data=None, count=None, *, ac
 
     # バフ情報の自動補完 (description, flavor, buff_idなど)
     if 'description' not in payload or 'flavor' not in payload or 'buff_id' not in payload:
-        from manager.buff_catalog import get_buff_by_id, get_buff_effect
+        from manager.buffs.catalog import get_buff_by_id, get_buff_effect
         from extensions import all_buff_data
 
         # ID解決

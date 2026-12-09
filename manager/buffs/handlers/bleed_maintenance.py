@@ -1,4 +1,4 @@
-# plugins/buffs/bleed_maintenance.py
+# manager/buffs/handlers/bleed_maintenance.py
 """
 出血維持バフプラグイン
 
@@ -8,7 +8,7 @@
 
 from .base import BaseBuff
 from manager.logs import setup_logger
-from manager.bleed_logic import (
+from manager.buffs.bleed import (
     find_active_bleed_maintenance_buff,
     get_bleed_maintenance_count,
     get_bleed_maintenance_count_from_buff,

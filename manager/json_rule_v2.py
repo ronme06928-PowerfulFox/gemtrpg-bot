@@ -77,7 +77,7 @@ def _safe_json_object_loads(raw, *, path=""):
 
 
 def _resolve_buff_name_by_id(buff_id, buff_resolver=None):
-    from manager.buff_catalog import get_buff_by_id
+    from manager.buffs.catalog import get_buff_by_id
 
     data = (buff_resolver or get_buff_by_id)(str(buff_id or "").strip())
     if not isinstance(data, dict):

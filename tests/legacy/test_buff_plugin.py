@@ -4,8 +4,8 @@
 バフプラグインシステムのテストスクリプト
 """
 
-from plugins.buffs.registry import buff_registry
-from manager.buff_catalog import get_buff_by_id
+from manager.buffs.handlers.registry import buff_registry
+from manager.buffs.catalog import get_buff_by_id
 
 def test_registry():
     """レジストリの基本機能テスト"""

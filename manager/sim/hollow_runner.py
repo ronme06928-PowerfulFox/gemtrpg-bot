@@ -25,7 +25,7 @@ NODE_TYPES = {"normal": "battle", "elite": "elite", "boss": "boss"}
 
 
 def _load_inputs(preset_store):
-    from plugins.buffs.registry import buff_registry
+    from manager.buffs.handlers.registry import buff_registry
 
     buff_registry.auto_discover()
     if preset_store:

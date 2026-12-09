@@ -99,7 +99,7 @@ def record_fired_effect(context, effect, actor, target, before, changes, convert
                 new = min(new, int(cap))
             values[name] = new
         elif kind == 'CONSUME_BLEED_MAINTENANCE':
-            from manager.bleed_logic import get_bleed_maintenance_count
+            from manager.buffs.bleed import get_bleed_maintenance_count
             name = 'buff:出血遷延'
             old = values.get(name, get_bleed_maintenance_count(before))
             new = max(0, old - int(value))
@@ -143,7 +143,7 @@ def _grant_buff_status(name, payload):
 
 def _grant_name(status, char):
     from manager.battle.skill_effect_helpers import find_sim_buff, read_stack_variant, is_chikuryoku_burst_guidance_variant
-    from manager.buff_catalog import get_buff_by_id
+    from manager.buffs.catalog import get_buff_by_id
 
     variant = read_stack_variant(find_sim_buff(char, status)).lower()
     view_id = None

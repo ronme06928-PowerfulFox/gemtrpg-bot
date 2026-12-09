@@ -1,7 +1,7 @@
 import pytest
 
 from manager.battle import core
-from plugins.buffs.dodge_lock import DodgeLockBuff
+from manager.buffs.handlers.dodge_lock import DodgeLockBuff
 from tests.test_select_resolve_smoke import _state_value
 from tests.test_select_resolve_timing_normalization import (
     _clash_skill, _make_char, _patch_deterministic_clash,

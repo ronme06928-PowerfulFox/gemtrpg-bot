@@ -225,7 +225,7 @@ def test_helmet_protects_before_first_action_only_this_round(party, monkeypatch)
 def test_empty_cage_reserves_next_round_without_replacing_current_buff(party, buff_catalog_data):
     from manager.battle.runtime_actions import process_on_damage_buffs
     from manager.constants import DamageSource
-    from plugins.buffs.speed_mod import SpeedModBuff
+    from manager.buffs.handlers.speed_mod import SpeedModBuff
 
     state, run = party
     actor = state["characters"][0]

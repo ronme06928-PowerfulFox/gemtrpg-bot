@@ -226,7 +226,7 @@ def scale_enemies(enemies, tier, party_size):
         for field in ("hp", "maxHp"):
             enemy[field] = int((enemy[field] * hp_factor).to_integral_value(rounding=ROUND_CEILING))
         if attack:
-            from manager.buff_apply import apply_buff
+            from manager.buffs.apply import apply_buff
             apply_buff(enemy, "ホロウの攻撃補正", -1, 0, data={"buff_id": "Bu-45", "value": attack})
     return {"hp_multiplier": float(hp_factor), "attack_percent": attack}
 

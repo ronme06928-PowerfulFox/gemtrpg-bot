@@ -2,7 +2,7 @@
 from .base import BaseEffect
 from manager.utils import get_status_value, set_status_value
 
-from .buffs.burst_no_consume import BurstNoConsumeBuff
+from manager.buffs.handlers.burst_no_consume import BurstNoConsumeBuff
 
 
 class BurstEffect(BaseEffect):

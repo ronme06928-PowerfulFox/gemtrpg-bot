@@ -152,7 +152,7 @@ def _resolve_complete(state, username, round_number):
 @pytest.mark.parametrize("size, expected_hp", [(4, 120), (5, 138), (6, 156)])
 def test_runtime_battle_and_scaling(dungeon, size, expected_hp):
     from extensions import active_room_states
-    from manager.buff_catalog import resolve_runtime_buff_effect
+    from manager.buffs.catalog import resolve_runtime_buff_effect
     from manager.hollow.map import next_nodes
     from manager.hollow.run import choose_map, select_node, start_run
     from manager.room_manager import flush_room_state_now, get_room_state

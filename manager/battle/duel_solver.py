@@ -38,8 +38,8 @@ from manager.battle.duel_log_utils import _extract_skill_id_from_data, format_du
 from manager.summons.service import apply_summon_change
 from manager.granted_skills.service import apply_grant_skill_change, consume_granted_skill_use
 from manager.battle.skill_access import GEM_PROTECT_LIMIT_MESSAGE, is_gem_protect_skill, mark_gem_protect_used
-from manager.bleed_logic import consume_bleed_maintenance_stack
-from plugins.buffs.dodge_lock import DodgeLockBuff
+from manager.buffs.bleed import consume_bleed_maintenance_stack
+from manager.buffs.handlers.dodge_lock import DodgeLockBuff
 from manager.logs import setup_logger
 
 logger = setup_logger(__name__)

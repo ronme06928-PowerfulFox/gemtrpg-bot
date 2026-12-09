@@ -80,13 +80,13 @@ def get_action_unavailable_reason(character):
     if is_action_slot_disabled(character):
         return INACTIVE_REASON_NON_ACTION_OBJECT
     try:
-        from plugins.buffs.confusion import ConfusionBuff
+        from manager.buffs.handlers.confusion import ConfusionBuff
         if ConfusionBuff.is_incapacitated(character):
             return INACTIVE_REASON_CONFUSION
     except (ImportError, AttributeError, TypeError, ValueError):
         pass
     try:
-        from plugins.buffs.immobilize import ImmobilizeBuff
+        from manager.buffs.handlers.immobilize import ImmobilizeBuff
         can_act, _reason = ImmobilizeBuff.can_act(character, {})
         if not can_act:
             return INACTIVE_REASON_IMMOBILIZED

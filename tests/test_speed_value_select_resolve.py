@@ -408,7 +408,7 @@ def test_speed_modifier_counts_only_active_delay_zero_bucket():
         ]
     }
 
-    from plugins.buffs.speed_mod import SpeedModBuff
+    from manager.buffs.handlers.speed_mod import SpeedModBuff
 
     # active only: +3 -1 = +2
     assert SpeedModBuff.get_speed_modifier(char) == 2

@@ -6,7 +6,7 @@ from random import randint as roll_speed_range
 
 from manager.field_effects import get_stage_speed_roll_mod
 from manager.utils import _safe_int, get_status_value
-from plugins.buffs.speed_mod import SpeedModBuff
+from manager.buffs.handlers.speed_mod import SpeedModBuff
 
 
 SPEED_STYLE_LABEL = "速度スタイル"

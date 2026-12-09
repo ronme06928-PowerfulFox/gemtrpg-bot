@@ -101,7 +101,7 @@ manager/
   - `buff_apply.py` → `manager/buffs/apply.py`
   - `bleed_logic.py` → `manager/buffs/bleed.py`
   - `plugins/buffs/` → `manager/buffs/handlers/`
-- 呼び出し側の import を直接書き換える。転送用の re-export は残さない。
+- 呼び出し側の import を直接書き換える。転送用の re-export は残さない。`BuffRegistry.auto_discover` は自分のパッケージ名（`__package__`）から読み込み先を作り、パスを直書きしない。
 - `app.py`・`manager/sim/hollow_runner.py` の `buff_registry.auto_discover()` のパスを直す。
 
 ### 段階4：特殊効果・アイテムを `manager/` に入れ、`plugins/` を無くす
@@ -196,6 +196,13 @@ manager/
 - `manager/buffs/value_driven.py` を作り、Bu-32〜47 を「バフID → 効果を作る関数」の表1つにした。対象のID の集合と値の読み取りも同じファイルに置き、`buff_catalog.py` と `hollow/relic_buffs.py` はそこから読む。
 - 移す前の関数と、Bu-28〜49・値 −150〜150 の出力と値の読み取りがすべて一致することを確かめた。`tests/test_value_driven_buffs_table.py` を足した。全件 2580 passed / 45 skipped。
 - 資料：C01 の「`Bu-32`〜`Bu-47` はサーバ実装で固定解釈」を表の置き場所の説明に直し、残っていた「静的定義と動的命名バフの処理は変更しない」を消した。
+
+## 段階3の結果（2026-12-10）
+
+- `git mv` で移した：`buff_catalog.py` → `manager/buffs/catalog.py`、`buff_apply.py` → `manager/buffs/apply.py`、`bleed_logic.py` → `manager/buffs/bleed.py`、`plugins/buffs/` → `manager/buffs/handlers/`。
+- import を 54 ファイルで書き換えた。re-export は残していない。`plugins/burst.py`・`fissure.py` の相対 import も直した。`BuffRegistry.auto_discover` は `__package__` から読み込み先を作る。
+- 全件 2580 passed / 45 skipped。テストは import の書き換え以外で直していない。写しの DB でアプリを起動し、バフの処理14件の自動登録・バフ一覧の配信・エラーなしを確かめた。ルームでのバフの操作は試していない。
+- 資料：B01・C01・計画00・13・45・46・棚卸しのパスを直した。`manuals/planned/35_Hollow_Content_Design.md` はユーザーの未コミットの編集中なので触れていない（`plugins/buffs/` の記述が残る）。
 
 ## 進め方
 

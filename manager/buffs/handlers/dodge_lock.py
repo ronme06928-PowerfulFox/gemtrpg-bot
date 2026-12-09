@@ -1,4 +1,4 @@
-# plugins/buffs/dodge_lock.py
+# manager/buffs/handlers/dodge_lock.py
 """
 再回避ロックバフプラグイン
 

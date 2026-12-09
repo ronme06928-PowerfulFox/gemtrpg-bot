@@ -53,7 +53,7 @@ def test_fizzle_without_effects_and_prelude(monkeypatch):
 
 
 def test_snapshot_uses_grant_amount_and_variant_names(monkeypatch):
-    monkeypatch.setattr('manager.buff_catalog.get_buff_by_id', lambda bid: {'display_name': {'Bu-48': '凝魔-血漿', 'Bu-49': '蓄力-誘爆'}[bid]})
+    monkeypatch.setattr('manager.buffs.catalog.get_buff_by_id', lambda bid: {'display_name': {'Bu-48': '凝魔-血漿', 'Bu-49': '蓄力-誘爆'}[bid]})
     a = {'id': 'a', 'special_buffs': [
         {'name': '凝魔', 'count': 8, 'data': {'buff_id': 'Bu-31', 'variant': 'blood_plasma'}},
         {'name': '蓄力', 'count': 9, 'data': {'buff_id': 'Bu-30', 'variant': 'burst_guidance'}},

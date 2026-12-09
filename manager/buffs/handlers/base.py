@@ -1,4 +1,4 @@
-# plugins/buffs/base.py
+# manager/buffs/handlers/base.py
 """
 バフプラグインの基底クラス
 

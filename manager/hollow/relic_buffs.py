@@ -1,8 +1,8 @@
 """Apply, retarget and release the buffs owned by an expedition."""
 from collections import defaultdict
 
-from manager.buff_apply import apply_buff
-from manager.buff_catalog import get_buff_by_id
+from manager.buffs.apply import apply_buff
+from manager.buffs.catalog import get_buff_by_id
 from manager.buffs.value_driven import VALUE_DRIVEN_BUFF_IDS
 from manager.character_tags import get_effective_tag_ids
 from manager.hollow.resources import nth_positions

@@ -57,7 +57,7 @@ def test_per_n_multiply_and_round_fissure_are_grants():
       ['burst_guidance', 'explosion_guidance', 'induce_burst', 'induced_burst']],
 ])
 def test_resource_name_is_looked_up_at_each_grant_before_and_after_conversion(monkeypatch, resource, buff_id, variant, view_id, buff_catalog_data):
-    from manager import buff_catalog
+    from manager.buffs import catalog as buff_catalog
     original = buff_catalog.get_buff_by_id
     monkeypatch.setattr(buff_catalog, 'get_buff_by_id',
                         lambda key: {'name': '図鑑の名前', 'display_name': '図鑑の表示名'} if key == view_id else original(key))

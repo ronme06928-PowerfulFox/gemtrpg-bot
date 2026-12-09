@@ -121,7 +121,7 @@ def test_kill_uses_defeated_target_and_honors_chain_budget(monkeypatch):
 def test_count_effect_applies_only_to_bleeding_opponents(monkeypatch):
     from manager.battle.timed_buffs import run_timed_buffs
     from manager.battle import effect_handlers
-    from manager import buff_catalog
+    from manager.buffs import catalog as buff_catalog
 
     charge = {"type": "APPLY_BUFF_FROM_CHARACTER_COUNT", "timing": "END_ROUND", "target": "self",
               "buff_id": "Bu-30", "buff_name": "蓄力", "value_per_character": 2, "apply_to": "stack",

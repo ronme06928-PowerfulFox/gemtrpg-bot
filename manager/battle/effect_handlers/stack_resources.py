@@ -227,7 +227,7 @@ def handle_consume_buff_count_for_gain(effect, target_obj, sim_target, session):
                 gain_buff_name = gain.get("buff_name")
                 gain_buff_id = gain.get("buff_id")
                 if not gain_buff_name and gain_buff_id:
-                    from manager.buff_catalog import get_buff_by_id
+                    from manager.buffs.catalog import get_buff_by_id
                     gain_buff_data = get_buff_by_id(gain_buff_id)
                     if gain_buff_data:
                         gain_buff_name = gain_buff_data.get("name")

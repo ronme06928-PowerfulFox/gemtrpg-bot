@@ -4,7 +4,7 @@ import math
 import sys
 
 from .base import BaseEffect
-from manager.bleed_logic import resolve_bleed_tick
+from manager.buffs.bleed import resolve_bleed_tick
 
 
 def _utils_module():

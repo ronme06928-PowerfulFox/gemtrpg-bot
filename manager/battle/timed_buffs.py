@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 
 from manager.battle.action_slot_mode import is_character_targetable
-from manager.buff_catalog import get_buff_by_id, get_buff_effect
+from manager.buffs.catalog import get_buff_by_id, get_buff_effect
 from manager.logs import setup_logger
 from manager.json_rule_v2 import BUFF_SKILL_TIMINGS
 
@@ -68,7 +68,7 @@ def buff_rows(actor, timing, *, expedition=None, buffs=None):
             rows = effect.get("effects") if isinstance(effect, dict) else None
         rows = rows if isinstance(rows, list) else []
         if timing == "BATTLE_START" and order[0]:
-            from manager.buff_catalog import resolve_runtime_buff_effect
+            from manager.buffs.catalog import resolve_runtime_buff_effect
 
             legacy = (resolve_runtime_buff_effect(buff) or {}).get("battle_start_effect", [])
             rows = [{**row, "timing": timing, "target": row.get("target") or "self"}

@@ -15,7 +15,7 @@ from manager.game_logic import (
 )
 import manager.utils as _utils_mod
 from models import Room
-from manager.buff_catalog import get_buff_effect
+from manager.buffs.catalog import get_buff_effect
 from manager.room_manager import (
     get_room_state, broadcast_log, broadcast_state_update,
     save_specific_room_state, _update_char_stat
@@ -28,7 +28,7 @@ from manager.granted_skills.service import (
     process_granted_skill_round_end,
     consume_granted_skill_use,
 )
-from manager.bleed_logic import consume_bleed_maintenance_stack
+from manager.buffs.bleed import consume_bleed_maintenance_stack
 from manager.battle.duel_log_utils import (
     _resolve_actor_name,
     _resolve_skill_name,

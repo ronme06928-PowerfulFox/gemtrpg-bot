@@ -25,7 +25,7 @@ class TestDynamicStatMods(unittest.TestCase):
         val = get_status_value(self.char, '物理補正')
         self.assertEqual(val, 0)
 
-    @patch('manager.buff_catalog.get_buff_effect')
+    @patch('manager.buffs.catalog.get_buff_effect')
     def test_dynamic_phys_buff(self, mock_get_buff_effect):
         """物理補正のバフがステータスに反映されるか"""
         # モックの設定: 物理補正+5
@@ -43,7 +43,7 @@ class TestDynamicStatMods(unittest.TestCase):
         val = get_status_value(self.char, '物理補正')
         self.assertEqual(val, 5)
 
-    @patch('manager.buff_catalog.get_buff_effect')
+    @patch('manager.buffs.catalog.get_buff_effect')
     def test_dynamic_mag_down_buff(self, mock_get_buff_effect):
         """魔法補正を下げるバフがステータスに反映されるか"""
         # モックの設定: 魔法補正-3

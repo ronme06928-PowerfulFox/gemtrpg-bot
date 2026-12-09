@@ -12,7 +12,7 @@ from manager.cache_paths import BUFF_CATALOG_CACHE_FILE, load_json_cache
 from manager.catalog import repository as repo
 from manager.catalog.kinds import CatalogValidationError, inspect_payload, validate_payload
 from manager.catalog.references import find_references
-from manager.buff_catalog import get_buff_by_id
+from manager.buffs.catalog import get_buff_by_id
 
 
 @pytest.fixture
@@ -208,7 +208,7 @@ def test_buff_references_never_fall_back_to_files(catalog, monkeypatch):
 
 def test_items_read_current_buff_dictionary(catalog, monkeypatch):
     from plugins.items.buff import BuffEffect
-    from plugins.buffs.registry import buff_registry
+    from manager.buffs.handlers.registry import buff_registry
     monkeypatch.setattr(buff_registry, "get_handler", lambda _: None)
     all_buff_data["Bu-99"] = {"name": "DBのバフ", "default_duration": -1}
     target = {"name": "対象"}

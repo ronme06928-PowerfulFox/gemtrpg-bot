@@ -705,7 +705,7 @@ def handle_gm_apply_buff(data):
     buff_name = ''
     if buff_id:
         try:
-            from manager.buff_catalog import get_buff_by_id
+            from manager.buffs.catalog import get_buff_by_id
             buff_data = get_buff_by_id(buff_id)
             if isinstance(buff_data, dict):
                 buff_name = str(buff_data.get('name', '')).strip()
@@ -942,7 +942,7 @@ def handle_gm_remove_buff(data):
 
     if not buff_name and buff_id:
         try:
-            from manager.buff_catalog import get_buff_by_id
+            from manager.buffs.catalog import get_buff_by_id
             buff_data = get_buff_by_id(buff_id)
             if isinstance(buff_data, dict):
                 buff_name = str(buff_data.get('name', '')).strip()

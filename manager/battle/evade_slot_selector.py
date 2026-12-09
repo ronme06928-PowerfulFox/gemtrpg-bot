@@ -11,7 +11,7 @@ def is_dodge_lock_active(state, actor_id):
     if not actor:
         return False
     try:
-        from plugins.buffs.dodge_lock import DodgeLockBuff
+        from manager.buffs.handlers.dodge_lock import DodgeLockBuff
         return DodgeLockBuff.has_re_evasion(actor)
     except Exception:
         return False
@@ -21,7 +21,7 @@ def get_dodge_lock_skill_id(state, actor_id):
     if not actor:
         return None
     try:
-        from plugins.buffs.dodge_lock import DodgeLockBuff
+        from manager.buffs.handlers.dodge_lock import DodgeLockBuff
         return DodgeLockBuff.get_locked_skill_id(actor)
     except Exception:
         return None

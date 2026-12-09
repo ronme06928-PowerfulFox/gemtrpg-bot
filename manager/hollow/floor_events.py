@@ -11,7 +11,7 @@ from manager.hollow.resources import EVENT_TABLES
 from manager.hollow.runtime import available, get_reward, relic_card
 from manager.items.loader import item_loader
 from manager.items.usage_manager import item_usage_manager
-from manager.buff_catalog import get_buff_by_id
+from manager.buffs.catalog import get_buff_by_id
 
 
 def _loot_card(kind, key):

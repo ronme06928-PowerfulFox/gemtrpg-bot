@@ -108,7 +108,7 @@ flowchart LR
 | manager/sim→events | [preset_loader.py](../../../manager/sim/preset_loader.py)が `events.battle_only.runtime_builders` の3関数をimport | シミュレータとSocketが共有する構築処理の所在を見直す候補 |
 | manager→app | `data_manager.py`の手動実行と `manager/sim/preset_loader.py` のDB読込分岐からfactoryを参照 | import全件を通常実行時の循環と断定しない。条件と初期化フラグを保持 |
 | manager↔plugins | `manager/game_logic.py`等からレジストリを使用し、プラグインもmanagerの状態・補助処理を利用 | `__init__.py`での公開関数と遅延importを確認 |
-| 動的なバフ探索 | [BuffRegistry.auto_discover](../../../plugins/buffs/registry.py)が隣接Pythonを列挙し `plugins.buffs.<name>` をimport | 静的importの被参照数0だけでプラグインを消さない |
+| 動的なバフ探索 | [BuffRegistry.auto_discover](../../../manager/buffs/handlers/registry.py)が隣接Pythonを列挙し `manager.buffs.handlers.<name>` をimport | 静的importの被参照数0だけでプラグインを消さない |
 | アイテム・効果登録 | [plugins/items/__init__.py](../../../plugins/items/__init__.py)、[plugins/__init__.py](../../../plugins/__init__.py)は明示レジストリ | バフと同じ探索方式ではない。登録表とIDの利用を確認 |
 | 制作ツール→app | [動画用ローカルWSGI](../../../typst_manual/動画/scripts/s1-local-wsgi.py)がルート位置を計算して `app` をimport | 動画を本体から分離する場合は制作検査の起動・相対パスも変更 |
 

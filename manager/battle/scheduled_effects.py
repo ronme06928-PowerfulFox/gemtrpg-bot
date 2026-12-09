@@ -61,8 +61,8 @@ def apply_schedule_change(state, source_actor, payload):
 
 def _apply_scheduled_buff(actor, effect, room):
     from manager.battle.action_slot_mode import is_character_targetable
-    from manager.buff_apply import apply_buff
-    from manager.buff_catalog import get_buff_by_id
+    from manager.buffs.apply import apply_buff
+    from manager.buffs.catalog import get_buff_by_id
 
     buff_id = effect.get("buff_id")
     definition = get_buff_by_id(buff_id) if buff_id else None

@@ -1,4 +1,4 @@
-# plugins/buffs/provoke.py
+# manager/buffs/handlers/provoke.py
 """
 挑発バフプラグイン
 

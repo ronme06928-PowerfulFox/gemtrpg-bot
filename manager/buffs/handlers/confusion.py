@@ -1,4 +1,4 @@
-# plugins/buffs/confusion.py
+# manager/buffs/handlers/confusion.py
 """
 混乱バフプラグイン
 

@@ -229,7 +229,7 @@ def test_battle_and_simulator_look_up_hollow_gear(resource_set, tmp_path):
     from manager.sim.battle_runner import run_battle
     from manager.sim.preset_loader import build_room_state_from_presets, load_preset_store_from_path
     from manager.units.characters import build_character
-    from manager.buff_catalog import get_buff_by_id
+    from manager.buffs.catalog import get_buff_by_id
 
     unit = save("unit", domain="hollow", tags=["等級:鉄級"], hp=20,
                 items=[{"id": "HI-01", "count": 1}])

@@ -10,7 +10,7 @@ from manager.battle.damage_context import build_damage_context
 from manager.battle.hidden_passives import reveal_passive
 from manager.summons.service import apply_summon_change
 from manager.granted_skills.service import apply_grant_skill_change
-from manager.bleed_logic import consume_bleed_maintenance_stack
+from manager.buffs.bleed import consume_bleed_maintenance_stack
 
 logger = logging.getLogger(__name__)
 

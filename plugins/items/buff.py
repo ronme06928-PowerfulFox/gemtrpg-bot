@@ -33,7 +33,7 @@ class BuffEffect(BaseItemEffect):
             }
 
         # ★ バフ図鑑からバフ定義を取得
-        from manager.buff_catalog import get_buff_by_id
+        from manager.buffs.catalog import get_buff_by_id
         buff_data = get_buff_by_id(buff_id)
 
         if not buff_data:
@@ -45,7 +45,7 @@ class BuffEffect(BaseItemEffect):
             }
 
         # ★ バフプラグインレジストリからハンドラを取得
-        from plugins.buffs.registry import buff_registry
+        from manager.buffs.handlers.registry import buff_registry
         handler_class = buff_registry.get_handler(buff_id)
 
         if handler_class:

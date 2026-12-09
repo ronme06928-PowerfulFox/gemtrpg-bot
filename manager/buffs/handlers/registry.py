@@ -1,4 +1,4 @@
-# plugins/buffs/registry.py
+# manager/buffs/handlers/registry.py
 """
 バフプラグインのレジストリ
 
@@ -49,14 +49,14 @@ class BuffRegistry:
 
     def auto_discover(self):
         """
-        plugins/buffs/ 以下のプラグインを自動検出して登録
+        manager/buffs/handlers/ 以下のプラグインを自動検出して登録
 
         各プラグインファイルで定義されたBaseBuff継承クラスを探し、
         そのクラスのBUFF_IDS属性に基づいて自動登録します。
         """
         logger.info("Auto-discovering buff plugins...")
 
-        # plugins/buffs/ ディレクトリのパス
+        # このパッケージのディレクトリ
         buffs_dir = os.path.dirname(__file__)
 
         # すべてのPythonファイルを探す（__init__.py, base.py, registry.pyを除く）
@@ -70,7 +70,7 @@ class BuffRegistry:
 
             try:
                 # モジュールをインポート
-                module = importlib.import_module(f'plugins.buffs.{module_name}')
+                module = importlib.import_module(f'{__package__}.{module_name}')
 
                 # モジュール内のすべてのクラスを検査
                 for name, obj in inspect.getmembers(module, inspect.isclass):

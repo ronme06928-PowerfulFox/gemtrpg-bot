@@ -1,6 +1,6 @@
 from manager.battle.hidden_passives import reveal_passive
 import copy
-from manager.buff_catalog import resolve_runtime_buff_effect, _extract_buff_id
+from manager.buffs.catalog import resolve_runtime_buff_effect, _extract_buff_id
 
 
 def _lifecycle_buff_effect(buff, ctx):

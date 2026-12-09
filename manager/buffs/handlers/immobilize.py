@@ -1,4 +1,4 @@
-# plugins/buffs/immobilize.py
+# manager/buffs/handlers/immobilize.py
 """
 行動不能バフプラグイン
 

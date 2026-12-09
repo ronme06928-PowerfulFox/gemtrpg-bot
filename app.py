@@ -192,7 +192,7 @@ def run_startup_tasks(flask_app):
 
         db.create_all()
 
-        from plugins.buffs.registry import buff_registry
+        from manager.buffs.handlers.registry import buff_registry
         buff_registry.auto_discover()
 
         init_app_data(create_db_tables=False)
@@ -500,7 +500,7 @@ def get_item_data():
     return jsonify(items)
 
 # ★ バフプラグインシステム
-from plugins.buffs.registry import buff_registry
+from manager.buffs.handlers.registry import buff_registry
 
 def get_radiance_data():
     """フロントエンドに輝化スキルマスターデータを提供するAPI"""
@@ -761,7 +761,7 @@ def run_cli(argv=None):
 
     # ★ バフプラグイン自動検出
     print("--- Initializing Buff Plugins ---")
-    from plugins.buffs.registry import buff_registry
+    from manager.buffs.handlers.registry import buff_registry
     buff_registry.auto_discover()
     print()
 

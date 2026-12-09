@@ -1,4 +1,4 @@
-# manager/buff_catalog.py
+# manager/buffs/catalog.py
 """
 バフの効果の解決。効果は DB のカタログ（HBu- は遺物）と、値で決まるバフ（Bu-32〜47）で決まる。
 """

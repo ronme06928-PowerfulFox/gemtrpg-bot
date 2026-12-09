@@ -1,7 +1,7 @@
 import sys
 
 from manager.battle import condition_eval as _condition_eval
-from manager.buff_catalog import resolve_runtime_buff_effect
+from manager.buffs.catalog import resolve_runtime_buff_effect
 
 
 def _utils_module():
@@ -205,7 +205,7 @@ def calculate_state_receive_bonus(receiver, source, stat_name, context=None, get
             effect_data = {}
         if not effect_data.get('state_receive_bonus'):
             try:
-                from manager.buff_catalog import get_buff_by_id
+                from manager.buffs.catalog import get_buff_by_id
                 buff_id = str(
                     buff.get('buff_id')
                     or (buff.get('data') or {}).get('buff_id')

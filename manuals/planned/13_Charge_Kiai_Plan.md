@@ -26,7 +26,7 @@
 
 ## 3. 実装方針
 
-- 新規バフ `Bu-Charge`（`plugins/buffs/charge.py`）
+- 新規バフ `Bu-Charge`（`manager/buffs/handlers/charge.py`）
 - 技そのものは非ダメージスキルとして宣言し、行動枠を消費して自己バフを付与
 - バフ側 `on_hit_damage_calculation` で `damage_val * 2.5` を返し、発動後に自分で削除する
 

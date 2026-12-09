@@ -13,7 +13,7 @@ from manager.cache_paths import (
     SUMMON_TEMPLATES_CACHE_FILE,
     load_json_cache,
 )
-from manager.buff_catalog import get_buff_effect
+from manager.buffs.catalog import get_buff_effect
 from manager.game_logic import process_skill_effects
 from manager.json_rule_v2 import parse_status_stack_sum_param
 

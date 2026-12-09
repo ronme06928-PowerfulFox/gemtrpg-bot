@@ -14,9 +14,9 @@ sys.path.append(str(Path(__file__).parent))
 
 # Import plugins
 try:
-    from plugins.buffs.confusion import ConfusionBuff
-    from plugins.buffs.dodge_lock import DodgeLockBuff
-    from plugins.buffs.burst_no_consume import BurstNoConsumeBuff
+    from manager.buffs.handlers.confusion import ConfusionBuff
+    from manager.buffs.handlers.dodge_lock import DodgeLockBuff
+    from manager.buffs.handlers.burst_no_consume import BurstNoConsumeBuff
     print("[OK] Plugins imported successfully")
 except ImportError as e:
     print(f"[ERROR] Import failed: {e}")

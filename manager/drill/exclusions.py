@@ -1,10 +1,10 @@
 """Explain effects deliberately not executed by the first-clash estimate."""
 from manager.battle.match_rules import is_hard_skill, is_unmatchable_skill
 from manager.battle.skill_rules import _extract_rule_data_from_skill
-from manager.buff_catalog import resolve_runtime_buff_effect
+from manager.buffs.catalog import resolve_runtime_buff_effect
 from manager.utils import (get_effective_origin_id, ORIGIN_FLODIAS, ORIGIN_EMRIDA,
                            ORIGIN_GRAND_LITTERAL_BLANC)
-from plugins.buffs.registry import buff_registry
+from manager.buffs.handlers.registry import buff_registry
 
 
 def excluded_effects(actor, target, skill_a, skill_d):

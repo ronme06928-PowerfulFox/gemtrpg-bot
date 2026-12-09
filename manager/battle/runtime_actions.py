@@ -6,7 +6,7 @@ from manager.game_logic import (
     get_status_value,
 )
 from manager.logs import setup_logger
-from manager.buff_catalog import resolve_runtime_buff_effect
+from manager.buffs.catalog import resolve_runtime_buff_effect
 from manager.room_manager import (
     get_room_state,
     broadcast_log,
@@ -388,7 +388,7 @@ def process_on_hit_buffs(actor, target, damage_val, log_snippets):
     的中時トリガーバフの処理（追加ダメージ計算）。
     Returns: extra_damage (int)
     """
-    from plugins.buffs.registry import buff_registry
+    from manager.buffs.handlers.registry import buff_registry
 
     total_extra_damage = 0
     if not actor or 'special_buffs' not in actor:

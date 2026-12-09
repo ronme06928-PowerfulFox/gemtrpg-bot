@@ -12,7 +12,7 @@ from manager.battle import damage_multiplier as _damage_multiplier
 from manager.battle import lifecycle_effects as _lifecycle_effects
 from manager.battle.timed_buffs import buff_rows
 from manager.json_rule_v2 import BUFF_SKILL_TIMINGS, BUFF_TIMING_LABELS
-from manager.buff_catalog import get_buff_effect, resolve_runtime_buff_effect
+from manager.buffs.catalog import get_buff_effect, resolve_runtime_buff_effect
 from manager.field_effects import (
     get_state_from_context,
     get_stage_damage_dealt_mod,
