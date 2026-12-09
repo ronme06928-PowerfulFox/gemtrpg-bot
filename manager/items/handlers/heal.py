@@ -1,4 +1,4 @@
-# plugins/items/heal.py
+# manager/items/handlers/heal.py
 """
 HP/MP/FP回復効果
 """

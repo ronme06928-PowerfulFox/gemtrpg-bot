@@ -4,7 +4,7 @@ import pytest
 
 from manager.battle import common_manager
 from manager.game_logic import apply_buff, compute_damage_multipliers
-from plugins.standard import FearSurgeEffect
+from manager.battle.effect_handlers.custom.standard import FearSurgeEffect
 from manager.buffs.handlers.confusion import ConfusionBuff
 from tests.test_immediate_round_limit import _setup
 

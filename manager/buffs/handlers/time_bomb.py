@@ -1,6 +1,6 @@
 
 from .base import BaseBuff
-from plugins.burst import BurstEffect
+from manager.battle.effect_handlers.custom.burst import BurstEffect
 from manager.game_logic import get_status_value
 
 class TimeBombBuff(BaseBuff):

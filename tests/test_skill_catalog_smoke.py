@@ -1,9 +1,9 @@
 import copy
 import json
 
-from plugins import EFFECT_REGISTRY
+from manager.battle.effect_handlers.custom import EFFECT_REGISTRY
 from extensions import all_skill_data as GLOBAL_ALL_SKILL_DATA
-from manager import skill_effects
+from manager.battle import skill_effects
 from manager import room_manager
 from manager.battle import core as battle_core
 from manager.battle import duel_solver

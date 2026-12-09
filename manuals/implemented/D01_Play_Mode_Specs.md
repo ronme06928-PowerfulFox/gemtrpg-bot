@@ -376,7 +376,7 @@ PvEの狙いを宣言中の盤面に表示する。スロットの宣言矢印�
 ## 7. 実装対象
 主な実装ファイルは次の通りです。
 
-- `manager/field_effects.py`
+- `manager/battle/field_effects.py`
 - `manager/battle/common_manager.py`
 - `manager/game_logic.py`
 - `static/js/visual/visual_ui.js`

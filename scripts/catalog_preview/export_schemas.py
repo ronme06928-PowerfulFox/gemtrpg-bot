@@ -12,7 +12,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 with contextlib.redirect_stdout(sys.stderr):
     from manager.battle.effect_handlers import EFFECT_SCHEMAS, render_effect_summary
     from manager.json_rule_v2 import extract_and_normalize_skill_rule_data
-    from plugins import CUSTOM_EFFECT_SCHEMAS
+    from manager.battle.effect_handlers.custom import CUSTOM_EFFECT_SCHEMAS
 
     skills = json.loads((ROOT / "data/cache/skills_cache.json").read_text(encoding="utf-8"))
     buffs = json.loads((ROOT / "data/cache/buff_catalog_cache.json").read_text(encoding="utf-8"))

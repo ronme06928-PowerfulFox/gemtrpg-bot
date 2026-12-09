@@ -207,7 +207,7 @@ def test_buff_references_never_fall_back_to_files(catalog, monkeypatch):
 
 
 def test_items_read_current_buff_dictionary(catalog, monkeypatch):
-    from plugins.items.buff import BuffEffect
+    from manager.items.handlers.buff import BuffEffect
     from manager.buffs.handlers.registry import buff_registry
     monkeypatch.setattr(buff_registry, "get_handler", lambda _: None)
     all_buff_data["Bu-99"] = {"name": "DBのバフ", "default_duration": -1}

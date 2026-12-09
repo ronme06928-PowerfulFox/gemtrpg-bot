@@ -1,4 +1,4 @@
-# plugins/base.py
+# manager/battle/effect_handlers/custom/base.py
 class BaseEffect:
     def apply(self, actor, target, params, context):
         """

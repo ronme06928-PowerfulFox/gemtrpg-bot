@@ -1,7 +1,7 @@
 # manager/battle/effect_handlers/
 # process_skill_effects の効果タイプ別ハンドラ群（計画書29）。
 # 各ハンドラモジュールは HANDLERS 辞書を公開し、ここで EFFECT_HANDLERS へ統合する。
-# CUSTOM_EFFECT のみ plugins.EFFECT_REGISTRY 連携（sim 変換あり）のため game_logic 側に残る。
+# CUSTOM_EFFECT は custom/（名前別の実装と EFFECT_REGISTRY）のハンドラが処理する。
 import re
 
 from manager.battle.effect_handlers.session import EffectSession
@@ -10,6 +10,7 @@ from manager.battle.effect_handlers import buff_effects
 from manager.battle.effect_handlers import power_effects
 from manager.battle.effect_handlers import stack_resources
 from manager.battle.effect_handlers import state_effects
+from manager.battle.effect_handlers import custom
 
 EFFECT_HANDLERS = {}
 EFFECT_HANDLERS.update(state_effects.HANDLERS)
@@ -17,6 +18,7 @@ EFFECT_HANDLERS.update(buff_effects.HANDLERS)
 EFFECT_HANDLERS.update(stack_resources.HANDLERS)
 EFFECT_HANDLERS.update(action_effects.HANDLERS)
 EFFECT_HANDLERS.update(power_effects.HANDLERS)
+EFFECT_HANDLERS.update(custom.HANDLERS)
 
 EFFECT_SCHEMAS = {}
 EFFECT_SCHEMAS.update(state_effects.SCHEMAS)

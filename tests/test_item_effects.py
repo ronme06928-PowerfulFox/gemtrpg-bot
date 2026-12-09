@@ -9,7 +9,7 @@ import os
 # プロジェクトルートをパスに追加
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-from plugins.items import get_effect_handler
+from manager.items.handlers import get_effect_handler
 
 def create_test_char(name, hp=50, max_hp=100, mp=20, max_mp=30, char_type='ally'):
     """テスト用キャラクターを作成"""

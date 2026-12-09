@@ -4,7 +4,7 @@
 """
 
 from manager.items.loader import item_loader
-from plugins.items import get_effect_handler
+from manager.items.handlers import get_effect_handler
 
 class ItemUsageManager:
     """アイテム使用の管理クラス"""

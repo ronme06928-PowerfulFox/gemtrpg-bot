@@ -1,7 +1,7 @@
 from manager.game_logic import process_skill_effects
 from manager.utils import apply_buff, get_status_value, set_status_value
 from manager.battle import core as battle_core
-from plugins.fissure import FissureEffect
+from manager.battle.effect_handlers.custom.fissure import FissureEffect
 
 
 def _state_value(char, name):

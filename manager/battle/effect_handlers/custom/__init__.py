@@ -1,8 +1,11 @@
-# plugins/__init__.py
+# manager/battle/effect_handlers/custom/__init__.py
 from .burst import BurstEffect
 from .fissure import FissureEffect
 from .standard import BleedOverflowEffect, FearSurgeEffect, ThornsScatterEffect, SimpleEffect
 from .max_hp_damage import DEAL_TARGET_MAX_HP_DAMAGE, TargetMaxHpDamageEffect
+from manager.logs import setup_logger
+
+logger = setup_logger(__name__)
 
 # 効果名とクラスの対応表
 EFFECT_REGISTRY = {
@@ -84,3 +87,31 @@ CUSTOM_EFFECT_SCHEMAS = {
 
 def get_effect_handler(effect_name):
     return EFFECT_REGISTRY.get(effect_name)
+
+
+def run_custom_effect(effect, actor, target, context=None):
+    """名前（effect.value）で登録された実装を実行し、(changes, logs) を返す。"""
+    effect_name = effect.get("value")
+    handler = EFFECT_REGISTRY.get(effect_name)
+    if not handler:
+        logger.debug(f"Unknown CUSTOM_EFFECT '{effect_name}'")
+        return [], []
+    try:
+        plugin_context = dict(context) if isinstance(context, dict) else {}
+        plugin_context["registry"] = EFFECT_REGISTRY
+        return handler.apply(actor, target, effect, plugin_context)
+    except Exception as e:
+        logger.error(f"Plugin Error ({effect_name}): {e}")
+        return [], []
+
+
+def handle_custom_effect(effect, target_obj, sim_target, session):
+    """写し（sim）に対して実行し、変更の対象を実体へ付け替えて積む。"""
+    sim_actor = session.get_simulated_char(session.actor)
+    changes, logs = run_custom_effect(effect, sim_actor, sim_target, context=session.context)
+    real = {id(sim_actor): session.actor, id(sim_target): target_obj}
+    session.changes_to_apply.extend((real.get(id(c), c), kind, name, value) for c, kind, name, value in changes)
+    session.log_snippets.extend(logs)
+
+
+HANDLERS = {"CUSTOM_EFFECT": handle_custom_effect}

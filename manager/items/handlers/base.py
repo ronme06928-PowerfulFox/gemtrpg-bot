@@ -1,4 +1,4 @@
-# plugins/items/base.py
+# manager/items/handlers/base.py
 """
 アイテム効果の基底クラス
 """

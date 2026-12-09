@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from manager.battle.effect_handlers import EFFECT_SCHEMAS, COMMON_EFFECT_FIELDS, TARGET_LABELS, render_effect_summary
-from plugins import CUSTOM_EFFECT_SCHEMAS
+from manager.battle.effect_handlers.custom import CUSTOM_EFFECT_SCHEMAS
 
 ROOT = Path(__file__).resolve().parents[1]
 

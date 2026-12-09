@@ -1,5 +1,5 @@
 from manager.game_logic import process_skill_effects
-from plugins import EFFECT_REGISTRY
+from manager.battle.effect_handlers.custom import EFFECT_REGISTRY
 
 
 def test_pb05_rupture_bursts_use_the_current_value():

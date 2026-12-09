@@ -1,4 +1,4 @@
-from manager.field_effects import get_stage_speed_roll_mod, get_stage_state_effects
+from manager.battle.field_effects import get_stage_speed_roll_mod, get_stage_state_effects
 from manager.game_logic import process_skill_effects
 
 

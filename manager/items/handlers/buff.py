@@ -1,4 +1,4 @@
-# plugins/items/buff.py
+# manager/items/handlers/buff.py
 """
 バフ付与効果
 """

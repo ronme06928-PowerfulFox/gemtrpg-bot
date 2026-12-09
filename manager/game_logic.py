@@ -3,6 +3,7 @@ import copy
 import sys
 from manager.battle.effect_presentation import recording_before, record_fired_effect, grant_recording_before, record_grants
 from manager.battle.effect_handlers import EFFECT_HANDLERS, EffectSession
+from manager.battle.effect_handlers import custom as custom_effects
 from manager.battle.system_skills import ensure_system_skills_registered
 from manager.battle import condition_eval as _condition_eval
 from manager.battle import buff_power as _buff_power
@@ -13,7 +14,7 @@ from manager.battle import lifecycle_effects as _lifecycle_effects
 from manager.battle.timed_buffs import buff_rows
 from manager.json_rule_v2 import BUFF_SKILL_TIMINGS, BUFF_TIMING_LABELS
 from manager.buffs.catalog import get_buff_effect, resolve_runtime_buff_effect
-from manager.field_effects import (
+from manager.battle.field_effects import (
     get_state_from_context,
     get_stage_damage_dealt_mod,
     get_stage_state_effects,
@@ -26,17 +27,6 @@ ensure_system_skills_registered()
 
 def _utils_module():
     return sys.modules.get('manager.utils')
-
-
-def _effect_registry():
-    plugins_mod = sys.modules.get("plugins")
-    if plugins_mod is None:
-        try:
-            import plugins as plugins_mod  # type: ignore
-        except Exception:
-            return {}
-    registry = getattr(plugins_mod, "EFFECT_REGISTRY", None)
-    return registry if isinstance(registry, dict) else {}
 
 
 def _is_placed_living_character(character):
@@ -306,28 +296,6 @@ def calculate_state_receive_bonus(receiver, source, stat_name, context=None):
         get_status_value_fn=get_status_value,
     )
 
-def execute_custom_effect(effect, actor, target, context=None):
-    """Execute a registered CUSTOM_EFFECT handler."""
-    effect_name = effect.get("value")
-    registry = _effect_registry()
-    handler = registry.get(effect_name)
-
-    if not handler:
-        logger.debug(f"Unknown CUSTOM_EFFECT '{effect_name}'")
-        return [], []
-
-    try:
-        plugin_context = {
-            "registry": registry
-        }
-        if isinstance(context, dict):
-            plugin_context.update(context)
-            plugin_context["registry"] = registry
-        return handler.apply(actor, target, effect, plugin_context)
-    except Exception as e:
-        logger.error(f"Plugin Error ({effect_name}): {e}")
-        return [], []
-
 def process_skill_effects(
     effects_array,
     timing_to_check,
@@ -461,7 +429,7 @@ def process_skill_effects(
             "no_rupture_consume": True,
         }
         before_effect = recording_before(context, sim_target, burst_effect)
-        custom_changes, custom_logs = execute_custom_effect(burst_effect, sim_actor, sim_target, context=context)
+        custom_changes, custom_logs = custom_effects.run_custom_effect(burst_effect, sim_actor, sim_target, context=context)
         record_fired_effect(context, burst_effect, actor, target, before_effect, custom_changes)
         remapped_changes = []
         for c, t, n, v in custom_changes:
@@ -618,30 +586,14 @@ def process_skill_effects(
             bonus_before = session.total_bonus_damage
             if handler is not None:
                 before_effect = recording_before(context, sim_target, effect)
-                before_grants = grant_recording_before(context, session) if before_effect is None else None
+                # 名前別の特殊効果は付与の記録を取らない（記録は名前の効果1件にまとめる）。
+                before_grants = grant_recording_before(context, session) if before_effect is None and effect_type != "CUSTOM_EFFECT" else None
                 changes_start = len(changes_to_apply)
                 converted_resource = handler(effect, target_obj, sim_target, session)
                 record_fired_effect(context, effect, actor, target_obj, before_effect,
                                     changes_to_apply[changes_start:], converted_resource=converted_resource,
                                     bonus_damage=session.total_bonus_damage - bonus_before)
                 record_grants(context, actor.get('id'), before_grants, changes_to_apply[changes_start:])
-            elif effect_type == "CUSTOM_EFFECT":
-                custom_target_sim = sim_actor if effect.get("target") == "self" else sim_target
-                before_effect = recording_before(context, custom_target_sim, effect)
-                custom_changes, custom_logs = execute_custom_effect(effect, sim_actor, custom_target_sim, context=context)
-                record_fired_effect(context, effect, actor, target_obj, before_effect, custom_changes)
-
-                remapped_changes = []
-                for c, t, n, v in custom_changes:
-                    mapped_char = c
-                    if c is sim_actor:
-                        mapped_char = actor
-                    elif c is sim_target:
-                        mapped_char = target_obj
-                    remapped_changes.append((mapped_char, t, n, v))
-
-                changes_to_apply.extend(remapped_changes)
-                log_snippets.extend(custom_logs)
             buff_name = effect.get("_buff_timing_name")
             if buff_name and isinstance(context, dict) and context.get("timed_change_ids") is not None:
                 context["timed_change_ids"].update(id(change) for change in changes_to_apply[change_start:])

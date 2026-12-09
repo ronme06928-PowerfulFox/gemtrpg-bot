@@ -4,7 +4,7 @@ from manager.buffs.bleed import (
 )
 from manager.utils import get_status_value
 from manager.game_logic import process_skill_effects
-from plugins.standard import BleedOverflowEffect
+from manager.battle.effect_handlers.custom.standard import BleedOverflowEffect
 
 
 def _build_char(bleed=0, buffs=None):

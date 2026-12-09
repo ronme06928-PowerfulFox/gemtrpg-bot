@@ -10,7 +10,7 @@ from manager.battle.effect_handlers import (
     render_effect_summary,
 )
 from manager.json_rule_v2 import normalize_skill_rule_object
-from plugins import CUSTOM_EFFECT_SCHEMAS, EFFECT_REGISTRY
+from manager.battle.effect_handlers.custom import CUSTOM_EFFECT_SCHEMAS, EFFECT_REGISTRY
 
 
 FIELD_TYPES = {

@@ -1,4 +1,4 @@
-# plugins/items/__init__.py
+# manager/items/handlers/__init__.py
 """
 アイテム効果プラグインレジストリ
 """

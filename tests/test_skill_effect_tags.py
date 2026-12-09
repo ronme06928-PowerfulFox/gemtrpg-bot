@@ -9,7 +9,7 @@ from manager.battle.effect_glossary_map import CUSTOM_EFFECT_TERMS
 from manager.battle.effect_handlers import EFFECT_HANDLERS
 from manager.cache_paths import BUFF_CATALOG_CACHE_FILE, GLOSSARY_CACHE_FILE, SKILLS_CACHE_FILE, load_json_cache
 from manager.catalog.skills import from_cache, to_memory
-from plugins import EFFECT_REGISTRY
+from manager.battle.effect_handlers.custom import EFFECT_REGISTRY
 
 
 @pytest.fixture

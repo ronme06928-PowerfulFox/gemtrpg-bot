@@ -1,4 +1,4 @@
-# plugins/standard.py
+# manager/battle/effect_handlers/custom/standard.py
 import importlib
 import math
 import sys

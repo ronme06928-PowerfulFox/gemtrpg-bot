@@ -1,4 +1,4 @@
-# plugins/items/cure.py
+# manager/items/handlers/cure.py
 """
 状態異常解除効果
 """

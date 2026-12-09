@@ -56,7 +56,7 @@ python scripts/check_mojibake_markers.py
 |---|---|
 | `app.py`・`extensions.py`・`models.py` | 起動とHTTP登録、共有状態・拡張、DBモデル |
 | `routes/`・`events/` | HTTPとSocketイベントの入口 |
-| `manager/`・`plugins/` | 処理・状態・保存・外部データと効果プラグイン |
+| `manager/` | 処理・状態・保存・外部データ。効果は `manager/battle/effect_handlers/`、バフは `manager/buffs/`、アイテムは `manager/items/` |
 | `static/`・`CharaCreator/` | PC画面と素材・バンドル、キャラ作成等の独立HTML |
 | `data/` | 起動に使うマスターJSONと検証データ。`archive/` は旧資料の保管先 |
 | `scripts/`・`tests/` | ビルド・検査・運用ツール、自動テスト |

@@ -144,7 +144,7 @@
   - `manager/battle/core.py`（Select/Resolve）
   - `manager/battle/duel_solver.py`（1対1の解決と即時発動）
   - `manager/battle/resolve_auto_mass_phase.py`（広域個別・合算の解決）
-  - `manager/skill_effects.py`（双方向適用ヘルパー）
+  - `manager/battle/skill_effects.py`（双方向適用ヘルパー）
 - 付与実体管理: `manager/granted_skills/service.py`
   - 付与/上書き、回数消費、ラウンド減衰、コマンド行追加/削除
 - ラウンド終了減衰:
@@ -470,7 +470,7 @@
   - `manager/battle/dice_command.py`
   - `manager/battle/condition_eval.py`
   - `manager/battle/skill_effect_helpers.py`
-  - `plugins/burst.py`
+  - `manager/battle/effect_handlers/custom/burst.py`
   - `static/js/modals.js`
 - 対象テスト:
   - `tests/test_stack_resource_variants.py`
@@ -562,7 +562,7 @@
 
 1. variantを使う設計では、既存の通常スタック基礎補正と二重適用しないこと
 2. variant情報は `APPLY_BUFF` の再適用時に消さないこと（`data.variant` 維持）
-3. 破裂爆発の共通実装（`plugins/burst.py`）を使い、特殊蓄力だけ別実装に分岐させないこと
+3. 破裂爆発の共通実装（`manager/battle/effect_handlers/custom/burst.py`）を使い、特殊蓄力だけ別実装に分岐させないこと
 
 ## 8. 現時点の未確定事項（拡張検討）
 

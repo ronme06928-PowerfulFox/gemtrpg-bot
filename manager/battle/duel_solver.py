@@ -16,7 +16,7 @@ from manager.game_logic import (
     get_status_value, compute_damage_multipliers,
     remove_buff, apply_buff, process_skill_effects
 )
-from manager.skill_effects import apply_skill_effects_bidirectional
+from manager.battle.skill_effects import apply_skill_effects_bidirectional
 from manager.dice_roller import roll_dice
 from manager.battle.origin_power import apply_origin_power_floor
 import manager.utils as _utils_mod

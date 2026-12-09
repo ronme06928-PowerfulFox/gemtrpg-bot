@@ -1007,10 +1007,10 @@ GM編4章をコードと再照合し、次の11項目と改善提案を反映し
 | 効果 | 根拠（文書・実装・データ） | 照合結果・上限／解除と例外 | テスト・未確認 |
 | --- | --- | --- | --- |
 | 出血／遷延 | B01 §5.3、`buffs/bleed.py::resolve_bleed_tick`、`common_manager.py::_process_full_round_end_impl`、W-00/W-12、Bu-08、4C比較C extra.typ | 終了時効果の後に現在値のHPダメージ、通常floor(値/2)。有効な遷延は1回消費し半減を止める。出血0では遷延消費なし。ラウンド経過だけでは遷延回数を減らさない。共通の蓄積上限は設けず個別指定を優先 | `test_bleed_tick_logic.py`。4Cの出血部分のみ流用、古い探索式は流用しない |
-| 出血氾濫 | 旧main、B01 §4/5.3、`plugins/standard.py::BleedOverflowEffect`、W-01 | 指定の時機に同じ出血処理を1回行う。遷延消費と半減も適用する | 同テストの同一効果列内の付与後参照、遷延消費。全連鎖は未確認 |
-| 破裂／爆発 | 旧main、`plugins/burst.py`、W-02/W-03、Bu-06/Bu-07 | 蓄積だけではHPダメージなし。起爆は現在値を参照、通常全消費。残存率・非消費・時限起爆は効果指定に従う。自然減少なし | `test_rupture_burst_consumption.py`。個別時限爆発の全経路は未確認 |
+| 出血氾濫 | 旧main、B01 §4/5.3、`effect_handlers/custom/standard.py::BleedOverflowEffect`、W-01 | 指定の時機に同じ出血処理を1回行う。遷延消費と半減も適用する | 同テストの同一効果列内の付与後参照、遷延消費。全連鎖は未確認 |
+| 破裂／爆発 | 旧main、`effect_handlers/custom/burst.py`、W-02/W-03、Bu-06/Bu-07 | 蓄積だけではHPダメージなし。起爆は現在値を参照、通常全消費。残存率・非消費・時限起爆は効果指定に従う。自然減少なし | `test_rupture_burst_consumption.py`。個別時限爆発の全経路は未確認 |
 | 亀裂 | B01 §5.1・末尾の亀裂ラウンド管理、`resolve_match_runtime.py`、`resolve_auto_mass_phase.py`、`buffs/apply.py`、W-04 | スキルダメージに加算。マッチ終了時／勝利時／敗北時の付与は同じダメージに間に合い、命中時／反映後の付与は次から。時限分は期間別に管理し期限分だけ減算。指定なしの値は自然減少なし。辞典の付与回数制限はD21へ保留 | `test_fissure_round_management.py`、`test_select_resolve_timing_normalization.py`。全スキルの期間設定は未監査 |
-| 亀裂崩壊 | 旧main、B01末尾§4.2、`plugins/fissure.py`、W-05 | ダメージ型は現在値×指定係数、全消費して時限分も除去。別効果を誘発する型もあるため、すべてを同じ係数に固定しない | `test_fissure.py`、`test_fissure_round_management.py`。全文言・全係数は未監査 |
+| 亀裂崩壊 | 旧main、B01末尾§4.2、`effect_handlers/custom/fissure.py`、W-05 | ダメージ型は現在値×指定係数、全消費して時限分も除去。別効果を誘発する型もあるため、すべてを同じ係数に固定しない | `test_fissure.py`、`test_fissure_round_management.py`。全文言・全係数は未監査 |
 | 戦慄 | 旧main、W-06、`power_preview.py:325〜347`、`duel_solver.py` | 基本上限3でダイスの面数を下げ、1未満にしない。実際の低下分を取り除くのがルール。複数ダイス項は実装上最初の項のみ。単体一方攻撃で値が減らない疑いを実処理で確認（D26）。蓄積上限3ではない | `test_senritsu_preview_and_consume.py`。回復分類等への範囲と複数項の卓上規定は未確定、本文は物理の単一ダイス項の例に限る |
 | 戦慄殺到／混乱 | 旧main、W-07/W-10、Bu-02/Bu-03、`standard.py::FearSurgeEffect`、`buffs/handlers/confusion.py`、`common_manager.py` | 戦慄全消費・同値MP減少は一致。混乱の制限・期間・MP回復は不一致（D22）。公開本文ではMPが残る例と、MP0時はGM判断まで | 既存関連テストに加えて隔離辞書で通常混乱の終了時MP回復を確認。ブラウザ未確認 |
 | 荊棘／重絡 | B01 §5.5、旧main、W-08/W-82、Bu-50、`resolve_match_runtime.py::_apply_thorns_after_match_result`、`resolve_auto_mass_phase.py` | 結果後の効果→荊棘→亀裂参照。物理・魔法で自傷、通常0、重絡1消費で荊棘保持は一致。補助と防御時の重絡適用は資料不一致（D23）。自傷は通常攻撃ダメージと別。ラウンド自動減少なし | `test_select_resolve_timing_normalization.py`、`test_skill_target_tags.py`。全分類組合せは未確認 |

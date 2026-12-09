@@ -93,8 +93,8 @@ def test_gain_handler_keeps_each_change_in_order_even_when_a_status_repeats():
 
 
 def test_named_effect_keeps_its_grants_without_duplicate(monkeypatch):
-    from manager import game_logic
-    monkeypatch.setattr(game_logic, 'execute_custom_effect', lambda e, a, t, **kw:
+    from manager.battle.effect_handlers import custom
+    monkeypatch.setattr(custom, 'run_custom_effect', lambda e, a, t, **kw:
                         ([(t, 'APPLY_STATE', '出血', 2)], []))
     fired = run([dict(type='CUSTOM_EFFECT', value='出血氾濫')])
     assert len(fired) == 1
