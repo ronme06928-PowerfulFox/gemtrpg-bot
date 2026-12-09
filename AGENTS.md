@@ -123,6 +123,13 @@ python app.py --db _local/agent_db/gemtrpg.db   # 無ければ空のDBを作り�
 - 仕組みの蓋：エージェントのプロセス（環境変数 `CLAUDECODE`・`AI_AGENT`・`CODEX_` で始まる名前のどれか）から手元の DB を開こうとすると、接続の時点でエラーになる（`manager/local_db_guard.py`）。止まったら写しを指し直す。ユーザー専用の解除 `GEMTRPG_ALLOW_LOCAL_DB=1` をエージェントは使わない。
 - もう一つの蓋：手元の DB で起動するたび、移行の前に `instance/backups/` へ写しを取る（新しい3つを残す）。
 
+## 効果のコードの置き場所
+
+- スキル・バフ・遺物・アイテムの効果のコードは、[B01 の「効果のコードの置き場所」](manuals/implemented/B01_Skill_Logic_Core.md#効果のコードの置き場所repo-effect-layout)の表に従って置く。新しい効果の種類は `manager/battle/effect_handlers/`、バフは `manager/buffs/`、アイテムは `manager/items/`。
+- バフの効果はまず DB の `effect` に書き、DB の書式で書けないときだけコードに書く。遺物は `HBu-` のバフとして作る。
+- `manager/` の一番上に効果のファイルを作らない。`plugins/` を作り直さない。`sys.modules.get('manager.utils')` の遅延読み込みを足さない。
+- `tests/test_effect_layout_guard.py` がこの形を検査する。落ちたら検査を緩めず、置き場所を直す。
+
 ## 状態管理・永続化の注意
 
 - ルーム状態の真実は **メモリ上の `active_room_states`**。DB はその永続化。

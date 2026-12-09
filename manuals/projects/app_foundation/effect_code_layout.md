@@ -107,8 +107,8 @@ manager/
 ### 段階4：特殊効果・アイテムを `manager/` に入れ、`plugins/` を無くす
 
 - `plugins/*.py`（破裂爆発・亀裂崩壊・出血氾濫・戦慄殺到・荊棘飛散・単純効果・最大HPダメージ）と `CUSTOM_EFFECT_SCHEMAS` を `manager/battle/effect_handlers/custom/` へ移す。
-- `game_logic.execute_custom_effect` と `CUSTOM_EFFECT` の分岐を `effect_handlers` のハンドラにする。sim から実体への付け替えはハンドラの中で行う。
-- `plugins/items/` を `manager/items/` へ移す。
+- `game_logic.execute_custom_effect` と `CUSTOM_EFFECT` の分岐を `effect_handlers` のハンドラにする。sim から実体への付け替えはハンドラの中で行う。付与の記録（`record_grants`）は移す前と同じく `CUSTOM_EFFECT` では取らない（演出の記録を変えない）。蓄力誘爆の破裂爆発は `custom` の `run_custom_effect` を呼ぶ。
+- `plugins/items/` を `manager/items/handlers/` へ移す（バフの `handlers/` と同じ形）。
 - `manager/skill_effects.py`・`manager/field_effects.py` を `manager/battle/` へ移す。
 
 ### 段階5：`manager/utils.py` を役割ごとに分ける（任意）
@@ -203,6 +203,19 @@ manager/
 - import を 54 ファイルで書き換えた。re-export は残していない。`plugins/burst.py`・`fissure.py` の相対 import も直した。`BuffRegistry.auto_discover` は `__package__` から読み込み先を作る。
 - 全件 2580 passed / 45 skipped。テストは import の書き換え以外で直していない。写しの DB でアプリを起動し、バフの処理14件の自動登録・バフ一覧の配信・エラーなしを確かめた。ルームでのバフの操作は試していない。
 - 資料：B01・C01・計画00・13・45・46・棚卸しのパスを直した。`manuals/planned/35_Hollow_Content_Design.md` はユーザーの未コミットの編集中なので触れていない（`plugins/buffs/` の記述が残る）。
+
+## 段階4の結果（2026-12-10）
+
+- `plugins/*.py` を `manager/battle/effect_handlers/custom/` へ、`plugins/items/` を `manager/items/handlers/` へ、`skill_effects.py`・`field_effects.py` を `manager/battle/` へ `git mv` で移し、`plugins/` を無くした。
+- `CUSTOM_EFFECT` を `custom.handle_custom_effect` のハンドラにし、`game_logic` の `_effect_registry`・`execute_custom_effect`・専用の分岐を消した。付与の記録は移す前と同じく取らない。蓄力誘爆は `custom.run_custom_effect` を呼ぶ。
+- `tests/test_custom_effect_handler.py` を足した。既存のテストは import の書き換えと、差し替え先を `custom.run_custom_effect` にした1件だけを直した。全件 2583 passed / 45 skipped。写しの DB でアプリが起動し、エラーが無いことを確かめた。
+- 資料：B01・B02・D01・README・計画46・棚卸しのパスを直した。
+
+## 段階6の結果（2026-12-10）
+
+- AGENTS.md に「効果のコードの置き場所」の節を足し、置き場所の表は B01 の「効果のコードの置き場所」に置いた。
+- `tests/test_effect_layout_guard.py` を足した（5件）。DB の `effect` が空でコードが動きを持つバフ（出身国の名札・色彩・凝魔・蓄力・表示用2件・荊棘重絡）は、置き場所を書いた一覧で扱う。遅延読み込みの上限は今の8か所。
+- 段階5（`utils.py` の分割）は未実施。行うかは未決定。
 
 ## 進め方
 

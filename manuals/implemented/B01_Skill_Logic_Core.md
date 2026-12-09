@@ -136,7 +136,7 @@
 | `MODIFY_FINAL_POWER` | 最終威力補正 | finalレーン加算 |
 | `FORCE_UNOPPOSED` | 一方攻撃化要求 | Select/Resolve側で解釈 |
 | `USE_SKILL_AGAIN` | 同スキル再使用要求 | Resolve層で仮想スロット差し込み |
-| `CUSTOM_EFFECT` | プラグイン効果 | `plugins/*` 実装へ委譲 |
+| `CUSTOM_EFFECT` | プラグイン効果 | `manager/battle/effect_handlers/custom/*` 実装へ委譲 |
 
 `USE_SKILL_AGAIN` の実データ:
 
@@ -895,6 +895,7 @@ manager/battle/effect_handlers/
 ├── buff_effects.py    # APPLY_BUFF / APPLY_BUFF_PER_N / REMOVE_BUFF
 ├── stack_resources.py # CONVERT_STACK_RESOURCE_VARIANT / CONSUME_BUFF_COUNT_FOR_GAIN / _FOR_POWER
 ├── action_effects.py  # GRANT_SKILL / USE_SKILL_AGAIN / SUMMON_CHARACTER
+├── custom/            # CUSTOM_EFFECT：EFFECT_REGISTRY・CUSTOM_EFFECT_SCHEMAS と名前別の実装（破裂爆発・亀裂崩壊・出血氾濫ほか）
 └── power_effects.py   # DAMAGE_BONUS / MODIFY_ROLL / FORCE_UNOPPOSED / MODIFY_BASE_POWER / MODIFY_FINAL_POWER / DRAIN_HP
 ```
 
@@ -907,8 +908,10 @@ manager/battle/effect_handlers/
    対象解決（`target_select=RANDOM` / self / target / ALL_* / NEXT_ALLY）、`condition` 判定は
    従来どおり `game_logic` 側で行う。
 3. 効果タイプごとに `EFFECT_HANDLERS[effect_type](effect, target_obj, sim_target, session)` を呼ぶ。
-4. `CUSTOM_EFFECT` のみ、plugins の `EFFECT_REGISTRY` 連携（sim→実体の付け替えあり）のため
-   `game_logic` 側の分岐に残している。
+4. `CUSTOM_EFFECT` も同じ形のハンドラ（`effect_handlers/custom/__init__.py` の `handle_custom_effect`）で、
+   `EFFECT_REGISTRY` の名前別の実装を写し（sim）に対して実行し、変更を実体へ付け替えて積む
+   （2026-12-10 REPO-EFFECT-LAYOUT 段階4。それまでは `game_logic` 側の分岐）。
+   付与の記録（`record_grants`）は、移す前と同じく `CUSTOM_EFFECT` では取らない。
 
 ### 規約
 
@@ -970,7 +973,7 @@ manager/battle/effect_handlers/
 
 ### `DEAL_TARGET_MAX_HP_DAMAGE`
 
-`plugins/max_hp_damage.py`に登録された汎用`CUSTOM_EFFECT`。対象の`maxHp`と同値の`CUSTOM_DAMAGE`を生成し、Resolve層で通常ダメージの倍率・軽減・主ダメージ合算を経由せず即時適用する。対象不在、`maxHp`不明、0以下では変更を生成しない。
+`manager/battle/effect_handlers/custom/max_hp_damage.py`に登録された汎用`CUSTOM_EFFECT`。対象の`maxHp`と同値の`CUSTOM_DAMAGE`を生成し、Resolve層で通常ダメージの倍率・軽減・主ダメージ合算を経由せず即時適用する。対象不在、`maxHp`不明、0以下では変更を生成しない。
 
 ### 死亡原因コンテキスト
 
@@ -991,10 +994,30 @@ delay>0のバフは与ダメージ・被ダメージの倍率にもログにも�
 ## 効果タイプの追加手順（計画60 PR60-1）
 
 新しい効果タイプは、担当モジュールのハンドラと `HANDLERS`、その横の `SCHEMAS`、`tests/test_effect_schemas.py` のテストを揃えて追加する。
-`manager/battle/effect_handlers/__init__.py` が `EFFECT_SCHEMAS` へ集約する。`CUSTOM_EFFECT` の実行は従来どおり `game_logic` に残し、名前別の説明は `plugins.CUSTOM_EFFECT_SCHEMAS` に置く。
+`manager/battle/effect_handlers/__init__.py` が `EFFECT_SCHEMAS` へ集約する。`CUSTOM_EFFECT` の実行は `effect_handlers/custom/` のハンドラが行い、名前別の説明は同じパッケージの `CUSTOM_EFFECT_SCHEMAS` に置く。
 スキーマは現行コードの入力キー・既定値を記述するメタデータで、戦闘処理や保存前検査には介入しない。
 全スキーマの例は strict 正規化と説明文生成を通し、ハンドラとスキーマのキー一致もテストする。
 
+
+## 効果のコードの置き場所（REPO-EFFECT-LAYOUT）
+
+スキル・バフ・遺物・アイテムの効果のコードは次の場所に置く。2026-12-10 に整理し、`tests/test_effect_layout_guard.py` が形を守る。
+
+| 作りたいもの | 置き場所 |
+|---|---|
+| 新しい効果の種類（`type`） | `manager/battle/effect_handlers/` のグループのモジュール。`HANDLERS` と `SCHEMAS` に登録する（上の「効果タイプの追加手順」） |
+| 名前で呼ぶ特殊効果（`CUSTOM_EFFECT`） | `manager/battle/effect_handlers/custom/`。`EFFECT_REGISTRY` と `CUSTOM_EFFECT_SCHEMAS` に登録する |
+| バフの効果 | まず DB の `effect` に書く。DB の書式で書けないときだけコードに書く |
+| DB で書けないバフの動き | `manager/buffs/handlers/`（`BUFF_IDS` で自動登録） |
+| 付与時の値で強さが決まるバフ | `manager/buffs/value_driven.py` の表 |
+| バフの付与・効果の解決・出血 | `manager/buffs/apply.py`・`catalog.py`・`bleed.py` |
+| 遺物 | `HBu-` のバフとして DB に作る。遺物専用の効果処理は作らない |
+| アイテム | `manager/items/`（効果の種類別の処理は `manager/items/handlers/`） |
+
+- `manager/` の一番上に効果・バフのファイルを作らない。`plugins/` のような最上位のフォルダを作り直さない。
+- DB の `effect` が空のバフは、バフ別の処理・値の表のどちらかに載せるか、コードが動きを持つバフとして検査の一覧に置き場所を書く（出身国の名札は `manager/utils.py`、凝魔・蓄力も今は `manager/utils.py`）。
+- 新しく `sys.modules.get('manager.utils')` の遅延読み込みを足さない。循環するなら置き場所を見直す。
+- 使われなくなった定義・転送用の re-export は、その変更の中で消す。
 
 ## マッチの純粋な判定と演習場の勝率（計画63 PR63-1）
 
