@@ -1,7 +1,5 @@
 // --- グローバル設定 ---
-const API_BASE_URL = (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost')
-    ? 'http://127.0.0.1:5000'
-    : window.location.origin;
+const API_BASE_URL = window.location.origin;
 let socket = null;
 let battleState = { characters: [], timeline: [], round: 0 };
 let currentRoomName = null;
@@ -926,6 +924,7 @@ async function joinRoom(roomName, initialState = null, entryOptions = null, know
         // 前のルームの盤面を見せないよう、中身を消してから表示し、新しい盤面を組み立てる。
         mainContent.innerHTML = '';
         setRoomVisible(true);
+        window.HollowPlaytest?.sync(roomName);
         document.getElementById('current-room-name').textContent = `現在のルーム: ${currentRoomName}`;
         const home = document.getElementById('home-portal-btn');
         if (home) home.title = window.currentRoomPlayMode === 'hollow' ? 'ダンジョンに戻る' : 'ルーム一覧に戻る';
@@ -1048,7 +1047,9 @@ function initializeSocketIO() {
         if (window.SocketClient && typeof window.SocketClient.initialize === 'function') {
             window.SocketClient.initialize();
         }
-        if (!window.PracticeRoom?.resume() && !resumeRoomAfterReconnect()) showStartScreen();
+        if (!window.HollowPlaytest?.enter() && !window.PracticeRoom?.resume() && !resumeRoomAfterReconnect()) {
+            showStartScreen();
+        }
     });
     // ログインが切れていて接続を断られたときは、自動では再接続されない。読み込み直してログインの画面へ。
     socket.on('connect_error', () => {
@@ -1066,6 +1067,7 @@ function initializeSocketIO() {
         window.AppLoading.begin({title: inRoom ? currentRoomName : 'ジェムリアTRPG', step: '再接続しています…'});
     });
     // match_error is handled in tab_visual_battle.js
+    window.HollowPlaytest?.listen(registerAppSocketHandler);
     registerAppSocketHandler('state_updated', (newState) => {
         const previousState = battleState;
         // ログ履歴は入室のときだけ届く。以後の配信には入らないので、手元の履歴を引き継ぐ（E01 §4.2）。
@@ -1270,6 +1272,7 @@ async function checkSessionStatus() {
         if (response.ok) {
             const data = await response.json();
             applySessionUserData(data);
+            window.HollowPlaytest?.configure(data.hollow_playtest_room);
             saveRecoveryTokenFromResponse(data);
             // socket初期化(=ロビー遷移)を復旧コードモーダルでブロックしない。
             // 復旧コードは初回発行時のみ返るため、表示は非同期・非ブロッキングで行う。

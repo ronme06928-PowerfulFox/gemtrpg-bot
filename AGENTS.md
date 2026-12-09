@@ -102,6 +102,7 @@ pytest -q
 ```bash
 python app.py        # 開発サーバ (127.0.0.1:5000, async_mode=threading)
 python app.py --pull    # 本番の公開APIからマスターデータ7種類を手元へ取得
+python scripts/hollow_playtest.py  # 手元でホロウを1人で試遊（Windows は scripts/hollow_playtest.cmd）
 ```
 
 本番は gunicorn + eventlet（`gunicorn_config.py`, worker=1）。`/healthz` はスピンダウン防止/死活監視用の軽量エンドポイント。
@@ -141,6 +142,7 @@ python app.py --db _local/agent_db/gemtrpg.db   # 無ければ空のDBを作り�
 - 残すのは、組み直し・作り直しに必要なもの（`typst_manual/_local/fonts/`、動画の声キャッシュなど）と、再開の目印になる最新の1点だけ。確認が済んだ画像や古い段階の写しは消す。
 - 消す前に中身を確かめる。Gitにない唯一の成果物はリポジトリへ移してから消し、何を消して何を残したかを報告する。
 - 別の作業者（セッション）が使っている出力は、その作業者が片付ける。
+- `_local/playtest/` はユーザーの試遊の記録なので、エージェントは片付けで消さない。
 - 繰り返し使う検査は使い捨てにせず `scripts/` に置く（例：`scripts/check_ruby_clearance.py`）。
 
 ## ドキュメント（manuals/）

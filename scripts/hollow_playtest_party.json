@@ -1,0 +1,44 @@
+[
+  {
+    "name": "剣士",
+    "image": "/static/images/characters/男冒険者.png",
+    "skills": ["Ps-00", "Ps-01", "Ps-02"],
+    "status": {"HP": 65, "MP": 15, "FP": 12},
+    "params": {"物理補正": 4, "魔法補正": 1, "敏捷": 12, "出身": 1, "経験": 3}
+  },
+  {
+    "name": "護衛",
+    "image": "/static/images/characters/女冒険者.png",
+    "skills": ["Pb-00", "Pb-06", "D-02"],
+    "status": {"HP": 80, "MP": 15, "FP": 12},
+    "params": {"物理補正": 4, "魔法補正": 1, "敏捷": 12, "出身": 1, "経験": 3}
+  },
+  {
+    "name": "術師",
+    "image": "/static/images/characters/女冒険者.png",
+    "skills": ["Mb-00", "Mb-06", "D-00"],
+    "status": {"HP": 55, "MP": 25, "FP": 10},
+    "params": {"物理補正": 1, "魔法補正": 4, "敏捷": 12, "出身": 1, "経験": 3}
+  },
+  {
+    "name": "飛刃使い",
+    "image": "/static/images/characters/男冒険者.png",
+    "skills": ["Ms-00", "Ms-01", "D-00"],
+    "status": {"HP": 55, "MP": 25, "FP": 10},
+    "params": {"物理補正": 1, "魔法補正": 4, "敏捷": 12, "出身": 1, "経験": 3}
+  },
+  {
+    "name": "槌使い",
+    "image": "/static/images/characters/男冒険者.png",
+    "skills": ["Pb-00", "Pb-01", "Pb-03"],
+    "status": {"HP": 65, "MP": 15, "FP": 12},
+    "params": {"物理補正": 4, "魔法補正": 1, "敏捷": 12, "出身": 1, "経験": 3}
+  },
+  {
+    "name": "凝魔使い",
+    "image": "/static/images/characters/女冒険者.png",
+    "skills": ["Mb-00", "Mb-11", "Mb-12"],
+    "status": {"HP": 55, "MP": 25, "FP": 10},
+    "params": {"物理補正": 1, "魔法補正": 4, "敏捷": 12, "出身": 1, "経験": 3}
+  }
+]

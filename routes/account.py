@@ -459,6 +459,8 @@ def get_session_user():
     app_admin = is_user_management_admin(user_id)
     session['is_app_admin'] = app_admin
     logging.info(f"[SESSION CHECK] User: {username}, Attribute: {attribute}, UserID: {user_id}")
+    from routes.hollow_playtest import playtest_room_for_user
+    playtest_room = playtest_room_for_user(user_id)
     return jsonify({
         "username": username,
         "attribute": attribute,
@@ -467,4 +469,5 @@ def get_session_user():
         "is_catalog_author": is_catalog_author(user_id),
         "recovery_code": user_result.get("recovery_code"),
         "recovery_token": user_result.get("recovery_token"),
+        **({"hollow_playtest_room": playtest_room} if playtest_room else {}),
     })

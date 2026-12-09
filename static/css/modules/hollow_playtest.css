@@ -1,0 +1,58 @@
+#hollow-playtest-tools {
+  position: fixed;
+  z-index: 80;
+  left: 94px;
+  bottom: 64px;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 106px));
+  padding: 6px 10px;
+  border: 1px solid #6e5939;
+  border-radius: 6px;
+  background: #1e1b22;
+  color: #f0e4cd;
+  box-shadow: 0 4px 16px #0007;
+  font-size: 13px;
+}
+
+#hollow-playtest-tools summary {
+  cursor: pointer;
+}
+
+#hollow-playtest-tools .hollow-playtest-actions {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+#hollow-playtest-tools form:not([hidden]) {
+  display: grid;
+  gap: 6px;
+}
+
+#hollow-playtest-tools label {
+  display: grid;
+  gap: 3px;
+}
+
+#hollow-playtest-tools :is(button, input, select) {
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid #766349;
+  border-radius: 4px;
+  background: #2d2830;
+  color: inherit;
+  font: inherit;
+}
+
+#hollow-playtest-tools button:not(:disabled) {
+  cursor: pointer;
+}
+
+#hollow-playtest-tools [role="status"] {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
+
+#hollow-playtest-tools [role="status"]:empty {
+  display: none;
+}

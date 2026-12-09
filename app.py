@@ -252,7 +252,7 @@ def register_socket_handlers():
 def create_app(config=None, run_startup=True, register_sockets=True, register_routes=True):
     flask_app = Flask(__name__, static_folder=None)
     configure_app(flask_app, config=config)
-    cors_origins = _get_cors_origins()
+    cors_origins = flask_app.config.get('CORS_ORIGINS') or _get_cors_origins()
     init_extensions(flask_app, cors_origins=cors_origins)
     if register_routes:
         register_http_routes(flask_app)
@@ -412,6 +412,7 @@ def register_http_routes(flask_app):
     from routes.account import account_bp
     from routes.room import room_bp
     from routes.hollow import hollow_bp
+    from routes.hollow_playtest import playtest_bp
     from routes.admin import admin_bp
     from routes.catalog import catalog_bp
     from routes.units import units_bp
@@ -446,6 +447,7 @@ def register_http_routes(flask_app):
     flask_app.register_blueprint(account_bp)
     flask_app.register_blueprint(room_bp)
     flask_app.register_blueprint(hollow_bp)
+    flask_app.register_blueprint(playtest_bp)
     flask_app.register_blueprint(admin_bp)
     flask_app.register_blueprint(catalog_bp)
     flask_app.register_blueprint(units_bp)
