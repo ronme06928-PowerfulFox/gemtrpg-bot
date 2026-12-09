@@ -151,3 +151,49 @@ assert.match(art,/querySelectorAll\('\.hollow-map-row\.is-fog, \.hollow-map-row\
     result = subprocess.run(["node", "--input-type=module", "-e", script], cwd=root,
                             capture_output=True, text=True, encoding="utf-8", timeout=20)
     assert result.returncode == 0, result.stderr
+
+
+def test_shard_scenes_show_costs_and_respect_balance():
+    import subprocess
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    script = r'''
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const window = {CatalogWorkspaceParts:{h: String}};
+const context = {window, currentUserId:'player'};
+vm.createContext(context);
+for (const name of ['pins','relics','events','shop']) {
+  vm.runInContext(fs.readFileSync('static/js/hollow/' + name + '.js','utf8'), context);
+}
+const card = {id:'HR-01',name:'灯',rank:2,category:'打撃',effect_text:'恩恵',cost_text:'代償'};
+const shop = {stock:[{relic_id:card.id,card,price:50,sold:false}],rest_price:25,rest_bought:false,reroll_price:10,
+  rerolls:0,sell_prices:{'HR-01':16}};
+const run = {floor:5,shards:75,mana_load:12,relics:[card.id],relic_cards:[card],
+  load_stage:{level:0,stages:[{threshold:14,name:'発熱'}]},pins:{scene:'shop:5:0',by_user:{player:card.id}},
+  current_event:{type:'merchant',name:'先人',text:'灯り',shop}};
+const state = {hollow:{run,members:[{id:'player',name:'仲間'}]}};
+const merchant = window.HollowShop;
+merchant.sync(state, true);
+const host = merchant.render(state, true);
+assert.match(host,/素材になる/);
+assert.match(host,/ピン：仲間/);
+assert.match(host,/data-shop-action="buy"/);
+assert.match(merchant.confirmation(run,'buy',card,50),/購入後：負荷段階1（発熱を得る）/);
+const player = merchant.render(state, false);
+assert.doesNotMatch(player,/data-shop-action=/);
+assert.match(player,/data-pin="HR-01"/);
+run.shards = 20;
+assert.match(merchant.render(state,true),/data-shop-action="buy"[^>]*disabled/);
+run.current_event = {type:'miasma',name:'魔素だまり',choices:[{label:'交換',cost_shards:25}],resolved:false};
+assert.match(window.HollowEvents.render(state,[],true,0,null),/data-event-choice="0"[^>]*disabled/);
+run.current_event = {type:'chest',name:'宝箱',loot:{kind:'shards',value:35},resolved:false};
+const chest = window.HollowEvents.render(state,[],true,null,null);
+assert.match(chest,/核片.*35/);
+assert.doesNotMatch(chest,/受け取る人/);
+'''
+    result = subprocess.run(["node", "--input-type=module", "-e", script], cwd=root,
+                            capture_output=True, text=True, encoding="utf-8", timeout=20)
+    assert result.returncode == 0, result.stderr

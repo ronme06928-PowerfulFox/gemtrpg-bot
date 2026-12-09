@@ -1,7 +1,7 @@
 (function () {
   const events = window.HollowEvents;
   const finish = window.HollowFinish;
-  const TYPES = {battle: '通常戦闘', elite: '精鋭戦闘', boss: 'ボス', ...events.types};
+  const TYPES = {battle: '通常戦闘', elite: '精鋭戦闘', boss: 'ボス', merchant: '行商人', ...events.types};
   // A later tier starts on the boss node just defeated, so it keeps that boss's look.
   const look = node => node.type === 'start' && node.floor ? 'boss' : node.type;
   const typeName = node => look(node) === 'start' ? '地上' : TYPES[look(node)];
@@ -12,11 +12,13 @@
     boss: 'M2 6l5 4 5-7 5 7 5-4-2 13H4zm10 6.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM4.5 20.5h15V22h-15z',
     chest: 'M4 4h16a1 1 0 0 1 1 1v4H3V5a1 1 0 0 1 1-1zM3 10h18v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zm7.5 1v4h3v-4z',
     miasma: 'M12 3a9 9 0 1 0 9 9h-2.2A6.8 6.8 0 1 1 12 5.2a4.6 4.6 0 1 1-4.6 4.6h2.2a2.4 2.4 0 1 0 2.4-2.4z',
+    merchant: 'M9 2h6v2h-1v2.2A5 5 0 0 1 17 11v6a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3v-6a5 5 0 0 1 3-4.8V4H9zm3 7.5c-1.4 1.6-2 2.8-2 3.8a2 2 0 0 0 4 0c0-1-.6-2.2-2-3.8zM5 21h14v1.5H5z',
     camp: 'M12 3 2 20h7.5L12 14.5 14.5 20H22zM11 1h2v3h-2z',
   };
   const OUTCOMES = {CLEAR: 'クリア', RETREAT: '撤退', DEFEAT: '全滅'};
   const relics = window.HollowRelics;
   const pins = window.HollowPins;
+  const shop = window.HollowShop;
   const esc = value => window.CatalogWorkspaceParts.h(value ?? '');
   const chooseLabel = (node, next, run, manage) => node.id === run.map.current
     ? '今いるマス' : run.map.visited.includes(node.id) ? '通過'
@@ -26,6 +28,7 @@
   let enterNode, picked, busy, timer, leavingTimer, pendingRound;
   let frame = 0, scrollKey, fogToReveal, cancelSeal;
   let eventKey, shownEvent, selectedChoice, selectedMember;
+  let victory;
   const keyFor = run => Object.hasOwn(events.types, run.current_event?.type)
     ? `${run.floor}:${run.current_event.type}` : null;
 
@@ -38,8 +41,9 @@
     if (run.status === 'finished') return 'finished';
     if (value.combat_phase === 'active') return 'battle';
     if (run.reward) return 'reward';
-    if (keyFor(run) && keyFor(run) === shownEvent) return 'event';
-    if (run.fusion) return 'fusion';
+    if (victory) return 'victory';
+    if (shownEvent) return 'event';
+    if (run.current_event?.type === 'merchant' && !run.current_event.resolved) return 'shop';
     if (run.map_candidates) return 'map-pending';
     return run.status === 'in_progress' ? 'map' : 'forming';
   }
@@ -206,6 +210,17 @@
 
   function requestDraw() { if (!frame) frame = requestAnimationFrame(draw); }
 
+  function victoryView(run) {
+    const {amount, balance, type} = victory;
+    return `<section class="hr-screen hollow-victory"><div class="hollow-victory-banner">
+      <small>${run.floor}F ${TYPES[type]}</small><h2>${run.floor}F 制圧</h2>
+      <p class="hollow-victory-gain">${relics.shards(`核片 <b>+${amount}</b>`)}</p>
+      <p>所持 ${balance - amount} → <b>${balance}</b></p>
+      <button type="button" class="hollow-route-btn primary" data-route-action="close-victory">
+        ${run.fusion ? 'ボス前の店へ' : run.map_candidates ? 'マップを選ぶ画面へ' : '地図へ戻る'}</button>
+      </div></section>`;
+  }
+
   function paint() {
     if (cancelSeal) return;
     const screen = panelFor(state);
@@ -221,9 +236,10 @@
     const manage = window.HollowParty.canProgress(state);
     const html = screen === 'map' ? renderMap(run, manage)
       : screen === 'map-pending' ? mapChoice(run, manage)
-      : screen === 'event' ? events.render(state, parties(run, state).order, manage, selectedChoice, selectedMember)
+      : screen === 'event' ? events.render(state, parties(run, state).order, manage, selectedChoice, selectedMember, shownEvent)
       : screen === 'reward' ? relics.rewardView(run, manage, TYPES[run.current_event?.type])
-      : screen === 'fusion' ? relics.fusionView(run, manage) : renderCard(run, screen, manage);
+      : screen === 'shop' ? shop.render(state, manage)
+      : screen === 'victory' ? victoryView(run) : renderCard(run, screen, manage);
     if (markup === html) return;
     const scroll = view.querySelector('.hollow-map-scroll')?.scrollTop || 0;
     const panelScroll = changed ? 0 : view.querySelector('.hr-screen')?.scrollTop || 0;
@@ -238,6 +254,7 @@
     }
     if (focused) [...view.querySelectorAll('button,input')].find(el =>
       (focused.relicAction && el.dataset.relicAction === focused.relicAction && el.dataset.key === focused.key)
+      || (focused.shopAction && el.dataset.shopAction === focused.shopAction && el.dataset.key === focused.key)
       || (focused.relicWish !== undefined && el.hasAttribute('data-relic-wish'))
       || ['pin', 'node', 'chip', 'routeAction', 'mapId', 'eventAction', 'eventChoice', 'eventMember'].some(key => focused[key] && focused[key] === el.dataset[key]))?.focus({preventScroll: true});
   }
@@ -298,7 +315,7 @@
     float.style.top = `${Math.max(4, Math.min(event.clientY + 16, innerHeight - float.offsetHeight - 6))}px`;
   }
 
-  function send(event, payload = {}) {
+  function send(event, payload = {}, after) {
     if (busy) return;
     busy = true;
     const sentRoom = room;
@@ -306,7 +323,19 @@
       if (room !== sentRoom) return;
       busy = false;
       if (error || !result?.ok) window.showAppNotice(result?.error || '通信に失敗しました', {kind: 'error'});
+      else after?.();
     });
+  }
+
+  function sendShop(action, args) {
+    const run = state.hollow.run;
+    if (!window.HollowParty.canProgress(state) || panelFor(state) !== 'shop') return;
+    const boss = action === 'leave' && run.fusion && run.map.rows.flat().find(node => node.type === 'boss' && nextIds(run).has(node.id));
+    send('hollow_shop', {floor:run.floor, action, ...args}, boss ? () => {
+      if (state.hollow.run.floor === run.floor && window.HollowParty.canProgress(state)) {
+        send('hollow_select_node', {node_id:boss.id, tier:run.map.tier});
+      }
+    } : undefined);
   }
 
   function openEntry(node, tier) {
@@ -337,12 +366,17 @@
     if (button.dataset.relicAction) return relics.click(button);
     const action = button.dataset.routeAction;
     if (action === 'return') return leaveRoomTo('dungeon');
+    if (action === 'close-victory') {
+      victory = null;
+      return paint();
+    }
     const run = state.hollow.run;
     if (button.dataset.eventAction === 'close') {
       shownEvent = null;
       return paint();
     }
     if (!window.HollowParty.canProgress(state)) return;
+    if (panelFor(state) === 'shop' && button.dataset.shopAction) return shop.click(button, run, paint, sendShop);
     if (panelFor(state) === 'event' && button.dataset.eventAction !== 'retreat') {
       const current = run.current_event;
       if (current.resolved) return;
@@ -385,7 +419,7 @@
       const current = room;
       const confirmed = await window.showAppConfirm('遠征を終えて撤退しますか？',
         {title: '撤退', confirmText: '撤退', defaultFocus: 'cancel', danger: true});
-      if (confirmed && room === current && state && ['map', 'map-pending', 'event'].includes(panelFor(state))
+      if (confirmed && room === current && state && ['map', 'map-pending', 'event', 'shop'].includes(panelFor(state))
           && window.HollowParty.canProgress(state)) {
         send('hollow_retreat');
       }
@@ -400,10 +434,11 @@
 
   function close() {
     relics.close();
+    shop.close();
     finish.stopFog();
     cancelSeal?.();
     fogToReveal = cancelSeal = null;
-    eventKey = shownEvent = selectedChoice = selectedMember = null;
+    eventKey = shownEvent = selectedChoice = selectedMember = victory = null;
     clearTimeout(timer);
     clearTimeout(leavingTimer);
     if (pendingRound) window.EventBus?.emit('battle:round:banner:finished', {round: pendingRound});
@@ -460,34 +495,44 @@
     }
     const previous = snapshot;
     state = value;
+    const manage = window.HollowParty.canProgress(state);
     relics.sync(state, room, () => { if (!timer) paint(); });
+    shop.sync(state, manage);
     const run = state.hollow.run;
     const key = keyFor(run);
     if (key !== eventKey) {
+      // At the ninth floor the shop replaces a resolved event in the same update.
+      shownEvent = key && (previous || !run.current_event.resolved) ? run.current_event
+        : shownEvent && previous?.floor === run.floor && run.fusion
+          ? run.log?.findLast(row => row.floor === run.floor && Object.hasOwn(events.types, row.type)) : null;
       eventKey = key;
-      shownEvent = key && (previous || !run.current_event.resolved) ? key : null;
       selectedChoice = selectedMember = null;
+    } else if (key && shownEvent) shownEvent = run.current_event;
+    if (run.floor !== previous?.floor || value.combat_phase === 'active') victory = null;
+    if (previous && value.combat_phase !== 'active' && (previous.screen === 'battle' || run.floor > previous.floor)) {
+      const result = run.log?.findLast(row => row.floor === run.floor && row.shards_gained);
+      if (result) victory = {amount:result.shards_gained, balance:run.shards, type:result.type};
     }
     const screen = panelFor(state);
     snapshot = {screen, status:run.status, floor:run.floor, tier:run.map?.tier, mapId:run.map?.map_id,
       visible:run.map?.rows?.at(-1)?.[0]?.floor, candidates:run.map_candidates?.maps};
     if (previous?.mapId !== snapshot.mapId || previous?.tier !== snapshot.tier) fogToReveal = null;
     else if (previous?.visible !== snapshot.visible) fogToReveal = finish.revealedFloor(previous, snapshot);
-    if (!window.HollowParty.canProgress(state)) {
+    if (!manage) {
       picked = null;
       if (dialog.open) dialog.close('cancel');
     }
     if (finish.liveClear(previous, run)) {
       finish.stopFog();
       announce('50F', '制圧', false, openSeal);
-    } else if (previous && run.floor > previous.floor && ['battle','event'].includes(screen)) {
+    } else if (previous && run.floor > previous.floor && ['battle','event','shop','victory','reward'].includes(screen)) {
       if (dialog.open) dialog.close('cancel');
       picked = null;
-      announce(`${run.floor}F`, TYPES[run.current_event?.type], true);
+      announce(`${run.floor}F`, TYPES[victory?.type || run.current_event?.type], true);
     } else if (previous?.screen === 'battle' && screen !== 'battle') {
       const result = run.log?.findLast(row => row.floor === run.floor && row.outcome)?.outcome;
       if (snapshot.tier && snapshot.tier !== previous.tier) announce(`T${snapshot.tier}`, tierName(run.map), false);
-      else if (result === 'VICTORY' && !(run.floor === 50 && screen === 'reward')) announce(`${run.floor}F`, '制圧', false);
+      else if (result === 'VICTORY' && screen !== 'victory' && !(run.floor === 50 && screen === 'reward')) announce(`${run.floor}F`, '制圧', false);
       else if (screen === 'finished') announce(`${run.floor}F`, OUTCOMES[run.result?.outcome], false);
       else paint();
     } else if (previous?.screen === 'map-pending' && screen === 'map') {

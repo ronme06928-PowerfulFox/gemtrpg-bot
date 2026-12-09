@@ -3,7 +3,7 @@
   const {button, field, select, grid, card, remove, imageField} = window.UnitForms;
   const labels = {tier:'Tier',hollow_map:'マップ',fixed_floor:'固定階',hollow_event:'イベント',treasure_chest:'宝箱',drop_table:'ドロップ表'};
   const types = {town:'町',camp:'キャンプ'};
-  const events = {normal:'通常戦闘',elite:'精鋭戦闘',chest:'宝箱',miasma:'魔素だまり'};
+  const events = {normal:'通常戦闘',elite:'精鋭戦闘',chest:'宝箱',miasma:'魔素だまり',merchant:'行商人'};
   const grades = {'鉄級':'iron','銅級':'copper','銀級':'silver','金級':'gold','特異級':'exceptional'};
   const supports = kind => Object.hasOwn(labels, kind);
   const tierOf = floor => Math.ceil(floor / 10);

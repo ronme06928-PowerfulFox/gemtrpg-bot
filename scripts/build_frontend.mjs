@@ -98,6 +98,7 @@ const CLASSIC_SCRIPTS = [
   'js/hollow/party.js',
   'js/hollow/pins.js',
   'js/hollow/relics.js',
+  'js/hollow/shop.js',
   'js/hollow/events.js',
   'js/hollow/map.js',
   'js/hollow/dungeon.js',

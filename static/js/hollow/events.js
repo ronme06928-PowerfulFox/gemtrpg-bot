@@ -1,6 +1,6 @@
 (function () {
   const {h} = window.CatalogWorkspaceParts;
-  const {rewardCard} = window.HollowRelics;
+  const {rewardCard, shards} = window.HollowRelics;
   const pins = window.HollowPins;
   const types = {miasma:'魔素だまり', chest:'宝箱', town:'町', camp:'先人のキャンプ'};
   const button = (label, action, {primary = false, disabled = false} = {}) =>
@@ -50,6 +50,9 @@
       <strong>${h(memberName(party, gain.char_id))} に ${h(gain.value)}ダメージ</strong>
       <p>HP ${h(gain.hp_before)} → ${h(gain.hp_after)}${gain.down ? ' · 戦闘不能' : ''}</p>
       </div></article>`;
+    if (gain.kind === 'shards') return `<article class="he-gain"><div>
+      <strong>${shards(`核片 +${gain.value}`)}</strong>
+      ${gain.shards == null ? '' : `<p>所持 ${gain.shards}</p>`}</div></article>`;
     const item = gain.kind === 'item';
     const targets = item ? (gain.char_id ? memberName(party, gain.char_id) : '')
       : `${(gain.char_ids || []).map(id => memberName(party, id)).join('・')} · あと ${gain.battles_left} 戦`;
@@ -63,14 +66,17 @@
     const current = event.choices[selected];
     const pinnable = !manage && pins.canPin(state);
     const choices = event.choices.map((choice, index) => {
+      const affordable = (choice.cost_shards || 0) <= run.shards;
       const tag = manage || pinnable ? 'button' : 'div';
       const attrs = manage ? `type="button" data-event-choice="${index}" aria-pressed="${selected === index}"`
         : pinnable ? `type="button" ${pins.attrs(state, String(index))}` : '';
-      return `<${tag} class="he-choice" ${attrs}><span>${index + 1}</span><b>${h(choice.label)}</b>
+      return `<${tag} class="he-choice" ${attrs} ${tag === 'button' && !affordable ? 'disabled' : ''}><span>${index + 1}</span><b>${h(choice.label)}</b>
         <small>${Object.hasOwn(choice,'difficulty') ? `${h(choice.skill)} · 難易度 ${choice.difficulty}` : '判定なし'}</small>
+        ${choice.cost_shards ? `<small>${shards(`核片 ${choice.cost_shards}`)}${affordable ? '' : ' · 所持不足'}</small>` : ''}
         ${pins.marks(state, String(index))}</${tag}>`;
     }).join('');
-    const ready = current && (!current.needs_member || party.some(char => char.id === member && char.hp > 0));
+    const ready = current && (current.cost_shards || 0) <= run.shards &&
+      (!current.needs_member || party.some(char => char.id === member && char.hp > 0));
     return `<div class="he-choices">${choices}</div>
       ${manage && current?.needs_member ? members(run, party, member, current, false) : ''}
       ${actions(state, manage, button('決める','decide',{primary:true, disabled:!ready}))}`;
@@ -95,7 +101,8 @@
       <strong class="${result.success ? 'he-ok' : 'he-fail'}">${result.success ? '成功' : '失敗'}</strong></div>` : '';
     const actor = result.char_id ? `<p class="he-actor">${h(memberName(party, result.char_id))}${dice ? ' が挑んだ' : ''}</p>` : '';
     const gain = gainView(result.gain, party, run);
-    return dice + actor + `<div class="he-loot">${gain || '<p class="hr-sub">何も起こらなかった</p>'}</div>`;
+    const cost = result.cost_shards ? `<div class="he-actor">${shards(`支払い 核片 −${result.cost_shards}`)}</div>` : '';
+    return dice + actor + cost + `<div class="he-loot">${gain || (!cost ? '<p class="hr-sub">何も起こらなかった</p>' : '')}</div>`;
   }
 
   function recovery(event, party) {
@@ -107,20 +114,19 @@
     }).join('')}</ul>`;
   }
 
-  function render(state, party, manage, selected, member) {
+  function render(state, party, manage, selected, member, event = state.hollow.run.current_event) {
     const run = state.hollow.run;
-    const event = run.current_event;
     const {type, resolved} = event;
     const rest = type === 'town' || type === 'camp';
     const title = resolved && type === 'miasma' ? event.choices[event.result.choice_index].label : event.name;
-    const next = run.fusion ? '虚夢変転へ' : run.map_candidates ? 'マップを選ぶ画面へ' : '地図へ戻る';
+    const next = run.fusion ? 'ボス前の店へ' : run.map_candidates ? 'マップを選ぶ画面へ' : '地図へ戻る';
     let content;
     if (rest) content = recovery(event, party);
     else if (resolved) content = resultView(run, event, party);
     else if (type === 'miasma') content = miasma(state, event, party, manage, selected, member);
     else {
       const item = event.loot.kind === 'item';
-      const loot = item ? gainView(event.loot, party, run) : rewardCard(event.loot, run);
+      const loot = event.loot.kind === 'relic' ? rewardCard(event.loot, run) : gainView(event.loot, party, run);
       content = `<div class="he-loot">${loot}</div>` + (manage && item ? members(run, party, member, null, true) : '') +
         actions(state, manage,
           button(`見送る${pins.marks(state, 'skip')}`,'skip') + button(`受け取る${pins.marks(state, 'take')}`,'take',{primary:true,disabled:item && !member}),

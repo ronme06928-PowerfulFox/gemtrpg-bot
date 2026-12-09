@@ -979,6 +979,8 @@
         const base = path.split('.condition.')[0] + '.condition';
         const old = base.split('.').reduce((obj,key) => obj?.[key],payload());
         setPath(base,{param:'HP',operator:'GTE',value:0,...old,[path.split('.').at(-1)]:value});
+      } else if (state.kind === 'hollow_event' && path.endsWith('.cost_shards') && input.value === '') {
+        delete payload().choices[path.split('.')[1]].cost_shards;
       } else setPath(path,value);
       const refresh = (state.kind === 'tier' && path === 'tier' &&
         (!Object.hasOwn(payload(),'boss_exp') || !Object.hasOwn(payload(),'boss_radiance'))) || path.endsWith('.pattern_id') || path === 'allow_enemy' ||

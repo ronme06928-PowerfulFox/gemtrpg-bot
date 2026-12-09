@@ -4,7 +4,7 @@ from extensions import db
 from manager.catalog.repository import CatalogConflictError
 from manager.catalog.kinds import CatalogValidationError
 from manager.units import repository, transfer
-from models import CatalogEntry
+from models import CatalogEntry, User
 from tests.test_units import unit_app
 
 
@@ -287,6 +287,42 @@ def test_event_map_validation(resource_set, patch, field):
     with pytest.raises(CatalogValidationError) as exc:
         save("hollow_map", **(PAYLOADS["hollow_map"][1] | patch))
     assert field in exc.value.errors
+
+
+@pytest.mark.parametrize(("kind", "fields", "invalid", "error"), [
+    ("hollow_map", {"event_weights": {"normal": 1, "merchant": 2}},
+     {"event_weights": {"merchant": -1}}, "event_weights.merchant"),
+    ("hollow_event", {"choices": [{"label": "交換", "cost_shards": 10,
+                                  "effect": {"kind": "shards", "value": 25}}]},
+     {"choices": [{"label": "交換", "cost_shards": 0}]}, "choices[0].cost_shards"),
+    ("hollow_event", {"choices": [{"label": "拾う", "effect": {"kind": "shards", "value": 25}}]},
+     {"choices": [{"label": "拾う", "effect": {"kind": "shards", "value": -1}}]}, "choices[0].effect.value"),
+    ("drop_table", {"rows": [{"kind": "shards", "value": 35, "weight": 2}]},
+     {"rows": [{"kind": "shards", "value": 0, "weight": 2}]}, "rows[0].value"),
+])
+def test_shard_fields_check_save_and_read_through_units_api(resource_set, unit_app, kind, fields, invalid, error):
+    from routes.units import units_bp
+
+    unit_app.secret_key = "unit-test"
+    unit_app.register_blueprint(units_bp)
+    db.session.add(User(id="author", name="author", is_catalog_author=True))
+    db.session.commit()
+    client = unit_app.test_client()
+    with client.session_transaction() as session:
+        session.update(user_id="author", username="author", auth_version=1)
+    path = f"/api/units/{kind}"
+    payload = {"name": "核片の編集", **PAYLOADS[kind][1], **fields}
+    assert client.post(path + "/check", json={"payload": payload}).json["errors"] == {}
+    response = client.post(path, json={"payload": payload})
+    assert response.status_code == 201, response.json
+    entry_id = response.json["entry"]["entry_id"]
+    saved = client.get(f"{path}/{entry_id}").json["payload"]
+    for key, value in fields.items():
+        assert saved[key] == value
+    rejected = {"payload": payload | invalid}
+    assert error in client.post(path + "/check", json=rejected).json["errors"]
+    response = client.post(path, json=rejected)
+    assert response.status_code == 422 and error in response.json["errors"]
 
 
 @pytest.mark.parametrize(("choice", "field"), [

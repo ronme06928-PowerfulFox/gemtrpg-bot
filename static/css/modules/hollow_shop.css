@@ -1,0 +1,186 @@
+.hollow-shards {
+  display: inline-flex;
+  align-items: center;
+  gap: .28em;
+  color: var(--ui-warn);
+  font-weight: 700;
+}
+.hr-load-top .hollow-shards { color: var(--ui-warn); }
+.hollow-shard-icon {
+  display: inline-block;
+  flex: 0 0 .9em;
+  width: .9em;
+  height: 1em;
+  clip-path: polygon(50% 0, 92% 30%, 78% 100%, 20% 88%, 6% 34%);
+  background: linear-gradient(140deg, #fff1c9, var(--ui-warn) 58%, #9a6a24);
+}
+.primary .hollow-shards { color: inherit; }
+.primary .hollow-shard-icon { background: currentColor; }
+.hollow-node.type-merchant { color: var(--ui-warn); }
+.hollow-node.type-merchant:not(.is-done, .is-skipped, .is-now) {
+  border-color: var(--ui-warn);
+  box-shadow: 0 0 14px var(--ui-warn-soft);
+}
+.hollow-node.type-merchant:is(.is-done, .is-skipped) { color: var(--ui-sub); }
+
+.hollow-shop { container-type: inline-size; }
+.hollow-shop-body {
+  display: grid;
+  grid-template-columns: minmax(150px, 210px) minmax(0, 1fr);
+  gap: clamp(12px, 2vw, 22px);
+  max-width: 1060px;
+  margin: auto;
+}
+.hollow-merchant {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: var(--ui-bg);
+  text-align: center;
+}
+.hollow-merchant-figure { width: 120px; height: 150px; }
+.hollow-merchant-lamp { animation: hollow-merchant-glow 3.2s ease-in-out infinite alternate; }
+@keyframes hollow-merchant-glow { to { opacity: .55; } }
+.hollow-merchant h3, .hollow-shop-confirm h3, .hollow-shop-sell h3 { margin: 0; font: 700 1rem var(--ui-head-font); }
+.hollow-merchant > p { margin: 0 0 4px; color: var(--ui-sub); font-style: italic; }
+.hollow-shop-purse {
+  padding: 4px 14px;
+  border: 1px solid var(--ui-warn);
+  border-radius: 999px;
+  background: var(--ui-warn-soft);
+}
+.hollow-shop-purse b { font: 700 1.45rem var(--ui-head-font); }
+.hollow-shop-main { display: grid; align-content: start; gap: 12px; min-width: 0; }
+.hollow-shop-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.hollow-shop-tabs button {
+  padding: 5px 14px;
+  border: 1px solid var(--ui-control);
+  border-radius: 999px;
+  background: var(--ui-bg);
+  color: var(--ui-sub);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.hollow-shop-tabs button[aria-pressed="true"] { color: var(--ui-text); border-color: var(--ui-primary); background: var(--ui-soft); }
+.hollow-shop-goods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.hollow-shop-offer { position: relative; display: grid; min-width: 0; }
+.hollow-shop-offer .hr-reward-card { grid-template-rows: auto auto auto auto; padding: 14px 10px; overflow-wrap: anywhere; }
+.hollow-shop-offer .hr-reward-card:not(button):hover { border-color: var(--ui-control); }
+.hollow-shop-offer h3 { font-size: 1rem; }
+.hollow-shop-offer .hr-load-up { color: var(--ui-primary); }
+.hollow-shop-offer.is-sold { color: var(--ui-sub); }
+.hollow-shop-offer.is-sold .hr-reward-card { color: var(--ui-sub); background: var(--ui-input-bg); }
+.hollow-shop-sold {
+  position: absolute;
+  top: 47%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-12deg);
+  padding: 4px 12px;
+  border: 2px solid var(--ui-warn);
+  border-radius: 6px;
+  background: var(--ui-bg);
+  color: var(--ui-warn);
+  white-space: nowrap;
+}
+.hollow-shop-price { display: grid; justify-items: center; gap: 3px; }
+.hollow-shop-price small, .hollow-shop-service small { color: var(--ui-sub); }
+.hollow-shop-services, .hollow-shop-sell { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.hollow-shop-service {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  background: var(--ui-soft);
+}
+.hollow-shop-service small { display: block; }
+.hollow-shop-service .hollow-route-btn { white-space: nowrap; }
+.hollow-shop-relics { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.hollow-shop-relics button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--ui-control);
+  border-radius: 8px;
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  font: inherit;
+  cursor: pointer;
+}
+.hollow-shop-relics button[aria-pressed="true"] { border-color: var(--ui-primary); background: var(--ui-soft); }
+.hollow-shop-relics button span { overflow-wrap: anywhere; }
+.hr-fusion-title { margin: 0 0 10px; text-align: center; font: 700 1.15rem var(--ui-head-font); }
+.hollow-shop .hr-forge { grid-template-columns: minmax(0, 1fr) minmax(245px, 1.4fr); }
+.hollow-shop .hr-discoveries { margin-inline: auto; }
+
+.hollow-window.hollow-shop-confirm { width: min(390px, calc(100vw - 28px)); padding: 14px; }
+.hollow-shop-confirm > header { margin-bottom: 14px; }
+.hollow-shop-confirm-item { display: flex; gap: 10px; align-items: center; }
+.hollow-shop-confirm dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--ui-soft);
+}
+.hollow-shop-confirm dt { color: var(--ui-sub); }
+.hollow-shop-confirm dd { margin: 0; font-weight: 700; }
+.hollow-shop-load { color: var(--ui-primary); }
+.hollow-shop-alert {
+  margin: 0 0 10px;
+  padding: 8px;
+  border: 1px solid var(--ui-danger);
+  border-radius: 8px;
+  background: var(--ui-danger-soft);
+  color: var(--ui-danger);
+  font-weight: 700;
+}
+.hollow-shop-confirm form { display: flex; justify-content: end; gap: 8px; }
+
+.hollow-victory {
+  display: grid;
+  align-items: center;
+  padding-inline: 0;
+  background: repeating-linear-gradient(0deg, #ffffff0a 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(90deg, #ffffff0a 0 1px, transparent 1px 48px);
+}
+.hollow-victory-banner {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 26px 12px;
+  border-block: 1px solid var(--ui-line);
+  background: linear-gradient(90deg, transparent, var(--ui-bg) 18% 82%, transparent);
+  text-align: center;
+  animation: hollow-victory-in .5s ease both;
+}
+.hollow-victory-banner small { color: var(--ui-sub); letter-spacing: .14em; }
+.hollow-victory-banner h2 { margin: 0; font: 700 clamp(1.4rem, 4vw, 2.1rem) var(--ui-head-font); }
+.hollow-victory-banner p { margin: 0; color: var(--ui-sub); }
+.hollow-victory-banner p b { color: var(--ui-warn); }
+.hollow-victory-banner .hollow-victory-gain { font: 700 1.3rem var(--ui-head-font); }
+.hollow-victory-gain b { font-size: 1.75rem; }
+.hr-reward-shards { margin: 6px 0; }
+@keyframes hollow-victory-in { from { opacity: 0; transform: scaleX(.65); } }
+@container (max-width: 750px) {
+  .hollow-shop-body { grid-template-columns: minmax(0, 1fr); }
+  .hollow-merchant { grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: start; text-align: start; }
+  .hollow-merchant-figure { grid-row: span 4; width: 66px; height: 84px; }
+}
+@container (max-width: 530px) {
+  .hollow-shop-goods, .hollow-shop-services, .hollow-shop-sell, .hollow-shop .hr-forge { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hollow-merchant-lamp, .hollow-victory-banner { animation: none; }
+}

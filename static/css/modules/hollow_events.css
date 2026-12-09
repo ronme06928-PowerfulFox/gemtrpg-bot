@@ -13,7 +13,8 @@
   border: 1.5px solid var(--ui-control); border-radius: 10px; background: var(--ui-soft);
   color: var(--ui-text); text-align: left; font: inherit; overflow-wrap: anywhere;
 }
-button.he-choice, .he-member:not(:disabled) { cursor: pointer; }
+button.he-choice:enabled, .he-member:not(:disabled) { cursor: pointer; }
+.he-choice:disabled { background: var(--ui-input-bg); color: var(--ui-sub); }
 .he-choice[aria-pressed="true"], .he-member[aria-pressed="true"] {
   border-color: var(--ui-primary); box-shadow: 0 0 0 2px var(--ui-primary-soft);
 }

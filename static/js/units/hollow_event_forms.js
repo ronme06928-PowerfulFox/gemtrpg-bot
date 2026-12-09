@@ -4,7 +4,9 @@
   const {checked, numberField, errorNote, shareBar, sum, share} = window.UnitHollowFloors;
   const {reference} = window.UnitHollowRewards;
   const labels = {hollow_event:'イベント',treasure_chest:'宝箱',drop_table:'ドロップ表'};
-  const effects = {'':'なし',buff:'一時バフ',item:'アイテム',relic:'淵遺物',damage:'HPダメージ'};
+  const effects = {'':'なし',buff:'一時バフ',item:'アイテム',relic:'淵遺物',damage:'HPダメージ',shards:'核片'};
+  const valueKinds = new Set(['damage','shards']);
+  const amount = (label,path,value) => numberField(label,path,value,'min="1" step="1"');
   let skills = {};
 
   const supports = kind => Object.hasOwn(labels,kind);
@@ -20,7 +22,7 @@
     const value = choice[key] || {};
     const path = base + '.' + key;
     const type = checked(path + '.kind',select('種類',path + '.kind',effects,value.kind || ''));
-    const id = value.kind === 'damage' ? numberField('HPダメージ',path + '.value',value.value,'min="1" step="1"')
+    const id = valueKinds.has(value.kind) ? amount(value.kind === 'shards' ? '核片の量' : 'HPダメージ',path + '.value',value.value)
       : value.kind ? ref('中身',path + '.id',refRows(value.kind,masters,records),value.id) : '';
     const extra = value.kind === 'buff' ? numberField('戦闘数',path + '.battles',value.battles,'min="1" step="1"') +
       checked(base + '.' + target,select('対象',base + '.' + target,{selected:'選んだ1人',all:'全員'},choice[target])) : '';
@@ -34,6 +36,7 @@
         const check = Object.hasOwn(choice,'difficulty');
         return card(`選択肢 ${index+1}`, grid(
           checked(base + '.label',field('ラベル',base + '.label',choice.label)),
+          numberField('核片の費用',base + '.cost_shards',choice.cost_shards,'min="1" step="1" placeholder="費用なし"'),
           select('判定',base + '.check',{'no':'なし','yes':'あり'}, check ? 'yes' : 'no'),
           check ? checked(base + '.skill',select('技能',base + '.skill',skills,choice.skill)) : '',
           check ? numberField('難易度',base + '.difficulty',choice.difficulty,'min="0" step="1"') : ''
@@ -49,8 +52,9 @@
         ${edit ? button('＋ 行を追加','weighted-add','data-path="rows" data-field="id"') : ''}</div>
       ${errorNote('rows')}
       ${p.rows.map((row,i) => `<div class="unit-drop-row">
-        ${checked(`rows.${i}.kind`,select('種類',`rows.${i}.kind`,{item:effects.item,relic:effects.relic},row.kind))}
-        ${ref('中身',`rows.${i}.id`,refRows(row.kind,masters,records),row.id)}
+        ${checked(`rows.${i}.kind`,select('種類',`rows.${i}.kind`,{item:effects.item,relic:effects.relic,shards:effects.shards},row.kind))}
+        ${row.kind === 'shards' ? amount('核片の量',`rows.${i}.value`,row.value)
+          : ref('中身',`rows.${i}.id`,refRows(row.kind,masters,records),row.id)}
         ${numberField('重み',`rows.${i}.weight`,row.weight,'min="0" step="1"')}${shareBar()}
         ${edit ? remove('rows',i) : ''}</div>`).join('')}</section>`;
   }
@@ -61,6 +65,7 @@
     const total = sum(rows.map(row => row.weight));
     return checked('text',field('文章','text',p.text,'area')) + ref('ドロップ表','drop_table_id',tables,p.drop_table_id) +
       card('中身の割合', rows.length ? `<ul>${rows.map(row => {
+        if (row.kind === 'shards') return `<li>核片 ${h(row.value)} · ${share(row.weight,total)}</li>`;
         const item = refRows(row.kind,masters,records).find(entry => entry.entry_id === row.id);
         return `<li>${h(item?.payload.name || row.id)} · ${share(row.weight,total)}</li>`;
       }).join('')}</ul>` : '<p>中身なし</p>');
@@ -74,8 +79,9 @@
 
   function change(kind,p,path,value) {
     if (kind === 'drop_table' && /^rows\.\d+\.kind$/.test(path)) {
-      const row = p.rows[path.split('.')[1]];
-      if (row.kind !== value) Object.assign(row,{kind:value,id:''});
+      const index = Number(path.split('.')[1]);
+      const row = p.rows[index];
+      if (row.kind !== value) p.rows[index] = {kind:value, weight:row.weight, ...(value === 'shards' ? {value:1} : {id:''})};
       return true;
     }
     if (kind !== 'hollow_event') return false;
@@ -94,7 +100,7 @@
       else if (value === 'buff') {
         choice[part] = {kind:value,id:'',battles:1};
         choice[target] = 'selected';
-      } else choice[part] = value === 'damage' ? {kind:value,value:1} : {kind:value,id:''};
+      } else choice[part] = valueKinds.has(value) ? {kind:value,value:1} : {kind:value,id:''};
       return true;
     }
     return false;

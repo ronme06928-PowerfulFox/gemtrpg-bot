@@ -393,11 +393,13 @@
         <div class="hollow-depth-sub">${members}${code}</div>`;
     } else {
       const tier = run.map?.tier;
-      const effect = run.reward ? '報酬' : run.fusion ? '虚夢変転' : run.map_candidates ? 'マップ選択待ち' : '';
+      const effect = run.reward ? '報酬' : run.fusion ? 'ボス前の店'
+        : run.current_event?.shop && !run.current_event.resolved ? '行商人' : run.map_candidates ? 'マップ選択待ち' : '';
       const label = tier ? `T${tier} ${run.map.map_name || run.map.name || ''}`.trim() : 'ラン中';
       content = `<div class="hollow-depth-top"><strong>${floor}F</strong><span class="hollow-depth-name" title="${escape(label)}">${escape(label)}</span>${hostLabel}</div>
         ${effect ? `<div class="hollow-depth-phase">ラン中 · ${effect}</div>` : ''}${depthScale(run)}
         <div class="hollow-depth-sub"><span>魔力負荷 <b>${escape(run.mana_load ?? 0)}</b> · 段階 ${escape(run.load_stage?.level ?? 0)}</span>
+          ${run.shards == null ? '' : window.HollowRelics.shards(`核片 ${run.shards}`)}
           ${members}${code}</div>`;
     }
     root.innerHTML = `<div class="hollow-ribbon" data-theme="abyss">${content}</div>`;

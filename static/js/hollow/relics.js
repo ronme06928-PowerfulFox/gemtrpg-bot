@@ -6,6 +6,8 @@
   const categories = Object.keys(colors).filter(name=>name !== '出身強化');
   const ranks = ['','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ'];
   const esc = value => window.CatalogWorkspaceParts.h(value ?? '');
+  const shardIcon = '<i class="hollow-shard-icon" aria-hidden="true"></i>';
+  const shards = text => `<span class="hollow-shards">${shardIcon}${text}</span>`;
   const color = name => Object.hasOwn(colors,name) ? colors[name] : '#9aa3b8';
   const plain = value => String(value || '').replace(/\[\[[^|\]\n]+\|([^\]\n]+)\]\]/g,'$1');
   const category = (name, attrs = '') => `<${attrs ? 'button type="button"' : 'span'} class="hollow-category hr-category"
@@ -44,7 +46,8 @@
     const at = stages.find(row=>row.threshold === next);
     const max = Math.max(1,load, (stages.at(-1)?.threshold || 0) + 4);
     return `<div class="hr-load ${full ? 'is-full' : ''}"><div class="hr-load-top">魔力負荷 <b>${load}</b>
-      <span>段階 ${level}${at ? ` · 次は ${next}（あと ${next-load}）${full ? '' : ' ' + esc(at.name)}` : ''}</span></div>
+      <span>段階 ${level}${at ? ` · 次は ${next}（あと ${next-load}）${full ? '' : ' ' + esc(at.name)}` : ''}</span>
+      ${full && run.shards != null ? shards(`核片 ${run.shards}`) : ''}</div>
       ${full ? `<div class="hr-load-bar" aria-hidden="true"><i style="width:${load/max*100}%"></i>
         ${stages.map(row=>`<s style="left:${row.threshold/max*100}%"></s>`).join('')}</div>
         <div class="hr-load-stages">${stages.map(row=>`<span class="${row.threshold <= load ? 'is-reached' : ''}">
@@ -61,12 +64,12 @@
     return `<div class="hr-materials">${rows.join('') || '<span class="hr-sub">なし</span>'}</div>`;
   }
 
-  function rewardCard(item, run, attrs = '', marks = '') {
+  function rewardCard(item, run, attrs = '', marks = '', footer = '') {
     const tag = attrs ? 'button' : 'article';
     return `<${tag} class="hr-reward-card" ${attrs}>${marks}
       ${icon(item,'is-big')}<h3>${esc(item.name)}</h3>${metadata(item)}${description(item,false)}
-      ${run.relics.includes(item.id) ? `<span class="hr-owned">所持済み：素材${ranks[item.rank]}になる</span>` : ''}
-      <strong class="hr-load-up">魔力負荷 ＋${item.rank}</strong></${tag}>`;
+      ${run.relics.includes(item.id) ? `<span class="hr-owned">所持済み：素材になる（${ranks[item.rank]}）</span>` : ''}
+      <strong class="hr-load-up">魔力負荷 ＋${item.rank}</strong>${footer}</${tag}>`;
   }
 
   function rewardView(run, manage, type) {
@@ -77,10 +80,12 @@
       : pinnable ? `type="button" ${pins.attrs(value, item.id)}` : '', pins.marks(value, item.id))).join('');
     const hint = pins.hint(value, manage);
     const note = hint ? `<p class="hr-sub hollow-pin-hint">${esc(hint)}</p>` : '';
-    const skip = `見送る${pins.marks(value, 'skip')}`;
-    return `<section class="hr-screen"><header class="hr-head"><small>${run.floor}F ${esc(type)} · 制圧</small><h2>戦闘の報酬</h2>
+    const amount = run.reward.shards;
+    const skip = `${shards(`見送って核片を +${amount * 2}（2倍）`)}${pins.marks(value, 'skip')}`;
+    return `<section class="hr-screen"><header class="hr-head"><small>${run.floor}F ${esc(type)} · 制圧</small><h2>淵遺物を1つ選ぶ</h2>
+      <p class="hr-reward-shards">${shards(`勝利の核片 +${amount}`)}</p>
       ${loadView(run,false)}</header><div class="hr-reward-cards">${cards}</div><div class="hr-actions">
-      ${manage ? button(skip,'skip',busy ? 'disabled' : '') + button('受け取る','take',busy || !chosen ? 'disabled' : '',true) + note
+      ${manage ? button(skip,'skip',busy ? 'disabled' : '') + button(`受け取る（核片 +${amount}）`,'take',busy || !chosen ? 'disabled' : '',true) + note
         : pinnable ? `<button type="button" class="hollow-route-btn" ${pins.attrs(value, 'skip')}>${skip}</button>${note}`
         : '<p class="hr-sub">ホストが選んでいます</p>'}</div></section>`;
   }
@@ -101,6 +106,9 @@
   }
 
   function forge(run) {
+    const cost = run.fusion.wish_cost;
+    const wishAvailable = cost <= run.shards;
+    const activeWish = wishOn && wishAvailable;
     const used = new Set(slots.map(row=>row.relic_id));
     const selected = slots.length === 4;
     const pool = (run.relic_cards || []).map(item=>icon(item,'','add',`data-key="${esc(item.id)}" ${selected || used.has(item.id) ? 'disabled' : ''}`)).join('');
@@ -111,21 +119,20 @@
         : button('素材'+ranks[row.rank],'remove',`data-key="${index}"`);
     }).join('');
     const disabled = busy || slots.length < 2 || !forecast || forecast.error ||
-      (!forecast.special && (wishOn ? !wish : !Object.keys(forecast.weights || {}).length));
+      (!forecast.special && (activeWish ? !wish : !Object.keys(forecast.weights || {}).length));
     return `<div class="hr-forge"><section><h3>所持の淵遺物</h3><div class="hr-grid">${pool}</div>
       <h3>汎用素材</h3>${materials(run,true)}</section><fieldset class="hr-forge-controls" ${busy ? 'disabled' : ''}>
       <h3>材料</h3><div class="hr-slots">${cells}</div>${forecastView()}
-      ${forecast?.special ? '' : `<div class="hr-wish"><label><input data-relic-wish type="checkbox" ${wishOn ? 'checked' : ''}
-        ${run.fusion.wishes_left ? '' : 'disabled'}> 祈念 <small>残り ${run.fusion.wishes_left} 回</small></label>
-        ${wishOn ? `<div class="hr-odds">${categories.map(name=>category(name,`data-relic-action="wish" data-key="${name}" aria-pressed="${wish === name}"`)).join('')}</div>` : ''}</div>`}
+      ${forecast?.special ? '' : `<div class="hr-wish"><label><input data-relic-wish type="checkbox" ${activeWish ? 'checked' : ''}
+        ${wishAvailable ? '' : 'disabled'}> 祈念 ${cost ? shards(`核片 ${cost}`) : '<small>無料 残り1回</small>'}</label>
+        ${activeWish ? `<div class="hr-odds">${categories.map(name=>category(name,`data-relic-action="wish" data-key="${name}" aria-pressed="${wish === name}"`)).join('')}</div>` : ''}</div>`}
       <div class="hr-actions">${button('クリア','clear',slots.length ? '' : 'disabled')}${button('変転する','fuse',disabled ? 'disabled' : '',true)}</div>
       </fieldset></div>`;
   }
 
   function fusionView(run, manage) {
     const result = manage && slots.length ? null : run.fusion.result;
-    return `<section class="hr-screen"><header class="hr-head"><small>${run.floor}F · ボスの前</small><h2>虚夢変転</h2>
-      ${loadView(run,false)}</header>${manage ? forge(run) : `<p class="hr-host-wait hr-sub">ホストが選んでいます</p>
+    return `<section class="hr-fusion"><h3 class="hr-fusion-title">虚夢変転</h3>${manage ? forge(run) : `<p class="hr-host-wait hr-sub">ホストが選んでいます</p>
         <section class="hr-fusion-view"><h3>所持の淵遺物</h3><div class="hr-grid">${(run.relic_cards || []).map(item=>icon(item)).join('')}</div>
         <h3>汎用素材</h3>${materials(run,false)}</section>`}
       ${result ? `<section class="hr-result" aria-live="polite">${icon(result.card,'is-big')}<h3>${esc(result.card.name)}</h3>
@@ -135,8 +142,7 @@
       <aside class="hr-discoveries"><h3>見つけた組み合わせ</h3>
         ${history?.error ? '<p class="hr-sub">一覧を取得できません</p>' : history?.length ?
           `<ul>${history.map(row=>`<li>${row.material_names.map(esc).join(' ＋ ')} → ${esc(row.result_name)}</li>`).join('')}</ul>`
-          : `<p class="hr-sub">${history ? 'まだ見つけていません' : '読み込み中…'}</p>`}</aside>
-      ${manage ? `<div class="hr-actions">${button('変転を終えてボスへ','end',busy ? 'disabled' : '',true)}</div>` : ''}</section>`;
+          : `<p class="hr-sub">${history ? 'まだ見つけていません' : '読み込み中…'}</p>`}</aside></section>`;
   }
 
   function renderDialog() {
@@ -227,6 +233,15 @@
       request++;
     }
     fusionCount = run.fusion?.count;
+    if (run.fusion && run.fusion.wish_cost > run.shards) {
+      wishOn = false;
+      wish = null;
+    }
+    if (run.fusion && slots.some(row => row.relic_id && !run.relics.includes(row.relic_id))) {
+      slots = [];
+      forecast = null;
+      request++;
+    }
     room = name;
     renderDialog();
   }
@@ -278,7 +293,6 @@
     if (!run.fusion) return;
     if (action === 'wish') { wish = key; refresh(); return; }
     if (action === 'fuse') return send('hollow_fuse_relics',{materials:payload(),wish:wishOn && !forecast?.special ? wish : null});
-    if (action === 'end') return send('hollow_end_fusion',{});
     if (action === 'clear') slots = [];
     if (action === 'remove') slots.splice(Number(key),1);
     if (slots.length < 4) {
@@ -298,5 +312,6 @@
     refresh();
   }
 
-  window.HollowRelics = {color,rewardCard,rewardView,fusionView,sync,close,mountDock,click,change};
+  window.HollowRelics = {color,icon,metadata,description,shards,loadView,rewardCard,rewardView,fusionView,
+    sync,close,mountDock,click,change};
 })();
