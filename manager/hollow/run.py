@@ -9,8 +9,8 @@ from manager.battle.common_manager import _get_round_transition_lock, process_ro
 from manager.battle.progress_authority import can_progress_battle
 from manager.hollow import floor_events, growth, relics, shards, shop
 from manager.hollow.floors import (
-    _roster, alive, battle_outcome, floor_resources, map_candidates, new_map, prepare_battle, promote_survivors,
-    replace_fallen,
+    _roster, advance_battle_after_round, alive, battle_outcome, floor_resources, map_candidates,
+    new_map, prepare_battle, promote_survivors,
 )
 from manager.hollow.map import next_nodes, node_at
 from manager.hollow.party import PARTY_SIZE, prune_party
@@ -379,12 +379,8 @@ def after_round(room, username):
     if (run.get("status") != "in_progress" or not event
             or event["type"] not in _BATTLE_NODES or event.get("resolved")):
         return
-    outcome = battle_outcome(state, run)
+    outcome, _ = advance_battle_after_round(room, state, run)
     if outcome is None:
-        from manager.game_logic import process_battle_start
-        replacements = replace_fallen(state, run)
-        if replacements:
-            process_battle_start(room, replacements)
         return
     result = conclude_combat_session(state, username, outcome)
     if result is None:

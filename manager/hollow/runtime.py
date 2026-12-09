@@ -21,6 +21,9 @@ _RUNTIME_KINDS = (*REWARD_KINDS, "relic", "hollow_load_stage", "hollow_recipe", 
 
 @contextmanager
 def simulation_rewards(definitions):
+    if definitions is None:
+        yield
+        return
     token = _simulation_rewards.set(definitions)
     try:
         yield
@@ -72,7 +75,9 @@ def get_reward(kind, entry_id):
 
 
 def available(kind):
-    return {key: row for key, row in prepare_rewards().get(kind, {}).items() if not row["deprecated"]}
+    definitions = _simulation_rewards.get()
+    rows = definitions[kind] if definitions is not None and kind in definitions else prepare_rewards().get(kind, {})
+    return {key: row for key, row in rows.items() if not row.get("deprecated")}
 
 
 def _buff_display(key, *, description=False):

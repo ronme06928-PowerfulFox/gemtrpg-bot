@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import random
 import sys
 from contextlib import redirect_stdout
@@ -21,6 +22,7 @@ class _StdoutSink:
 
 
 if __name__ == "__main__":
+    logging.disable(logging.INFO)
     with redirect_stdout(_StdoutSink()):
         from manager.sim import battle_runner
         from manager.sim.battle_runner import (
@@ -34,7 +36,9 @@ if __name__ == "__main__":
         from manager.sim.preset_loader import (
             PresetSide,
             build_room_state_from_presets,
+            load_cached_masters,
             load_preset_store_from_path,
+            seeded_unit_ids,
         )
         from manager.sim.reporting import (
             BattleReport,
@@ -59,7 +63,9 @@ else:
     from manager.sim.preset_loader import (
         PresetSide,
         build_room_state_from_presets,
+        load_cached_masters,
         load_preset_store_from_path,
+        seeded_unit_ids,
     )
     from manager.sim.reporting import (
         BattleReport,
@@ -188,10 +194,13 @@ def _load_room_state_from_args(args) -> dict:
     if args.input and _using_preset_cli_input(args):
         raise ValueError("--input cannot be combined with preset or formation options")
     if args.input:
+        load_cached_masters()
         return _load_room_state(args.input)
     if not _using_preset_cli_input(args):
         raise ValueError("--input or preset/formation/stage options are required")
 
+    if args.preset_store:
+        load_cached_masters()
     store = load_preset_store_from_path(args.preset_store)
     return build_room_state_from_presets(
         store=store,
@@ -214,10 +223,13 @@ def _report_payload(report: BattleReport, roll_mode: str, run_index: int | None 
 def _run_cli_reports(args) -> list[tuple[str, list[BattleReport]]]:
     if args.runs <= 0:
         raise ValueError("--runs must be positive")
-    room_state = _load_room_state_from_args(args)
-    roll_modes = ["low", "median", "high"] if args.roll_mode == "all" else [args.roll_mode]
+    from plugins.buffs.registry import buff_registry
+
+    buff_registry.auto_discover()
+    with seeded_unit_ids(args.seed):
+        room_state = _load_room_state_from_args(args)
     reports = []
-    for mode_index, roll_mode in enumerate(roll_modes):
+    for mode_index, roll_mode in enumerate(_roll_modes(args)):
         run_reports = []
         for run_index in range(args.runs):
             if args.seed is not None:
@@ -229,10 +241,31 @@ def _run_cli_reports(args) -> list[tuple[str, list[BattleReport]]]:
                 roll_mode=roll_mode,
                 auto_ally_intents=args.auto_ally_intents,
                 ally_target_policy=args.ally_target_policy,
+                apply_battle_start=not args.input,
             )
             run_reports.append(report)
         reports.append((roll_mode, run_reports))
     return reports
+
+
+def _roll_modes(args):
+    return ("low", "median", "high") if args.roll_mode == "all" else (args.roll_mode,)
+
+
+def _run_hollow_cli(args):
+    from manager.sim.hollow_runner import simulate_hollow_map
+
+    if not args.ally_formation_id:
+        raise ValueError("--hollow-map-id には --ally-formation-id が必要です")
+    if any((args.input, args.stage_id, args.ally_preset_id, args.enemy_preset_id, args.enemy_formation_id,
+            _using_list_cli(args))):
+        raise ValueError("--hollow-map-id は状態入力・ステージ・個別ユニット・敵編成・一覧表示と同時に指定できません")
+    return simulate_hollow_map(
+        args.hollow_map_id, args.ally_formation_id, preset_store=args.preset_store,
+        relic_ids=args.relic_id or (), mana_load=args.mana_load if args.mana_load is not None else 0,
+        roll_modes=_roll_modes(args), runs=args.runs, seed=args.seed, room=args.room,
+        max_rounds=args.max_rounds, ally_target_policy=args.ally_target_policy,
+    )
 
 
 def _format_cli_reports(reports: list[tuple[str, list[BattleReport]]]) -> str:
@@ -294,6 +327,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--ally-formation-id", help="Ally formation id from unit management.")
     parser.add_argument("--enemy-formation-id", help="Enemy formation id from unit management.")
     parser.add_argument("--stage-id", help="Stage ID. Formation ids are inherited from the stage unless overridden.")
+    parser.add_argument("--hollow-map-id", help="Measure every encounter on this Hollow map with --ally-formation-id.")
+    parser.add_argument("--relic-id", action="append", help="Hollow relic ID. Repeat in acquisition order.")
+    parser.add_argument("--mana-load", type=int, help="Initial Hollow mana load (default: 0).")
     parser.add_argument("--list-presets", action="store_true", help="List character presets and exit.")
     parser.add_argument("--list-stages", action="store_true", help="List stage presets and exit.")
     parser.add_argument("--list-ally-formations", action="store_true", help="List ally formations and exit.")
@@ -327,6 +363,18 @@ def main(argv=None) -> int:
     parser = build_arg_parser()
     args = parser.parse_args(argv)
     try:
+        if args.hollow_map_id:
+            with redirect_stdout(_StdoutSink()):
+                from manager.sim.hollow_runner import format_hollow_report
+
+                hollow = _run_hollow_cli(args)
+            if args.json:
+                print(json.dumps(hollow[0] if len(hollow) == 1 else hollow, ensure_ascii=False, indent=2))
+            else:
+                print("\n\n".join(format_hollow_report(report) for report in hollow))
+            return 0
+        if args.relic_id or args.mana_load is not None:
+            raise ValueError("--relic-id と --mana-load には --hollow-map-id が必要です")
         if _using_list_cli(args):
             with redirect_stdout(_StdoutSink()):
                 catalog = _catalog_payload(args)

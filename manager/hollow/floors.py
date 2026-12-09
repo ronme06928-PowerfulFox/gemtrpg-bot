@@ -20,8 +20,9 @@ class FloorResources:
     store: dict
 
 
-def floor_resources():
-    resources = entries(domain="hollow", include_deprecated=False)
+def floor_resources(resources=None):
+    if resources is None:
+        resources = entries(domain="hollow", include_deprecated=False)
     tiers, maps, fixed = {}, {}, {}
     for (kind, key), row in resources.items():
         payload = row["payload"]
@@ -105,11 +106,15 @@ def new_map(number, map_id, seed, resources):
     return {**build_map(tier, area, resources.fixed, seed), "map_id": map_id, "map_name": area["name"]}
 
 
-def encounter_for(run, node, resources):
+def encounter_for(run, node, resources, *, formation_id=None):
     layout = run["map"]
     tier, area = _selected_map(layout["tier"], layout["map_id"], resources)
     if node["type"] == "boss":
         return tier, *_boss(area, resources.store)
+    if formation_id is not None:
+        if not _formation_usable(resources.store, formation_id):
+            raise ValueError(f"{area['name']} の遭遇表に使えない敵編成があります: {formation_id}")
+        return tier, formation_id, None
     kind = "normal" if node["type"] == "battle" else "elite"
     rng = Random(f"{layout['seed']}:{node['id']}")
     return tier, weighted_choice(_encounters(area, kind, resources.store), rng), None
@@ -201,6 +206,18 @@ def battle_outcome(state, run):
     return {"ally_win": "VICTORY", "enemy_win": "DEFEAT", "draw": "DEFEAT"}.get(estimated)
 
 
+def advance_battle_after_round(room, state, run):
+    outcome = battle_outcome(state, run)
+    if outcome is not None:
+        return outcome, 0
+    replacements = replace_fallen(state, run)
+    if replacements:
+        from manager.game_logic import process_battle_start
+
+        process_battle_start(room, replacements, state=state)
+    return None, len(replacements)
+
+
 def scale_enemies(enemies, tier, party_size):
     reserve_factor = 1 + Decimal("0.15") * max(0, party_size - 4)
     hp_factor = Decimal(str(tier["hp_multiplier"])) * reserve_factor
@@ -214,12 +231,12 @@ def scale_enemies(enemies, tier, party_size):
     return {"hp_multiplier": float(hp_factor), "attack_percent": attack}
 
 
-def prepare_battle(state, run, node, resources, username):
+def prepare_battle(state, run, node, resources, username, *, formation_id=None):
     from manager.battle.common_manager import _clear_stage_runtime_state
     from manager.game_logic import process_battle_start
     from manager.preset_deployment import apply_deployment
 
-    tier, formation_id, stage_id = encounter_for(run, node, resources)
+    tier, formation_id, stage_id = encounter_for(run, node, resources, formation_id=formation_id)
     place_party(state, run["active"])
     _clear_stage_runtime_state(state)
     state.pop("room_preset_state", None)

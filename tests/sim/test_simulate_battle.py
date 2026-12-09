@@ -149,6 +149,46 @@ def _preset_store():
     return deployment_store(package_entries(_preset_package()))
 
 
+def test_round_and_battle_start_buffs_from_presets_but_no_entry_replay_for_input(
+    tmp_path, capsys, monkeypatch,
+):
+    from manager.battle import core as battle_core
+    from manager.room_manager import get_room_state
+    from manager.utils import get_status_value
+
+    package = _preset_package()
+    package["entries"][0]["payload"]["special_buffs"] = [{
+        "name": "開始効果", "lasting": -1, "data": {"effects": [
+            {"timing": "BATTLE_START", "type": "APPLY_STATE", "state_name": "FP", "value": 2},
+            {"timing": "START_ROUND", "type": "APPLY_STATE", "state_name": "FP", "value": 1},
+        ]},
+    }]
+    package_path = tmp_path / "units.json"
+    package_path.write_text(json.dumps(package, ensure_ascii=False), encoding="utf-8")
+    observed = []
+    resolve = battle_core.run_select_resolve_auto
+
+    def observe(room, battle_id):
+        ally = get_room_state(room)["characters"][0]
+        observed.append(get_status_value(ally, "FP"))
+        return resolve(room, battle_id)
+
+    monkeypatch.setattr(battle_core, "run_select_resolve_auto", observe)
+    options = ["--max-rounds", "1", "--json"]
+    assert simulate_battle.main(["--preset-store", str(package_path), "--stage-id", "ST-001", *options]) == 0
+    assert observed == [3]
+    capsys.readouterr()
+
+    state = build_room_state_from_presets(
+        store=simulate_battle.load_preset_store_from_path(str(package_path)), stage_id="ST-001",
+    )
+    path = tmp_path / "state.json"
+    path.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+    observed.clear()
+    assert simulate_battle.main(["--input", str(path), *options]) == 0
+    assert observed == [1]
+
+
 def test_run_battle_returns_report_when_fixed_intent_wins(monkeypatch):
     from manager.battle import core as battle_core
 

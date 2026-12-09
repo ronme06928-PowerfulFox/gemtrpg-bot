@@ -3,8 +3,11 @@ from __future__ import annotations
 import copy
 import json
 import os
+from contextlib import contextmanager
 from pathlib import Path
+from random import Random
 from typing import Literal
+from uuid import UUID
 
 from manager.sim.positions import assign_auto_positions
 from manager.units.characters import build_character, skill_catalog
@@ -14,6 +17,23 @@ from manager.sim.reporting import safe_int
 
 
 PresetSide = Literal["ally", "enemy"]
+
+
+@contextmanager
+def seeded_unit_ids(seed):
+    """Keep initiative tie ordering reproducible without consuming combat rolls."""
+    from manager.units import characters
+
+    if seed is None:
+        yield
+        return
+    rng = Random(seed)
+    original = characters.uuid4
+    characters.uuid4 = lambda: UUID(int=rng.getrandbits(128), version=4)
+    try:
+        yield
+    finally:
+        characters.uuid4 = original
 
 
 def empty_room_state_for_presets() -> dict:
@@ -44,22 +64,37 @@ def empty_room_state_for_presets() -> dict:
     }
 
 
+@contextmanager
+def preset_app_context():
+    from flask import has_app_context
+
+    if has_app_context():
+        yield
+        return
+    os.environ.setdefault("GEMTRPG_DISABLE_DEFAULT_APP", "1")
+    os.environ.setdefault("GEMTRPG_SKIP_IMPORT_STARTUP", "1")
+    from app import create_app
+
+    app = create_app(run_startup=False, register_sockets=False, register_routes=False)
+    with app.app_context():
+        yield
+
+
+def load_cached_masters():
+    import extensions
+    from manager.cache_paths import load_json_cache
+    from manager.catalog.kinds import LOAD_ORDER, get_kind
+
+    for kind in LOAD_ORDER:
+        definition = get_kind(kind)
+        memory = getattr(extensions, definition["memory_name"])
+        if not memory.keys() - {"SYS-STRUGGLE"}:
+            memory.update(load_json_cache(definition["cache_file"]) or {})
+
+
 def load_preset_store_from_path(path: str | None) -> dict:
     if not path:
-        from flask import has_app_context
-
-        if has_app_context():
-            return deployment_store(include_hollow_rewards=True)
-        os.environ.setdefault("GEMTRPG_DISABLE_DEFAULT_APP", "1")
-        os.environ.setdefault("GEMTRPG_SKIP_IMPORT_STARTUP", "1")
-        from app import create_app
-
-        app = create_app(
-            run_startup=False,
-            register_sockets=False,
-            register_routes=False,
-        )
-        with app.app_context():
+        with preset_app_context():
             from manager.catalog.kinds import LOAD_ORDER
             from manager.catalog.repository import load_kind_into_memory
 
@@ -67,9 +102,12 @@ def load_preset_store_from_path(path: str | None) -> dict:
             for kind in LOAD_ORDER:
                 load_kind_into_memory(kind)
             return store
+    return deployment_store(load_export_entries(path), include_hollow_rewards=True)
+
+
+def load_export_entries(path):
     with Path(path).open("r", encoding="utf-8") as fh:
-        payload = json.load(fh)
-    return deployment_store(package_entries(payload), include_hollow_rewards=True)
+        return package_entries(json.load(fh))
 
 
 def _preset_map(store: dict) -> dict:
@@ -122,7 +160,7 @@ def _build_characters_from_preset_ids(
     return chars
 
 
-def _build_characters_from_formation(store: dict, formation_id: str | None, side: PresetSide, start_serial: int, masters: dict) -> list[dict]:
+def build_characters_from_formation(store: dict, formation_id: str | None, side: PresetSide, start_serial: int, masters: dict) -> list[dict]:
     formation_id = str(formation_id or "").strip()
     if not formation_id:
         return []
@@ -176,9 +214,9 @@ def build_room_state_from_presets(
     masters = skill_catalog() if masters is None else masters
     allies = []
     enemies = []
-    allies.extend(_build_characters_from_formation(store, ally_formation_id, "ally", 1, masters))
+    allies.extend(build_characters_from_formation(store, ally_formation_id, "ally", 1, masters))
     allies.extend(_build_characters_from_preset_ids(store, ally_preset_ids, "ally", len(allies) + 1, masters))
-    enemies.extend(_build_characters_from_formation(store, enemy_formation_id, "enemy", len(allies) + 1, masters))
+    enemies.extend(build_characters_from_formation(store, enemy_formation_id, "enemy", len(allies) + 1, masters))
     enemies.extend(_build_characters_from_preset_ids(store, enemy_preset_ids, "enemy", len(allies) + len(enemies) + 1, masters))
 
     if not allies:

@@ -1,8 +1,8 @@
 # バランス検証シミュレータ CLI
 
-最終更新: 2026-11-14（ユニット資源からの構築）
+最終更新日 2026-12-09（ホロウの遭遇測定）
 
-バランス検証シミュレータは、実際の Select/Resolve 戦闘エンジンをヘッドレスで動かし、遭遇・敵編成・スキル調整の妥当性を確認するための検証ツールです。本番の戦闘エンジン本体は変更せず、シミュレータ側で room_state、乱数、Socket、保存処理を差し替えて実行します。
+バランス検証シミュレータは、実際の Select/Resolve 戦闘エンジンをヘッドレスで動かし、遭遇・敵編成・スキル調整の妥当性を確認するための検証ツールです。シミュレータ側で room_state、乱数、Socket、保存処理を差し替えて実行します。
 
 ## ファイル構成
 
@@ -12,6 +12,7 @@
 - `manager/sim/positions.py`: 味方・敵を自動配置する。実行時キャラクターは `manager/units/characters.py` で組み立てる。
 - `manager/battle/battle_result.py`: 全滅に基づく勝敗を判定する。
 - `manager/sim/reporting.py`: レポート dataclass、HP 集計、膠着理由判定、複数試行集計、コンソール整形を担当。
+- `manager/sim/hollow_runner.py` はホロウの遭遇を列挙し、各編成と種類別の測定結果をまとめる。
 - `tests/sim/test_simulate_battle.py`: シミュレータの回帰テスト。
 
 ## 基本の起動方法
@@ -36,7 +37,7 @@ python scripts/simulate_battle.py --input encounter_room_state.json --roll-mode 
 
 ## 入力方法
 
-入力は大きく 2 系統です。
+一般戦闘の入力は 2 系統です。ホロウのマップを入力する方法は「ホロウの遭遇を測る」を参照してください。
 
 1. `--input` で room_state JSON を渡す。
 2. `--stage-id`、`--ally-formation-id`、`--enemy-formation-id`、`--ally-preset-id`、`--enemy-preset-id` でユニット管理の資源から一時 room_state を組み立てる。
@@ -98,6 +99,7 @@ python scripts/simulate_battle.py --list-presets --json
 - `summary`: 味方/敵それぞれの生存数、総数、残HP、最大HP、残HP率。
 - `stall_reason`: 膠着または異常終了の理由。
 - `rounds_detail`: ラウンドごとの result、確定 intent 数、味方HP、敵HP、HP変化量。
+- `reserve_entries`: ホロウの戦闘中に控えが出撃した回数。
 
 `stall_reason` は次の値を取ります。
 
@@ -129,6 +131,25 @@ python scripts/simulate_battle.py --stage-id ST-001 --roll-mode random --runs 30
 - 味方平均残HP率
 - 敵平均残HP率
 
+## ホロウの遭遇を測る
+
+`--hollow-map-id` と `--ally-formation-id` にマップとセッション用の味方編成を指定します。編成の並びを人数分に展開し、1〜4番目を出撃、5・6番目を控えにします。戦闘ごとに味方のHPとMPを満タンにし、編成の初期状態から始めます。味方には簡易自動宣言が入ります。
+
+```powershell
+$env:GEMTRPG_DB = '_local/agent_db/hollow_sim.db'
+python scripts/simulate_battle.py --hollow-map-id HM-01 --ally-formation-id F-006 --roll-mode random --runs 30 --seed 100
+```
+
+確認用DBの写し、または `--preset-store` で両区分を含むユニット資源の書き出しJSONを指定します。JSONで実行する場合、スキル・バフなどのマスターはローカルのキャッシュを使います。`--relic-id` は異なる遺物を取得順に繰り返し指定でき、`--mana-load` で魔力負荷を指定できます。省略時は遺物なし・負荷0です。`--roll-mode`、`--runs`、`--seed`、`--max-rounds` は一般戦闘と同じです。`--runs` は各編成に適用し、同じロールモードと試行番号には各編成で同じ基準の種を使います。
+
+通常・精鋭の遭遇表を編成ごとに列挙し、ボスも1編成として回します。同じ種類で編成が重複していれば重みを合算します。重み0の編成も個別に出力します。ボスの集計上の重みは1です。戦闘準備では実戦の Tier・控え人数による敵の補正、淵遺物、魔力負荷、戦闘突入時の効果を使います。ラウンド終了後の勝敗判定、控え交代と交代時の突入効果も実戦と共通です。
+
+- 編成ごとに種類・編成名・遭遇表の重み、味方勝率・全滅率・決着ラウンドの平均と最小〜最大・膠着率、終了時の味方平均残HP率・控えの平均出撃回数を出します。残HP率は控えを含む元のパーティ全員が対象です。相打ちでパーティ全員のHPが0なら全滅です。
+- 種類ごとに、編成ごとの平均決着ラウンドと全滅率を遭遇表の重みで平均します。決着ラウンドは決着した試行だけから計算し、1回も決着しなかった編成は種類別のラウンド平均から除きます。全滅率と膠着率の分母は全試行です。
+- 平均決着ラウンドが通常2〜3・精鋭3〜4・ボス4〜6に入る場合に印を付けます。決着の計測値がなければ空欄相当の表示になります。`--json` も同じ項目を出力します。
+
+連戦の消耗、報酬の選び方、イベント、1階にかかる時間は試遊で測ります。
+
 ## 実運用での使いどころ
 
 最も重要なのは、調整前に一度ベースラインを取ることです。変更後だけ実行しても、強くなったのか弱くなったのか判断しにくくなります。
@@ -145,9 +166,10 @@ python scripts/simulate_battle.py --stage-id ST-001 --roll-mode random --runs 30
 ## 注意点
 
 - 本ツールは実戦闘エンジンを利用しますが、Socket 送信や保存処理はシミュレータ側で無害化します。
+- ラウンド開始は実戦と同じ `process_round_start` を通り、予約効果、淵遺物・魔力負荷のバフ更新、`START_ROUND`、条件の公開、PvEの行動計画を処理します。資源から組み立てた戦闘は出撃中の生存キャラに戦闘突入効果を適用します。`--input` は渡された状態から始め、戦闘突入効果の再適用を省きます。
 - 味方自動 intent は簡易実装です。回復、支援、範囲、ビルド別 behavior まで完全に最適化するものではありません。
 - ユニットのチャットパレットは現在のマスターデータから生成する。
-- `--runs 1` の JSON は単一レポート形式、`--runs 2` 以上の JSON は aggregate と runs を持つ集計形式になります。
+- 一般戦闘では `--runs 1` の JSON は単一レポート形式、`--runs 2` 以上の JSON は aggregate と runs を持つ集計形式になります。
 
 
 ## 演習場の確率との照合（計画63 PR63-1）

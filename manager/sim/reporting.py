@@ -47,6 +47,7 @@ class BattleReport:
     summary: BattleSummary = field(default_factory=BattleSummary)
     stall_reason: str | None = None
     rounds_detail: list[RoundSummary] = field(default_factory=list)
+    reserve_entries: int = 0
 
     def to_dict(self) -> dict:
         return asdict(self)

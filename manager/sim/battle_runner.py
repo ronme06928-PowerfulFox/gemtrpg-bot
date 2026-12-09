@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from types import SimpleNamespace
 from typing import Callable, Literal
 
+from manager.battle.action_slot_mode import is_character_targetable
 from manager.battle import common_manager as battle_common
 from manager.battle import core as battle_core
 from manager.battle import duel_solver, speed
@@ -22,13 +23,14 @@ from manager.sim.reporting import (
     stall_reason,
     total_hp_for_progress,
 )
-from extensions import all_skill_data
+from extensions import all_skill_data, socketio
 import manager.room_manager as room_manager
 
 
 IntentProvider = Callable[[dict, dict], None]
 RollMode = Literal["random", "low", "median", "high"]
 AllyTargetPolicy = Literal["first_alive_enemy", "lowest_hp_enemy"]
+_HOLLOW_RESULTS = {"VICTORY": "ally_win", "DEFEAT": "enemy_win", None: "in_progress"}
 
 
 def _resolve_term_sign(expr, start_index):
@@ -291,10 +293,13 @@ def _patched_headless_runtime(room: str, state: dict, roll_mode: RollMode):
 
     try:
         set_attr(room_manager, "active_room_states", {room: state})
+        set_attr(socketio, "emit", _emit)
+        set_attr(battle_common, "emit", _emit)
         for module in (battle_core, battle_common):
             set_attr(module, "get_room_state", lambda target_room: state if target_room == room else None)
             set_attr(module, "save_specific_room_state", lambda *_args, **_kwargs: True)
             set_attr(module, "broadcast_log", _noop)
+            set_attr(module, "broadcast_state_update", _noop)
             set_attr(module, "socketio", socket_stub)
             set_attr(module, "_update_char_stat", _silent_update_char_stat)
             if deterministic_roll_dice is not None:
@@ -306,6 +311,7 @@ def _patched_headless_runtime(room: str, state: dict, roll_mode: RollMode):
 
         set_attr(room_manager, "save_specific_room_state", lambda *_args, **_kwargs: True)
         set_attr(room_manager, "broadcast_log", _noop)
+        set_attr(room_manager, "broadcast_state_update", _noop)
         set_attr(room_manager, "socketio", socket_stub)
 
         yield emit_calls
@@ -314,19 +320,12 @@ def _patched_headless_runtime(room: str, state: dict, roll_mode: RollMode):
             setattr(module, name, value)
 
 
-def _current_battle_id(state: dict, fallback: str = "sim_battle") -> str:
-    battle_state = state.setdefault("battle_state", {})
-    battle_id = str(battle_state.get("battle_id") or fallback)
-    battle_state["battle_id"] = battle_id
-    return battle_id
+def _battle_result(state, hollow_run):
+    if hollow_run is None:
+        return estimate_battle_result(state)
+    from manager.hollow.floors import battle_outcome
 
-
-def _prepare_round_state(state: dict, battle_id: str, round_value: int) -> None:
-    state["round"] = round_value
-    state["is_round_ended"] = False
-    battle_state = state.setdefault("battle_state", {})
-    battle_state["battle_id"] = battle_id
-    battle_state["round"] = round_value
+    return _HOLLOW_RESULTS[battle_outcome(state, hollow_run)]
 
 
 def run_battle(
@@ -339,6 +338,7 @@ def run_battle(
     auto_ally_intents: bool = False,
     ally_target_policy: AllyTargetPolicy = "first_alive_enemy",
     copy_state: bool = True,
+    apply_battle_start: bool = False,
 ) -> BattleReport:
     """Run a headless Select/Resolve battle with optional injected or ally-AI intents."""
 
@@ -354,36 +354,32 @@ def run_battle(
     state = copy.deepcopy(room_state) if copy_state else room_state
     if auto_ally_intents:
         _ensure_skill_catalog_loaded_for_auto_intents()
-    battle_id = _current_battle_id(state)
-    result = estimate_battle_result(state)
-    rounds = safe_int(state.get("round"), 0)
+    run = (state.get("hollow") or {}).get("run") or {}
+    hollow_run = run if state.get("play_mode") == "hollow" and run.get("status") == "in_progress" else None
+    rounds = reserve_entries = 0
     rounds_detail = []
 
+    from manager.hollow.floors import advance_battle_after_round
     from manager.hollow.runtime import simulation_rewards
 
     with simulation_rewards(state.get("hollow_rewards")), _patched_headless_runtime(room, state, roll_mode):
-        for round_value in range(1, max_rounds + 1):
-            result = estimate_battle_result(state)
+        if apply_battle_start:
+            from manager.game_logic import process_battle_start
+
+            process_battle_start(None, [c for c in state.get("characters", []) if is_character_targetable(c)], state=state)
+        result = _battle_result(state, hollow_run)
+        for _ in range(max_rounds):
             if result != "in_progress":
                 break
-
-            rounds = round_value
-            _prepare_round_state(state, battle_id, round_value)
-            payload = battle_common.process_select_resolve_round_start(room, battle_id, round_value)
-            if not payload:
-                snapshots = snapshot_characters(state)
-                return BattleReport(
-                    result="invalid_state",
-                    rounds=round_value - 1,
-                    stalled=True,
-                    max_rounds=max_rounds,
-                    characters=snapshots,
-                    summary=battle_summary_from_characters(snapshots),
-                    stall_reason="invalid_battle_state",
-                    rounds_detail=rounds_detail,
-                )
-
-            battle_state = state.setdefault("battle_state", {})
+            if not battle_common.process_round_start(room, "simulator"):
+                result = "invalid_state"
+                break
+            battle_state = state.get("battle_state") or {}
+            battle_id = battle_state.get("battle_id")
+            if not battle_id or battle_state.get("phase") != "select":
+                result = "invalid_state"
+                break
+            rounds += 1
             if intent_provider is not None:
                 intent_provider(state, battle_state)
             if auto_ally_intents:
@@ -394,20 +390,26 @@ def run_battle(
             battle_state["phase"] = "resolve_mass"
             battle_core.run_select_resolve_auto(room, battle_id)
 
-            battle_common.process_full_round_end(room, "simulator")
-            round_result = estimate_battle_result(state)
-            rounds_detail.append(round_summary(state, round_value, round_result, committed_intents, hp_before))
-
-        result = estimate_battle_result(state)
+            if not battle_common.process_full_round_end(room, "simulator"):
+                result = "invalid_state"
+                break
+            if hollow_run is None:
+                result = estimate_battle_result(state)
+            else:
+                outcome, entries = advance_battle_after_round(room, state, hollow_run)
+                reserve_entries += entries
+                result = _HOLLOW_RESULTS[outcome]
+            rounds_detail.append(round_summary(state, state["round"], result, committed_intents, hp_before))
 
     snapshots = snapshot_characters(state)
     return BattleReport(
         result=result,
         rounds=rounds,
-        stalled=result == "in_progress",
+        stalled=result in ("in_progress", "invalid_state"),
         max_rounds=max_rounds,
         characters=snapshots,
         summary=battle_summary_from_characters(snapshots),
         stall_reason=stall_reason(result, rounds, max_rounds, rounds_detail),
         rounds_detail=rounds_detail,
+        reserve_entries=reserve_entries,
     )
