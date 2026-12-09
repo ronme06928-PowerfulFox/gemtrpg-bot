@@ -40,3 +40,16 @@ def test_mojibake_guard_detects_question_placeholder_in_label(tmp_path):
 
     assert result.returncode == 1
     assert "suspicious question-mark placeholder" in result.stderr
+
+
+def test_guards_skip_playtest_browser_profile(tmp_path):
+    profile = tmp_path / "_local/playtest/browser/Default"
+    profile.mkdir(parents=True)
+    (profile / "manifest.json").write_bytes(b"\xef\xbb\xbf{}\n" + chr(0x7E67).encode("utf-8"))
+
+    for script in (SCRIPT, Path("scripts/check_text_encoding.py")):
+        result = subprocess.run(
+            [sys.executable, str(script), "--root", str(tmp_path)],
+            capture_output=True, text=True, encoding="utf-8",
+        )
+        assert result.returncode == 0, (script, result.stderr)

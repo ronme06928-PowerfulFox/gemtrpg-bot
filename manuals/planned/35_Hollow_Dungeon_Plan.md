@@ -331,7 +331,7 @@ HP・MP・FP は階をまたいで残る。町と先人のキャンプの回復�
 
 手元でホロウを1人で試遊し、UI と釣り合いの指摘をためるための入口。いつものアプリに試遊専用の入口と道具を足し、戦闘・店・地図は通常のホロウの画面で動かす。
 
-- **起動**：Windows では `scripts/hollow_playtest.cmd` をダブルクリックする。`C:\Users\yharu\anaconda3\python.exe` を先に探し、無ければ `python` で `scripts/hollow_playtest.py` を動かす。
+- **起動**：Windows ではリポジトリの一番上の `ホロウの試遊.cmd` をダブルクリックする（`scripts/` の中を探さずに済むよう、起動用のファイルだけを一番上に置く）。`C:\Users\yharu\anaconda3\python.exe` を先に探し、無ければ `python` で `scripts/hollow_playtest.py` を動かす。
   1. `127.0.0.1:5050` が使用中なら、エラーを出して止まる。試遊専用の DB は `_local/playtest/hollow.db`。`--reset` を指定した場合と、ホロウデータの出どころが切り替わった場合に DB を作り直す。保存とメモは残す。
   2. `data/hollow/` 直下に `gemtrpg-units-v1` の書き出しがあれば、まとめて取り込む。`reference/` は対象外。書き出しが無ければ `hollow_seed.py` と `hollow_relic_seed.py` の付属試遊データを使う。
      - 出どころと、取り込み済みの JSON の中身の指紋を DB に記録する。指紋が前回と同じなら「前回と同じなので取り込みません」と表示し、画面での編集を保つ。`--reimport` で同じ JSON を取り込み直せる。

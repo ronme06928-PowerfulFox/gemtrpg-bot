@@ -57,6 +57,14 @@ EXCLUDE_DIRS = {
     "node_modules",
 }
 
+# ブラウザが書くファイル（試遊の窓のプロファイル）。リポジトリのテキストではない。
+EXCLUDE_PATHS = (("_local", "playtest", "browser"),)
+
+
+def _in_excluded_path(path: Path, root: Path) -> bool:
+    parts = path.relative_to(root).parts
+    return any(parts[:len(prefix)] == prefix for prefix in EXCLUDE_PATHS)
+
 
 def _is_text_candidate(path: Path) -> bool:
     if path.name in TEXT_FILENAMES:
@@ -69,6 +77,8 @@ def iter_text_files(root: Path):
         if not path.is_file():
             continue
         if any(part in EXCLUDE_DIRS for part in path.parts):
+            continue
+        if _in_excluded_path(path, root):
             continue
         if not _is_text_candidate(path):
             continue

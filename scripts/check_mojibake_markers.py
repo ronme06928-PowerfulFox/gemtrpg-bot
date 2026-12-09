@@ -59,6 +59,14 @@ EXCLUDE_DIRS = {
     "manuals",
 }
 
+# ブラウザが書くファイル（試遊の窓のプロファイル）。リポジトリのテキストではない。
+EXCLUDE_PATHS = (("_local", "playtest", "browser"),)
+
+
+def _in_excluded_path(path: Path, root: Path) -> bool:
+    parts = path.relative_to(root).parts
+    return any(parts[:len(prefix)] == prefix for prefix in EXCLUDE_PATHS)
+
 # Stored as code points so this guard does not introduce literal mojibake into
 # the source tree. Escaped strings such as "\u7e67" are intentionally allowed for
 # legacy compatibility maps; only the actual corrupted characters are blocked.
@@ -138,6 +146,8 @@ def iter_text_files(root: Path, include_manuals: bool = False):
         if not path.is_file():
             continue
         if _is_excluded(path, include_manuals):
+            continue
+        if _in_excluded_path(path, root):
             continue
         if not _is_text_candidate(path):
             continue

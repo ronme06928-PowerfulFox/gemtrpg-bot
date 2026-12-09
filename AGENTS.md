@@ -102,7 +102,7 @@ pytest -q
 ```bash
 python app.py        # 開発サーバ (127.0.0.1:5000, async_mode=threading)
 python app.py --pull    # 本番の公開APIからマスターデータ7種類を手元へ取得
-python scripts/hollow_playtest.py  # 手元でホロウを1人で試遊（Windows は scripts/hollow_playtest.cmd）
+python scripts/hollow_playtest.py  # 手元でホロウを1人で試遊（Windows はリポジトリの一番上の ホロウの試遊.cmd）
 ```
 
 本番は gunicorn + eventlet（`gunicorn_config.py`, worker=1）。`/healthz` はスピンダウン防止/死活監視用の軽量エンドポイント。
