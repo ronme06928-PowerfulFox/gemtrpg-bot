@@ -27,15 +27,15 @@ class TestDynamicStatMods(unittest.TestCase):
 
     @patch('manager.buff_catalog.get_buff_effect')
     def test_dynamic_phys_buff(self, mock_get_buff_effect):
-        """_Physバフがステータスに反映されるか"""
-        # モックの設定: Test_Phys5 -> 物理補正+5
+        """物理補正のバフがステータスに反映されるか"""
+        # モックの設定: 物理補正+5
         mock_get_buff_effect.return_value = {
             'stat_mods': {'物理補正': 5}
         }
 
         # バフ付与（stat_modsはまだ辞書に入っていない状態を想定 = 動的解決が必要）
         self.char['special_buffs'].append({
-            'name': 'Test_Phys5',
+            'name': '物理補正アップ',
             'lasting': 1,
             'delay': 0
         })
@@ -45,14 +45,14 @@ class TestDynamicStatMods(unittest.TestCase):
 
     @patch('manager.buff_catalog.get_buff_effect')
     def test_dynamic_mag_down_buff(self, mock_get_buff_effect):
-        """_MagDownバフがステータスに反映されるか"""
-        # モックの設定: Test_MagDown3 -> 魔法補正-3
+        """魔法補正を下げるバフがステータスに反映されるか"""
+        # モックの設定: 魔法補正-3
         mock_get_buff_effect.return_value = {
             'stat_mods': {'魔法補正': -3}
         }
 
         self.char['special_buffs'].append({
-            'name': 'Test_MagDown3',
+            'name': '魔法補正ダウン',
             'lasting': 1,
             'delay': 0
         })

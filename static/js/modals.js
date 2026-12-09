@@ -744,21 +744,10 @@ function renderCharacterCard(char) {
 
             // If description/flavor not present in instance, look up in BUFF_DATA
             if (!descriptionText || !flavorText) {
-                let lookupName = b.name;
-                if (lookupName.includes('_')) lookupName = lookupName.split('_')[0];
-
                 if (typeof BUFF_DATA !== 'undefined' && typeof BUFF_DATA.get === 'function') {
                     const found = BUFF_DATA.get(b.name, buffCatalogId);
-                    if (found) {
-                        if (!descriptionText) descriptionText = found.description;
-                        if (!flavorText) flavorText = found.flavor;
-                    } else {
-                        const foundBase = BUFF_DATA.get(lookupName, buffCatalogId);
-                        if (foundBase) {
-                            if (!descriptionText) descriptionText = foundBase.description;
-                            if (!flavorText) flavorText = foundBase.flavor;
-                        }
-                    }
+                    if (!descriptionText) descriptionText = found.description;
+                    if (!flavorText) flavorText = found.flavor;
                 }
             }
 
@@ -767,10 +756,6 @@ function renderCharacterCard(char) {
 
             if (!descriptionText) descriptionText = "説明なし";
             if (!flavorText) flavorText = "";
-
-            if (!hasExplicitDisplayName && nameDisplay && nameDisplay.includes('_')) {
-                nameDisplay = nameDisplay.split('_')[0];
-            }
 
             let durationVal = b.lasting;
             if (durationVal === undefined) durationVal = b.round;

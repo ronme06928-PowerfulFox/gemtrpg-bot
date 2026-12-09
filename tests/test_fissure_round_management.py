@@ -38,10 +38,10 @@ def test_apply_state_with_rounds_routes_to_fissure_buff(sample_actor, sample_tar
 
 def test_apply_state_with_rounds_uses_crackonce_bonus_and_consumes(sample_actor, sample_target):
     sample_actor["special_buffs"] = [{
-        "name": "突き崩す_CrackOnce1",
+        "name": "突き崩す",
         "delay": 0,
         "lasting": 999,
-        "data": {},
+        "data": {"buff_id": "Bu-41", "value": 1},
     }]
     effects = [{
         "timing": "HIT",
@@ -55,7 +55,7 @@ def test_apply_state_with_rounds_uses_crackonce_bonus_and_consumes(sample_actor,
     _, _, changes = process_skill_effects(effects, "HIT", sample_actor, sample_target)
 
     buff_changes = [c for c in changes if c[1] == "APPLY_BUFF" and c[2] == "亀裂_R3"]
-    remove_changes = [c for c in changes if c[1] == "REMOVE_BUFF" and c[2] == "突き崩す_CrackOnce1"]
+    remove_changes = [c for c in changes if c[1] == "REMOVE_BUFF" and c[2] == "突き崩す"]
     assert len(buff_changes) == 1
     assert len(remove_changes) == 1
     assert int(buff_changes[0][3].get("data", {}).get("count", 0)) == 2
@@ -81,10 +81,10 @@ def test_apply_state_without_rounds_keeps_legacy_permanent_behavior(sample_actor
 
 def test_apply_state_per_n_with_rounds_routes_to_fissure_buff_and_bonus(sample_actor, sample_target):
     sample_actor["special_buffs"] = [{
-        "name": "突き崩す_CrackOnce1",
+        "name": "突き崩す",
         "delay": 0,
         "lasting": 999,
-        "data": {},
+        "data": {"buff_id": "Bu-41", "value": 1},
     }]
     effects = [{
         "timing": "HIT",
@@ -101,7 +101,7 @@ def test_apply_state_per_n_with_rounds_routes_to_fissure_buff_and_bonus(sample_a
     _, _, changes = process_skill_effects(effects, "HIT", sample_actor, sample_target)
     buff_changes = [c for c in changes if c[1] == "APPLY_BUFF" and c[2] == "亀裂_R2"]
     assert len(buff_changes) == 1
-    # FP(3)//1 * 1 = 3, CrackOnce +1 => 4
+    # FP(3)//1 * 1 = 3, Bu-41 +1 => 4
     assert int(buff_changes[0][3].get("data", {}).get("count", 0)) == 4
 
 

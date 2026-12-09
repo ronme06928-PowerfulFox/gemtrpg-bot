@@ -147,7 +147,7 @@ AST解析対象の内訳はルート5、events26、manager110、plugins24、rout
 | `46_operation_guide.pdf` と操作ガイド `main.pdf` | 同じ1,762,914 bytesだがSHA-256は不一致 | 同サイズだけで重複削除しない。内容の同一性・必要性は未判定 |
 | `manuals/typst/` | Markdown正本の整形版。`build/`のPDFはGit除外 | `typst_manual/`のルール本とは役割が異なる。名前だけで統合しない |
 | `typst_manual/動画/` | 制作用ソース・共通素材・検査スクリプト。outや音声キャッシュは除外対象 | ローカル素材・声キャッシュなど再制作に必要なものを保持 |
-| `logs/migration_v2/` 4本 | `scripts/migrate_skill_json_rule_v2.py` の出力先 | 元データの写し3本と報告1本。再生成の要否・保持目的を決めてから整理 |
+| `logs/migration_v2/` 4本 | `scripts/migrate_skill_json_rule_v2.py`（2026-12-10 削除、REPO-EFFECT-LAYOUT 段階1）の出力先 | 元データの写し3本と報告1本。再生成の要否・保持目的を決めてから整理 |
 
 ## 7. ローカル専用物と除外の範囲
 

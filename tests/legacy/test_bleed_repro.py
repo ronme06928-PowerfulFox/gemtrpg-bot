@@ -6,7 +6,7 @@ def test_bleed_reaction_updates_the_character_state(monkeypatch):
         "id": "char1",
         "name": "TestChar",
         "states": [{"name": "出血", "value": 0}],
-        "special_buffs": [{"name": "Blood_BleedReact2"}],
+        "special_buffs": [{"name": "被弾時出血"}],
     }
 
     def update_stat(_room, target, stat, value, username=None):
@@ -24,4 +24,4 @@ def test_bleed_reaction_updates_the_character_state(monkeypatch):
     runtime_actions.process_on_damage_buffs("test_room", character, 5, "Attacker", logs)
 
     assert character["states"][0]["value"] == 2
-    assert logs == ["[Blood_BleedReact2→出血+2]"]
+    assert logs == ["[被弾時出血→出血+2]"]

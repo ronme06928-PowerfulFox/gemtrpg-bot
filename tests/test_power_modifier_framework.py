@@ -29,7 +29,7 @@ def test_modify_final_power_effect_generates_change(sample_actor, sample_target)
 
 def test_preview_supports_base_and_final_power_lanes(sample_actor, sample_target):
     actor = dict(sample_actor)
-    actor["special_buffs"] = [{"name": "テスト_Atk5", "delay": 0}]
+    actor["special_buffs"] = [{"name": "攻撃威力アップ", "delay": 0, "data": {"buff_id": "Bu-32", "value": 5}}]
     actor["_base_power_bonus"] = 4
     actor["_final_power_bonus"] = -2
 

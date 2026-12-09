@@ -1,204 +1,7 @@
 # manager/buff_catalog.py
-import re
-
 """
-バフ・デバフの効果定義ファイル
+バフの効果の解決。効果は DB のカタログ（HBu- は遺物）と、値で決まるバフ（Bu-32〜47）で決まる。
 """
-
-# 1. 複雑な条件や固有の効果を持つバフ（静的定義）
-STATIC_BUFFS = {
-    # 例: 複雑な条件を持つバフはここに書く
-    "背水の陣": {
-        "power_bonus": [{
-            "condition": { "source": "self", "param": "HP", "operator": "LTE", "value": 10 },
-            "operation": "FIXED",
-            "value": 5
-        }]
-    },
-    "凝魔": {
-        "stack_resource": True,
-        "resource_type": "magic",
-    },
-    "蓄力": {
-        "stack_resource": True,
-        "resource_type": "physical",
-    },
-}
-
-# 2. 命名規則に基づく動的バフ（パターン定義）
-# pattern: 正規表現
-# generator: マッチオブジェクトを受け取り、効果辞書を返す関数
-DYNAMIC_PATTERNS = [
-    # パターン: [名前]_Atk[数値] -> 攻撃威力アップ
-    {
-        "pattern": r"^(.*)_Atk(\d+)$",
-        "generator": lambda m: {
-            "power_bonus": [{
-                "condition": { "source": "skill", "param": "tags", "operator": "CONTAINS", "value": "攻撃" },
-                "operation": "FIXED",
-                "value": int(m.group(2)),
-                "apply_to": "final"
-            }]
-        }
-    },
-    # パターン: [名前]_Def[数値] -> 守備威力アップ
-    {
-        "pattern": r"^(.*)_Def(\d+)$",
-        "generator": lambda m: {
-            "power_bonus": [{
-                "condition": { "source": "skill", "param": "tags", "operator": "CONTAINS", "value": "守備" },
-                "operation": "FIXED",
-                "value": int(m.group(2)),
-                "apply_to": "final"
-            }]
-        }
-    },
-    # パターン: [名前]_AtkDown[数値] -> 攻撃威力ダウン
-    {
-        "pattern": r"^(.*)_AtkDown(\d+)$",
-        "generator": lambda m: {
-            "power_bonus": [{
-                "condition": { "source": "skill", "param": "tags", "operator": "CONTAINS", "value": "攻撃" },
-                "operation": "FIXED",
-                "value": -int(m.group(2)),
-                "apply_to": "final"
-            }]
-        }
-    },
-    # パターン: [名前]_DefDown[数値] -> 守備威力ダウン
-    {
-        "pattern": r"^(.*)_DefDown(\d+)$",
-        "generator": lambda m: {
-            "power_bonus": [{
-                "condition": { "source": "skill", "param": "tags", "operator": "CONTAINS", "value": "守備" },
-                "operation": "FIXED",
-                "value": -int(m.group(2)),
-                "apply_to": "final"
-            }]
-        }
-    },
-    # パターン: [名前]_Phys[数値] -> 物理補正アップ
-    {
-        "pattern": r"^(.*)_Phys(\d+)$",
-        "generator": lambda m: {
-            "stat_mods": {
-                "物理補正": int(m.group(2))
-            }
-        }
-    },
-    # パターン: [名前]_PhysDown[数値] -> 物理補正ダウン
-    {
-        "pattern": r"^(.*)_PhysDown(\d+)$",
-        "generator": lambda m: {
-            "stat_mods": {
-                "物理補正": -int(m.group(2))
-            }
-        }
-    },
-    # パターン: [名前]_Mag[数値] -> 魔力補正アップ
-    {
-        "pattern": r"^(.*)_Mag(\d+)$",
-        "generator": lambda m: {
-            "stat_mods": {
-                "魔法補正": int(m.group(2))
-            }
-        }
-    },
-    # パターン: [名前]_MagDown[数値] -> 魔力補正ダウン
-    {
-        "pattern": r"^(.*)_MagDown(\d+)$",
-        "generator": lambda m: {
-            "stat_mods": {
-                "魔法補正": -int(m.group(2))
-            }
-        }
-    },
-    # 1. 【ラウンド持続型】 [名前]_Crack[数値] -> 亀裂付与量アップ (減らない)
-    {
-        "pattern": r"^(.*)_Crack(\d+)$",
-        "generator": lambda m: {
-            "state_bonus": [{
-                "stat": "亀裂",
-                "operation": "FIXED",
-                "value": int(m.group(2)),
-                "consume": False  # ★消費しない
-            }]
-        }
-    },
-
-
-
-    # 2. 【1回消費型】 [名前]_CrackOnce[数値] -> 亀裂付与量アップ (使ったら消える)
-    {
-        "pattern": r"^(.*)_CrackOnce(\d+)$",
-        "generator": lambda m: {
-            "state_bonus": [{
-                "stat": "亀裂",
-                "operation": "FIXED",
-                "value": int(m.group(2)),
-                "consume": True   # ★消費するフラグ
-            }]
-        }
-    },
-
-    # パターン: [名前]_Act[数値] -> 行動回数アップ
-    {
-        "pattern": r"^(.*)_Act(\d+)$",
-        "generator": lambda m: {
-            "stat_mods": {
-                "行動回数": int(m.group(2))
-            }
-        }
-    },
-
-    # パターン: [名前]_DaIn[数値] -> 被ダメージ倍率 (Damage Increase)
-    # 例: Weakness_DaIn20 -> 被ダメージ1.2倍
-    {
-        "pattern": r"^(.*)_DaIn(\d+)$",
-        "generator": lambda m: {
-            "damage_multiplier": 1.0 + (int(m.group(2)) / 100.0),
-            "incoming_damage_multiplier": 1.0 + (int(m.group(2)) / 100.0),
-        }
-    },
-
-    # パターン: [名前]_DaCut[数値] -> 被ダメージカット率 (Damage Cut)
-    # 例: Guard_DaCut20 -> 被ダメージ0.8倍
-    {
-        "pattern": r"^(.*)_DaCut(\d+)$",
-        "generator": lambda m: {
-            "damage_multiplier": max(0.0, 1.0 - (int(m.group(2)) / 100.0)),
-            "incoming_damage_multiplier": max(0.0, 1.0 - (int(m.group(2)) / 100.0)),
-        }
-    },
-
-    # パターン: [名前]_DaOut[数値] -> 与ダメージ倍率
-    {
-        "pattern": r"^(.*)_DaOut(\d+)$",
-        "generator": lambda m: {
-            "outgoing_damage_multiplier": 1.0 + (int(m.group(2)) / 100.0),
-        }
-    },
-
-    # パターン: [名前]_DaOutDown[数値] -> 与ダメージ低下倍率
-    {
-        "pattern": r"^(.*)_DaOutDown(\d+)$",
-        "generator": lambda m: {
-            "outgoing_damage_multiplier": max(0.0, 1.0 - (int(m.group(2)) / 100.0)),
-        }
-    },
-
-    # パターン: [名前]_BleedReact[数値] -> 被弾時出血増加 (Reactive Bleed)
-    # 例: Curse_BleedReact2 -> ダメージを受けると自分の出血+2
-    {
-        "pattern": r"^(.*)_BleedReact(\d+)$",
-        "generator": lambda m: {
-            "on_damage_state": {
-                "stat": "出血",
-                "value": int(m.group(2))
-            }
-        }
-    }
-]
 
 VALUE_DRIVEN_BUFF_IDS = {
     "Bu-32", "Bu-33", "Bu-34", "Bu-35",
@@ -338,7 +141,7 @@ def _merge_effect_dict(base, override):
 def resolve_runtime_buff_effect(buff_entry):
     """
     Resolve runtime effect data from buff row.
-    1) catalog/static/dynamic by name
+    1) catalog by name (HBu- by id)
     2) overlay instance data
     3) for Bu-32..Bu-47, force fixed server implementation from data.value
     """
@@ -374,7 +177,7 @@ def _catalog_effect(record):
 
 
 def get_buff_effect(buff_name, buff_id=None):
-    """バフ名から効果定義を取得する（静的 -> DBの共有辞書 -> 動的 の順で検索）"""
+    """バフの効果定義を返す。HBu- は遺物の定義、ほかは DB の共有辞書をバフ名で引く。"""
     if isinstance(buff_id, str) and buff_id.startswith("HBu-"):
         record = get_buff_by_id(buff_id)
         if not record:
@@ -385,27 +188,12 @@ def get_buff_effect(buff_name, buff_id=None):
         return effect
     if not buff_name:
         return None
-    # 1. 静的定義にあればそれを返す
-    if buff_name in STATIC_BUFFS:
-        return STATIC_BUFFS[buff_name]
-
-    # 2. DBから読み込んだバフ定義を確認
-    # extensionsからのインポートは関数内で行い循環参照を避ける
-    try:
-        from extensions import all_buff_data
-        for b_data in all_buff_data.values():
-            if b_data.get('name') == buff_name:
-                return _catalog_effect(b_data)
-    except ImportError:
-        pass
-
-    # 3. なければパターンマッチを試行
-    for entry in DYNAMIC_PATTERNS:
-        match = re.match(entry["pattern"], buff_name)
-        if match:
-            return entry["generator"](match)
-
+    from extensions import all_buff_data
+    for b_data in all_buff_data.values():
+        if b_data.get('name') == buff_name:
+            return _catalog_effect(b_data)
     return None
+
 
 def get_buff_by_id(buff_id):
     """公開・廃止・復元後の現在の共有辞書からバフを取得する。"""

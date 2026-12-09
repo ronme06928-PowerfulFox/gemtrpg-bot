@@ -83,7 +83,6 @@ SKILL_DEFINITION = {
 def inspect_skill(payload, entry_id, stage, add):
     from manager.json_rule_v2 import (extract_and_normalize_skill_rule_data, JsonRuleV2Error,
                                       EFFECT_TIMINGS, EFFECT_TARGETS)
-    from manager.buff_catalog import STATIC_BUFFS, DYNAMIC_PATTERNS
     from manager.skill_catalog_warnings import warn_catalog
     from manager.skill_catalog_validation import _lint_embedded_skill_constraints
     from extensions import all_buff_data, all_passive_data
@@ -123,7 +122,7 @@ def inspect_skill(payload, entry_id, stage, add):
                 add(f"{path}.buff_id", f"参照先は廃止されています: {target}", "warning")
         if isinstance(row.get("buff_name"), str):
             name = row["buff_name"]
-            if name and not any(item["payload"].get("name") == name for item in buffs.values()) and name not in STATIC_BUFFS and not any(re.fullmatch(item["pattern"], name) for item in DYNAMIC_PATTERNS):
+            if name and not any(item["payload"].get("name") == name for item in buffs.values()):
                 add(f"{path}.buff_name", f"未登録のバフ名です: {name}", "warning")
     normalized = None
     if rule:
