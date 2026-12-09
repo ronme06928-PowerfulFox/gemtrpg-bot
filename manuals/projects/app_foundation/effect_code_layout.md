@@ -111,16 +111,25 @@ manager/
 - `plugins/items/` を `manager/items/handlers/` へ移す（バフの `handlers/` と同じ形）。
 - `manager/skill_effects.py`・`manager/field_effects.py` を `manager/battle/` へ移す。
 
-### 段階5：`manager/utils.py` を役割ごとに分ける（任意）
+### 段階5：`manager/utils.py` を役割ごとに分けて消す
 
-- 分ける先：
-  - 凝魔・蓄力 → `manager/buffs/stack_resources.py`
-  - 出身国 → `manager/battle/origin_effects.py`（今の `origin_power.py` とまとめるかは実施時に決める）
-  - パッシブのステータス補正 → `manager/passives/`
-  - `session_required` → `manager/auth.py`
-- `utils.py` にはステータスの読み書きなど、本当に共通の処理だけを残す。
-- 循環が解けた所から `sys.modules.get('manager.utils')` の遅延読み込みを普通の import に戻す。
-- 38ファイルの import を書き換える大きな変更なので、段階4までで探しやすさに十分な効果があれば見送ってよい。
+2026-12-10 ユーザーが「全部分ける」を選択。`utils.py` は残さない。分ける先は、依存の向きが上から下への一方通行になる順に並べる（下のものは上を import しない）。
+
+| 移す先 | 中身 |
+|---|---|
+| `manager/labels.py` | 名前の言い換え（`STATUS_NAME_ALIASES`・`BUFF_NAME_ALIASES`・`SPEED_STAT_NAME`、`normalize_status_name`・`normalize_buff_name`・`normalize_character_labels`）。何も import しない |
+| `manager/buffs/stack_resources.py` | 凝魔・蓄力の定数と関数、バフ行の個数の読み取り、スタックによるステータス補正 |
+| `manager/passives/effects.py` | パッシブのステータス補正（`get_passive_stat_mod`）と常時バフへの展開（`apply_passive_effect_buffs`） |
+| `manager/buffs/stats.py` | バフの解除・名前での有無・フラグ消し・バフによるステータス補正（`get_buff_stat_mod`・`_details`） |
+| `manager/status.py` | ステータスの読み書き（`get_status_value`・`set_status_value`）と `_safe_int` |
+| `manager/battle/origin_effects.py` | 出身国・色彩の定数と関数、同じ速さの判定。`origin_power.py`（ヴァルウェイルの最終威力の補正）は呼び出し元が別なので分けたまま |
+| `manager/battle/skill_rules.py` | `is_attack_skill`・`is_evade_skill`（スキルの分類の読み取りと同じ場所） |
+| `manager/auth.py` | `session_required` |
+| `manager/dice_roller.py` | `resolve_placeholders` |
+
+- `apply_buff` の re-export と `apply_dice_power_bonus_to_command` の中継は消し、呼び出し側が `manager.buffs.apply`・`manager.battle.dice_command` を直接読む。
+- `sys.modules.get('manager.utils')` の遅延読み込み8か所と、`getattr(_utils_mod, ..., 既定の関数)` の借り方を、移した先の普通の import に置き換える。取り違えたときの代わりの処理（`game_logic._stable_get_status_value` の補い方など）は挙動を変えないため残す。
+- 遅延読み込みは途中の状態では無言で代わりの処理に落ちるので、分割と遅延読み込みの置き換えは1つのコミットで行う。
 
 ### 段階6：今後の決まりを書き、検査で守らせる
 
@@ -152,7 +161,7 @@ manager/
   - `value_driven.py` の表にある
   - 出身国の名札・表示用として一覧に挙げてある
 - `handlers/` と `value_driven.py` の両方に同じバフID がないこと（定義の二重を防ぐ）。
-- 遅延読み込み `sys.modules.get('manager.utils')` の数が、今の数を上限にして増えないこと（段階5で減らしたら上限も下げる）。
+- 遅延読み込み `sys.modules.get('manager.utils')` の数が、今の数を上限にして増えないこと（段階5で減らしたら上限も下げる）。段階5の後は `manager/utils.py` が無いことと、遅延読み込みが0であることを確かめる。
 
 ## 判断事項
 
@@ -215,8 +224,15 @@ manager/
 
 - AGENTS.md に「効果のコードの置き場所」の節を足し、置き場所の表は B01 の「効果のコードの置き場所」に置いた。
 - `tests/test_effect_layout_guard.py` を足した（5件）。DB の `effect` が空でコードが動きを持つバフ（出身国の名札・色彩・凝魔・蓄力・表示用2件・荊棘重絡）は、置き場所を書いた一覧で扱う。遅延読み込みの上限は今の8か所。
-- 段階5（`utils.py` の分割）は未実施。行うかは未決定。
+- 遅延読み込みの上限は段階5で0にした（下の結果を参照）。
+
+## 段階5の結果（2026-12-10）
+
+- `manager/utils.py`（1108行）を `manager/labels.py`・`manager/status.py`・`manager/buffs/stats.py`・`manager/buffs/stack_resources.py`・`manager/passives/effects.py`・`manager/battle/origin_effects.py` に分け、`is_attack_skill`・`is_evade_skill` を `skill_rules.py`、`session_required` を `auth.py`、`resolve_placeholders` を `dice_roller.py` へ移して、`utils.py` を消した。re-export は残していない。
+- `sys.modules.get('manager.utils')` の遅延読み込み8か所と `getattr(_utils_mod, ...)` の借り方を普通の import にした。`game_logic` の中継だけの関数（`apply_buff` など8つ）を消した。`get_status_value`・`set_status_value` の補い方は挙動を変えないため残した。`buffs/apply.py` の関数内 import も先頭へ移した。
+- 検査は `manager/utils.py` が無いことと、`manager/` に `sys.modules.get(` が無いことを確かめる形に変えた。
+- テストは import 先の書き換え（出身国・スキル分類の3件を含む）だけを直した。全件 2589 passed / 45 skipped。写しの DB でアプリが起動し、バフの処理14件の登録とエラーなしを確かめた。ルームでの戦闘は試していない。
 
 ## 進め方
 
-段階1 → 2 → 3 → 4 → 6 の順。各段階の後に、課題一覧の状態と結果を更新する。段階5は段階4の後に判断事項2を確かめてから決める。実装と commit / push は、ユーザーの指示があるときに行う。
+段階1 → 2 → 3 → 4 → 6 → 5 の順で行い、すべて終えた。実装と commit / push は、ユーザーの指示があるときに行う。

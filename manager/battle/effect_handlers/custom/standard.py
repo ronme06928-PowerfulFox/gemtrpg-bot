@@ -1,25 +1,15 @@
 # manager/battle/effect_handlers/custom/standard.py
-import importlib
 import math
-import sys
 
 from .base import BaseEffect
 from manager.buffs.bleed import resolve_bleed_tick
+from manager.status import get_status_value, set_status_value
 
 
-def _utils_module():
-    mod = sys.modules.get("manager.utils")
-    if mod is None:
-        try:
-            mod = importlib.import_module("manager.utils")
-        except Exception:
-            return None
-    return mod
 
 
 def _get_status_value(char_obj, status_name):
-    mod = _utils_module()
-    fn = getattr(mod, "get_status_value", None) if mod else None
+    fn = get_status_value
     if callable(fn):
         return fn(char_obj, status_name)
     if status_name in ("HP", "hp"):
@@ -36,8 +26,7 @@ def _get_status_value(char_obj, status_name):
 
 
 def _set_status_value(char_obj, status_name, value):
-    mod = _utils_module()
-    fn = getattr(mod, "set_status_value", None) if mod else None
+    fn = set_status_value
     if callable(fn):
         return fn(char_obj, status_name, value)
     if not isinstance(char_obj, dict):

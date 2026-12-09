@@ -16,7 +16,7 @@ from manager.room_manager import (
 from manager.constants import DamageSource, THORNS_DAMAGE_CATS
 from manager.logs import setup_logger
 from manager.battle.skill_rules import _extract_rule_data_from_skill, _skill_deals_damage, _resolve_skill_category, _resolve_skill_role
-from manager.utils import get_effective_origin_id
+from manager.battle.origin_effects import get_effective_origin_id
 from manager.battle.duel_log_utils import _extract_skill_id_from_data
 from manager.battle.effect_presentation import start_step_effects
 from manager.battle.resolve_snapshot_utils import (

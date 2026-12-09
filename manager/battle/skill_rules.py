@@ -297,3 +297,21 @@ def _estimate_immediate_self_fp_gain(skill_data):
 
 def _skill_has_direct_fp_gain(skill_data):
     return _estimate_immediate_self_fp_gain(skill_data) > 0
+
+
+def is_attack_skill(skill_data):
+    category = _resolve_skill_category(skill_data)
+    if category in {Tag.DEFENSE, Tag.EVADE, '回復', '補助'}:
+        return False
+
+    for tag in _collect_skill_tags(skill_data):
+        if tag == Tag.ATTACK:
+            return True
+        if tag in {Tag.DEFENSE, Tag.EVADE, Tag.GUARD}:
+            return False
+
+    return category in {'物理', '魔法', Tag.ATTACK}
+
+
+def is_evade_skill(skill_data):
+    return _resolve_skill_category(skill_data) == Tag.EVADE or Tag.EVADE in _collect_skill_tags(skill_data)

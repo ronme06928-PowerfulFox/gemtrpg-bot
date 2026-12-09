@@ -17,7 +17,8 @@ from manager.granted_skills.service import process_granted_skill_round_end
 from manager.battle.skill_rules import _extract_rule_data_from_skill
 from manager.battle.duel_log_utils import skill_name_from_commands
 from manager.battle.effect_presentation import snapshot_gains, record_gains
-from manager.utils import set_status_value, apply_origin_bonus_buffs, get_round_end_origin_recoveries
+from manager.status import set_status_value
+from manager.battle.origin_effects import apply_origin_bonus_buffs, get_round_end_origin_recoveries
 
 
 logger = setup_logger(__name__)

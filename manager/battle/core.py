@@ -13,7 +13,9 @@ from manager.game_logic import (
     calculate_skill_preview, calculate_damage_multiplier, compute_damage_multipliers,
     build_power_result_snapshot
 )
-import manager.utils as _utils_mod
+from manager.battle.origin_effects import apply_origin_bonus_buffs, get_effective_origin_id, get_round_end_origin_recoveries
+from manager.buffs.stats import clear_newly_applied_flags
+from manager.status import set_status_value
 from models import Room
 from manager.buffs.catalog import get_buff_effect
 from manager.room_manager import (
@@ -130,11 +132,6 @@ import manager.battle.resolve_auto_runtime as _resolve_auto_runtime_mod
 
 logger = setup_logger(__name__)
 
-get_effective_origin_id = getattr(_utils_mod, 'get_effective_origin_id', lambda *_args, **_kwargs: 0)
-set_status_value = getattr(_utils_mod, 'set_status_value', lambda *_args, **_kwargs: None)
-clear_newly_applied_flags = getattr(_utils_mod, 'clear_newly_applied_flags', lambda *_args, **_kwargs: 0)
-get_round_end_origin_recoveries = getattr(_utils_mod, 'get_round_end_origin_recoveries', lambda *_args, **_kwargs: {})
-apply_origin_bonus_buffs = getattr(_utils_mod, 'apply_origin_bonus_buffs', lambda *_args, **_kwargs: None)
 
 COST_CONSUME_POLICY = "on_execute"
 MAX_USE_SKILL_AGAIN_CHAIN_HARD_CAP = 20

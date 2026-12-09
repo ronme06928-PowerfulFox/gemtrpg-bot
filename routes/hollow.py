@@ -8,7 +8,7 @@ from manager.hollow.rooms import initial_state, is_hollow, lobby_cards
 from manager.join_code import review_hollow_join_code, set_join_code
 from manager.practice_rooms import is_practice
 from manager.room_access import OWNER, VIS_LISTED, ensure_membership, get_membership_role, revoke_membership
-from manager.utils import session_required
+from manager.auth import session_required
 from models import Room
 
 hollow_bp = Blueprint("hollow", __name__)

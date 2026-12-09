@@ -1,13 +1,11 @@
 # manager/battle/effect_handlers/stack_resources.py
 # スタック資源系 effect ハンドラ（計画書29 Phase 2 で game_logic.process_skill_effects から移設）。
 # ロジック・ログ文字列・changes_to_apply の形式は移設前と同一。
-import sys
 
 from manager.battle import skill_effect_helpers as helpers
+from manager.buffs.stack_resources import resolve_stack_resource_name
 
 
-def _utils_module():
-    return sys.modules.get('manager.utils')
 
 
 def handle_convert_stack_resource_variant(effect, target_obj, sim_target, session):
@@ -29,8 +27,7 @@ def handle_convert_stack_resource_variant(effect, target_obj, sim_target, sessio
         require_count = 1
     require_count = max(1, require_count)
 
-    mod = _utils_module()
-    resolve_name_fn = getattr(mod, "resolve_stack_resource_name", None) if mod else None
+    resolve_name_fn = resolve_stack_resource_name
     canonical_resource_name = str(resource_name).strip()
     resource_key = canonical_resource_name.lower()
     preferred_buff_id = ""

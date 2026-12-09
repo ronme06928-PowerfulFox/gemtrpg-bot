@@ -26,7 +26,7 @@ from manager.user_manager import (
     recover_user_by_name_and_code,
     regenerate_user_recovery_code,
 )
-from manager.utils import session_required
+from manager.auth import session_required
 from routes.common import require_app_admin
 
 account_bp = Blueprint('account', __name__)

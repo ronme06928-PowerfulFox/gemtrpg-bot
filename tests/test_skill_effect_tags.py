@@ -63,7 +63,7 @@ def test_automatic_tags_do_not_collide_with_manual_tags(catalogs):
 def test_cache_battle_tag_decisions_match_before_cleanup(catalogs, monkeypatch, sample_actor):
     from events.battle import intent_targets
     from manager.battle import evade_slot_selector, match_rules, pve_intent_planner, skill_access, skill_rules
-    from manager.utils import is_attack_skill, is_evade_skill
+    from manager.battle.skill_rules import is_attack_skill, is_evade_skill
 
     defense = {"D-00", "D-02", "D-05", "E-06"}
     evade = {"D-01", "D-03", "D-04", "D-06"}

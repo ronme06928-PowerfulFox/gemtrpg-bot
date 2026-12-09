@@ -83,7 +83,7 @@ def record_fired_effect(context, effect, actor, target, before, changes, convert
     term = (None, buff_name) if buff_name else effect_term(effect, converted_resource)
     if not term or (not changes and converted_resource is None and not (buff_name and bonus_damage)):
         return
-    from manager.utils import get_status_value
+    from manager.status import get_status_value
 
     values = {}
     results = []
@@ -156,7 +156,7 @@ def _grant_name(status, char):
 
 
 def _amount(char, status):
-    from manager.utils import get_status_value
+    from manager.status import get_status_value
     from manager.battle.skill_effect_helpers import resolve_buff_count
 
     stacks = 0
@@ -209,7 +209,9 @@ def record_grants(context, actor_id, before, changes):
     """1ハンドラの変更列を写しへ適用する。消費のremove/reapplyは増加と数えない。"""
     if before is None:
         return
-    from manager.utils import get_status_value, set_status_value, apply_buff, remove_buff
+    from manager.status import get_status_value, set_status_value
+    from manager.buffs.apply import apply_buff
+    from manager.buffs.stats import remove_buff
 
     shadows, removed = {}, {}
     for char, kind, name, value in changes:

@@ -18,10 +18,10 @@ _PERF_LOG = os.environ.get('PERF_LOG') == '1'
 from manager.db_migration import normalize_room_play_mode
 from extensions import db, socketio, active_room_states, user_sids
 from manager.data_manager import save_room_to_db
-from manager.utils import (
-    set_status_value, get_status_value, apply_buff, remove_buff,
-    normalize_status_name, normalize_character_labels,
-)
+from manager.status import set_status_value, get_status_value
+from manager.buffs.apply import apply_buff
+from manager.buffs.stats import remove_buff
+from manager.labels import normalize_status_name, normalize_character_labels
 from models import Room
 from manager.log_archive import archive_room_logs
 from manager.game_logic import process_on_death
@@ -29,7 +29,7 @@ from manager.battle.damage_context import with_damage_type
 from manager.logs import setup_logger
 
 try:
-    from manager.utils import get_effective_origin_id
+    from manager.battle.origin_effects import get_effective_origin_id
 except Exception:
     def get_effective_origin_id(_char):
         return 0

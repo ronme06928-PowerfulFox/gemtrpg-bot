@@ -7,7 +7,8 @@ from manager.battle.speed import build_speed_log, roll_speed, sort_speed_timelin
 from manager.logs import setup_logger
 from manager.game_logic import get_status_value
 import manager.room_manager as room_manager
-import manager.utils as _utils_mod
+from manager.buffs.stats import clear_newly_applied_flags, clear_round_limited_flags
+from manager.status import _safe_int
 from manager.battle.pve_intent_planner import (
     _apply_pve_auto_enemy_intents,
     _broadcast_pve_round_start_preview_log,
@@ -32,8 +33,6 @@ logger = setup_logger(__name__)
 get_room_state = getattr(room_manager, "get_room_state", lambda *_args, **_kwargs: None)
 save_specific_room_state = getattr(room_manager, "save_specific_room_state", lambda *_args, **_kwargs: None)
 broadcast_log = getattr(room_manager, "broadcast_log", lambda *_args, **_kwargs: None)
-clear_newly_applied_flags = getattr(_utils_mod, 'clear_newly_applied_flags', lambda *_args, **_kwargs: 0)
-clear_round_limited_flags = getattr(_utils_mod, 'clear_round_limited_flags', lambda *_args, **_kwargs: 0)
 
 def _build_select_resolve_slots_from_timeline(room_state):
     slots = {}
@@ -53,7 +52,7 @@ def _build_select_resolve_slots_from_timeline(room_state):
         char = char_map.get(actor_id, {})
         index_in_actor = actor_slot_count.get(actor_id, 0)
         actor_slot_count[actor_id] = index_in_actor + 1
-        is_alive = _utils_mod._safe_int(char.get('hp')) > 0
+        is_alive = _safe_int(char.get('hp')) > 0
 
         slots[slot_id] = {
             'slot_id': slot_id,

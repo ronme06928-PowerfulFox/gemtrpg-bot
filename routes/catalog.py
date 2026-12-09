@@ -12,7 +12,7 @@ from manager.catalog.kinds import KINDS, MARK_KINDS, MARK_LABELS, CatalogValidat
 from manager.catalog.references import find_outgoing, find_references
 from manager.catalog.skill_effect_tags import derive_skill_effect_tags
 from manager.catalog.skill_tag_validation import manual_tag_options
-from manager.utils import session_required
+from manager.auth import session_required
 
 
 catalog_bp = Blueprint("catalog", __name__)

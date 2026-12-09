@@ -10,7 +10,7 @@ from manager.cache_paths import SKILLS_CACHE_FILE, load_json_cache
 from models import CatalogEntry
 from manager.battle.enemy_behavior import normalize_behavior_profile
 from manager.character_tags import normalize_character_tag_state
-from manager.utils import normalize_character_labels
+from manager.labels import normalize_character_labels
 
 PALETTE_SKILL = re.compile(r"【\s*([A-Za-z]+-\d+)\s*([^】]*)】")
 RUNTIME_SUFFIX = re.compile(r"\s*\[(?:味方|敵) \d+\]$")

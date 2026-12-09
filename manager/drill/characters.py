@@ -4,7 +4,7 @@ from models import OwnedCharacter
 from manager.character_runtime import build_owned_character_for_play
 from manager.encyclopedia import unit_entries
 from manager.units.characters import build_character
-from manager.utils import apply_passive_effect_buffs
+from manager.passives.effects import apply_passive_effect_buffs
 
 
 class CharacterNotFound(ValueError):

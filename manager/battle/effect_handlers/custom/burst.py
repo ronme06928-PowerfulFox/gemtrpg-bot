@@ -1,6 +1,6 @@
 # manager/battle/effect_handlers/custom/burst.py
 from .base import BaseEffect
-from manager.utils import get_status_value, set_status_value
+from manager.status import get_status_value, set_status_value
 
 from manager.buffs.handlers.burst_no_consume import BurstNoConsumeBuff
 

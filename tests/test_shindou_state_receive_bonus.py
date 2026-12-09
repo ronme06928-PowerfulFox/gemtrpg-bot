@@ -1,7 +1,7 @@
 import manager.game_logic as game_logic
 import manager.buffs.catalog as buff_catalog
 from manager.game_logic import process_skill_effects
-from manager.utils import apply_buff
+from manager.buffs.apply import apply_buff
 
 
 def _extract_apply_state_values(changes, state_name):

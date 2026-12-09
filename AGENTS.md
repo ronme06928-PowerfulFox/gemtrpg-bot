@@ -127,7 +127,7 @@ python app.py --db _local/agent_db/gemtrpg.db   # 無ければ空のDBを作り�
 
 - スキル・バフ・遺物・アイテムの効果のコードは、[B01 の「効果のコードの置き場所」](manuals/implemented/B01_Skill_Logic_Core.md#効果のコードの置き場所repo-effect-layout)の表に従って置く。新しい効果の種類は `manager/battle/effect_handlers/`、バフは `manager/buffs/`、アイテムは `manager/items/`。
 - バフの効果はまず DB の `effect` に書き、DB の書式で書けないときだけコードに書く。遺物は `HBu-` のバフとして作る。
-- `manager/` の一番上に効果のファイルを作らない。`plugins/` を作り直さない。`sys.modules.get('manager.utils')` の遅延読み込みを足さない。
+- `manager/` の一番上に効果のファイルを作らない。`plugins/` を作り直さない。何でも入れの `utils.py` を作らず、共通の処理も役割の名前が付いたモジュール（ステータスの読み書きは `manager/status.py` など）に置く。`sys.modules.get(...)` で循環を避ける遅延読み込みを足さない。
 - `tests/test_effect_layout_guard.py` がこの形を検査する。落ちたら検査を緩めず、置き場所を直す。
 
 ## 状態管理・永続化の注意

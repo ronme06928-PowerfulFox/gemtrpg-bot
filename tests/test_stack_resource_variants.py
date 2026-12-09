@@ -1,17 +1,8 @@
 from manager.game_logic import process_skill_effects
-from manager.utils import (
-    GYOMA_BUFF_NAME,
-    GYOMA_BUFF_ID,
-    CHIKURYOKU_BUFF_NAME,
-    CHIKURYOKU_BUFF_ID,
-    STACK_RESOURCE_VARIANT_BLOOD_PLASMA,
-    STACK_RESOURCE_VARIANT_BURST_GUIDANCE,
-    apply_buff,
-    get_stack_resource_variant,
-    get_status_value,
-    remove_buff,
-    set_status_value,
-)
+from manager.buffs.stack_resources import GYOMA_BUFF_NAME, GYOMA_BUFF_ID, CHIKURYOKU_BUFF_NAME, CHIKURYOKU_BUFF_ID, STACK_RESOURCE_VARIANT_BLOOD_PLASMA, STACK_RESOURCE_VARIANT_BURST_GUIDANCE, get_stack_resource_variant
+from manager.buffs.apply import apply_buff
+from manager.status import get_status_value, set_status_value
+from manager.buffs.stats import remove_buff
 
 
 def _build_char(char_id="char-1", team="ally"):

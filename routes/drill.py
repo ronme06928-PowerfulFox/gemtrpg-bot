@@ -1,7 +1,7 @@
 """Authenticated, read-only drill calculations."""
 import json
 from flask import Blueprint, jsonify, request, g
-from manager.utils import session_required
+from manager.auth import session_required
 from manager.drill.match import calculate_match
 
 drill_bp = Blueprint('drill', __name__)

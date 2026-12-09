@@ -2,7 +2,7 @@ from manager.battle import core as battle_core
 from manager import room_manager
 from tests.test_select_resolve_timing_normalization import _patch_deterministic_clash
 from manager.game_logic import calculate_skill_preview
-from manager.utils import apply_buff
+from manager.buffs.apply import apply_buff
 
 
 def _build_char(char_id, team):

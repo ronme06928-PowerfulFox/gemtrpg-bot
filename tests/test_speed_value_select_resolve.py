@@ -4,12 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from manager.utils import (
-    apply_buff,
-    get_status_value,
-    normalize_character_labels,
-    normalize_status_name,
-)
+from manager.buffs.apply import apply_buff
+from manager.status import get_status_value
+from manager.labels import normalize_character_labels, normalize_status_name
 from manager.game_logic import check_condition
 from manager.battle import common_manager as battle_common
 

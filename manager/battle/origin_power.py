@@ -1,5 +1,5 @@
 """Valwaire's final-power correction: -1, but never lowers a power below 1."""
-from manager.utils import get_effective_origin_id
+from manager.battle.origin_effects import get_effective_origin_id
 
 
 def valwaire_corrected_total(total):

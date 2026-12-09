@@ -465,7 +465,7 @@
 本書は、`凝魔` / `蓄力` の「特殊化（variant化）」仕様を、実装ベースで一元化する。
 
 - 対象コード:
-  - `manager/utils.py`
+  - `manager/buffs/stack_resources.py`
   - `manager/game_logic.py`
   - `manager/battle/dice_command.py`
   - `manager/battle/condition_eval.py`

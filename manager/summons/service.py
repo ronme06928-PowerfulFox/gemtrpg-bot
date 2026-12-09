@@ -9,7 +9,7 @@ from extensions import all_skill_data
 from manager.character_tags import normalize_character_tag_state
 from manager.logs import setup_logger
 from manager.summons.loader import get_summon_template
-from manager.utils import apply_passive_effect_buffs
+from manager.passives.effects import apply_passive_effect_buffs
 
 logger = setup_logger(__name__)
 

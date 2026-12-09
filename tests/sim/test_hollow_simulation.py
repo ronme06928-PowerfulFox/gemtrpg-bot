@@ -4,7 +4,7 @@ from extensions import all_buff_data
 from manager.battle import core as battle_core
 from manager.battle.action_slot_mode import is_character_deployed
 from manager.room_manager import get_room_state
-from manager.utils import get_status_value
+from manager.status import get_status_value
 from scripts.simulate_battle import main
 
 

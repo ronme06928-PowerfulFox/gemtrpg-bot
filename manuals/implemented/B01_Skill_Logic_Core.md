@@ -92,7 +92,7 @@
 スロットには「speed_stat」（敏捷）、「speed_min」「speed_max」（出目の範囲）、「speed_roll」（出目）、「speed_modifier」（加速・減速とステージ効果の合計）、「initiative」（確定値）を持たせる。ログは「4〜7(6)+1 = 7」の形で表示し、補正が0なら省略する。ログの範囲にはスタイルを反映し、スタイル名はキャラ詳細で確認できる。
 
 `速度` と `速度値` が紛らわしかったため、パラメータ側を `敏捷` に改名した。
-保存済みデータの `速度` は `manager/utils.py` の `STATUS_NAME_ALIASES` が
+保存済みデータの `速度` は `manager/labels.py` の `STATUS_NAME_ALIASES` が
 読み込み時に `敏捷` へ正規化するため、旧データもそのまま動く。
 
 `param: 速度値` の評価順:
@@ -691,7 +691,7 @@ mass フェーズ（`resolve_auto_mass_phase.py`）は `apply_cost: False` 固�
 
 **文書種別**: 実装仕様（implemented）  
 **ステータス**: 実装済み  
-**対象コード**: `manager/game_logic.py`, `manager/battle/condition_eval.py`, `manager/battle/buff_power.py`, `manager/battle/skill_effect_helpers.py`, `manager/utils.py`, `manager/battle/common_manager.py`, `manager/battle/core.py`, `plugins/fissure.py`
+**対象コード**: `manager/game_logic.py`, `manager/battle/condition_eval.py`, `manager/battle/buff_power.py`, `manager/battle/skill_effect_helpers.py`, `manager/buffs/stack_resources.py`, `manager/battle/common_manager.py`, `manager/battle/core.py`, `plugins/fissure.py`
 
 ---
 
@@ -938,25 +938,12 @@ manager/battle/effect_handlers/
 - `manager/buffs/apply.py`: `apply_buff` 本体、および `apply_buff` 内でのみ使用される
   ヘルパー3つ（`_resolve_fissure_original_rounds` / `_resolve_fissure_add_amount` /
   `_resolve_stack_count`）を保持する。
-- `manager/utils.py`: `from manager.buffs.apply import apply_buff` で re-export するのみ
-  （`from manager.utils import apply_buff` 等、既存の呼び出しは全て無改変で動く）。
-
-### 循環import回避
-
-`buffs/apply.py` は `manager.utils` をトップレベル import しない
-（`utils.py` が読み込み時に `buffs/apply.py` を import するため、逆方向の
-トップレベル import は循環になる）。`normalize_buff_name` / `get_status_value` /
-`set_status_value` / `_resolve_buff_count_from_row` / スタック資源関連の定数
-（`STACK_RESOURCE_BUFF_NAMES` 等）は `apply_buff` 関数内で遅延 import する。
-`_safe_int` は `manager.utils._safe_int`（複数モジュールで共有される汎用ヘルパー）へ
-委譲する薄いラッパーとして `buffs/apply.py` 内に置く。
+- 呼び出し側は `manager.buffs.apply` から直接 import する（2026-12-10 に `manager/utils.py` を分けて消した。REPO-EFFECT-LAYOUT 段階5）。
+- 名前の言い換え・ステータスの読み書き・凝魔と蓄力は `manager/labels.py`・`manager/status.py`・`manager/buffs/stack_resources.py` から読む。
 
 ### 規約・スコープ外事項
 
-- 出身国ボーナス関連（`compute_origin_skill_modifiers` / `build_origin_hit_changes` 等）は
-  **分割対象外**。`tests/test_origin_bonuses.py` が `manager.utils` モジュール属性への
-  `monkeypatch.setattr` に依存しており、別モジュールへ移すとパッチが波及せずテストが壊れる
-  （解消するには計画書29と同様の関数注入設計が必要）。将来分割する場合は別計画として起票する。
+- 出身国ボーナス関連（`compute_origin_skill_modifiers` / `build_origin_hit_changes` 等）は `manager/battle/origin_effects.py` にある。
 - 新しいバフ付与の特殊分岐（buff_id別）を追加する場合は `manager/buffs/apply.py` に直接追加する。
 
 ---
@@ -1013,10 +1000,15 @@ delay>0のバフは与ダメージ・被ダメージの倍率にもログにも�
 | バフの付与・効果の解決・出血 | `manager/buffs/apply.py`・`catalog.py`・`bleed.py` |
 | 遺物 | `HBu-` のバフとして DB に作る。遺物専用の効果処理は作らない |
 | アイテム | `manager/items/`（効果の種類別の処理は `manager/items/handlers/`） |
+| ステータスの読み書き | `manager/status.py`。名前の言い換えは `manager/labels.py` |
+| バフによるステータス補正・解除 | `manager/buffs/stats.py` |
+| 凝魔・蓄力 | `manager/buffs/stack_resources.py` |
+| パッシブのステータス補正・常時バフへの展開 | `manager/passives/effects.py` |
+| 出身国・色彩 | `manager/battle/origin_effects.py` |
 
 - `manager/` の一番上に効果・バフのファイルを作らない。`plugins/` のような最上位のフォルダを作り直さない。
-- DB の `effect` が空のバフは、バフ別の処理・値の表のどちらかに載せるか、コードが動きを持つバフとして検査の一覧に置き場所を書く（出身国の名札は `manager/utils.py`、凝魔・蓄力も今は `manager/utils.py`）。
-- 新しく `sys.modules.get('manager.utils')` の遅延読み込みを足さない。循環するなら置き場所を見直す。
+- DB の `effect` が空のバフは、バフ別の処理・値の表のどちらかに載せるか、コードが動きを持つバフとして検査の一覧に置き場所を書く（出身国の名札・色彩は `manager/battle/origin_effects.py`、凝魔・蓄力は `manager/buffs/stack_resources.py`）。
+- 何でも入れの `utils.py` を作らない。共通の処理も役割の名前が付いたモジュールに置く。`sys.modules.get(...)` で循環を避ける遅延読み込みを足さない。循環するなら置き場所を見直す。
 - 使われなくなった定義・転送用の re-export は、その変更の中で消す。
 
 ## マッチの純粋な判定と演習場の勝率（計画63 PR63-1）

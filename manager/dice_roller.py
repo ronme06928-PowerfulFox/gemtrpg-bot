@@ -4,6 +4,7 @@
 import re
 import random
 from manager.logs import setup_logger
+from manager.status import get_status_value
 
 logger = setup_logger(__name__)
 
@@ -113,3 +114,31 @@ def roll_dice(cmd_str):
             "constant_terms": constant_terms,
         }
     }
+
+
+def resolve_placeholders(command_str, char_obj):
+    # params_list ではなく char_obj を受け取るように変更
+    # 古い呼び出し(params_listだけ渡すもの)との互換性を保つため、型チェックを行う
+    is_char_obj = isinstance(char_obj, dict) and 'params' in char_obj
+
+    def replacer(match):
+        num_dice = match.group(1)
+        param_name = match.group(2)
+
+        param_value = 0
+        if is_char_obj:
+            # キャラクターオブジェクトならバフ込みの値を取得
+            param_value = get_status_value(char_obj, param_name)
+        else:
+            # リストなら従来の検索 (バフなし)
+            params_list = char_obj
+            param = next((p for p in params_list if p.get('label') == param_name), None)
+            if param:
+                try: param_value = int(param.get('value', 0))
+                except: param_value = 0
+
+        if param_value:
+            return f"{num_dice}d{param_value}"
+        else:
+            return f"{num_dice}d0"
+    return re.sub(r'(\d+)d\{(.*?)\}', replacer, command_str)

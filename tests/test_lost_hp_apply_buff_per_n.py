@@ -1,5 +1,6 @@
 from manager.game_logic import process_skill_effects
-from manager.utils import apply_buff, get_stack_resource_count
+from manager.buffs.apply import apply_buff
+from manager.buffs.stack_resources import get_stack_resource_count
 
 
 def _build_char(char_id: str, team: str):

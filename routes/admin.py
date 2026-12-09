@@ -19,7 +19,7 @@ from manager.user_manager import (
     set_user_management_admin,
     set_catalog_author,
 )
-from manager.utils import session_required
+from manager.auth import session_required
 from routes.common import require_app_admin
 
 admin_bp = Blueprint('admin', __name__)

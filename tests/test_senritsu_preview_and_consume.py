@@ -1,5 +1,5 @@
 from manager.game_logic import calculate_skill_preview, process_skill_effects
-from manager.utils import get_status_value, set_status_value
+from manager.status import get_status_value, set_status_value
 
 
 def _mk_char(cid, team):

@@ -1,5 +1,5 @@
 from manager.battle.hidden_passives import redact_hidden_passives, reveal_passive
-import manager.utils as _utils_mod
+from manager.status import set_status_value
 from extensions import all_skill_data as _default_all_skill_data
 from extensions import socketio as _default_socketio
 from manager.buffs.catalog import get_buff_effect
@@ -49,7 +49,6 @@ remove_buff = _default_remove_buff
 get_status_value = _default_get_status_value
 DamageSource = _DamageSource
 
-set_status_value = getattr(_utils_mod, "set_status_value", lambda *_args, **_kwargs: None)
 COST_CONSUME_POLICY = "on_execute"
 
 

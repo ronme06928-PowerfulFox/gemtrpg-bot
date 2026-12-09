@@ -118,7 +118,7 @@ def _clear_character_combat_state(char):
     initial_buffs = initial.get("special_buffs", [])
     char["special_buffs"] = copy.deepcopy(initial_buffs) if isinstance(initial_buffs, list) else []
     if "hidden_passives" in char:
-        from manager.utils import apply_passive_effect_buffs
+        from manager.passives.effects import apply_passive_effect_buffs
         apply_passive_effect_buffs(char)
     char.pop("passive_revealed_round", None)
     char.pop("_timed_buff_use", None)

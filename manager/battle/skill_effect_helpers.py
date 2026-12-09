@@ -1,9 +1,8 @@
 import random
-import sys
+from manager.labels import normalize_buff_name
+from manager.buffs.stack_resources import is_chikuryoku_burst_guidance_variant
 
 
-def _utils_module():
-    return sys.modules.get('manager.utils')
 
 
 def select_random_targets(actor_obj, effect_def, all_chars):
@@ -48,16 +47,6 @@ def parse_positive_rounds(raw_value):
         return 0
     return rounds if rounds > 0 else 0
 
-
-def normalize_buff_name(name):
-    mod = _utils_module()
-    fn = getattr(mod, "normalize_buff_name", None) if mod else None
-    if callable(fn):
-        try:
-            return fn(name)
-        except Exception:
-            pass
-    return str(name or "").strip()
 
 
 def resolve_buff_count(buff_row, default=0):
@@ -200,21 +189,6 @@ def read_stack_variant(buff_row):
         return str(data.get("variant") or "").strip()
     return ""
 
-
-def is_chikuryoku_burst_guidance_variant(variant):
-    mod = _utils_module()
-    fn = getattr(mod, "is_chikuryoku_burst_guidance_variant", None) if mod else None
-    if callable(fn):
-        try:
-            return bool(fn(variant))
-        except Exception:
-            pass
-    return str(variant or "").strip().lower() in {
-        "burst_guidance",
-        "explosion_guidance",
-        "induce_burst",
-        "induced_burst",
-    }
 
 
 def expand_repeated_effects(effects):

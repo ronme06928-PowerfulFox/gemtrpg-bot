@@ -4,7 +4,7 @@
 """
 import pytest
 from manager.game_logic import process_skill_effects
-from manager.utils import get_status_value, set_status_value
+from manager.status import get_status_value, set_status_value
 
 
 class TestFissureApplication:

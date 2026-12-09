@@ -5,7 +5,7 @@ from html import escape
 from random import randint as roll_speed_range
 
 from manager.battle.field_effects import get_stage_speed_roll_mod
-from manager.utils import _safe_int, get_status_value
+from manager.status import _safe_int, get_status_value
 from manager.buffs.handlers.speed_mod import SpeedModBuff
 
 

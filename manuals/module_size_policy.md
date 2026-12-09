@@ -19,5 +19,5 @@
 
 ## Recent Split Modules
 - `events/battle/common_routes.py` was split under `events/battle/`.
-- `manager/game_logic.py` and `manager/utils.py` were split under `manager/battle/`.
+- `manager/game_logic.py` was split under `manager/battle/`. `manager/utils.py` was split into `manager/labels.py`, `manager/status.py`, `manager/buffs/`, `manager/passives/effects.py` and `manager/battle/origin_effects.py`, then removed (2026-12-10).
 - New code should be added to the focused split modules unless there is a clear compatibility reason to keep a thin wrapper in the legacy entry module.

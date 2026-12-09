@@ -18,9 +18,10 @@ from manager.game_logic import process_battle_start, process_skill_effects
 from manager.battle.combat_session import mark_combat_arrival
 from manager.battle.common_manager import _get_round_transition_lock
 from manager.battle.speed import SPEED_STYLE_LABEL, SPEED_STYLES, get_speed_style
-from manager.utils import (
-    get_status_value, set_status_value, apply_buff, remove_buff, normalize_status_name,
-)
+from manager.status import get_status_value, set_status_value
+from manager.buffs.apply import apply_buff
+from manager.buffs.stats import remove_buff
+from manager.labels import normalize_status_name
 from manager.json_rule_audit import append_audit
 from manager.room_access import is_sid_in_room
 from manager.character_tags import (

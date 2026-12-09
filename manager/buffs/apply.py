@@ -1,20 +1,17 @@
 # manager/buffs/apply.py
-# バフ付与本体（計画書33 Phase 1で manager/utils.py から移設）。
-# ロジック・分岐・ログは移設前と同一。utils.py 側は本モジュールを re-export する。
-#
-# 循環import回避のため、manager.utils への依存はすべて関数内の遅延importにする
-# （utils.py がロード時に本モジュールを import するため、トップレベルで utils を
-# import し返すと循環になる）。
+# バフ付与本体。
+from manager.buffs.stack_resources import (
+    STACK_RESOURCE_BUFF_IDS,
+    STACK_RESOURCE_BUFF_NAMES,
+    STACK_RESOURCE_VARIANT_KEY,
+    _resolve_buff_count_from_row,
+)
 from manager.encounters import buff_entry_id, record_buff
+from manager.labels import normalize_buff_name
 from manager.logs import setup_logger
+from manager.status import _safe_int, get_status_value, set_status_value
 
 logger = setup_logger(__name__)
-
-
-def _safe_int(value, default=0):
-    # utils.py の _safe_int（複数モジュールで共有される汎用ヘルパ）へ委譲する。
-    from manager.utils import _safe_int as _impl
-    return _impl(value, default)
 
 
 def _resolve_fissure_original_rounds(payload, fallback_lasting=0):
@@ -61,7 +58,6 @@ def _resolve_stack_count(payload, explicit_count=None, default=0):
 
 def apply_buff(char_obj, buff_name, lasting, delay, data=None, count=None, *, active_speed=False):
     """バフを付与・更新する"""
-    from manager.utils import normalize_buff_name
     if not char_obj: return
     buff_name = normalize_buff_name(buff_name)
     if 'special_buffs' not in char_obj: char_obj['special_buffs'] = []
@@ -121,10 +117,6 @@ def apply_buff(char_obj, buff_name, lasting, delay, data=None, count=None, *, ac
 
 
 def _apply_resolved_buff(char_obj, buff_name, lasting, delay, count, existing, payload, active_speed):
-    from manager.utils import (
-        get_status_value, normalize_buff_name, set_status_value, _resolve_buff_count_from_row, STACK_RESOURCE_BUFF_NAMES,
-        STACK_RESOURCE_BUFF_IDS, STACK_RESOURCE_VARIANT_KEY,
-    )
 
     # 亀裂ラウンド管理（Bu-Fissure）:
     # - 同じ「残りラウンド(lasting)」のエントリへ count を加算

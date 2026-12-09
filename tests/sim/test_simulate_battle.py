@@ -154,7 +154,7 @@ def test_round_and_battle_start_buffs_from_presets_but_no_entry_replay_for_input
 ):
     from manager.battle import core as battle_core
     from manager.room_manager import get_room_state
-    from manager.utils import get_status_value
+    from manager.status import get_status_value
 
     package = _preset_package()
     package["entries"][0]["payload"]["special_buffs"] = [{

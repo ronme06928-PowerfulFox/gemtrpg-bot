@@ -7,7 +7,8 @@ import pytest
 
 import extensions
 from manager.game_logic import process_skill_effects
-from manager.utils import apply_buff, STACK_RESOURCE_VARIANT_BURST_GUIDANCE
+from manager.buffs.apply import apply_buff
+from manager.buffs.stack_resources import STACK_RESOURCE_VARIANT_BURST_GUIDANCE
 from tests.test_stack_resource_variants import _build_char
 
 

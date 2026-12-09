@@ -103,7 +103,7 @@ def test_skill_effect_rebuilds_passive_without_triggering_battle_start(monkeypat
     from manager.battle.resolve_effect_runtime import (
         _apply_effect_changes_like_duel, _diff_snapshot, _snapshot_for_outcome,
     )
-    from manager.utils import apply_passive_effect_buffs
+    from manager.passives.effects import apply_passive_effect_buffs
 
     char = character()
     char["params"] = [{"label": "敏捷", "value": 6}]

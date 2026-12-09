@@ -14,7 +14,7 @@
 
 実装の中心は次の 2 箇所です。
 
-- `manager/utils.py::apply_passive_effect_buffs` — 特殊パッシブの `effect` を `special_buffs` へ展開する入口
+- `manager/passives/effects.py::apply_passive_effect_buffs` — 特殊パッシブの `effect` を `special_buffs` へ展開する入口
 - `manager/battle/runtime_actions.py::process_on_damage_buffs` — 被弾反応の主処理
 
 特殊パッシブシートの `JSON効果` 列には `effect` オブジェクト本体をそのまま入れます。スキル JSON のような `schema` や `effects` の外枠は不要です。

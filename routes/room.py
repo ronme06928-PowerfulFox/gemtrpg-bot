@@ -24,7 +24,7 @@ from manager.battle.combat_session import ensure_combat_session_defaults
 from manager.data_manager import save_room_to_db, delete_room_from_db
 from manager.hollow.rooms import MODE as HOLLOW_MODE, is_hollow, is_hollow_room, is_open, room_accepts_entry
 from manager.user_manager import is_user_management_admin
-from manager.utils import session_required
+from manager.auth import session_required
 
 room_bp = Blueprint('room', __name__)
 

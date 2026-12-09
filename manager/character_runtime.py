@@ -2,7 +2,8 @@
 from copy import deepcopy
 from manager.character_tags import apply_character_tag_policy, validate_player_radiance_budget
 from manager.radiance.loader import radiance_loader
-from manager.utils import apply_origin_bonus_buffs, apply_passive_effect_buffs
+from manager.battle.origin_effects import apply_origin_bonus_buffs
+from manager.passives.effects import apply_passive_effect_buffs
 
 
 def normalize_character_for_play(raw, side):

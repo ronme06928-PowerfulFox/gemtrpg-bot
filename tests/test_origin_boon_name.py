@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from manager.utils import ORIGIN_BONUS_BUFFS, get_origin_bonus_buffs
+from manager.battle.origin_effects import ORIGIN_BONUS_BUFFS, get_origin_bonus_buffs
 
 
 def test_al_carmeil_boon_name_matches_runtime_reference_and_catalog(monkeypatch):

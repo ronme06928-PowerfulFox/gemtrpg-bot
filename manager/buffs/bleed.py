@@ -2,8 +2,8 @@
 Bleed resolution helpers shared by round-end flow and custom effects.
 """
 
-import importlib
-import sys
+
+from manager.status import get_status_value
 
 BLEED_MAINTENANCE_BUFF_ID = "Bu-08"
 
@@ -32,19 +32,10 @@ def _fallback_get_status_value(char_obj, status_name):
 
 
 def _get_status_value(char_obj, status_name):
-    mod = sys.modules.get("manager.utils")
-    if mod is None:
-        try:
-            mod = importlib.import_module("manager.utils")
-        except Exception:
-            mod = None
-    fn = getattr(mod, "get_status_value", None) if mod else None
-    if callable(fn):
-        try:
-            return _safe_int(fn(char_obj, status_name), 0)
-        except Exception:
-            pass
-    return _fallback_get_status_value(char_obj, status_name)
+    try:
+        return _safe_int(get_status_value(char_obj, status_name), 0)
+    except Exception:
+        return _fallback_get_status_value(char_obj, status_name)
 
 
 def get_bleed_maintenance_count_from_buff(buff):

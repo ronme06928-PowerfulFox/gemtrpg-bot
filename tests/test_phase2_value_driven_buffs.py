@@ -6,7 +6,7 @@ from manager.game_logic import (
     calculate_state_apply_bonus,
     compute_damage_multipliers,
 )
-from manager.utils import get_status_value
+from manager.status import get_status_value
 from manager.battle import runtime_actions
 
 

@@ -1,6 +1,6 @@
 from manager.game_logic import process_skill_effects, _calculate_bonus_from_rules
 from manager.json_rule_v2 import parse_status_stack_sum_param
-from manager.utils import apply_buff
+from manager.buffs.apply import apply_buff
 
 
 def _mk_char(cid, team):

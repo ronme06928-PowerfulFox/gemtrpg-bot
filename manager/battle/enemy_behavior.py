@@ -1,7 +1,7 @@
 import copy
-import importlib
 import random
-import sys
+
+from manager.labels import normalize_status_name
 
 BEHAVIOR_TARGET_POLICY_DEFAULT = "target_enemy_random"
 BEHAVIOR_TARGET_POLICIES = {
@@ -95,25 +95,10 @@ def _to_bool(value, default=False):
 
 
 def _normalize_status_name(status_name):
-    """manager.utils の別名解決を遅延参照で借りる（循環 import 回避）。"""
     text = str(status_name or "").strip()
     if not text:
         return ""
-    mod = sys.modules.get("manager.utils")
-    if mod is None:
-        try:
-            mod = importlib.import_module("manager.utils")
-        except Exception:
-            mod = None
-    fn = getattr(mod, "normalize_status_name", None) if mod else None
-    if callable(fn):
-        try:
-            normalized = fn(text)
-            if normalized:
-                return str(normalized).strip()
-        except Exception:
-            pass
-    return text
+    return normalize_status_name(text) or text
 
 
 def _read_actor_status(actor_char, param_name):

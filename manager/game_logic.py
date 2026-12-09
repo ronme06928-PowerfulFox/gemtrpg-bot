@@ -1,6 +1,5 @@
 # manager/game_logic.py
 import copy
-import sys
 from manager.battle.effect_presentation import recording_before, record_fired_effect, grant_recording_before, record_grants
 from manager.battle.effect_handlers import EFFECT_HANDLERS, EffectSession
 from manager.battle.effect_handlers import custom as custom_effects
@@ -20,13 +19,16 @@ from manager.battle.field_effects import (
     get_stage_state_effects,
 )
 from manager.logs import setup_logger
+from manager import status as _status
+from manager.buffs.apply import apply_buff
+from manager.buffs.stats import remove_buff, get_buff_stat_mod, get_buff_stat_mod_details
+from manager.dice_roller import resolve_placeholders
+from manager.battle.origin_effects import get_effective_origin_id, compute_origin_skill_modifiers, build_origin_hit_changes
 
 logger = setup_logger(__name__)
 ensure_system_skills_registered()
 
 
-def _utils_module():
-    return sys.modules.get('manager.utils')
 
 
 def _is_placed_living_character(character):
@@ -65,8 +67,7 @@ def _stable_get_status_value(char_obj, status_name):
     if state_stack_sum is not None:
         return state_stack_sum
 
-    mod = _utils_module()
-    fn = getattr(mod, "get_status_value", None) if mod else None
+    fn = _status.get_status_value
     if callable(fn):
         try:
             primary = fn(char_obj, status_name)
@@ -91,8 +92,7 @@ def get_status_value(char_obj, status_name):
 
 
 def _stable_set_status_value(char_obj, status_name, value):
-    mod = _utils_module()
-    fn = getattr(mod, "set_status_value", None) if mod else None
+    fn = _status.set_status_value
     if callable(fn):
         try:
             result = fn(char_obj, status_name, value)
@@ -144,84 +144,6 @@ def _stable_set_status_value(char_obj, status_name, value):
 def set_status_value(char_obj, status_name, value):
     return _stable_set_status_value(char_obj, status_name, value)
 
-
-def apply_buff(*args, **kwargs):
-    mod = _utils_module()
-    fn = getattr(mod, "apply_buff", None) if mod else None
-    if callable(fn):
-        return fn(*args, **kwargs)
-    return None
-
-
-def remove_buff(*args, **kwargs):
-    mod = _utils_module()
-    fn = getattr(mod, "remove_buff", None) if mod else None
-    if callable(fn):
-        return fn(*args, **kwargs)
-    try:
-        char_obj = args[0] if len(args) >= 1 else kwargs.get("char_obj")
-        buff_name = args[1] if len(args) >= 2 else kwargs.get("buff_name")
-        if not isinstance(char_obj, dict):
-            return None
-        buffs = char_obj.get("special_buffs")
-        if not isinstance(buffs, list):
-            return None
-        normalized_name = str(buff_name or "").strip()
-        char_obj["special_buffs"] = [
-            b for b in buffs
-            if str((b or {}).get("name", "")).strip() != normalized_name
-        ]
-    except Exception:
-        return None
-    return None
-
-
-def get_buff_stat_mod(char_obj, stat_name):
-    mod = _utils_module()
-    fn = getattr(mod, "get_buff_stat_mod", None) if mod else None
-    if callable(fn):
-        return fn(char_obj, stat_name)
-    return 0
-
-
-def get_buff_stat_mod_details(char_obj, stat_name):
-    mod = _utils_module()
-    fn = getattr(mod, "get_buff_stat_mod_details", None) if mod else None
-    if callable(fn):
-        return fn(char_obj, stat_name)
-    return []
-
-
-def resolve_placeholders(text, char_obj):
-    mod = _utils_module()
-    fn = getattr(mod, "resolve_placeholders", None) if mod else None
-    if callable(fn):
-        return fn(text, char_obj)
-    return text
-
-
-def get_effective_origin_id(char_obj):
-    mod = _utils_module()
-    fn = getattr(mod, "get_effective_origin_id", None) if mod else None
-    if callable(fn):
-        return fn(char_obj)
-    return 0
-
-
-def compute_origin_skill_modifiers(actor_char, target_char, skill_data, state=None, context=None):
-    mod = _utils_module()
-    fn = getattr(mod, "compute_origin_skill_modifiers", None) if mod else None
-    if callable(fn):
-        return fn(actor_char, target_char, skill_data, state=state, context=context)
-    return {}
-
-
-def build_origin_hit_changes(actor_char, target_char, context=None):
-    mod = _utils_module()
-    fn = getattr(mod, "build_origin_hit_changes", None) if mod else None
-    if callable(fn):
-        return fn(actor_char, target_char, context=context)
-    return [], []
 
 def _get_value_for_condition(source_obj, param_name, context=None, actor=None, target=None, source_type=None):
     return _condition_eval._get_value_for_condition(

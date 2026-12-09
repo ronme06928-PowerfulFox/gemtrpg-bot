@@ -13,18 +13,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # DB の effect が空で、動きをコードが持つバフ。新しく足すときは置き場所を書く。
 CODE_OWNED_BUFFS = {
-    **{buff_id: "出身国の名札（manager/utils.py の ORIGIN_BONUS_BUFFS と出身国の関数）"
+    **{buff_id: "出身国の名札（manager/battle/origin_effects.py の ORIGIN_BONUS_BUFFS と出身国の関数）"
        for buff_id in ("Bu-10", *(f"Bu-{n}" for n in range(13, 28)))},
-    "Bu-28": "色彩（manager/utils.py の COLORATION_*）",
-    "Bu-30": "蓄力（manager/utils.py の STACK_RESOURCE_*）",
-    "Bu-31": "凝魔（manager/utils.py の STACK_RESOURCE_*）",
+    "Bu-28": "色彩（manager/battle/origin_effects.py の COLORATION_*）",
+    "Bu-30": "蓄力（manager/buffs/stack_resources.py）",
+    "Bu-31": "凝魔（manager/buffs/stack_resources.py）",
     "Bu-48": "凝魔-血漿の表示用（manager/battle/effect_presentation.py）",
     "Bu-49": "蓄力-誘爆の表示用（manager/battle/effect_presentation.py）",
     "Bu-50": "荊棘重絡（manager/buffs/apply.py の付与の分岐）",
 }
-
-# 遅延読み込みの数の上限。減らしたら下げる。増やさない。
-MAX_LAZY_UTILS_IMPORTS = 8
 
 
 def _registered_buff_ids():
@@ -57,8 +54,13 @@ def test_a_buff_is_defined_in_one_place_only():
     assert VALUE_DRIVEN_BUFF_IDS & set(CODE_OWNED_BUFFS) == set()
 
 
-def test_lazy_utils_imports_do_not_grow():
-    pattern = re.compile(r"sys\.modules\.get\(['\"]manager\.utils['\"]\)")
-    count = sum(len(pattern.findall(path.read_text(encoding="utf-8"))) for path in (ROOT / "manager").rglob("*.py"))
+def test_no_catch_all_utils_module():
+    assert not (ROOT / "manager" / "utils.py").exists()
 
-    assert count <= MAX_LAZY_UTILS_IMPORTS
+
+def test_no_sys_modules_lazy_imports():
+    pattern = re.compile(r"sys\.modules\.get\(")
+    hits = [str(path.relative_to(ROOT)) for path in (ROOT / "manager").rglob("*.py")
+            if pattern.search(path.read_text(encoding="utf-8"))]
+
+    assert hits == []

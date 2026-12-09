@@ -34,7 +34,7 @@ from manager.local_db_guard import snapshot_local_db  # 読み込むと手元の
 
 # ★ マネージャー（ロジック層）からのインポート
 from manager.data_manager import init_app_data, read_saved_rooms_with_owners
-from manager.utils import session_required
+from manager.auth import session_required
 
 import cloudinary
 import cloudinary.uploader

@@ -5,7 +5,7 @@ from copy import deepcopy
 
 from manager.battle.action_slot_mode import is_character_deployed
 from manager.encounters import record
-from manager.utils import apply_passive_effect_buffs
+from manager.passives.effects import apply_passive_effect_buffs
 
 
 def validate_hidden_passives(rows, active):

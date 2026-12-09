@@ -15,7 +15,7 @@ from manager.battle.common_manager import _get_round_transition_lock
 from manager.hollow.map import node_at
 from manager.hollow.rooms import is_hollow_room
 from manager.room_manager import broadcast_state_update, get_room_state, save_specific_room_state
-from manager.utils import session_required
+from manager.auth import session_required
 from models import OwnedCharacter, User
 from routes.account import _set_authenticated_session
 

@@ -1,5 +1,5 @@
 from extensions import all_skill_data
-from manager.utils import is_evade_skill
+from manager.battle.skill_rules import is_evade_skill
 
 def _get_character_by_id(state, actor_id):
     if not state or not actor_id:

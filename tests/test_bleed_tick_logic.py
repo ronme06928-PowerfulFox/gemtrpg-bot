@@ -2,7 +2,7 @@ from manager.buffs.bleed import (
     resolve_bleed_tick,
     get_bleed_maintenance_count,
 )
-from manager.utils import get_status_value
+from manager.status import get_status_value
 from manager.game_logic import process_skill_effects
 from manager.battle.effect_handlers.custom.standard import BleedOverflowEffect
 

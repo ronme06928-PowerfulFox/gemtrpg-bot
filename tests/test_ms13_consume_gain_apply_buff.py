@@ -1,5 +1,7 @@
 from manager.game_logic import process_skill_effects
-from manager.utils import apply_buff, get_status_value, remove_buff, set_status_value
+from manager.buffs.apply import apply_buff
+from manager.status import get_status_value, set_status_value
+from manager.buffs.stats import remove_buff
 
 
 def _build_char(name):

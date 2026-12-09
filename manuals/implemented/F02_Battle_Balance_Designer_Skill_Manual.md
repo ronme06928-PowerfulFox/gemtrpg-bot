@@ -146,7 +146,9 @@ manager/battle/pve_intent_planner.py
 manager/battle/enemy_behavior.py
 manager/battle/skill_access.py
 manager/summons/service.py
-manager/utils.py
+manager/status.py
+manager/battle/origin_effects.py
+manager/buffs/stack_resources.py
 ```
 
 関連テストは、対象メカニクスに応じて `tests/` から探す。

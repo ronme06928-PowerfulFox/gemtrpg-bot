@@ -14,7 +14,7 @@ from manager.battle.combat_session import mark_combat_arrival
 from manager.encounters import capture_candidate_buffs, record_arrivals
 from manager.game_logic import process_battle_start
 from manager.json_rule_v2 import JsonRuleV2Error, normalize_skill_constraints_rows
-from manager.utils import apply_passive_effect_buffs
+from manager.passives.effects import apply_passive_effect_buffs
 
 
 MAX_DEPLOYED_CHARACTERS = 100

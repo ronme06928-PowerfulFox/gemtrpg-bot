@@ -56,7 +56,8 @@ from events.battle.intent_targets import (
     _validate_and_normalize_target,
 )
 
-from manager.utils import apply_buff, get_status_value # For debug
+from manager.buffs.apply import apply_buff
+from manager.status import get_status_value
 logger = setup_logger(__name__)
 ensure_system_skills_registered()
 

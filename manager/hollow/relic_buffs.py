@@ -7,7 +7,7 @@ from manager.buffs.value_driven import VALUE_DRIVEN_BUFF_IDS
 from manager.character_tags import get_effective_tag_ids
 from manager.hollow.resources import nth_positions
 from manager.hollow.runtime import available, get_reward
-from manager.utils import normalize_buff_name
+from manager.labels import normalize_buff_name
 
 _MARKER = "hollow_expedition_buff"
 

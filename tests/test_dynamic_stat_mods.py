@@ -6,7 +6,7 @@ import os
 # プロジェクトルートをパスに追加
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-from manager.utils import get_status_value
+from manager.status import get_status_value
 
 class TestDynamicStatMods(unittest.TestCase):
     def setUp(self):

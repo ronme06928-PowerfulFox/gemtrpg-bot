@@ -1,6 +1,6 @@
 # manager/battle/effect_handlers/custom/fissure.py
 from .base import BaseEffect
-from manager.utils import get_status_value, set_status_value
+from manager.status import get_status_value, set_status_value
 
 class FissureEffect(BaseEffect):
     def __init__(self, mode="trigger"):

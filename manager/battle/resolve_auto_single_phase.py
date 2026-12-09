@@ -1,4 +1,5 @@
 from manager.battle.skill_rules import is_reciprocal_clash
+from manager.labels import normalize_buff_name
 def _sync_from_core():
     from manager.battle import core as core_mod
     g = globals()
@@ -170,7 +171,7 @@ def run_single_phase(room, battle_id, state, battle_state, resolve_intents, char
             for c in costs:
                 target_name = str(c.get('buff_name') or '').strip()
                 try:
-                    wanted = _utils_mod.normalize_buff_name(target_name)
+                    wanted = normalize_buff_name(target_name)
                 except Exception:
                     wanted = target_name
                 remaining_need = _safe_int(c.get('value', 0), 0)
@@ -179,7 +180,7 @@ def run_single_phase(room, battle_id, state, battle_state, resolve_intents, char
                     if not isinstance(buff, dict):
                         continue
                     try:
-                        buff_name = _utils_mod.normalize_buff_name(buff.get('name'))
+                        buff_name = normalize_buff_name(buff.get('name'))
                     except Exception:
                         buff_name = str(buff.get('name') or '').strip()
                     row_id = str(buff.get('buff_id') or (buff.get('data') or {}).get('buff_id') or '').strip()
@@ -214,7 +215,7 @@ def run_single_phase(room, battle_id, state, battle_state, resolve_intents, char
                     and _safe_int(b.get('count', (b.get('data') or {}).get('count', 0)), 0) <= 0
                     and (
                         (str(b.get('name') or '').strip() in empty_names)
-                        or (_utils_mod.normalize_buff_name(b.get('name')) in empty_names)
+                        or (normalize_buff_name(b.get('name')) in empty_names)
                     )
                 )
             ]

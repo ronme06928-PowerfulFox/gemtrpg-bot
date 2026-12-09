@@ -1,19 +1,19 @@
 import re
-import sys
 from decimal import Decimal, InvalidOperation
 
 from manager.character_tags import get_effective_tag_ids
+from manager.status import get_status_value
+from manager.labels import normalize_status_name, normalize_buff_name
+from manager.battle.origin_effects import _resolve_actor_round_speed
+from manager.buffs.stack_resources import get_stack_variant_bleed_power_bonus
 
 
-def _utils_module():
-    return sys.modules.get('manager.utils')
 
 
 def _resolve_status_value(char_obj, status_name, get_status_value_fn=None):
     if callable(get_status_value_fn):
         return get_status_value_fn(char_obj, status_name)
-    mod = _utils_module()
-    fn = getattr(mod, "get_status_value", None) if mod else None
+    fn = get_status_value
     if callable(fn):
         return fn(char_obj, status_name)
     if not isinstance(char_obj, dict):
@@ -38,8 +38,7 @@ def _normalize_condition_status_name(status_name):
     text = str(status_name or "").strip()
     if not text:
         return ""
-    mod = _utils_module()
-    fn = getattr(mod, "normalize_status_name", None) if mod else None
+    fn = normalize_status_name
     if callable(fn):
         try:
             normalized = fn(text)
@@ -117,8 +116,7 @@ def _normalize_buff_name_for_condition(name):
     raw = str(name or "").strip()
     if not raw:
         return raw
-    mod = _utils_module()
-    fn = getattr(mod, "normalize_buff_name", None) if mod else None
+    fn = normalize_buff_name
     if callable(fn):
         try:
             return str(fn(raw) or "").strip()
@@ -314,8 +312,7 @@ def _get_value_for_condition(source_obj, param_name, context=None, actor=None, t
                 return
 
         # Prefer shared resolver when available (handles more battle-state variants).
-        mod = _utils_module()
-        speed_resolver = getattr(mod, "_resolve_actor_round_speed", None) if mod else None
+        speed_resolver = _resolve_actor_round_speed
         if callable(speed_resolver):
             try:
                 resolved_speed = speed_resolver(source_obj, context=ctx)
@@ -388,8 +385,7 @@ def _get_value_for_condition(source_obj, param_name, context=None, actor=None, t
     base_value = _resolve_status_value(source_obj, param_name, get_status_value_fn)
     normalized_param = _normalize_condition_status_name(param_name)
     if source_type == "self" and normalized_param in {"出血", "出血威力"}:
-        mod = _utils_module()
-        bonus_fn = getattr(mod, "get_stack_variant_bleed_power_bonus", None) if mod else None
+        bonus_fn = get_stack_variant_bleed_power_bonus
         if callable(bonus_fn):
             try:
                 base_value += int(bonus_fn(source_obj) or 0)

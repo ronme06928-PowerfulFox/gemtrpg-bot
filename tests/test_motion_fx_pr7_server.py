@@ -4,7 +4,7 @@ import copy
 import pytest
 
 from manager.game_logic import process_skill_effects
-from manager.utils import apply_buff
+from manager.buffs.apply import apply_buff
 from tests.test_motion_fx_pr4_server import glossary  # noqa: F401
 from tests.test_stack_resource_variants import _build_char
 
@@ -128,7 +128,7 @@ def test_stage_state_grant_is_recorded_before_hit_effects_without_actor():
 def test_damage_reaction_grants_go_to_the_current_step(monkeypatch):
     from manager.battle import runtime_actions
     from manager.battle.effect_presentation import start_step_effects, step_effects_scope
-    from manager.utils import set_status_value, get_status_value
+    from manager.status import set_status_value, get_status_value
     actor, target = _build_char('a'), _build_char('d', 'enemy')
     target['special_buffs'].append({'name': 'test', 'data': {'on_damage_state': {'stat': '出血', 'value': 2}}})
     monkeypatch.setattr(runtime_actions, '_update_char_stat', lambda room, char, name, value, **kw: set_status_value(char, name, value))
@@ -142,7 +142,7 @@ def test_damage_reaction_grants_go_to_the_current_step(monkeypatch):
 def test_damage_reaction_without_a_step_records_nothing(monkeypatch):
     from manager.battle import runtime_actions
     from manager.battle.effect_presentation import step_effects_collector
-    from manager.utils import set_status_value
+    from manager.status import set_status_value
     target = _build_char('d', 'enemy')
     target['special_buffs'].append({'name': 'test', 'data': {'on_damage_state': {'stat': '出血', 'value': 2}}})
     monkeypatch.setattr(runtime_actions, '_update_char_stat', lambda room, char, name, value, **kw: set_status_value(char, name, value))

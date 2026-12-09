@@ -1,4 +1,4 @@
-from manager.utils import apply_passive_effect_buffs
+from manager.passives.effects import apply_passive_effect_buffs
 
 
 def test_apply_passive_effect_buffs_expands_non_stat_effect_and_is_idempotent(monkeypatch):

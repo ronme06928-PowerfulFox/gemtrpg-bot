@@ -11,7 +11,7 @@
 
 - **加害者への追加ダメージ/状態異常/バフ付与**は、被弾反応パッシブ（`on_damage_reaction`）として実装済み。
   - 仕様書: `manuals/implemented/C02_Retaliation_Passive_Sheet_Examples.md`
-  - 実装: `manager/utils.py::apply_passive_effect_buffs` / `manager/battle/runtime_actions.py::process_on_damage_buffs`
+  - 実装: `manager/passives/effects.py::apply_passive_effect_buffs` / `manager/battle/runtime_actions.py::process_on_damage_buffs`
   - テスト: `tests/test_retaliation_passive.py`, `tests/test_retaliation_log_adapter.py`
 - スキル使用可否のサーバー側一元判定層（`manager/battle/skill_access.py`）も実装済み（`B01_Skill_Logic_Core.md` §13）。
 

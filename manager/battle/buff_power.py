@@ -1,11 +1,9 @@
-import sys
 
 from manager.battle import condition_eval as _condition_eval
 from manager.buffs.catalog import resolve_runtime_buff_effect
+from manager.buffs.stack_resources import get_stack_variant_bleed_apply_bonus
 
 
-def _utils_module():
-    return sys.modules.get('manager.utils')
 
 def _calculate_bonus_from_rules(rules, actor, target, actor_skill_data=None, context=None, get_status_value_fn=None):
     total = 0
@@ -151,8 +149,7 @@ def calculate_state_apply_bonus(actor, target, stat_name, context=None, get_stat
         and str(actor.get("id", "")) != str(target.get("id", ""))
     )
     if normalized_stat == "出血" and is_other_target:
-        mod = _utils_module()
-        bonus_fn = getattr(mod, "get_stack_variant_bleed_apply_bonus", None) if mod else None
+        bonus_fn = get_stack_variant_bleed_apply_bonus
         if callable(bonus_fn):
             try:
                 total_bonus += int(bonus_fn(actor) or 0)

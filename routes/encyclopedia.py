@@ -3,7 +3,7 @@ from datetime import timezone
 
 from flask import Blueprint, g, jsonify, request
 
-from manager.utils import session_required
+from manager.auth import session_required
 from manager.catalog.kinds import MARK_LABELS
 from manager.encyclopedia import can_view_hollow, hollow_reward_entries, unit_entries
 from manager.units.repository import entry_json

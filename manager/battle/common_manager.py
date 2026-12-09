@@ -77,7 +77,9 @@ from manager.game_logic import (
 )
 from manager.battle.speed import build_speed_log, roll_speed, sort_speed_timeline
 from manager.buffs.bleed import resolve_bleed_tick, get_bleed_maintenance_count_from_buff
-import manager.utils as _utils_mod
+from manager.battle.origin_effects import apply_origin_bonus_buffs, get_effective_origin_id, get_round_end_origin_recoveries
+from manager.buffs.stats import clear_newly_applied_flags, clear_round_limited_flags
+from manager.passives.effects import apply_passive_effect_buffs
 from manager.battle.enemy_behavior import (
     normalize_behavior_profile,
     initialize_behavior_runtime_entry,
@@ -99,11 +101,6 @@ BEHAVIOR_RANDOM_USABLE_SKILL_ALIASES = {
     "random",
 }
 
-get_effective_origin_id = getattr(_utils_mod, 'get_effective_origin_id', lambda *_args, **_kwargs: 0)
-apply_origin_bonus_buffs = getattr(_utils_mod, 'apply_origin_bonus_buffs', lambda *_args, **_kwargs: None)
-clear_newly_applied_flags = getattr(_utils_mod, 'clear_newly_applied_flags', lambda *_args, **_kwargs: 0)
-clear_round_limited_flags = getattr(_utils_mod, 'clear_round_limited_flags', lambda *_args, **_kwargs: 0)
-get_round_end_origin_recoveries = getattr(_utils_mod, 'get_round_end_origin_recoveries', lambda *_args, **_kwargs: {})
 
 import manager.battle.pve_intent_planner as _pve_planner_mod
 from manager.battle.pve_intent_planner import (
@@ -731,7 +728,7 @@ def reset_battle_logic(room, mode, username, reset_options=None):
                 raw_initial_buffs = initial.get('special_buffs', [])
                 char['special_buffs'] = [dict(b) for b in raw_initial_buffs]
                 if "hidden_passives" in char:
-                    _utils_mod.apply_passive_effect_buffs(char)
+                    apply_passive_effect_buffs(char)
 
 
 

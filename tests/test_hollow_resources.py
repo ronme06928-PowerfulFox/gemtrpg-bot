@@ -257,7 +257,7 @@ def test_battle_and_simulator_look_up_hollow_gear(resource_set, tmp_path):
 
 
 def test_hollow_stat_buff_on_character_resolves_by_id(unit_app):
-    from manager.utils import get_buff_stat_mod
+    from manager.buffs.stats import get_buff_stat_mod
 
     buff = save("hollow_buff", name="蓄力", effect={"type": "stat_mod", "stat": "物理補正", "value": 4})
     character = {"special_buffs": [{"buff_id": buff.entry_id, "name": "蓄力"}]}

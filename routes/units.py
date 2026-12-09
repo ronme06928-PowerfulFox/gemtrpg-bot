@@ -10,7 +10,7 @@ from manager.hollow.resources import DRAW_CATEGORIES, HOLLOW_IDS, RELIC_CATEGORI
 from manager.units import repository, transfer
 from manager.units.characters import read_character
 from manager.units.validation import DOMAINS, IDS, master_links
-from manager.utils import session_required
+from manager.auth import session_required
 from manager.battle.hidden_passives import redact_hidden_passives
 from manager.practice_rooms import is_practice
 

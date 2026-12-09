@@ -12,7 +12,7 @@ from extensions import db
 from models import User, OwnedCharacter, CatalogEntry, CatalogEncounter
 from manager.character_runtime import build_owned_character_for_play
 from manager.units.characters import build_character
-from manager.utils import apply_passive_effect_buffs
+from manager.passives.effects import apply_passive_effect_buffs
 
 
 @pytest.fixture

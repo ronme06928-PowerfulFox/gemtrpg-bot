@@ -21,7 +21,7 @@ class SpeedModBuff(BaseBuff):
 
     def apply(self, char, context):
         """
-        Kept for compatibility. Main apply path is manager.utils.apply_buff.
+        Kept for compatibility. Main apply path is manager.buffs.apply.apply_buff.
         """
         count = int(context.get("count", 1) or 1)
         source = context.get("source", "unknown")

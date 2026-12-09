@@ -23,12 +23,9 @@ from manager.character_tags import (
 )
 from manager.radiance.loader import radiance_loader
 from models import OwnedCharacter
-from manager.utils import (
-    get_effective_origin_id,
-    normalize_character_labels,
-    normalize_status_name,
-    session_required,
-)
+from manager.battle.origin_effects import get_effective_origin_id
+from manager.labels import normalize_character_labels, normalize_status_name
+from manager.auth import session_required
 
 owned_characters_bp = Blueprint('owned_characters', __name__)
 

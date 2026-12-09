@@ -19,7 +19,8 @@ from manager.game_logic import (
 from manager.battle.skill_effects import apply_skill_effects_bidirectional
 from manager.dice_roller import roll_dice
 from manager.battle.origin_power import apply_origin_power_floor
-import manager.utils as _utils_mod
+from manager.battle.origin_effects import get_effective_origin_id
+from manager.buffs.stats import clear_newly_applied_flags
 
 from manager.battle.core import (
     format_skill_display_from_command, process_on_damage_buffs,
@@ -60,8 +61,6 @@ def _safe_emit(event_name, payload, **kwargs):
         except Exception:
             return
 
-get_effective_origin_id = getattr(_utils_mod, 'get_effective_origin_id', lambda *_args, **_kwargs: 0)
-clear_newly_applied_flags = getattr(_utils_mod, 'clear_newly_applied_flags', lambda *_args, **_kwargs: 0)
 
 
 def _apply_feint_half_if_needed(final_damage, winner_skill_data, loser_skill_data, log_snippets):

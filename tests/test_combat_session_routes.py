@@ -61,7 +61,7 @@ def test_entry_and_reinforcements_grant_fp_once_per_combat(monkeypatch):
     from events import socket_char
     from manager import room_manager
     from manager.preset_deployment import apply_deployment, preview_deployment
-    from manager.utils import get_status_value
+    from manager.status import get_status_value
     from tests.test_preset_deployment import _context, _normal_state, _store
 
     buff = {"name": "TestInitFP", "data": {"battle_start_effect": [
