@@ -92,6 +92,7 @@ manager/
 - `_build_effect_from_value_driven_buff_id` の16個の `if` を、`buff_id → 効果を作る関数` の表1つにする。挙動・ログは変えない。
 - 置き場所は段階3の `manager/buffs/value_driven.py` を先に作ってそこへ置く。
 - 置き場所はコードの表とする（2026-12-10 ユーザーが案Aを選択）。DB の `effect` は空のままにする。
+- `VALUE_DRIVEN_BUFF_IDS`・値の読み取り・効果の組み立てを `value_driven.py` に移し、`buff_catalog.py` と遺物（`hollow/relic_buffs.py`）はそこから読む。対象のバフID の集合は表のキーから作り、二重に持たない。
 
 ### 段階3：バフのコードを `manager/buffs/` にまとめる
 
@@ -189,6 +190,12 @@ manager/
 - 移行スクリプト `scripts/migrate_skill_json_rule_v2.py` とそのテスト、空のフォルダ `manager/buffs/` を消した。
 - テスト：`tests/test_buff_effect_source.py` を足し、旧命名を使う4本を `buff_id` と `data.value` の形に書き換えた。全件 2561 passed / 45 skipped。文字コード・文字化けの検査も成功。
 - 資料：C01・E02・棚卸しの記述を直した。
+
+## 段階2の結果（2026-12-10）
+
+- `manager/buffs/value_driven.py` を作り、Bu-32〜47 を「バフID → 効果を作る関数」の表1つにした。対象のID の集合と値の読み取りも同じファイルに置き、`buff_catalog.py` と `hollow/relic_buffs.py` はそこから読む。
+- 移す前の関数と、Bu-28〜49・値 −150〜150 の出力と値の読み取りがすべて一致することを確かめた。`tests/test_value_driven_buffs_table.py` を足した。全件 2580 passed / 45 skipped。
+- 資料：C01 の「`Bu-32`〜`Bu-47` はサーバ実装で固定解釈」を表の置き場所の説明に直し、残っていた「静的定義と動的命名バフの処理は変更しない」を消した。
 
 ## 進め方
 
