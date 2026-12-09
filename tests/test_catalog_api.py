@@ -1,6 +1,8 @@
 """PR60-4: 権限境界・HTTP契約・保存処理との接続。"""
 import copy
+import json
 import os
+from pathlib import Path
 
 os.environ["GEMTRPG_SKIP_IMPORT_STARTUP"] = "1"
 
@@ -10,6 +12,11 @@ from extensions import db, all_glossary_data, all_skill_data, all_buff_data
 from models import User, CatalogEntry, CatalogDraft, CatalogHistory
 from manager.catalog import repository as repo
 from manager.catalog.kinds import inspect_payload, validate_payload
+
+GLOSSARY_CACHE = Path(__file__).resolve().parents[1] / "data/cache/glossary_catalog_cache.json"
+GLOSSARY_IDS = list(json.loads(GLOSSARY_CACHE.read_text(encoding="utf-8")))
+GLOSSARY_COUNT = len(GLOSSARY_IDS)
+NEXT_GLOSSARY_ID = f"W-{max(int(entry_id[2:]) for entry_id in GLOSSARY_IDS) + 1:02d}"
 
 
 @pytest.fixture
@@ -76,7 +83,7 @@ def test_public_views_and_draft_visibility(api, actor):
     connection = client(api, actor)
     response = connection.get("/api/catalog/glossary")
     assert response.status_code == 200
-    assert len(response.json["entries"]) == 83
+    assert len(response.json["entries"]) == GLOSSARY_COUNT
     assert ("drafts" in response.json) == (actor != "reader")
     if actor != "reader":
         assert response.json["drafts"][0]["created_by_name"] == "制作者"
@@ -162,7 +169,7 @@ def test_new_entry_withdraw_deprecate_restore_and_next_id(api, monkeypatch):
     events = []
     monkeypatch.setattr(routes.socketio, "emit", lambda name, data: events.append((name, data)))
     author, admin = client(api, "author"), client(api, "admin")
-    assert admin.get("/api/catalog/glossary/next_id").json == {"entry_id": "W-83"}
+    assert admin.get("/api/catalog/glossary/next_id").json == {"entry_id": NEXT_GLOSSARY_ID}
     new = author.post("/api/catalog/glossary/drafts", json={}).json
     url = f"/api/catalog/drafts/{new['id']}"
     author.put(url, json={"payload": {"display_name": "新規", "category": "ルール"}})
@@ -350,7 +357,7 @@ def test_deprecate_noop_does_not_make_history_or_notification(api, monkeypatch):
     monkeypatch.setattr(routes.socketio, "emit", lambda *args, **kwargs: pytest.fail("変更なしでは通知しない"))
     response = client(api, "admin").post("/api/catalog/glossary/W-08/deprecate", json={"deprecated": False})
     assert response.status_code == 200 and response.json["revision"] == 1
-    assert CatalogHistory.query.count() == 83
+    assert CatalogHistory.query.count() == GLOSSARY_COUNT
 
 
 def test_next_id_empty_and_numeric_order(api):
@@ -405,7 +412,7 @@ def test_overview_counts_all_kinds_and_pending_admin_only(api, actor):
     assert response.status_code == 200
     data = response.json
     assert set(data["counts"]) == set(KINDS)
-    assert data["counts"]["glossary"]["published"] == 82
+    assert data["counts"]["glossary"]["published"] == GLOSSARY_COUNT - 1
     assert data["counts"]["glossary"]["deprecated"] == 1
     assert data["counts"]["skill"]["published"] == 138
     if actor == "reader":

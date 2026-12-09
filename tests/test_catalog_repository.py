@@ -1,6 +1,8 @@
 """計画60 PR60-3: DBを正本とする用語と制作者。"""
 import copy
+import json
 import os
+from pathlib import Path
 
 os.environ["GEMTRPG_SKIP_IMPORT_STARTUP"] = "1"
 
@@ -11,6 +13,9 @@ from models import User, CatalogEntry, CatalogDraft, CatalogHistory
 from manager.catalog import repository as repo
 from manager.catalog.kinds import validate_payload, CatalogValidationError
 from manager.user_manager import is_catalog_author, set_catalog_author
+
+GLOSSARY_CACHE = Path(__file__).resolve().parents[1] / "data/cache/glossary_catalog_cache.json"
+GLOSSARY_COUNT = len(json.loads(GLOSSARY_CACHE.read_text(encoding="utf-8")))
 
 
 @pytest.fixture
@@ -57,16 +62,16 @@ def test_draft_link_validation():
 
 def test_seed_once_and_public_endpoint(catalog_app):
     reference = all_glossary_data
-    assert repo.seed_kind_if_empty("glossary") == 83
+    assert repo.seed_kind_if_empty("glossary") == GLOSSARY_COUNT
     repo.load_kind_into_memory("glossary")
-    assert all_glossary_data is reference and len(reference) == 83
-    assert CatalogHistory.query.filter_by(action="import").count() == 83
+    assert all_glossary_data is reference and len(reference) == GLOSSARY_COUNT
+    assert CatalogHistory.query.filter_by(action="import").count() == GLOSSARY_COUNT
     assert {e.revision for e in CatalogEntry.query.all()} == {1}
     assert repo.seed_kind_if_empty("glossary") == 0
-    assert CatalogHistory.query.count() == 83
+    assert CatalogHistory.query.count() == GLOSSARY_COUNT
     assert "icon" not in reference["W-08"] and "is_enabled" not in reference["W-08"]
     reference.clear()
-    assert len(catalog_app.test_client().get("/api/get_glossary_data").json) == 83
+    assert len(catalog_app.test_client().get("/api/get_glossary_data").json) == GLOSSARY_COUNT
 
 
 def test_draft_lifecycle_and_conflict(catalog_app):
@@ -155,7 +160,7 @@ def test_failed_submission_leaves_draft_and_memory_unchanged(catalog_app):
     with pytest.raises(CatalogValidationError):
         repo.submit_draft(draft.id)
     assert draft.status == "draft" and draft.submitted_at is None
-    assert all_glossary_data == before and CatalogHistory.query.count() == 83
+    assert all_glossary_data == before and CatalogHistory.query.count() == GLOSSARY_COUNT
 
 
 def test_import_is_atomic_and_existing_db_never_reads_cache(catalog_app, monkeypatch):
