@@ -93,9 +93,12 @@ def _boss(area, store):
 
 def new_map(number, map_id, seed, resources):
     tier, area = _selected_map(number, map_id, resources)
-    kinds = [kind for kind in ("normal", "elite") if area["event_weights"].get(kind, 0) > 0]
-    if not any(area["event_weights"].values()):
+    weights = area["event_weights"]
+    if not any(weights.values()):
         raise ValueError(f"{area['name']} にマスの重みがありません")
+    kinds = [kind for kind in ("normal", "elite") if weights.get(kind, 0) > 0]
+    if not any(weight for kind, weight in weights.items() if kind != "merchant"):
+        kinds.append("normal")
     for kind in kinds:
         _encounters(area, kind, resources.store)
     _boss(area, resources.store)

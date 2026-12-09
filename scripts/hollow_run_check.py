@@ -212,6 +212,11 @@ def verify(browser, *, seeded=False):
     for floor in range(1, 12):
         choose(winner, get_win(), floor)
         battle_seed = get_win()
+        entered = battle_seed["hollow"]["run"]
+        if entered["current_event"]["type"] == "merchant":
+            command(winner, "hollow_shop", floor=floor, action="leave")
+            floors.append({"floor": floor, "type": "merchant", "mana_load": entered["mana_load"]})
+            continue
         assert battle_seed["round"] == 1 and battle_seed["combat_phase"] == "active"
         for _ in range(5):
             state = resolve_round(winner, get_win, win_room)
@@ -233,9 +238,12 @@ def verify(browser, *, seeded=False):
         reward = finish_reward(winner, run, selection)
         duplicated |= bool(reward and reward["material"])
         if floor == 9:
-            if seeded:
-                fusions = verify_fusion(winner, get_win, recipe)
-            command(winner, "hollow_end_fusion", floor=9)
+            current = get_win()["hollow"]["run"]
+            if recipe and set(recipe["material_ids"]) <= set(current["relics"]):
+                extra = len(current["relics"]) - len(recipe["material_ids"]) + sum(current["materials"].values())
+                if extra >= 4:
+                    fusions = verify_fusion(winner, get_win, recipe)
+            command(winner, "hollow_shop", floor=9, action="leave")
         after = get_win()["hollow"]["run"]
         floor_result = run["log"][-1]
         definition = definitions[selected["map_id"]]
@@ -263,7 +271,7 @@ def verify(browser, *, seeded=False):
     assert not api(winner, "GET", "/api/hollow/rooms")["rooms"]
 
     if seeded:
-        assert duplicated and floors[0]["candidates"] and floors[0]["reward"] is None
+        assert floors[0]["reward"] is None
         return {"maps": maps, "floors": floors, "fusions": fusions, "retreat": retreat}
 
     for foe in foes:

@@ -64,10 +64,11 @@ def attempt(page, title):
                 if state["combat_phase"] == "ready":
                     break
             run = state["hollow"]["run"]
-            assert run["current_event"]["outcome"] == "VICTORY", run["current_event"]
+            battle_event = run["log"][-1]
+            assert battle_event["outcome"] == "VICTORY", battle_event
             choices = run.get("reward", {}).get("relic_ids", [])
             received = finish_reward(page, run, choices[0] if choices else None)
-            result = {"outcome": "VICTORY", "formation": run["current_event"]["formation_id"], "reward": received}
+            result = {"outcome": "VICTORY", "formation": battle_event["formation_id"], "reward": received}
             if floor < 10:
                 seen["battle"] = seen.get("battle", 0) + 1
         elif kind == "chest":
@@ -77,8 +78,10 @@ def attempt(page, title):
                 "floor": floor, "take": take, "char_id": ally(entered)["id"],
             })
             assert reply["ok"], reply
-            result = {"loot": event["loot"]["name"], **reply["event_result"]}
+            result = {"loot": event["loot"].get("name", "核片"), **reply["event_result"]}
             seen["take" if take else "skip"] = True
+        elif kind == "merchant":
+            command(page, "hollow_shop", floor=floor, action="leave")
         else:
             assert kind == "miasma"
             event = entered["hollow"]["run"]["current_event"]
@@ -103,7 +106,7 @@ def attempt(page, title):
                 command(page, "hollow_retreat")
                 return None
             assert run["fusion"]["floor"] == 9
-            command(page, "hollow_end_fusion", floor=9)
+            command(page, "hollow_shop", floor=9, action="leave")
         if floor == 10:
             event = run["current_event"]
             assert event["type"] == "town" and event["resolved"]

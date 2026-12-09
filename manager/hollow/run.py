@@ -7,14 +7,13 @@ from uuid import uuid4
 
 from manager.battle.common_manager import _get_round_transition_lock, process_round_start
 from manager.battle.progress_authority import can_progress_battle
-from manager.hollow import floor_events, growth
+from manager.hollow import floor_events, growth, relics, shards, shop
 from manager.hollow.floors import (
     _roster, alive, battle_outcome, floor_resources, map_candidates, new_map, prepare_battle, promote_survivors,
     replace_fallen,
 )
 from manager.hollow.map import next_nodes, node_at
 from manager.hollow.party import PARTY_SIZE, prune_party
-from manager.hollow import relics
 from manager.hollow.rooms import is_hollow_room
 from manager.hollow.runtime import available, get_reward, prepare_rewards, relic_card
 from manager.room_manager import broadcast_log, broadcast_state_update, get_room_state, save_specific_room_state
@@ -46,7 +45,7 @@ def start_run(room, user_id, *, seed=None):
             "status": "in_progress", "floor": 0, "party_order": order, "active": order[:4],
             "seed": seed, "map_candidates": candidates, "current_event": None,
             "run_id": uuid4().hex, "growth_pending": {},
-            "positions": {}, "relics": [], "materials": {}, "mana_load": 0, "temp_buffs": [], "log": [],
+            "positions": {}, "relics": [], "materials": {}, "mana_load": 0, "shards": 0, "temp_buffs": [], "log": [],
         }
         _log_map_prompt(room, candidates)
         save_specific_room_state(room)
@@ -93,7 +92,7 @@ def select_node(room, user_id, node_id, tier, *, username=None):
         if run.get("reward") or run.get("fusion"):
             raise ValueError("先に報酬または虚夢変転を確定してください")
         event = run.get("current_event") or {}
-        if event.get("type") in _PENDING_EVENTS and not event.get("resolved"):
+        if not event.get("resolved") and (event.get("type") in _PENDING_EVENTS or shop.pending_shop(event)):
             raise ValueError("先にマスのイベントを確定してください")
         if "map_candidates" in run:
             raise ValueError("先にマップを選んでください")
@@ -118,6 +117,9 @@ def select_node(room, user_id, node_id, tier, *, username=None):
         if floor <= 30:
             floor_events.recover_party(candidate, candidate_run, 10, 20)
         candidate_run["mana_load"] += tier
+        candidate_run["floor"] = floor
+        candidate_run["map"]["current"] = node_id
+        candidate_run["map"]["visited"].append(node_id)
         if kind in _BATTLE_NODES:
             encounter, logs, enemies = prepare_battle(candidate, candidate_run, node, resources, username or user_id)
             candidate_run = candidate["hollow"]["run"]
@@ -127,14 +129,13 @@ def select_node(room, user_id, node_id, tier, *, username=None):
             if not fixed or fixed["type"] != "camp":
                 raise ValueError(f"{floor}F の先人のキャンプがありません")
             event = floor_events.fixed_recovery(candidate, candidate_run, fixed)
+        elif kind == "merchant":
+            event = shop.open_shop(candidate_run)
         else:
             area = resources.maps.get(layout["map_id"])
             if area is None:
                 raise ValueError("現在のマップがありません")
             event = floor_events.draw_event(candidate_run, node, area)
-        candidate_run["floor"] = floor
-        candidate_run["map"]["current"] = node_id
-        candidate_run["map"]["visited"].append(node_id)
         candidate_run["current_event"] = event
         state.clear()
         state.update(candidate)
@@ -189,6 +190,8 @@ def resolve_event(room, user_id, kind, floor, selection, char_id):
             label = event["choices"][selection]["label"]
             outcome = "成功" if result["success"] else "失敗"
             description = f"{label}: {outcome}"
+            if cost := result.get("cost_shards"):
+                description += f" · 核片 −{cost}"
             if damage:
                 char = _roster(state)[gain["char_id"]]
                 description += f" · {char['name']} は {gain['value']}ダメージを受けた（HP {gain['hp_before']}→{gain['hp_after']}）"
@@ -208,6 +211,8 @@ def resolve_event(room, user_id, kind, floor, selection, char_id):
 
 
 def _gain_message(gain):
+    if gain.get("kind") == "shards":
+        return shards.gain_message(gain["value"], gain["shards"])
     if gain.get("material"):
         rank = "ⅠⅡⅢⅣⅤ"[gain["rank"] - 1]
         return f"{gain['name']} は所持済み。素材{rank}を得た"
@@ -230,7 +235,7 @@ def _finish(room, state, run, outcome):
     from manager.hollow.relic_buffs import clear_expedition_buffs
 
     applied = growth.settle(room, run)
-    for key in ("map_candidates", "reward", "fusion", "growth_pending"):
+    for key in ("map_candidates", "reward", "fusion", "growth_pending", "shards"):
         run.pop(key, None)
     clear_expedition_buffs(state)
     run["temp_buffs"] = []
@@ -250,7 +255,9 @@ def retreat(room, user_id):
 def _continue_after_floor(room, state, run):
     floor = run["floor"]
     if floor % 10 == 9:
+        run["current_event"] = shop.open_shop(run)
         run["fusion"] = {"floor": floor, "wishes_left": 1, "count": 0}
+        broadcast_log(room, f"{floor}F ボス前の店が開いた", "system", save=False)
     elif run["current_event"]["type"] == "boss":
         if floor == 50:
             _finish(room, state, run, "CLEAR")
@@ -266,6 +273,29 @@ def _continue_after_floor(room, state, run):
                 _log_map_prompt(room, run["map_candidates"])
 
 
+def shop_action(room, user_id, floor, action, *, relic_id=None, rerolls=None):
+    with _get_round_transition_lock(room):
+        state, run = _managed_state(room, user_id, "in_progress")
+        event = run.get("current_event") or {}
+        current_shop = shop.pending_shop(event)
+        if current_shop is None or type(floor) is not int or floor != run["floor"]:
+            raise ValueError("開いている店の階を指定してください")
+        if action == "leave":
+            event["resolved"] = True
+            run.pop("fusion", None)
+            _record_event(run, event)
+            message = "店を出た"
+        else:
+            message = shop.transact(state, run, current_shop, action, relic_id, rerolls)
+        broadcast_log(room, f"{floor}F {message}", "system", save=False)
+        save_specific_room_state(room)
+
+
+def _award_shards(room, run, amount):
+    run["shards"] += amount
+    broadcast_log(room, shards.gain_message(amount, run["shards"]), "system", save=False)
+
+
 def choose_reward(room, user_id, floor, relic_id):
     with _get_round_transition_lock(room):
         state, run = _managed_state(room, user_id, "in_progress")
@@ -273,24 +303,28 @@ def choose_reward(room, user_id, floor, relic_id):
         if not reward or type(floor) is not int or reward["floor"] != floor:
             raise ValueError("選択待ちの報酬を指定してください")
         result = None
+        amount = reward["shards"]
         if relic_id is not None:
             if relic_id not in reward["relic_ids"] or (definition := get_reward("relic", relic_id)) is None:
                 raise ValueError("報酬の候補から選んでください")
             result = relics.acquire(run, relic_id, definition)
             message = _gain_message({"name": definition["name"], **result})
         else:
-            message = "報酬を見送った"
+            message = "淵遺物を見送った"
+            amount *= shards.SKIP_MULTIPLIER
         del run["reward"]
         broadcast_log(room, message, "system", save=False)
+        _award_shards(room, run, amount)
         _continue_after_floor(room, state, run)
         save_specific_room_state(room)
-        return {"reward": result}
+        return {"reward": result, "shards_gained": amount}
 
 
 def _fusion_run(room, user_id, floor):
     _, run = _managed_state(room, user_id, "in_progress")
     fusion = run.get("fusion")
-    if not fusion or type(floor) is not int or fusion["floor"] != floor:
+    if (not fusion or not shop.pending_shop(run.get("current_event") or {})
+            or type(floor) is not int or fusion["floor"] != floor):
         raise ValueError("虚夢変転中の階を指定してください")
     return run
 
@@ -319,23 +353,20 @@ def fuse_relics(room, user_id, floor, materials, wish):
     with _get_round_transition_lock(room):
         run = _fusion_run(room, user_id, floor)
         definitions, active, keys, counts, recipe = _fusion_input(run, materials)
-        result_id, used_wish = relics.fusion_result(run, keys, counts, definitions, active, recipe, wish)
+        result_id, cost = relics.fusion_result(run, keys, counts, definitions, active, recipe, wish)
         if recipe:
             discover(user_id, recipe)
         relics.consume_materials(run, keys, counts)
         run["fusion"]["count"] += 1
-        run["fusion"]["wishes_left"] -= int(used_wish)
+        if cost == 0:
+            run["fusion"]["wishes_left"] -= 1
+        elif cost is not None:
+            run["shards"] -= cost
+            broadcast_log(room, f"祈念に核片 −{cost}（所持 {run['shards']}）", "system", save=False)
         result = relics.acquire(run, result_id, active[result_id], charge=False)
         run["fusion"]["result"] = {**result, "special": recipe is not None, "card": relic_card(active[result_id])}
         save_specific_room_state(room)
         return {"result": result}
-
-
-def end_fusion(room, user_id, floor):
-    with _get_round_transition_lock(room):
-        run = _fusion_run(room, user_id, floor)
-        del run["fusion"]
-        save_specific_room_state(room)
 
 
 def after_round(room, username):
@@ -362,22 +393,33 @@ def after_round(room, username):
                          for row in run.get("temp_buffs", []) if row["battles_left"] > 1]
     run.pop("bled", None)
     event.update(resolved=True, outcome=outcome)
-    _record_event(run, event)
     if outcome == "DEFEAT":
+        _record_event(run, event)
         _finish(room, state, run, outcome)
     else:
         if event["type"] == "boss":
             broadcast_log(room, growth.queue_boss_growth(state, run, event), "system", save=False)
         promote_survivors(state, run)
-        area = get_reward("hollow_map", run["map"]["map_id"]) if run.get("map") else None
-        cards = relics.reward_candidates(run, event["type"], (area or {}).get("category_weights", {}), available("relic"))
-        if cards:
-            run["reward"] = {"floor": run["floor"], "relic_ids": cards}
-        else:
+        _prepare_victory_rewards(room, run, event)
+        _record_event(run, event)
+        if "reward" not in run:
             _continue_after_floor(room, state, run)
     broadcast_log(room, f"{run['floor']}F 戦闘終結: {outcome}", "round")
     broadcast_state_update(room)
     save_specific_room_state(room)
+
+
+def _prepare_victory_rewards(room, run, event):
+    kind = event["type"]
+    amount = shards.battle_amount(run["map"]["tier"], kind)
+    if kind != "battle":
+        area = get_reward("hollow_map", run["map"]["map_id"]) or {}
+        cards = relics.reward_candidates(run, kind, area.get("category_weights", {}), available("relic"))
+        if cards:
+            run["reward"] = {"floor": run["floor"], "relic_ids": cards, "shards": amount}
+            return
+    event["shards_gained"] = amount
+    _award_shards(room, run, amount)
 
 
 def expedition_run(state):

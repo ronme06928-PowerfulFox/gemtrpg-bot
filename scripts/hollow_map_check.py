@@ -181,6 +181,10 @@ def verify(browser, *, seeded=False):
         target.click()
         expect(entry).to_contain_text(f"{floor}F")
         entry.get_by_role("button", name="入場").click()
+        entered = wait_for(state, lambda row: row["hollow"]["run"]["floor"] == floor)
+        if entered["hollow"]["run"]["current_event"]["type"] == "merchant":
+            command(host, "hollow_shop", floor=floor, action="leave")
+            continue
         if floor == 1:
             expect(host_curtain).to_contain_text("1F")
             expect(player_curtain).to_contain_text(host_curtain.inner_text().splitlines()[-1])
@@ -192,12 +196,12 @@ def verify(browser, *, seeded=False):
             resolved = resolve_round(host, state, room)
             if resolved["combat_phase"] == "ready":
                 break
-        event = resolved["hollow"]["run"]["current_event"]
+        event = resolved["hollow"]["run"]["log"][-1]
         assert event["outcome"] == "VICTORY"
         if resolved["hollow"]["run"].get("reward"):
             command(host, "hollow_choose_reward", floor=floor, relic_id=None)
         if floor == 9:
-            command(host, "hollow_end_fusion", floor=floor)
+            command(host, "hollow_shop", floor=floor, action="leave")
         if floor == 1:
             expect(host_curtain).to_contain_text("制圧")
             expect(player_curtain).to_contain_text("制圧")

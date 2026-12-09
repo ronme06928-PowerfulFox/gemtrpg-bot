@@ -14,8 +14,8 @@ from tests.test_hollow_run import _resolve_complete, dungeon  # noqa: F401
 from manager.hollow.map import build_map
 
 
-def test_four_node_types_and_fixed_camp():
-    area = {"event_weights": {"normal": 1, "elite": 2, "chest": 3, "miasma": 4}}
+def test_weighted_node_types_and_fixed_camp():
+    area = {"event_weights": {"normal": 1, "elite": 2, "chest": 3, "miasma": 4, "merchant": 2}}
     fixed = {45: {"type": "camp"}, 50: {"type": "town"}}
     tier = {"tier": 5}
     layout = build_map(tier, area, fixed, 55)
@@ -24,7 +24,7 @@ def test_four_node_types_and_fixed_camp():
     assert [node["type"] for node in layout["rows"][10]] == ["boss"]
     counts = Counter(node["type"] for seed in range(200)
                      for row in build_map(tier, area, fixed, seed)["rows"][1:10]
-                     for node in row if node["type"] != "camp")
+                     for node in row if node["type"] not in ("camp", "merchant"))
     for kind, ratio in {"battle": .1, "elite": .2, "chest": .3, "miasma": .4}.items():
         assert abs(counts[kind] / sum(counts.values()) - ratio) < .025
 
@@ -143,6 +143,9 @@ def test_chest_reloads_exact_loot_and_supports_both_decisions(dungeon, events):
     for floor in range(1, 10):
         run = descend()
         event = deepcopy(run["current_event"])
+        if event["type"] == "merchant":
+            commands.shop_action(ROOM, "owner", floor, "leave")
+            continue
         if floor == 1:
             with pytest.raises(PermissionError):
                 commands.resolve_event(ROOM, "guest", "chest", floor, True, "0")
@@ -199,6 +202,8 @@ def test_boss_fixed_floor_after_reward(dungeon, floor, kind, expected):
         commands.choose_reward(ROOM, "owner", floor, None)
     assert run["current_event"]["type"] == (kind or "boss")
     assert (state["characters"][0]["hp"], state["characters"][0]["mp"]) == expected
+    assert run["current_event"]["resolved"]
+    assert "shop" not in run["current_event"]
     assert run["map_candidates"]["tier"] == tier + 1
 
 
@@ -211,9 +216,12 @@ def test_descent_after_30_and_camp_at_45(dungeon, events):
     for floor in range(41, 45):
         run = descend()
         assert (state["characters"][0]["hp"], state["characters"][0]["mp"]) == (1, 1)
-        commands.resolve_event(ROOM, "owner", "miasma", floor, 3, None)
+        if run["current_event"]["type"] == "merchant":
+            commands.shop_action(ROOM, "owner", floor, "leave")
+        else:
+            commands.resolve_event(ROOM, "owner", "miasma", floor, 3, None)
     event = descend()["current_event"]
-    assert event["type"] == "camp" and event["resolved"]
+    assert event["type"] == "camp" and event["resolved"] and "shop" not in event
     row = build_participant_state(state)["hollow"]["run"]["current_event"]["recovery"][1]
     assert row == {"char_id": "1", "hp_before": 0, "hp_after": 30,
                    "mp_before": 1, "mp_after": 6, "revived": True}

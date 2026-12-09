@@ -2,17 +2,22 @@
 
 from manager.battle.common_manager import _get_round_transition_lock
 from manager.hollow.map import next_nodes
+from manager.hollow.shop import pending_shop
 
 
 def pin_scene(state, run):
     """Return the pending decision as (scene key, pinnable options), or None."""
-    if run.get("status") != "in_progress" or state.get("combat_phase") == "active" or run.get("fusion"):
+    if run.get("status") != "in_progress" or state.get("combat_phase") == "active":
         return None
     if reward := run.get("reward"):
         return f"reward:{reward['floor']}", [*reward["relic_ids"], "skip"]
     if candidates := run.get("map_candidates"):
         return f"maps:{candidates['tier']}", [row["map_id"] for row in candidates["maps"]]
     event = run.get("current_event") or {}
+    if shop := pending_shop(event):
+        return f"shop:{run['floor']}:{shop['rerolls']}", [row["relic_id"] for row in shop["stock"] if not row["sold"]]
+    if run.get("fusion"):
+        return None
     if event.get("type") in ("miasma", "chest") and not event.get("resolved"):
         options = [str(index) for index in range(len(event["choices"]))] if event["type"] == "miasma" else ["take", "skip"]
         return f"{event['type']}:{run['floor']}", options
@@ -58,7 +63,8 @@ def project_pins(state, run):
     host = state["hollow"].get("host_user_id")
     live = current and pins.get("scene") == current[0]
     run["pins"] = {"scene": current and current[0],
-                   "by_user": {user: option for user, option in pins["by_user"].items() if user != host} if live else {}}
+                   "by_user": {user: option for user, option in pins["by_user"].items()
+                               if user != host and option in current[1]} if live else {}}
 
 
 def drop_member_pin(state, user_id):

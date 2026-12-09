@@ -77,9 +77,9 @@ def test_reward_seed_rank_and_duplicate():
         "HR-03": {"rank": 1, "category": "出身強化"},
         "HR-04": {"rank": 2, "category": "出血"},
     }
-    cards = reward_candidates(run, "battle", {"出血": 2, "出身強化": 100}, relics)
-    assert set(cards) == {"HR-01", "HR-02"}
-    assert cards == reward_candidates(run, "battle", {"出血": 2}, relics)
+    cards = reward_candidates(run, "elite", {"出血": 2, "出身強化": 100}, relics)
+    assert set(cards) == {"HR-01", "HR-02", "HR-04"}
+    assert cards == reward_candidates(run, "elite", {"出血": 2}, relics)
     acquire(run, "HR-01", relics["HR-01"])
     acquire(run, "HR-01", relics["HR-01"])
     acquire(run, "HR-02", relics["HR-02"], charge=False)
@@ -99,7 +99,7 @@ def test_fusion_rank(ranks, expected):
 def test_reward_fusion_and_private_discovery_survive_reload(dungeon):
     from extensions import active_room_states
     from manager.hollow.run import (
-        choose_map, choose_reward, end_fusion, fuse_relics, preview_fusion, select_node, start_run,
+        choose_map, choose_reward, fuse_relics, preview_fusion, select_node, shop_action, start_run,
     )
     from manager.room_manager import flush_room_state_now, get_room_state
     from manager.units.repository import get, save as save_row
@@ -117,7 +117,10 @@ def test_reward_fusion_and_private_discovery_survive_reload(dungeon):
     run = state["hollow"]["run"]
     run["map"]["current"] = run["map"]["rows"][8][0]["id"]
     run["floor"] = 8
-    select_node(ROOM, "owner", run["map"]["rows"][8][0]["next"][0], 1)
+    from manager.hollow.map import node_at
+    next_id = run["map"]["rows"][8][0]["next"][0]
+    node_at(run["map"], next_id)["type"] = "elite"
+    select_node(ROOM, "owner", next_id, 1)
     state = get_room_state(ROOM)
     run = state["hollow"]["run"]
     run["relics"] = [first]
@@ -138,12 +141,12 @@ def test_reward_fusion_and_private_discovery_survive_reload(dungeon):
     active_room_states.pop(ROOM)
     choose_reward(ROOM, "owner", 9, second)
     run = get_room_state(ROOM)["hollow"]["run"]
-    assert run["mana_load"] == 2
+    assert run["mana_load"] == 2 and run["shards"] == 30
     assert run["fusion"] == {"floor": 9, "wishes_left": 1, "count": 0}
     with pytest.raises(ValueError):
         select_node(ROOM, "owner", "n10a", 1)
     with pytest.raises(PermissionError):
-        end_fusion(ROOM, "guest", 9)
+        shop_action(ROOM, "guest", 9, "leave")
     assert flush_room_state_now(ROOM)
     active_room_states.pop(ROOM)
     payload = [{"relic_id": second}, {"relic_id": first}]
@@ -158,7 +161,7 @@ def test_reward_fusion_and_private_discovery_survive_reload(dungeon):
                                    "material_names": ["relic", "relic"], "result_name": "relic"}]}
     assert clients["guest"].get("/api/hollow/recipes/discovered").json == {"recipes": []}
     assert "material_ids" not in str(clients["guest"].get("/load_room", query_string={"name": ROOM}).json)
-    end_fusion(ROOM, "owner", 9)
+    shop_action(ROOM, "owner", 9, "leave")
     select_node(ROOM, "owner", "n10a", 1)
     state = get_room_state(ROOM)
     assert state["hollow"]["run"]["mana_load"] == 3
@@ -218,15 +221,17 @@ def test_fusion_uses_material_categories_and_wish():
     relics = {kind: {"rank": 1, "category": category} for kind, category in
               (("a", "出血"), ("b", "出血"), ("c", "斬撃"), ("d", "出身強化"))}
     run = {"seed": 6, "floor": 9, "relics": ["a", "b", "c"],
-           "materials": {"1": 3}, "fusion": {"count": 0, "wishes_left": 1}}
+           "materials": {"1": 3}, "shards": 0, "fusion": {"count": 0, "wishes_left": 1}}
     keys, materials = fusion_materials(run, [{"relic_id": "a"}, {"rank": 1}], relics)
     assert fusion_result(run, keys, materials, relics, relics, None, None)[0] in {"a", "b"}
-    assert fusion_result(run, keys, materials, relics, relics, None, "斬撃") == ("c", True)
+    assert fusion_result(run, keys, materials, relics, relics, None, "斬撃") == ("c", 0)
     with pytest.raises(ValueError):
         fusion_result(run, keys, materials, relics, relics, None, "出身強化")
     run["fusion"]["wishes_left"] = 0
     with pytest.raises(ValueError):
         fusion_result(run, keys, materials, relics, relics, None, "斬撃")
+    run["shards"] = 40
+    assert fusion_result(run, keys, materials, relics, relics, None, "斬撃") == ("c", 40)
     keys, materials = fusion_materials(run, [{"rank": 1}, {"rank": 1}], relics)
     assert fusion_result(run, keys, materials, relics, relics, None, None)[0] in {"a", "b", "c"}
 

@@ -51,15 +51,18 @@ def play_tier_one(host, player, room, party, expected_names, photos=None):
     choose_map(host,state,1,2,name=f"{PREFIX} 青晶洞")
     for floor in range(1,11):
         choose(host,state(),floor)
+        if state()["hollow"]["run"]["current_event"]["type"] == "merchant":
+            command(host,"hollow_shop",floor=floor,action="leave")
+            continue
         for _ in range(5):
             end = resolve_round(host,state,room)
             if end["combat_phase"] == "ready":
                 break
         run = end["hollow"]["run"]
-        assert run["current_event"]["outcome"] == "VICTORY", run["current_event"]
+        assert run["log"][-1]["outcome"] == "VICTORY", run["log"][-1]
         finish_reward(host,run)
         if floor == 9:
-            command(host,"hollow_end_fusion",floor=9)
+            command(host,"hollow_shop",floor=9,action="leave")
     message = f"T1 初踏破：{'・'.join(expected_names)}（経験＋1・通過点＋1）"
     for page in (host,player):
         expect(page.locator("#visual-log-area").get_by_text(message,exact=False)).to_be_visible()

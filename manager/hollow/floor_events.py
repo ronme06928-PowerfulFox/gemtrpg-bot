@@ -4,7 +4,7 @@ from copy import deepcopy
 from random import Random
 
 from manager.exploration_roll import roll_check, roll_log, skill_level
-from manager.hollow import relics
+from manager.hollow import relics, shards
 from manager.hollow.floors import _roster, alive, promote_survivors
 from manager.hollow.map import weighted_choice
 from manager.hollow.resources import EVENT_TABLES
@@ -39,7 +39,8 @@ def draw_event(run, node, area):
         event["choices"] = deepcopy(item["choices"])
     else:
         table = available("drop_table").get(item["drop_table_id"], {})
-        cards = [(_loot_card(row["kind"], row["id"]), row["weight"])
+        cards = [({"kind": "shards", "value": row["value"]} if row["kind"] == "shards"
+                  else _loot_card(row["kind"], row["id"]), row["weight"])
                  for row in table.get("rows", []) if row["weight"] > 0]
         options = [(card, weight) for card, weight in cards if card]
         if not options:
@@ -56,6 +57,9 @@ def _party_member(state, run, char_id, *, allow_down):
 
 
 def _gain_loot(run, card, char):
+    if card["kind"] == "shards":
+        run["shards"] += card["value"]
+        return {**card, "shards": run["shards"]}
     key = card["id"]
     if card["kind"] == "item":
         item_usage_manager.grant_item(char, key)
@@ -69,6 +73,8 @@ def _apply_choice(state, run, choice, field, target, char):
     if not effect:
         return None
     kind = effect["kind"]
+    if kind == "shards":
+        return _gain_loot(run, effect, char)
     if kind == "damage":
         before = char["hp"]
         after = max(0, before - effect["value"])
@@ -109,7 +115,7 @@ def project_events(run):
         if not event or event.get("type") != "miasma":
             continue
         event["choices"] = [
-            {key: choice[key] for key in ("label", "skill", "difficulty") if key in choice}
+            {key: choice[key] for key in ("label", "skill", "difficulty", "cost_shards") if key in choice}
             | {"needs_member": choice_needs_member(choice)}
             for choice in event["choices"]
         ]
@@ -124,14 +130,24 @@ def resolve_miasma(state, run, event, index, char_id):
     result = {"choice_index": index, "success": True}
     if char is not None:
         result["char_id"] = char["id"]
+    cost = choice.get("cost_shards", 0)
+    if cost:
+        shards.require_balance(run, cost)
+        run["shards"] -= cost
+        result["cost_shards"] = cost
     message = None
-    if "difficulty" in choice:
-        skill, difficulty = choice["skill"], choice["difficulty"]
-        check = roll_check(skill_level(char, skill), difficulty)
-        message = roll_log(char["name"], skill, check, difficulty, show_difficulty=True)
-        result.update(check, difficulty=difficulty, skill=skill)
-    fields = ("effect", "target") if result["success"] else ("failure_effect", "failure_target")
-    result["gain"] = _apply_choice(state, run, choice, *fields, char)
+    try:
+        if "difficulty" in choice:
+            skill, difficulty = choice["skill"], choice["difficulty"]
+            check = roll_check(skill_level(char, skill), difficulty)
+            message = roll_log(char["name"], skill, check, difficulty, show_difficulty=True)
+            result.update(check, difficulty=difficulty, skill=skill)
+        fields = ("effect", "target") if result["success"] else ("failure_effect", "failure_target")
+        result["gain"] = _apply_choice(state, run, choice, *fields, char)
+    except ValueError:
+        if cost:
+            run["shards"] += cost
+        raise
     return result, message
 
 

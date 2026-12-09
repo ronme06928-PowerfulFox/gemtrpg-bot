@@ -62,7 +62,7 @@ def test_map_is_reproducible_and_connected():
         ids = {node["id"] for node in next_row}
         assert all(node["next"] and set(node["next"]) <= ids for node in rows)
         assert {target for node in rows for target in node["next"]} == ids
-    assert {node["type"] for row in plan["rows"][1:-1] for node in row} == {"battle", "elite", "camp"}
+    assert {node["type"] for row in plan["rows"][1:-1] for node in row} == {"battle", "elite", "camp", "merchant"}
     assert [weighted_choice([("A", 1), ("B", 3)], Random(seed)) for seed in range(5)] == ["B", "B", "A", "B", "B"]
 
 

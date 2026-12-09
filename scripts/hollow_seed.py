@@ -117,7 +117,8 @@ def seed(*, battle_only=False):
     for (number, name, description, normal, boss), weights in zip(MAPS, categories):
         payload = {
             "name": f"{PREFIX} {name}", "description": description, "tier": number,
-            "event_weights": {"normal": 3, "elite": 1, **({"chest": 4, "miasma": 6} if tables else {})},
+            "event_weights": ({"normal": 4, "elite": 4, "chest": 2, "miasma": 4, "merchant": 2}
+                              if tables else {"normal": 3, "elite": 1}),
             "category_weights": weights, **tables,
             "image": "/static/images/backgrounds/暗い遺跡洞窟.webp" if name == "青晶洞" else "",
             "encounters": {"normal": [{"formation_id": formations[normal], "weight": 1}],
@@ -136,6 +137,9 @@ def seed_events(upsert, by_name, relic):
                 effect={"power_bonus": [{"value": 1}]})
     item = save("hollow_item", "晶脈の小瓶", usable=True, description="淡く光る晶脈の小瓶。魔素の残響を付与する。",
                 effect={"type": "buff", "buff_id": buff})
+    gather = {"label": "水底の核片を拾う", "effect": {"kind": "shards", "value": 25}}
+    pay = {"label": "核片で残響を呼ぶ", "cost_shards": 10,
+           "effect": {"kind": "buff", "id": buff, "battles": 2}, "target": "all"}
     check = save("hollow_event", "記憶の泉", text="水面に遠い記憶が映る。", choices=[
         {"label": "記憶を読む", "difficulty": 6, "skill": "鑑定",
          "effect": {"kind": "relic", "id": relic},
@@ -143,14 +147,15 @@ def seed_events(upsert, by_name, relic):
         {"label": "残響に触れる", "difficulty": 10, "skill": "五感",
          "effect": {"kind": "buff", "id": buff, "battles": 1}, "target": "selected",
          "failure_effect": {"kind": "buff", "id": buff, "battles": 2}, "failure_target": "all"},
-        {"label": "やり過ごす"},
+        gather, pay,
     ])
     quiet = save("hollow_event", "仄光の澱み", text="光の粒が空の小瓶に集まる。", choices=[
         {"label": "小瓶に集める", "effect": {"kind": "item", "id": item}},
-        {"label": "やり過ごす"},
+        {"label": "やり過ごす"}, gather, pay,
     ])
     drops = save("drop_table", "坑道の宝箱", rows=[
         {"kind": "item", "id": item, "weight": 2}, {"kind": "relic", "id": relic, "weight": 1},
+        {"kind": "shards", "value": 20, "weight": 1},
     ])
     chest = save("treasure_chest", "坑道の宝箱", text="石の箱。蓋に細い傷が走る。", drop_table_id=drops)
     for floor, name, line in ((10, "石灯の町", "石灯が旅人を照らす。"),

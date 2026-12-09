@@ -4,7 +4,8 @@ from math import floor
 
 FLOORS_PER_TIER = 10
 SIGHT = 2
-EVENT_WEIGHTS = (("elite", "elite"), ("battle", "normal"), ("chest", "chest"), ("miasma", "miasma"))
+EVENT_WEIGHTS = (("elite", "elite"), ("battle", "normal"), ("chest", "chest"),
+                 ("miasma", "miasma"), ("merchant", "merchant"))
 _MASK = 0xffffffff
 
 
@@ -53,20 +54,26 @@ def _node_type(weights, roll):
     return weights[-1][0]
 
 
-def build_map(tier, area, fixed_floors, seed):
-    rng = _map_random(seed)
-    number = tier["tier"]
-    start = FLOORS_PER_TIER * (number - 1)
-    weights = [(kind, area["event_weights"].get(key, 0)) for kind, key in EVENT_WEIGHTS]
+def _thresholds(weights):
     total = sum(weight for _, weight in weights)
-    if total <= 0:
-        raise ValueError("抽選できる重みがありません")
     cumulative = 0
     thresholds = []
     for kind, weight in weights:
         if weight > 0:
             cumulative += weight
             thresholds.append((kind, cumulative / total))
+    return thresholds
+
+
+def build_map(tier, area, fixed_floors, seed):
+    rng = _map_random(seed)
+    number = tier["tier"]
+    start = FLOORS_PER_TIER * (number - 1)
+    weights = [(kind, area["event_weights"].get(key, 0)) for kind, key in EVENT_WEIGHTS]
+    thresholds = _thresholds(weights)
+    if not thresholds:
+        raise ValueError("抽選できる重みがありません")
+    before_boss = _thresholds([(kind, weight) for kind, weight in weights if kind != "merchant"]) or [("battle", 1)]
     entry = {"id": f"n{start}s", "floor": start, "type": "start", "shift": 0, "next": []}
     rows = []
     for index in range(1, FLOORS_PER_TIER + 1):
@@ -76,13 +83,17 @@ def build_map(tier, area, fixed_floors, seed):
         roll = next(rng)
         camp = fixed and fixed["type"] == "camp"
         width = 1 if camp or boss or roll < .06 else 2 if roll < .5 else 3
+        choices = before_boss if index == FLOORS_PER_TIER - 1 else thresholds
         row = [{"id": f"n{floor_number}{chr(97 + column)}", "floor": floor_number,
-                "type": "boss" if boss else "camp" if camp else _node_type(thresholds, next(rng)),
+                "type": "boss" if boss else "camp" if camp else _node_type(choices, next(rng)),
                 "shift": 0 if boss else floor((next(rng) - .5) * 40 + .5), "next": []}
                for column in range(width)]
         if rows:
             _connect(rows[-1], row, rng)
         rows.append(row)
+    merchant_nodes = [node for row in rows[3:7] for node in row if node["floor"] not in fixed_floors]
+    if merchant_nodes and not any(node["type"] == "merchant" for node in merchant_nodes):
+        merchant_nodes[int(next(rng) * len(merchant_nodes))]["type"] = "merchant"
     entry["next"] = [node["id"] for node in rows[0]]
     return {"tier": number, "name": tier.get("name", ""), "seed": seed,
             "rows": [[entry], *rows], "current": entry["id"], "visited": [entry["id"]]}

@@ -630,7 +630,9 @@ def build_participant_state(state, include_logs=True, *, include_hidden_passives
         from manager.hollow.floor_events import project_events
         from manager.hollow.map import project_map
         from manager.hollow.pins import project_pins
+        from manager.hollow.relics import wish_cost
         from manager.hollow.runtime import project_relics
+        from manager.hollow.shop import project_shop
         run = result["hollow"].get("run", {})
         run.pop("seed", None)
         run.pop("bled", None)
@@ -638,6 +640,9 @@ def build_participant_state(state, include_logs=True, *, include_hidden_passives
         run.pop("growth_pending", None)
         project_relics(run)
         project_events(run)
+        project_shop(run)
+        if fusion := run.get("fusion"):
+            fusion["wish_cost"] = wish_cost(fusion)
         project_pins(result, run)
         if run.get("status") == "in_progress" and run.get("map"):
             run["map"] = project_map(run["map"], run.get("floor", 0))

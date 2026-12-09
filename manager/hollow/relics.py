@@ -2,12 +2,13 @@
 from collections import Counter
 from random import Random
 
+from manager.hollow import shards
 from manager.hollow.map import weighted_choice
 from manager.hollow.resources import DRAW_CATEGORIES
 
 
 def reward_rank_weights(tier, encounter):
-    cap = min(5, tier + {"battle": 0, "elite": 1, "boss": 2}[encounter])
+    cap = min(5, tier + {"elite": 1, "boss": 2}[encounter])
     return [(rank, 2 if rank == cap - 1 else 1) for rank in range(1, cap + 1)]
 
 
@@ -30,9 +31,13 @@ def draw_relic(relics, category_weights, rank, rng):
 
 def reward_candidates(run, encounter, category_weights, relics):
     weights = reward_rank_weights(run["map"]["tier"], encounter)
+    rng = Random(f"{run['seed']}:reward:{run['floor']}:{run['map']['current']}")
+    return draw_candidates(relics, category_weights, weights, rng)
+
+
+def draw_candidates(relics, category_weights, weights, rng):
     if not any(category_weights.get(key, 0) > 0 for key in DRAW_CATEGORIES):
         category_weights = dict.fromkeys(DRAW_CATEGORIES, 1)
-    rng = Random(f"{run['seed']}:reward:{run['floor']}:{run['map']['current']}")
     remaining = dict(relics)
     result = []
     for _ in range(3):
@@ -91,17 +96,25 @@ def matching_recipe(relic_ids, materials, recipes, active_relics):
                  and row["result_id"] in active_relics), None)
 
 
+def wish_cost(fusion):
+    return 0 if fusion["wishes_left"] else shards.WISH_PRICE
+
+
 def fusion_result(run, relic_ids, materials, relics, active, recipe, wish):
     if recipe:
-        return recipe["result_id"], False
-    if wish is not None and (wish not in DRAW_CATEGORIES or run["fusion"]["wishes_left"] < 1):
-        raise ValueError("祈念できるカテゴリと残り回数を確認してください")
-    ranks, rank, weights = fusion_forecast(relic_ids, materials, relics, active, wish)
+        return recipe["result_id"], None
+    cost = None
+    if wish is not None:
+        if wish not in DRAW_CATEGORIES:
+            raise ValueError("祈念できるカテゴリを指定してください")
+        cost = wish_cost(run["fusion"])
+        shards.require_balance(run, cost)
+    _, rank, weights = fusion_forecast(relic_ids, materials, relics, active, wish)
     rng = Random(f"{run['seed']}:fusion:{run['floor']}:{run['fusion']['count']}")
     result_id = draw_relic(active, weights, rank, rng)
     if result_id is None:
         raise ValueError("この材料から作れる淵遺物がありません")
-    return result_id, wish is not None
+    return result_id, cost
 
 
 def fusion_forecast(relic_ids, materials, relics, active, wish=None):

@@ -15,7 +15,7 @@ HOLLOW_IDS = {
 }
 REWARD_KINDS = {"hollow_buff": "buff", "hollow_item": "item"}
 GRADES = ("鉄級", "銅級", "銀級", "金級", "特異級")
-EVENT_TYPES = ("normal", "elite", "chest", "miasma")
+EVENT_TYPES = ("normal", "elite", "chest", "miasma", "merchant")
 DRAW_CATEGORIES = ("出血", "破裂", "亀裂", "戦慄", "荊棘", "蓄力", "凝魔", "斬撃", "打撃", "貫通", "汎用")
 RELIC_CATEGORIES = (*DRAW_CATEGORIES, "出身強化")
 EVENT_TABLES = {"miasma": ("events", "event_id", "hollow_event"),
@@ -49,6 +49,10 @@ def _text(value):
 
 def _integer(value, minimum=0):
     return type(value) is int and value >= minimum
+
+
+def _positive_integer(value):
+    return _integer(value, 1)
 
 
 def _floor(value):
@@ -189,6 +193,7 @@ def _inspect_recipe(data, errors):
 def _inspect_event(data, errors):
     fields = {"label": _text, "difficulty": _integer, "skill": lambda value: value in EXPLORATION_SKILLS,
               "effect": lambda value: isinstance(value, dict), "failure_effect": lambda value: isinstance(value, dict),
+              "cost_shards": _positive_integer,
               **dict.fromkeys(("target", "failure_target"), lambda value: value in ("selected", "all"))}
     for index, row in _array(data["choices"], "choices", errors, maximum=4):
         path = f"choices[{index}]"
@@ -202,21 +207,25 @@ def _inspect_event(data, errors):
             effect = row.get(field, {})
             kind = effect.get("kind") if isinstance(effect, dict) else None
             is_buff = kind == "buff"
-            if kind == "damage":
-                _object(effect, {"kind": lambda value: value == "damage", "value": lambda value: _integer(value, 1)},
+            if kind in ("damage", "shards"):
+                _object(effect, {"kind": lambda value: value in ("damage", "shards"), "value": _positive_integer},
                         ("kind", "value"), f"{path}.{field}", errors)
             elif field in row:
                 effect_fields = {"kind": lambda value: isinstance(value, str) and value in TARGET_PREFIXES, "id": _text}
                 if is_buff:
-                    effect_fields["battles"] = lambda value: _integer(value, 1)
+                    effect_fields["battles"] = _positive_integer
                 _object(effect, effect_fields, tuple(effect_fields), f"{path}.{field}", errors)
             if is_buff != (target in row):
                 errors[f"{path}.{target}"] = "バフの効果にだけ対象を指定してください"
 
 
 def _inspect_drop_table(data, errors):
-    fields = {"kind": lambda value: value in ("item", "relic"), "id": _text, "weight": _integer}
     for index, row in _array(data["rows"], "rows", errors):
+        fields = {"kind": lambda value: value in ("item", "relic", "shards"), "weight": _integer}
+        if isinstance(row, dict) and row.get("kind") == "shards":
+            fields["value"] = _positive_integer
+        else:
+            fields["id"] = _text
         _object(row, fields, tuple(fields), f"rows[{index}]", errors)
 
 
@@ -326,14 +335,15 @@ def links(kind, payload):
     elif kind == "hollow_event":
         for index, choice in enumerate(payload.get("choices", [])):
             for field in ("effect", "failure_effect"):
-                if field in choice and choice[field]["kind"] != "damage":
+                if field in choice and choice[field]["kind"] not in ("damage", "shards"):
                     effect = choice[field]
                     yield reward_kind(effect["kind"], effect["id"]), effect["id"], f"choices[{index}].{field}.id"
     elif kind == "treasure_chest":
         yield "drop_table", payload["drop_table_id"], "drop_table_id"
     elif kind == "drop_table":
         for index, row in enumerate(payload["rows"]):
-            yield reward_kind(row["kind"], row["id"]), row["id"], f"rows[{index}].id"
+            if row["kind"] != "shards":
+                yield reward_kind(row["kind"], row["id"]), row["id"], f"rows[{index}].id"
     elif kind == "hollow_item":
         effect = payload.get("effect", {})
         if effect.get("type") == "buff":
