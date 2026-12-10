@@ -79,3 +79,55 @@ def sample_target():
         'special_buffs': [],
         'flags': {},
     }
+
+
+_SEED_VALIDATED = {}
+
+
+@pytest.fixture(autouse=True)
+def _reuse_catalog_seed_validation(monkeypatch):
+    """取り込みの検査は同じキャッシュなら同じ結果なので、全件テストで1回だけ行う。"""
+    repository = sys.modules.get("manager.catalog.repository")
+    if repository is None:
+        return
+    import json
+    from copy import deepcopy
+
+    seed, validate = repository.seed_kind_if_empty, repository.validate_payload
+
+    def seed_once(kind):
+        def remembered(kind_, payload, *, entry_id=None, published_ids=None, **kwargs):
+            key = (kind_, entry_id, ids, json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str))
+            if key not in _SEED_VALIDATED:
+                _SEED_VALIDATED[key] = validate(kind_, payload, entry_id=entry_id,
+                                                published_ids=published_ids, **kwargs)
+            return deepcopy(_SEED_VALIDATED[key])
+
+        ids = None
+        real_cache = repository.load_json_cache
+
+        def cache_with_ids(name):
+            nonlocal ids
+            cache = real_cache(name)
+            ids = frozenset(cache) if isinstance(cache, dict) else None
+            return cache
+
+        with monkeypatch.context() as patch:
+            patch.setattr(repository, "validate_payload", remembered)
+            patch.setattr(repository, "load_json_cache", cache_with_ids)
+            return seed(kind)
+
+    monkeypatch.setattr(repository, "seed_kind_if_empty", seed_once)
+
+
+@pytest.fixture(autouse=True)
+def _fast_password_hash(monkeypatch):
+    """参加コードと PIN の暗号化は、テストでは速い設定にする（照合は保存した方式に従う）。"""
+    from functools import partial
+    from werkzeug.security import generate_password_hash
+
+    fast = partial(generate_password_hash, method="pbkdf2:sha256:1")
+    for name in ("manager.join_code", "manager.auth", "manager.account_auth"):
+        module = sys.modules.get(name)
+        if module is not None:
+            monkeypatch.setattr(module, "generate_password_hash", fast)
