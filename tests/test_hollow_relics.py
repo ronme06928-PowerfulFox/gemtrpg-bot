@@ -254,3 +254,43 @@ def test_effect_occurrence_limit_and_filter():
     assert not changes()
     ctx["round"] = 2
     assert changes()
+
+
+def test_event_only_relic_never_enters_normal_draws_or_stock(monkeypatch):
+    from collections import Counter
+    from types import SimpleNamespace
+
+    from manager.hollow import relics, runtime, shop
+
+    rows = {f"HR-0{i}": {"id": f"HR-0{i}", "category": "汎用", "rank": 1} for i in range(1, 4)}
+    rows["HR-04"] = {"category": "汎用", "rank": 1, "acquisition": "event_only"}
+    rows["HR-05"] = {"category": "斬撃", "rank": 1, "acquisition": "event_only"}
+    rows["HR-06"] = {"category": "汎用", "rank": 1, "deprecated": True}
+    ordinary = set(rows) - {"HR-04", "HR-05", "HR-06"}
+    run = {"seed": 35, "floor": 9, "map": {"tier": 1, "current": "node", "map_id": "HM-01"},
+           "fusion": {"count": 0, "wishes_left": 1}, "shards": 0}
+    assert set(relics.reward_candidates(run, "elite", {}, rows)) == ordinary
+    rng = SimpleNamespace(choice=lambda keys: set(keys))
+    assert relics.draw_exact_rank(rows, 1, rng) == ordinary
+    assert relics.draw_exact_rank(rows, 2, rng) is None
+    monkeypatch.setattr(runtime, "prepare_rewards", lambda: {"relic": rows})
+    monkeypatch.setattr(shop, "get_reward", lambda _, key: rows.get(key))
+    view = {"status": "in_progress", "relics": [], "mana_load": 0, "reward": {"relic_ids": list(rows)},
+            "current_event": {"shop": {"stock": [{"relic_id": key} for key in rows], "rerolls": 0}}}
+    runtime.project_relics(view)
+    shop.project_shop(view)
+    assert {card["id"] for card in view["reward"]["cards"]} == ordinary
+    assert {offer["relic_id"] for offer in view["current_event"]["shop"]["stock"]} == ordinary
+    monkeypatch.setattr(shop, "available", lambda _: rows)
+    for floor in (4, 9):
+        run["floor"] = floor
+        assert {offer["relic_id"] for offer in shop.open_shop(run)["shop"]["stock"]} == ordinary
+    materials = Counter({"1": 2})
+    for wish in (None, "汎用"):
+        assert relics.fusion_result(run, [], materials, rows, rows, None, wish)[0] in ordinary
+    assert relics.fusion_forecast([], materials, rows, rows)[2] == {"汎用": 1}
+    assert not relics.fusion_forecast([], materials, rows, rows, "斬撃")[2]
+    with pytest.raises(ValueError, match="作れる"):
+        relics.fusion_result(run, [], materials, rows, rows, None, "斬撃")
+    assert relics.matching_recipe(["a", "b"], Counter(), {
+        "HX-01": {"material_ids": ["a", "b"], "result_id": "HR-04"}}, rows) is None

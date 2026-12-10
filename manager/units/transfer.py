@@ -1,5 +1,6 @@
 """Export resource sets and preview or atomically confirm an import."""
 from manager.catalog.repository import _transaction
+from manager.hollow.resources import EVENT_ONLY
 from manager.units import repository
 from manager.units.validation import IDS, inspect_payload, links, valid_id
 from extensions import db
@@ -54,6 +55,18 @@ def package_entries(package):
     return incoming
 
 
+def _event_source_errors(resources):
+    sources = {}
+    for (kind, entry_id), row in resources.items():
+        if kind == "hollow_event" and not row["deprecated"] and row["visibility"] == "public":
+            for target_kind, target_id, _ in links(kind, row["payload"]):
+                if target_kind == "relic":
+                    sources.setdefault(target_id, set()).add(entry_id)
+    return [key for (kind, key), row in resources.items()
+            if kind == "relic" and not row["deprecated"] and row["visibility"] == "public"
+            and row["payload"].get("acquisition") == EVENT_ONLY and len(sources.get(key, ())) != 1]
+
+
 def _prepare(package):
     incoming = package_entries(package)
     current = repository.entries()
@@ -77,6 +90,12 @@ def _prepare(package):
         for item in report:
             key = (item["kind"], item["entry_id"])
             item["errors"].update(repository.dependent_errors(*key, incoming[key]["payload"], combined))
+        if any(item["kind"] in ("relic", "hollow_event") for item in report):
+            by_key = {(item["kind"], item["entry_id"]): item for item in report}
+            fallback = next(item for item in report if item["kind"] in ("relic", "hollow_event"))
+            for key in _event_source_errors(combined):
+                item = by_key.get(("relic", key), fallback)
+                item["errors"][f"{key}.acquisition"] = "イベント専用の淵遺物には公開イベントの固定報酬が1件必要です"
     return incoming, report
 
 

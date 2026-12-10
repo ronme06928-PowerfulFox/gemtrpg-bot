@@ -99,10 +99,11 @@ def test_miasma_pending_reloads_and_actions_are_authorized(dungeon, events, monk
     payload = build_participant_state(state)["hollow"]["run"]
     assert all(key not in payload["map"] for key in ("events", "chests", "encounters"))
     assert payload["current_event"]["choices"] == [
-        {"label": "判定", "skill": "鑑定", "difficulty": 10, "needs_member": True},
-        {"label": "小瓶", "needs_member": True},
-        {"label": "記憶", "needs_member": False},
-        {"label": "通過", "needs_member": False},
+        {"label": "判定", "skill": "鑑定", "difficulty": 10, "needs_member": True,
+         "effect_text": "選んだ1人に一時バフ（1戦）", "failure_effect_text": "全員に一時バフ（2戦）"},
+        {"label": "小瓶", "needs_member": True, "effect_text": "選んだ1人がアイテムを獲得"},
+        {"label": "記憶", "needs_member": False, "effect_text": "ランクⅡ・出身強化の淵遺物を獲得。魔力負荷＋2"},
+        {"label": "通過", "needs_member": False, "effect_text": "何も起こらない"},
     ]
     assert state["hollow"]["run"]["current_event"] == original
 
@@ -261,3 +262,100 @@ def test_event_workbench_api(dungeon, events):
         assert response.json["entry"]["payload"] == payload
     broken = client.post("/api/units/hollow_map/check", json={"payload": payload | {"chests": []}})
     assert "chests" in broken.json["errors"]
+
+
+@pytest.mark.parametrize("roll,defeat", [(1, False), (1, True), (6, False)])
+def test_researcher_check_and_party_damage(dungeon, events, monkeypatch, roll, defeat):
+    _, _, state, _ = dungeon
+    _, _, relic_id = _extra_relics()
+    event, _ = save("hollow_event", None, {"name": "研究者", "choices": [
+        {"label": "立ち向かう", "skill": "五感", "difficulty": 8,
+         "effect": {"kind": "random_relic", "rank": 2},
+         "failure_effect": {"kind": "party_damage", "value": 7}},
+    ]})
+    configure_map((event.entry_id, events[1]), "miasma")
+    run = descend()
+    for char in state["characters"][:6]:
+        char["hp"] = 7 if defeat or char["id"] == "0" else 9
+    state["characters"][1]["hp"] = 0
+    monkeypatch.setattr("manager.exploration_roll.randint", lambda *_: roll)
+    preview = build_participant_state(state)["hollow"]["run"]["current_event"]["choices"][0]
+    assert preview["effect_text"] == "ランクⅡの淵遺物を抽選で1つ獲得"
+    assert preview["failure_effect_text"] == "控えを含む生存者に7のHPダメージ"
+    result = commands.resolve_event(ROOM, "owner", "miasma", 1, 0, "0")["event_result"]
+    assert result["success"] is (roll == 6)
+    if result["success"]:
+        assert run["relics"] == [relic_id] and run["mana_load"] == 3
+        assert state["characters"][5]["hp"] == 9
+    else:
+        assert [row["char_id"] for row in result["gain"]["damage"]] == list("02345")
+        assert state["characters"][0]["hp"] == 0 and state["characters"][0]["x"] == -1
+        assert state["characters"][5]["hp"] == (0 if defeat else 2)
+        assert run.get("result", {}).get("outcome") == ("DEFEAT" if defeat else None)
+
+
+def _extra_relics():
+    buff, _ = save("hollow_buff", None, {"name": "MP回復"})
+    values = {"category": "汎用", "buff_id": buff.entry_id}
+    keys = []
+    for name, rank, acquisition in (("小粒の凝魔結晶", 1, "event_only"), ("別の専用品", 2, "event_only"),
+                                    ("廃止品", 2, "normal"), ("通常品", 2, "normal")):
+        row, _ = save("relic", None, values | {"name": name, "rank": rank, "acquisition": acquisition})
+        if name == "廃止品":
+            from manager.units.repository import set_deprecated
+            set_deprecated("relic", row.entry_id, True, base_revision=row.revision)
+        else:
+            keys.append(row.entry_id)
+    return keys
+
+
+def test_fork_shows_effects_and_recovers_after_entry_or_grants_event_relic(dungeon, events):
+    _, _, state, _ = dungeon
+    crystal, _, _ = _extra_relics()
+    event, _ = save("hollow_event", None, {"name": "分かれ道", "choices": [
+        {"label": "普通の道", "effect": {"kind": "party_recovery", "hp_percent": 20, "mp_percent": 20}},
+        {"label": "結晶の道", "effect": {"kind": "relic", "id": crystal}},
+        {"label": "連れて逃げる", "effect": {"kind": "party_recovery", "mp_percent": 20}},
+        {"label": "手当て", "effect": {"kind": "party_recovery", "hp_percent": 20}},
+    ]})
+    configure_map((event.entry_id, events[1]), "miasma")
+    state["characters"][0].update(hp=1, mp=1)
+    state["characters"][1].update(hp=0, mp=1)
+    state["characters"][5].update(hp=44, mp=7)
+    run = descend()
+    assert (state["characters"][0]["hp"], state["characters"][0]["mp"]) == (7, 3)
+    view = build_participant_state(state)["hollow"]["run"]["current_event"]
+    assert [choice["effect_text"] for choice in view["choices"]] == [
+        "控えを含む生存者のHP・MPを各20%回復", "ランクⅠ・汎用の淵遺物を獲得。魔力負荷＋1",
+        "控えを含む生存者のMPを20%回復", "控えを含む生存者のHPを20%回復"]
+    assert crystal not in str(view) and "凝魔結晶" not in str(view)
+    commands.resolve_event(ROOM, "owner", "miasma", 1, 0, None)
+    assert [(c["hp"], c["mp"]) for c in state["characters"][:6]][::5] == [(19, 5), (60, 10)]
+    assert (state["characters"][1]["hp"], state["characters"][1]["mp"]) == (0, 1)
+    run = descend()
+    before = run["mana_load"]
+    commands.resolve_event(ROOM, "owner", "miasma", 2, 1, None)
+    assert run["relics"] == [crystal] and run["mana_load"] == before + 1
+
+
+@pytest.mark.parametrize("floor", [30, 31])
+def test_acai_only_amplifies_normal_hp_recovery(dungeon, events, floor):
+    from manager.hollow.floor_events import fixed_recovery
+
+    _, _, state, _ = dungeon
+    configure_map(events, "miasma")
+    acai, _ = save("relic", None, {"name": "アサイーボウル", "category": "汎用", "rank": 2,
+                                  "exploration_effect": {"floor_hp_recovery_multiplier": 2}})
+    run = state["hollow"]["run"]
+    run["relics"].append(acai.entry_id)
+    for node in run["map"]["rows"][1]:
+        node["floor"] = floor
+    for char, hp, maximum in zip(state["characters"], (1, 1, 1, 19, 0, 1), (9, 19, 20, 20, 20, 20)):
+        char.update(hp=hp, maxHp=maximum, mp=1)
+    run = descend()
+    assert [char["hp"] for char in state["characters"][:6]] == (
+        [2, 4, 5, 20, 0, 5] if floor == 30 else [1, 1, 1, 19, 0, 1])
+    assert [char["mp"] for char in state["characters"][:6]] == ([3, 3, 3, 3, 1, 3] if floor == 30 else [1] * 6)
+    fixed_recovery(state, run, {"type": "camp", "name": "キャンプ", "text": ""})
+    assert state["characters"][2]["hp"] == (15 if floor == 30 else 11)
+    assert state["characters"][4]["hp"] == 10

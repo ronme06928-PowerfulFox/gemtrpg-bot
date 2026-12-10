@@ -46,10 +46,15 @@
       const remaining = {relics: gain.material ? run.relics : []};
       return rewardCard(gain.card, remaining);
     }
-    if (gain.kind === 'damage') return `<article class="he-gain"><div>
-      <strong>${h(memberName(party, gain.char_id))} に ${h(gain.value)}ダメージ</strong>
-      <p>HP ${h(gain.hp_before)} → ${h(gain.hp_after)}${gain.down ? ' · 戦闘不能' : ''}</p>
-      </div></article>`;
+    if (gain.kind === 'party_recovery') return recovery(gain, party);
+    if (gain.kind === 'damage' || gain.kind === 'party_damage') {
+      const hits = gain.kind === 'damage' ? [gain] : gain.damage;
+      return `<ul class="he-rest">${hits.map(hit => `<li>
+        <b>${h(memberName(party, hit.char_id))}</b><span>${h(hit.value)}ダメージ</span>
+        <span>HP ${h(hit.hp_before)} → <b>${h(hit.hp_after)}</b></span>
+        ${hit.down ? '<strong class="he-fail">戦闘不能</strong>' : ''}
+      </li>`).join('')}</ul>`;
+    }
     if (gain.kind === 'shards') return `<article class="he-gain"><div>
       <strong>${shards(`核片 +${gain.value}`)}</strong>
       ${gain.shards == null ? '' : `<p>所持 ${gain.shards}</p>`}</div></article>`;
@@ -73,7 +78,10 @@
       return `<${tag} class="he-choice" ${attrs} ${tag === 'button' && !affordable ? 'disabled' : ''}><span>${index + 1}</span><b>${h(choice.label)}</b>
         <small>${Object.hasOwn(choice,'difficulty') ? `${h(choice.skill)} · 難易度 ${choice.difficulty}` : '判定なし'}</small>
         ${choice.cost_shards ? `<small>${shards(`核片 ${choice.cost_shards}`)}${affordable ? '' : ' · 所持不足'}</small>` : ''}
-        ${pins.marks(state, String(index))}</${tag}>`;
+        ${pins.marks(state, String(index))}
+        <span class="he-choice-effects">${Object.hasOwn(choice, 'difficulty')
+          ? `<span><b>成功</b> ${h(choice.effect_text)}</span><span><b>失敗</b> ${h(choice.failure_effect_text)}</span>`
+          : h(choice.effect_text)}</span></${tag}>`;
     }).join('');
     const ready = current && (current.cost_shards || 0) <= run.shards &&
       (!current.needs_member || party.some(char => char.id === member && char.hp > 0));

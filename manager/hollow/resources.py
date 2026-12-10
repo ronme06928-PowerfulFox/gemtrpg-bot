@@ -18,6 +18,9 @@ GRADES = ("鉄級", "銅級", "銀級", "金級", "特異級")
 EVENT_TYPES = ("normal", "elite", "chest", "miasma", "merchant")
 DRAW_CATEGORIES = ("出血", "破裂", "亀裂", "戦慄", "荊棘", "蓄力", "凝魔", "斬撃", "打撃", "貫通", "汎用")
 RELIC_CATEGORIES = (*DRAW_CATEGORIES, "出身強化")
+NORMAL_ACQUISITION = "normal"
+EVENT_ONLY = "event_only"
+
 EVENT_TABLES = {"miasma": ("events", "event_id", "hollow_event"),
                 "chest": ("chests", "chest_id", "treasure_chest")}
 ENCOUNTER_TYPES = ("normal", "elite")
@@ -26,6 +29,12 @@ TARGET_PREFIXES = {
     "item": (("item", "I"), ("hollow_item", "HI")),
     "relic": (("relic", "HR"),),
 }
+
+
+def allows_relic_reference(source_kind, path, relic):
+    return not (relic.get("acquisition") == EVENT_ONLY and (
+        source_kind == "drop_table" or (source_kind == "hollow_recipe" and path == "result_id")
+    ))
 
 
 def reward_kind(kind, entry_id):
@@ -169,8 +178,14 @@ def _valid_positions(value):
 
 
 def _inspect_relic(data, errors):
+    if not data["buff_id"] and "exploration_effect" not in data:
+        errors["buff_id"] = "効果のバフか探索効果を指定してください"
+    if "exploration_effect" in data:
+        field = "floor_hp_recovery_multiplier"
+        _object(data["exploration_effect"], {field: lambda value: _integer(value, 2)}, (field,),
+                "exploration_effect", errors)
     target = data["target"]
-    fields = {"type": lambda value: value in ("all", "condition", "nth")}
+    fields = {"type": lambda value: value in ("all", "condition", "nth", "field_allies")}
     mode = target.get("type") if isinstance(target, dict) else None
     if mode == "condition":
         fields["condition"] = _condition
@@ -207,16 +222,36 @@ def _inspect_event(data, errors):
             effect = row.get(field, {})
             kind = effect.get("kind") if isinstance(effect, dict) else None
             is_buff = kind == "buff"
-            if kind in ("damage", "shards"):
-                _object(effect, {"kind": lambda value: value in ("damage", "shards"), "value": _positive_integer},
-                        ("kind", "value"), f"{path}.{field}", errors)
-            elif field in row:
-                effect_fields = {"kind": lambda value: isinstance(value, str) and value in TARGET_PREFIXES, "id": _text}
-                if is_buff:
-                    effect_fields["battles"] = _positive_integer
-                _object(effect, effect_fields, tuple(effect_fields), f"{path}.{field}", errors)
+            if field in row:
+                _inspect_choice_effect(effect, kind, f"{path}.{field}", errors)
             if is_buff != (target in row):
                 errors[f"{path}.{target}"] = "バフの効果にだけ対象を指定してください"
+
+
+def _inspect_choice_effect(effect, kind, path, errors):
+    if not isinstance(kind, str):
+        errors[f"{path}.kind"] = "効果の種類を指定してください"
+        return
+    fields = {"kind": lambda value: value == kind}
+    if kind in ("damage", "party_damage", "shards"):
+        fields["value"] = _positive_integer
+    elif kind == "random_relic":
+        fields["rank"] = _tier_number
+    elif kind == "party_recovery":
+        percents = ("hp_percent", "mp_percent")
+        fields.update(dict.fromkeys(percents, lambda value: _positive_integer(value) and value <= 100))
+        if not any(key in effect for key in percents):
+            errors[path] = "HPかMPの回復率を指定してください"
+        _object(effect, fields, ("kind",), path, errors)
+        return
+    elif kind in TARGET_PREFIXES:
+        fields["id"] = _text
+        if kind == "buff":
+            fields["battles"] = _positive_integer
+    else:
+        errors[f"{path}.kind"] = "未定義の効果の種類です"
+        return
+    _object(effect, fields, tuple(fields), path, errors)
 
 
 def _inspect_drop_table(data, errors):
@@ -252,11 +287,15 @@ SCHEMAS = {
         {"text": ""}, None,
     ),
     "relic": (
-        {"category": lambda value: value in RELIC_CATEGORIES, "rank": _tier_number, "buff_id": _text,
+        {"category": lambda value: value in RELIC_CATEGORIES, "rank": _tier_number,
+         "acquisition": lambda value: value in (NORMAL_ACQUISITION, EVENT_ONLY),
+         "buff_id": lambda value: value == "" or _text(value),
+         "exploration_effect": lambda value: isinstance(value, dict),
          "cost_buff_id": lambda value: isinstance(value, str),
          **dict.fromkeys(("flavor", "image"), lambda value: isinstance(value, str)),
          "target": lambda value: isinstance(value, dict)},
-        {"flavor": "", "image": "", "cost_buff_id": "", "target": {"type": "all"}}, _inspect_relic,
+        {"flavor": "", "image": "", "cost_buff_id": "", "buff_id": "", "target": {"type": "all"},
+         "acquisition": NORMAL_ACQUISITION}, _inspect_relic,
     ),
     "hollow_load_stage": ({"threshold": _integer, "buff_id": _text}, {}, None),
     "hollow_recipe": ({"material_ids": lambda value: isinstance(value, list), "result_id": _text},
@@ -300,7 +339,7 @@ def inspect_payload(kind, payload, entry_id, errors, warnings):
         return
 
     fields, defaults, inspect = SCHEMAS[kind]
-    required = fields.keys() - defaults.keys()
+    required = fields.keys() - defaults.keys() - ({"exploration_effect"} if kind == "relic" else set())
     _object(data, {"name": _text, **fields}, required, "", errors)
     if not errors:
         payload.update(deepcopy(defaults) | data)
@@ -335,7 +374,7 @@ def links(kind, payload):
     elif kind == "hollow_event":
         for index, choice in enumerate(payload.get("choices", [])):
             for field in ("effect", "failure_effect"):
-                if field in choice and choice[field]["kind"] not in ("damage", "shards"):
+                if field in choice and choice[field]["kind"] in TARGET_PREFIXES:
                     effect = choice[field]
                     yield reward_kind(effect["kind"], effect["id"]), effect["id"], f"choices[{index}].{field}.id"
     elif kind == "treasure_chest":

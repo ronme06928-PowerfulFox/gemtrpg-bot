@@ -1,6 +1,7 @@
 """Dispatch the opt-in timing rows of active buffs."""
 from contextlib import contextmanager
 from contextvars import ContextVar
+from random import random
 
 from manager.battle.action_slot_mode import is_character_targetable
 from manager.buffs.catalog import get_buff_by_id, get_buff_effect
@@ -36,6 +37,10 @@ def log_timed_buff_effect(room, lines):
 
     for line in lines:
         broadcast_log(room, line, "skill-effect")
+
+
+def roll_timed_chance(chance):
+    return random() < chance
 
 
 def buff_timing_order(buff):
@@ -128,7 +133,8 @@ def run_timed_buffs(room, state, actor, timing, *, target=None, skill=None, targ
     return logs, bonus
 
 
-def run_timed_group(room, state, characters, timing, *, expedition_only=False, on_summon=None, context=None):
+def run_timed_group(room, state, characters, timing, *, expedition_only=False, on_summon=None, context=None,
+                    before_relics=None):
     shared = {"timed_party_use": set(), **(context or {})}
     logs = []
     if not expedition_only:
@@ -136,12 +142,22 @@ def run_timed_group(room, state, characters, timing, *, expedition_only=False, o
             lines, _ = run_timed_buffs(room, state, actor, timing, expedition=False,
                                       on_summon=on_summon, shared_context=shared)
             logs.extend(lines)
-    ordered = [(row["_timed_order"], actor, row) for actor in characters
-               for row in buff_rows(actor, timing, expedition=True)]
-    for _, actor, row in sorted(ordered, key=lambda item: item[0]):
-        lines, _ = run_timed_buffs(room, state, actor, timing, rows=[row],
-                                  on_summon=on_summon, shared_context=shared)
-        logs.extend(lines)
+
+    def dispatch(actors, priorities):
+        ordered = [(row["_timed_order"], actor, row) for actor in actors
+                   for row in buff_rows(actor, timing, expedition=True)
+                   if row["_timed_order"][0] in priorities]
+        for _, actor, row in sorted(ordered, key=lambda item: item[0]):
+            lines, _ = run_timed_buffs(room, state, actor, timing, rows=[row],
+                                      on_summon=on_summon, shared_context=shared)
+            logs.extend(lines)
+
+    if before_relics:
+        dispatch(characters, (1,))
+        before_relics()
+        dispatch(state["characters"], (2,))
+    else:
+        dispatch(characters, (1, 2))
     return logs
 
 

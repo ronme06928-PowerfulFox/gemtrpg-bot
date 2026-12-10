@@ -2,14 +2,15 @@
 from contextlib import contextmanager
 from contextvars import ContextVar
 from itertools import chain
+from math import prod
 from threading import RLock
 
 from flask import current_app, has_app_context
 from sqlalchemy import event
 from sqlalchemy.orm import Session
 
-from manager.hollow.resources import REWARD_KINDS
-from manager.hollow.resources import nth_positions
+from manager.hollow.relics import is_normal_relic
+from manager.hollow.resources import REWARD_KINDS, nth_positions
 from models import CatalogEntry
 
 _simulation_rewards = ContextVar("simulation_hollow_rewards", default=None)
@@ -89,6 +90,13 @@ def _buff_display(key, *, description=False):
     return (buff.get("description") if description else None) or buff.get("display_name") or buff.get("name") or key
 
 
+def floor_hp_recovery_multiplier(run):
+    return prod(
+        relic.get("exploration_effect", {}).get("floor_hp_recovery_multiplier", 1)
+        for key in run["relics"] if (relic := get_reward("relic", key))
+    )
+
+
 def relic_card(item):
     target = item.get("target") or {"type": "all"}
     condition = target.get("condition", "")
@@ -98,11 +106,19 @@ def relic_card(item):
     elif target["type"] == "condition":
         label = {"hp_lowest": "HPが最も低い味方", "bled_last_round": "前ラウンドで出血した味方"}.get(
             condition, f"タグ「{condition.removeprefix('has_tag:')}」の味方")
+    elif target["type"] == "field_allies":
+        label = "場にいる生存中の味方（召喚を含む）"
     else:
         label = "パーティ全員（控えを含む）"
+    effect_text = _buff_display(item.get("buff_id"), description=True)
+    if multiplier := item.get("exploration_effect", {}).get("floor_hp_recovery_multiplier"):
+        exploration_text = f"階層移動時のHPの回復量が{multiplier}倍になる。"
+        effect_text = f"{effect_text} {exploration_text}" if effect_text else exploration_text
+        if not item.get("buff_id"):
+            label = "控えを含む生存者"
     return {key: item.get(key) for key in ("id", "name", "category", "rank", "image", "flavor", "buff_id", "cost_buff_id")} | {
         "target": dict(target),
-        "target_text": label, "effect_text": _buff_display(item.get("buff_id"), description=True),
+        "target_text": label, "effect_text": effect_text,
         "cost_text": _buff_display(item.get("cost_buff_id"), description=True),
     }
 
@@ -116,6 +132,7 @@ def project_relics(run):
 
     run["relic_cards"] = cards(run["relics"])
     if reward := run.get("reward"):
+        reward["relic_ids"] = [key for key in reward["relic_ids"] if is_normal_relic(definitions.get(key))]
         reward["cards"] = cards(reward["relic_ids"])
     stages = [{"threshold": row["threshold"], "name": _buff_display(row["buff_id"])}
               for row in sorted(available("hollow_load_stage").values(), key=lambda row: row["threshold"])]

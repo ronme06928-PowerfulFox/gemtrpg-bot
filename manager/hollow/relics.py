@@ -4,7 +4,7 @@ from random import Random
 
 from manager.hollow import shards
 from manager.hollow.map import weighted_choice
-from manager.hollow.resources import DRAW_CATEGORIES
+from manager.hollow.resources import DRAW_CATEGORIES, NORMAL_ACQUISITION
 
 
 def reward_rank_weights(tier, encounter):
@@ -12,11 +12,16 @@ def reward_rank_weights(tier, encounter):
     return [(rank, 2 if rank == cap - 1 else 1) for rank in range(1, cap + 1)]
 
 
+def is_normal_relic(item):
+    return bool(item and not item.get("deprecated") and item.get("acquisition", NORMAL_ACQUISITION) == NORMAL_ACQUISITION)
+
+
 def relic_pools(relics, category_weights, rank):
     pools = {}
     for key, item in sorted(relics.items()):
         category = item["category"]
-        if category in DRAW_CATEGORIES and category_weights.get(category, 0) > 0 and item["rank"] <= rank:
+        if (is_normal_relic(item) and category in DRAW_CATEGORIES
+                and category_weights.get(category, 0) > 0 and item["rank"] <= rank):
             pools.setdefault(category, {}).setdefault(item["rank"], []).append(key)
     return pools
 
@@ -27,6 +32,12 @@ def draw_relic(relics, category_weights, rank, rng):
         return None
     category = weighted_choice([(key, category_weights[key]) for key in DRAW_CATEGORIES if key in pools], rng)
     return rng.choice(pools[category][max(pools[category])])
+
+
+def draw_exact_rank(relics, rank, rng):
+    pools = relic_pools(relics, dict.fromkeys(DRAW_CATEGORIES, 1), rank)
+    keys = [key for ranks in pools.values() for key in ranks.get(rank, ())]
+    return rng.choice(keys) if keys else None
 
 
 def reward_candidates(run, encounter, category_weights, relics):
@@ -93,7 +104,7 @@ def matching_recipe(relic_ids, materials, recipes, active_relics):
     if materials:
         return None
     return next((row for row in recipes.values() if row["material_ids"] == relic_ids
-                 and row["result_id"] in active_relics), None)
+                 and is_normal_relic(active_relics.get(row["result_id"]))), None)
 
 
 def wish_cost(fusion):

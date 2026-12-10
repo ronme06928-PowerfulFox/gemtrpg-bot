@@ -7,7 +7,7 @@ from extensions import db
 from models import CatalogEntry, CatalogHistory
 from manager.catalog.kinds import CatalogValidationError
 from manager.catalog.repository import CatalogConflictError, _transaction, record_history
-from manager.hollow.resources import UNIQUE_FIELDS, uniqueness_errors
+from manager.hollow.resources import UNIQUE_FIELDS, allows_relic_reference, uniqueness_errors
 from manager.units.validation import IDS, inspect_payload, links, valid_id
 
 
@@ -159,6 +159,8 @@ def dependent_errors(kind, entry_id, payload, resources):
         if source.get("domain") != payload["domain"]:
             errors[path] = "参照元と異なる区分に変更できません"
             continue
+        if kind == "relic" and not allows_relic_reference(ref["kind"], ref["path"], payload):
+            errors[path] = "宝箱やレシピの完成品に使われている淵遺物はイベント専用にできません"
         if kind == "unit" and ref["kind"] == "formation":
             allowed = payload.get("allow_" + source["type"], True)
             patterns = {item["id"] for item in payload.get("patterns", [])}

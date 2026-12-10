@@ -18,7 +18,9 @@ button.he-choice:enabled, .he-member:not(:disabled) { cursor: pointer; }
 .he-choice[aria-pressed="true"], .he-member[aria-pressed="true"] {
   border-color: var(--ui-primary); box-shadow: 0 0 0 2px var(--ui-primary-soft);
 }
-.he-choice > span { display: grid; place-items: center; flex: none; width: 26px; height: 26px;
+.he-choice { flex-wrap: wrap; }
+.he-choice-effects { display: grid; gap: 3px; flex-basis: 100%; padding-inline-start: 36px; font-size: .9em; }
+.he-choice > span:first-child { display: grid; place-items: center; flex: none; width: 26px; height: 26px;
   border: 1px solid var(--ui-control); border-radius: 50%; color: var(--ui-sub); }
 .he-choice small { border: 1px solid var(--ui-control); border-radius: 999px; padding-inline: 7px; color: var(--ui-primary); }
 .he-pick { margin: 14px 0 0; }
@@ -57,5 +59,4 @@ button.he-choice:enabled, .he-member:not(:disabled) { cursor: pointer; }
   gap: 8px; align-items: start; padding: 6px 0; }
 @media (max-width: 760px) {
   .unit-drop-row { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
-  .he-choice { flex-wrap: wrap; }
 }

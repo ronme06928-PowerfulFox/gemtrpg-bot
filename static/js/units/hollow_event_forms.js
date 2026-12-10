@@ -4,8 +4,9 @@
   const {checked, numberField, errorNote, shareBar, sum, share} = window.UnitHollowFloors;
   const {reference} = window.UnitHollowRewards;
   const labels = {hollow_event:'イベント',treasure_chest:'宝箱',drop_table:'ドロップ表'};
-  const effects = {'':'なし',buff:'一時バフ',item:'アイテム',relic:'淵遺物',damage:'HPダメージ',shards:'核片'};
-  const valueKinds = new Set(['damage','shards']);
+  const effects = {'':'なし',buff:'一時バフ',item:'アイテム',relic:'淵遺物',damage:'1人へのHPダメージ',shards:'核片',
+    party_recovery:'パーティの回復',random_relic:'抽選の淵遺物',party_damage:'パーティへのHPダメージ'};
+  const valueKinds = new Set(['damage','party_damage','shards']);
   const amount = (label,path,value) => numberField(label,path,value,'min="1" step="1"');
   let skills = {};
 
@@ -22,11 +23,20 @@
     const value = choice[key] || {};
     const path = base + '.' + key;
     const type = checked(path + '.kind',select('種類',path + '.kind',effects,value.kind || ''));
-    const id = valueKinds.has(value.kind) ? amount(value.kind === 'shards' ? '核片の量' : 'HPダメージ',path + '.value',value.value)
-      : value.kind ? ref('中身',path + '.id',refRows(value.kind,masters,records),value.id) : '';
+    let details = '';
+    if (valueKinds.has(value.kind)) {
+      details = amount(value.kind === 'shards' ? '核片の量' : 'HPダメージ',path + '.value',value.value);
+    } else if (value.kind === 'party_recovery') {
+      details = ['hp','mp'].map(stat => numberField(stat.toUpperCase() + '回復率（%）',
+        path + '.' + stat + '_percent',value[stat + '_percent'],'min="1" max="100" step="1" placeholder="回復なし"')).join('');
+    } else if (value.kind === 'random_relic') {
+      details = numberField('ランク',path + '.rank',value.rank,'min="1" max="5" step="1"');
+    } else if (value.kind) {
+      details = ref('中身',path + '.id',refRows(value.kind,masters,records),value.id);
+    }
     const extra = value.kind === 'buff' ? numberField('戦闘数',path + '.battles',value.battles,'min="1" step="1"') +
       checked(base + '.' + target,select('対象',base + '.' + target,{selected:'選んだ1人',all:'全員'},choice[target])) : '';
-    return card(label, grid(type,id,extra));
+    return card(label, grid(type,details,extra));
   }
 
   function eventForm(p, edit, masters, records) {
@@ -54,7 +64,7 @@
       ${p.rows.map((row,i) => `<div class="unit-drop-row">
         ${checked(`rows.${i}.kind`,select('種類',`rows.${i}.kind`,{item:effects.item,relic:effects.relic,shards:effects.shards},row.kind))}
         ${row.kind === 'shards' ? amount('核片の量',`rows.${i}.value`,row.value)
-          : ref('中身',`rows.${i}.id`,refRows(row.kind,masters,records),row.id)}
+          : ref('中身',`rows.${i}.id`,refRows(row.kind,masters,records).filter(entry => entry.payload.acquisition !== 'event_only'),row.id)}
         ${numberField('重み',`rows.${i}.weight`,row.weight,'min="0" step="1"')}${shareBar()}
         ${edit ? remove('rows',i) : ''}</div>`).join('')}</section>`;
   }
@@ -100,7 +110,13 @@
       else if (value === 'buff') {
         choice[part] = {kind:value,id:'',battles:1};
         choice[target] = 'selected';
-      } else choice[part] = valueKinds.has(value) ? {kind:value,value:1} : {kind:value,id:''};
+      } else if (value === 'party_recovery') {
+        choice[part] = {kind:value};
+      } else if (value === 'random_relic') {
+        choice[part] = {kind:value,rank:1};
+      } else {
+        choice[part] = valueKinds.has(value) ? {kind:value,value:1} : {kind:value,id:''};
+      }
       return true;
     }
     return false;

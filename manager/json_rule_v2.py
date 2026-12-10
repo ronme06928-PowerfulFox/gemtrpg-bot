@@ -324,6 +324,8 @@ def normalize_timed_buff_effects(effects):
             if not isinstance(filters, dict):
                 raise JsonRuleV2Error("if_any_character must be object", path=f"{row_path}.if_any_character")
             _validate_condition_row(filters.get("condition"), path=f"{row_path}.if_any_character.condition")
+        if "chance" in row and (type(row["chance"]) not in (int, float) or not 0 <= row["chance"] <= 1):
+            raise JsonRuleV2Error("chance must be a number from 0 to 1", path=f"{row_path}.chance")
         for field in ("once_per_round", "once_per_party"):
             if field in row and type(row[field]) is not bool:
                 raise JsonRuleV2Error(f"{field} must be boolean", path=f"{row_path}.{field}")

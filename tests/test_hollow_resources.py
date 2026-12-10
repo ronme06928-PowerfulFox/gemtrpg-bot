@@ -352,3 +352,38 @@ def test_invalid_tier_growth_values(library, field, value):
     with pytest.raises(CatalogValidationError) as exc:
         save("tier", tier=1, **{field: value})
     assert field in exc.value.errors
+
+
+def test_event_only_relic_references_in_edits_and_published_bundle(resource_set):
+    normal = PAYLOADS["relic"][1]
+    event_only = save("relic", **(normal | {"acquisition": "event_only"}))
+    key = event_only.entry_id
+    with pytest.raises(CatalogValidationError):
+        save("drop_table", rows=[{"kind": "relic", "id": key, "weight": 1}])
+    with pytest.raises(CatalogValidationError):
+        save("hollow_recipe", material_ids=["HR-01", key], result_id=key)
+    with pytest.raises(CatalogValidationError):
+        repository.save("relic", "HR-01", normal | {"name": "既存", "acquisition": "event_only"}, base_revision=1)
+    save("hollow_recipe", material_ids=["HR-01", key], result_id="HR-01")
+    assert any(row["errors"] for row in transfer.preview(transfer.export_package(domain="hollow")))
+    choice = {"label": "取る", "effect": {"kind": "relic", "id": key}}
+    save("hollow_event", choices=[choice])
+    assert not any(row["errors"] for row in transfer.preview(transfer.export_package(domain="hollow")))
+    save("hollow_event", choices=[choice])
+    assert any(row["errors"] for row in transfer.preview(transfer.export_package(domain="hollow")))
+
+
+def test_relic_requires_a_buff_or_exploration_effect(library):
+    with pytest.raises(CatalogValidationError):
+        save("relic", category="汎用", rank=2)
+    for invalid in ({}, {"floor_hp_recovery_multiplier": 0}, {"floor_hp_recovery_multiplier": True}):
+        with pytest.raises(CatalogValidationError):
+            save("relic", category="汎用", rank=2, exploration_effect=invalid)
+
+
+@pytest.mark.parametrize("effect", [{"kind": "party_recovery"}, {"kind": "party_recovery", "hp_percent": 101},
+                                    {"kind": "party_recovery", "mp_percent": 0}, {"kind": "random_relic", "rank": 6},
+                                    {"kind": "party_damage", "value": True}])
+def test_new_choice_effects_reject_invalid_values(library, effect):
+    with pytest.raises(CatalogValidationError):
+        save("hollow_event", choices=[{"label": "選択", "effect": effect}])

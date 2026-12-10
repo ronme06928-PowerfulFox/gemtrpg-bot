@@ -950,7 +950,7 @@
         }
         if (path === 'target.type' || path === 'target.condition' || path === 'target.tag') {
           if (path === 'target.type') setPath('target',value === 'nth' ? {type:value,n:1}
-            : value === 'condition' ? {type:value,condition:'hp_lowest'} : {type:'all'});
+            : value === 'condition' ? {type:value,condition:'hp_lowest'} : {type:value});
           else setPath('target.condition',path === 'target.tag' ? 'has_tag:' + value : value);
           update(path !== 'target.tag');
           return;
@@ -979,8 +979,13 @@
         const base = path.split('.condition.')[0] + '.condition';
         const old = base.split('.').reduce((obj,key) => obj?.[key],payload());
         setPath(base,{param:'HP',operator:'GTE',value:0,...old,[path.split('.').at(-1)]:value});
-      } else if (state.kind === 'hollow_event' && path.endsWith('.cost_shards') && input.value === '') {
-        delete payload().choices[path.split('.')[1]].cost_shards;
+      } else if (state.kind === 'hollow_event' && /\.(cost_shards|hp_percent|mp_percent)$/.test(path) && input.value === '') {
+        const [, index, part, key] = path.split('.');
+        const choice = payload().choices[index];
+        if (key) delete choice[part][key];
+        else delete choice[part];
+      } else if (state.kind === 'relic' && path === 'exploration_effect.floor_hp_recovery_multiplier' && input.value === '') {
+        delete payload().exploration_effect;
       } else setPath(path,value);
       const refresh = (state.kind === 'tier' && path === 'tier' &&
         (!Object.hasOwn(payload(),'boss_exp') || !Object.hasOwn(payload(),'boss_radiance'))) || path.endsWith('.pattern_id') || path === 'allow_enemy' ||

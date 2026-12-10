@@ -558,8 +558,16 @@ def _process_full_round_end_impl(room, username):
     if round_end_origin_targets.get('MP'):
         broadcast_log(room, f"[Round End Bonus] MP recovered: {', '.join(round_end_origin_targets['MP'])}", "info")
 
+    run = state.get("hollow", {}).get("run")
+    sync_field_buffs = None
+    if state.get("play_mode") == "hollow" and run and run["status"] == "in_progress":
+        from manager.hollow.relic_buffs import sync_expedition_buffs
+
+        def sync_field_buffs():
+            sync_expedition_buffs(state, run, field_only=True)
+
     run_timed_group(room, state, list(state.get("characters", [])), "END_ROUND",
-                    expedition_only=True, context=round_party_use)
+                    expedition_only=True, context=round_party_use, before_relics=sync_field_buffs)
 
     state['is_round_ended'] = True
     mark_round_completed(state)

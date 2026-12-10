@@ -40,9 +40,10 @@ def _reroll_price(shop):
 
 def project_shop(run):
     if run.get("status") == "in_progress" and (shop := pending_shop(run.get("current_event") or {})):
-        for offer in shop["stock"]:
-            definition = get_reward("relic", offer["relic_id"])
-            offer["card"] = relic_card(definition) if definition else None
+        shop["stock"] = [
+            {**offer, "card": relic_card(definition)}
+            for offer in shop["stock"] if relics.is_normal_relic(definition := get_reward("relic", offer["relic_id"]))
+        ]
         shop.update(rest_price=shards.REST_PRICE, reroll_price=_reroll_price(shop),
                     sell_prices={key: _sell_price(definition) for key in run["relics"]
                                  if (definition := get_reward("relic", key)) is not None})
@@ -58,7 +59,7 @@ def transact(state, run, shop, action, relic_id, rerolls):
             if offer is None or offer["sold"]:
                 raise ValueError("売約済みでない品を指定してください")
             definition = get_reward("relic", relic_id)
-            if definition is None:
+            if not relics.is_normal_relic(definition):
                 raise ValueError("この品の淵遺物がありません")
             shards.require_balance(run, offer["price"])
             load_before = run["mana_load"]

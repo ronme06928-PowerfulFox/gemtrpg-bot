@@ -262,6 +262,8 @@ def _inspect_links(kind, payload, visibility, resources, errors, warnings):
         if target_domain != payload["domain"]:
             errors[path] = f"区分の異なる資源は参照できません: {key}"
             continue
+        if target_kind == "relic" and not hollow.allows_relic_reference(kind, path, target["payload"]):
+            errors[path] = f"イベント専用の淵遺物は指定できません: {key}"
         if target["deprecated"]:
             warnings[path + ".deprecated"] = f"参照先が廃止済みです: {key}"
         if kind != "unit" and visibility == "public" and target["visibility"] == "staff":

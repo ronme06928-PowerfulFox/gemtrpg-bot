@@ -10,7 +10,7 @@ from manager.battle import skill_effect_helpers as _skill_effect_helpers
 from manager.battle import power_preview as _power_preview
 from manager.battle import damage_multiplier as _damage_multiplier
 from manager.battle import lifecycle_effects as _lifecycle_effects
-from manager.battle.timed_buffs import buff_rows
+from manager.battle.timed_buffs import buff_rows, roll_timed_chance
 from manager.json_rule_v2 import BUFF_SKILL_TIMINGS, BUFF_TIMING_LABELS
 from manager.buffs.catalog import get_buff_effect, resolve_runtime_buff_effect
 from manager.battle.field_effects import (
@@ -489,6 +489,7 @@ def process_skill_effects(
 
         if not targets_list: continue
 
+        chance = effect.get("chance") if effect.get("_buff_timing_name") else None
         for target_obj in targets_list:
             sim_actor = get_simulated_char(actor)
             sim_target = get_simulated_char(target_obj)
@@ -502,6 +503,15 @@ def process_skill_effects(
                 context=context,
             ):
                 continue
+
+            if chance is not None:
+                if party_key and party_use is not None:
+                    party_use.add(party_key)
+                if round_key:
+                    recent[round_key] = effect_round
+                if not roll_timed_chance(chance):
+                    break
+                chance = None
 
             handler = EFFECT_HANDLERS.get(effect_type)
             log_start, change_start = len(log_snippets), len(changes_to_apply)

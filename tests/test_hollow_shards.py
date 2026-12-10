@@ -306,7 +306,10 @@ def test_miasma_payment_precedes_roll_and_chest_gives_shards(dungeon, monkeypatc
     start(state)
     run = enter(state, "miasma")
     choices = build_participant_state(state)["hollow"]["run"]["current_event"]["choices"]
-    assert choices[0] == {"label": "探る", "skill": "鑑定", "difficulty": 10, "needs_member": True, "cost_shards": 20}
+    assert choices[0] == {
+        "label": "探る", "skill": "鑑定", "difficulty": 10, "needs_member": True, "cost_shards": 20,
+        "effect_text": "核片＋100", "failure_effect_text": "核片＋3",
+    }
     assert not choices[1]["needs_member"]
     with pytest.raises(ValueError, match="核片"):
         commands.resolve_event(ROOM, "owner", "miasma", 1, 0, "0")

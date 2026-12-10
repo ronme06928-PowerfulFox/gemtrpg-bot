@@ -15,7 +15,7 @@ from manager.hollow.floors import (
 from manager.hollow.map import next_nodes, node_at
 from manager.hollow.party import PARTY_SIZE, prune_party
 from manager.hollow.rooms import is_hollow_room
-from manager.hollow.runtime import available, get_reward, prepare_rewards, relic_card
+from manager.hollow.runtime import available, floor_hp_recovery_multiplier, get_reward, prepare_rewards, relic_card
 from manager.room_manager import broadcast_log, broadcast_state_update, get_room_state, save_specific_room_state
 
 
@@ -115,7 +115,7 @@ def select_node(room, user_id, node_id, tier, *, username=None):
         kind = node["type"]
         floor = node["floor"]
         if floor <= 30:
-            floor_events.recover_party(candidate, candidate_run, 10, 20)
+            floor_events.recover_party(candidate, candidate_run, 10 * floor_hp_recovery_multiplier(candidate_run), 20)
         candidate_run["mana_load"] += tier
         candidate_run["floor"] = floor
         candidate_run["map"]["current"] = node_id
@@ -183,7 +183,11 @@ def resolve_event(room, user_id, kind, floor, selection, char_id):
         if dice_message:
             broadcast_log(room, dice_message, "dice_roll", save=False)
         gain = result.get("gain")
-        damage = gain and gain["kind"] == "damage"
+        damage = []
+        if gain and gain["kind"] == "damage":
+            damage = [gain]
+        elif gain and gain["kind"] == "party_damage":
+            damage = gain["damage"]
         if kind == "chest":
             description = _gain_message(gain) if gain else "宝箱の中身を見送った"
         else:
@@ -193,10 +197,12 @@ def resolve_event(room, user_id, kind, floor, selection, char_id):
             if cost := result.get("cost_shards"):
                 description += f" · 核片 −{cost}"
             if damage:
-                char = _roster(state)[gain["char_id"]]
-                description += f" · {char['name']} は {gain['value']}ダメージを受けた（HP {gain['hp_before']}→{gain['hp_after']}）"
-                if gain["down"]:
-                    description += " · 戦闘不能"
+                roster = _roster(state)
+                for hit in damage:
+                    name = roster[hit["char_id"]]["name"]
+                    description += f" · {name} は {hit['value']}ダメージを受けた（HP {hit['hp_before']}→{hit['hp_after']}）"
+                    if hit["down"]:
+                        description += " · 戦闘不能"
             elif gain:
                 description += f" · {_gain_message(gain)}"
         broadcast_log(room, f"{floor}F {description}", "system", save=False)
@@ -213,6 +219,10 @@ def resolve_event(room, user_id, kind, floor, selection, char_id):
 def _gain_message(gain):
     if gain.get("kind") == "shards":
         return shards.gain_message(gain["value"], gain["shards"])
+    if gain.get("kind") == "party_recovery":
+        return "控えを含む生存者が回復した"
+    if gain.get("kind") == "party_damage":
+        return "ダメージを受ける生存者がいなかった"
     if gain.get("material"):
         rank = "ⅠⅡⅢⅣⅤ"[gain["rank"] - 1]
         return f"{gain['name']} は所持済み。素材{rank}を得た"
@@ -305,7 +315,8 @@ def choose_reward(room, user_id, floor, relic_id):
         result = None
         amount = reward["shards"]
         if relic_id is not None:
-            if relic_id not in reward["relic_ids"] or (definition := get_reward("relic", relic_id)) is None:
+            definition = get_reward("relic", relic_id)
+            if relic_id not in reward["relic_ids"] or not relics.is_normal_relic(definition):
                 raise ValueError("報酬の候補から選んでください")
             result = relics.acquire(run, relic_id, definition)
             message = _gain_message({"name": definition["name"], **result})

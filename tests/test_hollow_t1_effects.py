@@ -367,3 +367,119 @@ def test_fever_floor_and_order_with_reacquired_relic(party):
     assert calculate_buff_power_bonus_parts(actor, enemy, skill)["dice"] == 1
     run_timed_buffs(ROOM, state, actor, "PRE_MATCH", target=enemy, skill=skill)
     assert actor["hp"] == 1
+
+
+@pytest.mark.parametrize("chance", [-0.01, 1.01, True, "0.5", float("nan")])
+def test_timed_buff_rejects_invalid_chance(chance):
+    from manager.json_rule_v2 import JsonRuleV2Error, normalize_timed_buff_effects
+
+    with pytest.raises(JsonRuleV2Error, match="chance"):
+        normalize_timed_buff_effects([row("END_ROUND", state_name="MP", chance=chance)])
+
+
+@pytest.mark.parametrize("eligibility", ["active", "reserve", "absent"])
+def test_leaky_boots_roll_once_and_apply_only_next_round(party, monkeypatch, buff_catalog_data, eligibility):
+    from manager.battle.combat_session import conclude_combat_session
+    from manager.buffs.handlers.speed_mod import SpeedModBuff
+
+    state, run = party
+    key = _relic("穴の開いた長靴", {"effects": [{
+        "timing": "END_ROUND", "type": "SCHEDULE_EFFECT", "target": "self",
+        "once_per_round": True, "chance": 0.5, "round_offset": 1,
+        "effect": {"type": "APPLY_BUFF", "buff_id": "Bu-11", "lasting": 1, "count": 1},
+    }]}, target={"type": "nth", "n": 3})
+    third = state["characters"][2]
+    if eligibility == "reserve":
+        run["active"] = list("0134")
+        third.update(x=-1, y=-1)
+    elif eligibility == "absent":
+        run["party_order"] = list("01")
+    _equip(state, run, key)
+    calls = []
+    rolls = iter((0.5, 0.499999, 0.0, 0.5, 0.0))
+
+    def draw():
+        calls.append(next(rolls))
+        return calls[-1]
+
+    monkeypatch.setattr("manager.battle.timed_buffs.random", draw)
+    monkeypatch.setattr(common_manager, "emit", lambda *_: None)
+    for i, expected in enumerate((0, 1, 1, 0, 1), start=1):
+        state["timeline"] = [{"char_id": char["id"], "acted": True} for char in state["characters"]]
+        assert common_manager.process_full_round_end(ROOM, "owner")
+        assert not common_manager.process_full_round_end(ROOM, "owner")
+        assert len(state.get("scheduled_effects", [])) == (expected if eligibility == "active" else 0)
+        assert len(calls) == (i if eligibility == "active" else 0)
+        if i == 5:
+            conclude_combat_session(state, "owner", "VICTORY")
+            assert not state.get("scheduled_effects")
+        else:
+            assert common_manager.process_round_start(ROOM, "owner")
+            assert SpeedModBuff.get_speed_modifier(third) == (expected if eligibility == "active" else 0)
+            assert all(SpeedModBuff.get_speed_modifier(char) == 0 for char in state["characters"] if char is not third)
+
+
+@pytest.mark.parametrize("summons_only", [False, True])
+def test_crystal_heals_current_field_allies_once_after_normal_and_load(party, monkeypatch, summons_only):
+    state, run = party
+    crystal = _relic("小粒の凝魔結晶", {"effects": [row(
+        "END_ROUND", state_name="MP", value=1, target="FILTERED_CHARACTERS",
+        character_filter={"team": "same_team"}, once_per_party=True)]}, target={"type": "field_allies"})
+    load = _buff("ラウンド終了の負荷", {"effects": [row(
+        "END_ROUND", state_name="MP", value=-1,
+        condition={"source": "self", "param": "MP", "operator": "EQUALS", "value": 10})]})
+    save("hollow_load_stage", None, {"threshold": 1, "buff_id": load})
+    active, reserve = state["characters"][0], state["characters"][4]
+    active["mp"] = 10
+    _equip(state, run, crystal)
+    run["active"].append(reserve["id"])
+    reserve.update(x=0, y=0, mp=0, maxMp=10)
+    fresh, expired, capped, enemy = [fighter(key, team) | {"is_summoned": True, "mp": mp, "maxMp": 10}
+        for key, team, mp in (("fresh", "ally", 0), ("expired", "ally", 0), ("cap", "ally", 10), ("enemy_s", "enemy", 0))]
+    escaped = fighter("escaped") | {"mp": 0, "maxMp": 10, "is_escaped": True}
+    state["characters"].extend((expired, capped, enemy, escaped))
+    if summons_only:
+        for char in state["characters"][:6]:
+            char.update(hp=0, x=-1, y=-1)
+
+    def expire_and_spawn(candidate, **_):
+        candidate["characters"].remove(expired)
+        candidate["characters"].append(fresh)
+        return [expired]
+
+    monkeypatch.setattr(common_manager, "process_summon_round_end", expire_and_spawn)
+    state["timeline"] = [{"char_id": char["id"], "acted": True} for char in state["characters"]]
+    assert common_manager.process_full_round_end(ROOM, "owner")
+    assert [char["mp"] for char in (fresh, expired, capped, enemy, escaped)] == [1, 0, 10, 0, 0]
+    if not summons_only:
+        assert (active["mp"], reserve["mp"]) == (10, 1)
+
+
+def test_crystal_finds_ally_created_during_mana_load_phase(party, monkeypatch):
+    from manager.battle import timed_buffs
+
+    state, run = party
+    crystal = _relic("小粒の凝魔結晶", {"effects": [row(
+        "END_ROUND", state_name="MP", value=1, target="FILTERED_CHARACTERS",
+        character_filter={"team": "same_team"}, once_per_party=True)]}, target={"type": "field_allies"})
+    load = _buff("ラウンド終了の負荷", {"effects": [row(
+        "END_ROUND", state_name="MP", value=-1, once_per_party=True)]})
+    save("hollow_load_stage", None, {"threshold": 1, "buff_id": load})
+    _equip(state, run, crystal)
+    dispatch = timed_buffs.run_timed_buffs
+    summon = fighter("load_summon") | {"is_summoned": True}
+
+    def replace_allies(room, candidate, actor, timing, **kwargs):
+        result = dispatch(room, candidate, actor, timing, **kwargs)
+        rows = kwargs.get("rows") or []
+        if rows and rows[0]["_timed_order"][0] == 1 and result[0]:
+            for char in candidate["characters"]:
+                if char["type"] == "ally":
+                    char.update(hp=0, x=-1, y=-1)
+            candidate["characters"].append(summon)
+        return result
+
+    monkeypatch.setattr(timed_buffs, "run_timed_buffs", replace_allies)
+    state["timeline"] = [{"char_id": char["id"], "acted": True} for char in state["characters"]]
+    assert common_manager.process_full_round_end(ROOM, "owner")
+    assert summon["mp"] == 1
