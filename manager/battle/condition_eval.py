@@ -6,6 +6,7 @@ from manager.status import get_status_value
 from manager.labels import normalize_status_name, normalize_buff_name
 from manager.battle.origin_effects import _resolve_actor_round_speed
 from manager.buffs.stack_resources import get_stack_variant_bleed_power_bonus
+from manager.battle.match_losses import other_ally_losses_this_round
 
 
 
@@ -210,6 +211,9 @@ def _get_value_for_condition(source_obj, param_name, context=None, actor=None, t
         return (context or {}).get("declared_attributes", {}).get((source_obj or {}).get("id"), ())
     if source_type == "battle" and param_name == "出撃全員の宣言属性":
         return (context or {}).get("party_declared_attributes", {}).get((actor or {}).get("type", "ally"), ())
+    if source_type == "battle" and param_name == "other_ally_losses_this_round":
+        state = (context or {}).get("room_state")
+        return other_ally_losses_this_round(state, actor) if isinstance(state, dict) else None
     if source_type in {"skill", "actor_skill", "target_skill"} and isinstance(source_obj, dict):
         key = str(param_name or "").strip()
         if key in {"属性", "attribute"}:
@@ -409,6 +413,8 @@ def check_condition(condition_obj, actor, target, target_skill_data=None, actor_
     elif source_str == "skill" or source_str == "actor_skill": source_obj = actor_skill_data
     elif source_str == "relation": source_obj = {}
     elif source_str == "battle": source_obj = {}
+    elif source_str == "hit_target_before":
+        source_obj = (context or {}).get("hit_target_before") if isinstance(context, dict) else None
     elif source_str == "trigger_target":
         source_obj = (context or {}).get("trigger_target") if isinstance(context, dict) else None
     elif source_str == "death_context":

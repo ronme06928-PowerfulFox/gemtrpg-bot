@@ -1014,12 +1014,13 @@ EFFECT_SCHEMASの各タイプはgroupを持つ。配信と管理画面だけの�
 
 ## バフの誘発効果（計画35 PR35-12）
 
-バフの `effect.effects` にスキルの効果と同じ形の行を配列で記述する。各行の `timing` は `PRE_MATCH`・`HIT`・`WIN`・`LOSE`・`UNOPPOSED`・`END_MATCH`・`START_ROUND`・`END_ROUND`・`BATTLE_START`・`ON_KILL`・`RESOLVE_START`・`ON_DAMAGE` のいずれか。
+バフの `effect.effects` にスキルの効果と同じ形の行を配列で記述する。各行の `timing` は `PRE_MATCH`・`HIT`・`WIN`・`LOSE`・`UNOPPOSED`・`END_MATCH`・`START_ROUND`・`END_ROUND`・`BATTLE_START`・`ON_KILL`・`RESOLVE_START`・`ON_DAMAGE`・`HIT_CONFIRMED` のいずれか。
 
 | バフのタイミング | 発動する場面 | `target` の既定値 |
 |---|---|---|
 | `RESOLVE_START` | 宣言確定後、最初の行動より前。確定宣言の属性を条件にできる | `self`（持ち主） |
 | `ON_DAMAGE` | 他のキャラのスキルで持ち主が正のダメージを受けたとき | `self`（被弾した持ち主）。`target: "target"` で攻撃したキャラを選べる。条件では `source: "trigger_target"` で参照できる |
+| `HIT_CONFIRMED` | 持ち主の防御・回避の役割ではないスキルが相手に的中し、本体ダメージと被弾時の処理が済んだ後（対象が生存しているときだけ） | `target`（的中した相手）。条件では `source: "hit_target_before"` でその行動の使用時より前の相手の状態を参照できる |
 
 ```json
 {
@@ -1035,6 +1036,19 @@ EFFECT_SCHEMASの各タイプはgroupを持つ。配信と管理画面だけの�
 ```
 
 分類条件は同じ位置に `param: "分類"` と `value: "物理"` などを書く。マスターとホロウのバフは同じ検査を使う。対象ごとの絞り込みには `character_filter.condition` を使える。撃破を条件にする場合の `trigger_target` は、効果の適用先に関係なくその撃破の対象を指す。
+
+一撃の前から亀裂がある相手に的中させたとき、固定3ダメージを与える例（淵遺物「中身の漏れ出す酒瓶」）。
+
+```json
+{"effects":[{"timing":"HIT_CONFIRMED","type":"APPLY_STATE","target":"target","state_name":"HP","value":-3,
+  "condition":{"source":"hit_target_before","param":"亀裂","operator":"GTE","value":1}}]}
+```
+
+マッチに負けたときの本体ダメージを減らすバフは、`effect` に `match_loss_damage_reduction` を書く。条件の `skill` は敗者自身のスキル。
+
+```json
+{"match_loss_damage_reduction":{"value":5,"condition":{"source":"skill","param":"属性","operator":"EQUALS","value":"打撃"}}}
+```
 
 `APPLY_BUFF_FROM_CHARACTER_COUNT` に `apply_to: "stack"` を指定すると、条件に合う人数に `value_per_character` を掛けた個数のスタック型バフを付与する。
 

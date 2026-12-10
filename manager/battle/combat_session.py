@@ -150,7 +150,7 @@ def clear_combat_transients(state):
     battle_state = state.get("battle_state")
     if isinstance(battle_state, dict):
         battle_state['pending_gem_blessings'] = []
-        battle_state.update({"round": 0, "phase": "round_end", "slots": {}, "timeline": [], "tiebreak": [], "intents": {}, "redirects": [], "resolve_ready": False, "resolve_ready_info": {}})
+        battle_state.update({"round": 0, "phase": "round_end", "slots": {}, "timeline": [], "tiebreak": [], "intents": {}, "redirects": [], "resolve_ready": False, "resolve_ready_info": {}, "match_losses": {}})
         if isinstance(battle_state.get("resolve"), dict):
             battle_state["resolve"].update({"mass_queue": [], "single_queue": [], "resolved_slots": [], "trace": [], "pending_gem_uses": []})
 

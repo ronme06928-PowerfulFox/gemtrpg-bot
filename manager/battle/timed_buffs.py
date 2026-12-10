@@ -1,6 +1,8 @@
 """Dispatch the opt-in timing rows of active buffs."""
 from contextlib import contextmanager
 from contextvars import ContextVar
+from copy import deepcopy
+from functools import wraps
 from random import random
 
 from manager.battle.action_slot_mode import is_character_targetable
@@ -107,7 +109,7 @@ def run_timed_buffs(room, state, actor, timing, *, target=None, skill=None, targ
         return [], 0
     if rows is None:
         rows = list(buff_rows(actor, timing, expedition=expedition))
-    if not rows or (timing not in BUFF_SKILL_TIMINGS and timing not in {"ON_KILL", "ON_DAMAGE"}
+    if not rows or (timing not in BUFF_SKILL_TIMINGS and timing not in {"ON_KILL", "ON_DAMAGE", "HIT_CONFIRMED"}
                     and not is_character_targetable(actor)):
         return [], 0
     context = {"room": room, "room_state": state, "characters": state.get("characters", []),
@@ -115,7 +117,7 @@ def run_timed_buffs(room, state, actor, timing, *, target=None, skill=None, targ
                "trigger_target": target, "fired_effects": step_effects_collector(),
                "only_timed_buffs": True, **(shared_context or {})}
     context.setdefault("timed_party_use", set())
-    destination = "target" if timing in BUFF_SKILL_TIMINGS or timing == "ON_KILL" else "self"
+    destination = "target" if timing in BUFF_SKILL_TIMINGS or timing in {"ON_KILL", "HIT_CONFIRMED"} else "self"
     rows = [{**row, "target": row.get("target") or destination} for row in rows]
     depth = _entry_depth.get()
     if timing == "BATTLE_START" and depth >= MAX_KILL_TRIGGERS:
@@ -191,6 +193,37 @@ def run_resolve_start(room, state, battle_state, skills):
         teams[team] = set.intersection(*actionable) if actionable else set()
     run_timed_group(room, state, characters, "RESOLVE_START",
                     context={"declared_attributes": attributes, "party_declared_attributes": teams})
+
+
+_hit_targets_before = ContextVar("hit_targets_before", default=None)
+
+
+def snapshot_hit_targets(state):
+    """行動の使用時より前の、全員の状態の写し（hit_target_before の元）。"""
+    return {char.get("id"): {**char, "states": deepcopy(char.get("states", []))}
+            for char in (state or {}).get("characters", []) if isinstance(char, dict)}
+
+
+def records_hit_targets(resolve):
+    """1回の行動の解決のあいだ、使用時より前の状態の写しを持つ。"""
+    @wraps(resolve)
+    def wrapper(room, state, *args, **kwargs):
+        token = _hit_targets_before.set(snapshot_hit_targets(state))
+        try:
+            return resolve(room, state, *args, **kwargs)
+        finally:
+            _hit_targets_before.reset(token)
+    return wrapper
+
+
+def confirm_hit(room, state, attacker, target, skill, *, before=None):
+    """攻撃が相手に的中したあと、生存している相手ごとに HIT_CONFIRMED のバフの行を動かす。"""
+    if not isinstance(attacker, dict) or not isinstance(target, dict) or int(target.get("hp", 0) or 0) <= 0:
+        return []
+    before = before if before is not None else (_hit_targets_before.get() or {})
+    shared = {"hit_target_before": before.get(target.get("id"), target)}
+    return run_timed_buffs(room, state, attacker, "HIT_CONFIRMED", target=target, skill=skill,
+                           shared_context=shared)[0]
 
 
 def on_damage_context(target, skill, context=None):

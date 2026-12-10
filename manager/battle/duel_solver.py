@@ -11,7 +11,9 @@ from manager.room_manager import (
 from manager.skill_tag_names import Tag
 from manager.constants import DamageSource, THORNS_DAMAGE_CATS
 from manager.battle.damage_context import build_damage_context
-from manager.battle.timed_buffs import on_damage_context
+from manager.battle.timed_buffs import confirm_hit, on_damage_context
+from manager.battle.condition_eval import check_condition
+from manager.battle.match_losses import record_match_loss, reduce_match_loss_damage
 from manager.game_logic import (
     get_status_value, compute_damage_multipliers,
     remove_buff, apply_buff, process_skill_effects
@@ -572,6 +574,7 @@ def execute_duel_match(
                 skill=skill_data_a,
             )
             final_damage = _apply_feint_half_if_needed(final_damage, skill_data_a, skill_data_d, log_snippets)
+            final_damage = reduce_match_loss_damage(actor_d_char, actor_a_char, skill_data_d, final_damage, check_condition)
 
             _update_char_stat(room, actor_d_char, 'HP', actor_d_char['hp'] - final_damage, username=username, source=DamageSource.MATCH_LOSS, damage_context=_damage_context_for(actor_a_char, DamageSource.MATCH_LOSS))
             buff_dmg = process_on_damage_buffs(room, actor_d_char, final_damage, username, log_snippets, attacker_char=actor_a_char, context=on_damage_context(actor_d_char, skill_data_a))
@@ -604,6 +607,7 @@ def execute_duel_match(
                 skill=skill_data_a,
             )
             final_damage = _apply_feint_half_if_needed(final_damage, skill_data_a, skill_data_d, log_snippets)
+            final_damage = reduce_match_loss_damage(actor_d_char, actor_a_char, skill_data_d, final_damage, check_condition)
             _update_char_stat(room, actor_d_char, 'HP', actor_d_char['hp'] - final_damage, username=username, source=DamageSource.MATCH_LOSS, damage_context=_damage_context_for(actor_a_char, DamageSource.MATCH_LOSS))
             buff_dmg = process_on_damage_buffs(room, actor_d_char, final_damage, username, log_snippets, attacker_char=actor_a_char, context=on_damage_context(actor_d_char, skill_data_a))
 
@@ -645,6 +649,7 @@ def execute_duel_match(
                     skill=skill_data_d,
                 )
                 final_damage = _apply_feint_half_if_needed(final_damage, skill_data_d, skill_data_a, log_snippets)
+                final_damage = reduce_match_loss_damage(actor_a_char, actor_d_char, skill_data_a, final_damage, check_condition)
 
                 _update_char_stat(room, actor_a_char, 'HP', actor_a_char['hp'] - final_damage, username=username, source=DamageSource.MATCH_LOSS, damage_context=_damage_context_for(actor_d_char, DamageSource.MATCH_LOSS))
                 buff_dmg = process_on_damage_buffs(room, actor_a_char, final_damage, username, log_snippets, attacker_char=actor_d_char, context=on_damage_context(actor_a_char, skill_data_d))
@@ -692,6 +697,7 @@ def execute_duel_match(
                     skill=skill_data_a,
                 )
                 final_damage = _apply_feint_half_if_needed(final_damage, skill_data_a, skill_data_d, log_snippets)
+                final_damage = reduce_match_loss_damage(actor_d_char, actor_a_char, skill_data_d, final_damage, check_condition)
 
                 _update_char_stat(room, actor_d_char, 'HP', actor_d_char['hp'] - final_damage, username=username, source=DamageSource.MATCH_LOSS, save=False, damage_context=_damage_context_for(actor_a_char, DamageSource.MATCH_LOSS))
                 buff_dmg = process_on_damage_buffs(room, actor_d_char, final_damage, username, log_snippets, attacker_char=actor_a_char, context=on_damage_context(actor_d_char, skill_data_a))
@@ -742,6 +748,7 @@ def execute_duel_match(
                     skill=skill_data_d,
                 )
                 final_damage = _apply_feint_half_if_needed(final_damage, skill_data_d, skill_data_a, log_snippets)
+                final_damage = reduce_match_loss_damage(actor_a_char, actor_d_char, skill_data_a, final_damage, check_condition)
 
                 _update_char_stat(room, actor_a_char, 'HP', actor_a_char['hp'] - final_damage, username=username, source=DamageSource.MATCH_LOSS, save=False, damage_context=_damage_context_for(actor_d_char, DamageSource.MATCH_LOSS))
                 buff_dmg = process_on_damage_buffs(room, actor_a_char, final_damage, username, log_snippets, attacker_char=actor_d_char, context=on_damage_context(actor_a_char, skill_data_d))
@@ -755,6 +762,14 @@ def execute_duel_match(
 
         if log_snippets: winner_message += f" ({' '.join(log_snippets)})"
 
+
+    if decision.winner and decision.branch not in ('effects_only', 'unmatchable'):
+        lost_a = decision.winner == -1
+        record_match_loss(state, actor_a_char if lost_a else actor_d_char, skill_data_a if lost_a else skill_data_d)
+    for hitter, victim, skill, hit in ((actor_a_char, actor_d_char, skill_data_a, decision.hit_d),
+                                       (actor_d_char, actor_a_char, skill_data_d, decision.hit_a)):
+        if hit and _resolve_skill_role(skill) not in {'defense', 'evade'}:
+            confirm_hit(room, state, hitter, victim, skill)
 
     skill_display_a = format_skill_display_from_command(command_a, skill_id_a, skill_data_a, actor_a_char)
     skill_display_d = format_skill_display_from_command(command_d, skill_id_d, skill_data_d, actor_d_char)

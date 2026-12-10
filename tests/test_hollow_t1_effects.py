@@ -483,3 +483,83 @@ def test_crystal_finds_ally_created_during_mana_load_phase(party, monkeypatch):
     state["timeline"] = [{"char_id": char["id"], "acted": True} for char in state["characters"]]
     assert common_manager.process_full_round_end(ROOM, "owner")
     assert summon["mp"] == 1
+
+
+CRACK_SKILL = {"source": "skill", "param": "tags", "operator": "CONTAINS", "value": "亀裂付与"}
+BEFORE_FISSURE = {"source": "hit_target_before", "param": "亀裂", "operator": "GTE", "value": 1}
+
+
+def _member(state, run, position):
+    return next(char for char in state["characters"] if char["id"] == run["party_order"][position - 1])
+
+
+def test_bottle_and_mycel_follow_confirmed_hits(party):
+    from manager.battle.timed_buffs import confirm_hit
+
+    state, run = party
+    bottle = _relic("中身の漏れ出す酒瓶", {"effects": [row(
+        "HIT_CONFIRMED", target="target", state_name="HP", value=-3, condition=BEFORE_FISSURE)]})
+    mycel = _relic("黒いマイセル", {"effects": [row(
+        "HIT_CONFIRMED", target="target", state_name="FP", value=-1, condition=CRACK_SKILL)]},
+        target={"type": "nth", "n": [1]})
+    _equip(state, run, bottle, mycel)
+    first, second = _member(state, run, 1), _member(state, run, 2)
+    enemy = next(char for char in state["characters"] if char["type"] == "enemy")
+    enemy["states"] = [{"name": "FP", "value": 1}]
+    hp = enemy["hp"]
+    crack, plain = {"id": "S-crack", "tags": ["攻撃", "亀裂付与"]}, {"id": "S-plain", "tags": ["攻撃"]}
+
+    confirm_hit(ROOM, state, first, enemy, crack)
+    assert (enemy["hp"], get_status_value(enemy, "FP")) == (hp, 0)
+
+    enemy["states"].append({"name": "亀裂", "value": 1})
+    confirm_hit(ROOM, state, first, enemy, crack)
+    confirm_hit(ROOM, state, second, enemy, crack)
+    confirm_hit(ROOM, state, first, enemy, plain)
+    assert (enemy["hp"], get_status_value(enemy, "FP")) == (hp - 9, 0)
+
+
+def test_shield_reduces_only_strike_losses(party):
+    from manager.battle.condition_eval import check_condition
+    from manager.battle.match_losses import reduce_match_loss_damage
+
+    state, run = party
+    shield = _relic("屹立する大楯", {"match_loss_damage_reduction": {"value": 5, "condition": STRIKE}}, rank=2)
+    _equip(state, run, shield)
+    wearer = _member(state, run, 1)
+    enemy = next(char for char in state["characters"] if char["type"] == "enemy")
+    assert [reduce_match_loss_damage(wearer, enemy, {"属性": attribute}, 6, check_condition)
+            for attribute in ("打撃", "斬撃")] == [1, 6]
+
+
+def test_broken_sword_pauses_one_round_after_another_member_loses(party):
+    from manager.battle.match_losses import record_match_loss
+
+    state, run = party
+    pause = _buff("へし折られた剣（停止）", {"power_bonus": [{"apply_to": "dice", "value": -2, "condition": CRACK_SKILL}]})
+    sword = _relic("へし折られた剣", {
+        "power_bonus": [{"apply_to": "dice", "value": 2, "condition": CRACK_SKILL}],
+        "effects": [{"timing": "END_ROUND", "type": "APPLY_BUFF", "target": "self", "buff_id": pause, "lasting": 1,
+                     "condition": {"source": "battle", "param": "other_ally_losses_this_round",
+                                   "operator": "GTE", "value": 1}}]}, target={"type": "nth", "n": [4]}, rank=2)
+    _equip(state, run, sword)
+    wearer, other = _member(state, run, 4), _member(state, run, 1)
+    enemy = next(char for char in state["characters"] if char["type"] == "enemy")
+    crack = {"id": "S-crack", "tags": ["攻撃", "亀裂付与"]}
+
+    def dice():
+        return calculate_buff_power_bonus_parts(wearer, enemy, crack)["dice"]
+
+    def end_round(*losers):
+        for loser in losers:
+            record_match_loss(state, loser, {"id": "S"})
+        state["timeline"] = [{"char_id": char["id"], "acted": True} for char in state["characters"]]
+        assert common_manager.process_full_round_end(ROOM, "owner")
+        state["round"] += 1
+        state["battle_state"]["round"] = state["round"]
+        state["is_round_ended"] = False
+        return dice()
+
+    assert dice() == 2
+    assert calculate_buff_power_bonus_parts(wearer, enemy, {"id": "S-plain", "tags": ["攻撃"]})["dice"] == 0
+    assert [end_round(wearer), end_round(other), end_round(other), end_round()] == [2, 0, 0, 2]

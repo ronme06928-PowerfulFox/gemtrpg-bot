@@ -1,7 +1,7 @@
 from manager.constants import DamageSource, THORNS_DAMAGE_CATS
 from manager.battle.damage_context import build_damage_context
 from manager.battle.combat_session import record_combat_damage
-from manager.battle.skill_rules import _resolve_skill_category
+from manager.battle.skill_rules import _resolve_skill_category, _resolve_skill_role
 from manager.room_manager import _handle_character_death_transition
 
 
@@ -16,7 +16,9 @@ def _sync_from_core():
 
 
 def run_mass_phase(room, battle_id, state, battle_state, resolve_intents, characters_by_id):
-    from manager.battle.timed_buffs import process_skill_hit, run_timed_buffs
+    from manager.battle.timed_buffs import confirm_hit, process_skill_hit, run_timed_buffs, snapshot_hit_targets
+    from manager.battle.condition_eval import check_condition
+    from manager.battle.match_losses import record_match_loss, reduce_match_loss_damage
     _sync_from_core()
     from manager.battle.resolve_effect_runtime import _snapshot_characters_for_timing, _diff_timing_snapshots, _run_skill_timing_effects
     from manager.battle.effect_presentation import mass_effect_applied, start_step_effects
@@ -64,6 +66,7 @@ def run_mass_phase(room, battle_id, state, battle_state, resolve_intents, charac
             source_skill=None,
             target_skill=None,
             unopposed=False,
+            losers=None,
         ):
             damage_events = []
             delta_int = int(max(0, delta_value))
@@ -90,6 +93,9 @@ def run_mass_phase(room, battle_id, state, battle_state, resolve_intents, charac
                 multipliers = compute_damage_multipliers(
                     source_actor, defender_char, context={"actor_skill_data": source_skill})
                 total_damage = max(0, int((delta_int + fissure + bonus) * multipliers["final"]))
+                if actor_id in (losers or {}):
+                    total_damage = reduce_match_loss_damage(
+                        defender_char, source_actor, losers[actor_id], total_damage, check_condition)
                 if total_damage <= 0:
                     continue
                 before_hp = int(defender_char.get('hp', 0))
@@ -335,6 +341,7 @@ def run_mass_phase(room, battle_id, state, battle_state, resolve_intents, charac
             if mass_type in ['summation', 'mass_summation']:
                 fired_effects = start_step_effects(attacker_char)
                 summation_before = _snapshot_characters_for_timing(state)
+                hit_before = snapshot_hit_targets(state)
                 participant_slots = _gather_slots_targeting_slot_s(
                     state,
                     battle_state,
@@ -494,6 +501,14 @@ def run_mass_phase(room, battle_id, state, battle_state, resolve_intents, charac
                 for entry in participant_entries:
                     _apply_mass_summation_thorns(entry.get('char'), entry.get('skill_data'))
 
+                losers = {}
+                if outcome == 'attacker_win':
+                    for entry in participant_entries:
+                        losers.setdefault(entry['actor_id'], entry.get('skill_data'))
+                elif outcome == 'defender_win':
+                    losers[attacker_actor_id] = attacker_skill_data
+                for loser_id, loser_skill in losers.items():
+                    record_match_loss(state, characters_by_id.get(loser_id), loser_skill)
                 damage_events = []
                 if outcome == 'attacker_win' and delta > 0:
                     damage_events = _apply_mass_summation_delta_damage(
@@ -503,6 +518,7 @@ def run_mass_phase(room, battle_id, state, battle_state, resolve_intents, charac
                         source_skill=attacker_skill_data,
                         target_skill=primary_participant_skill,
                         unopposed=not participant_slots,
+                        losers=losers,
                     )
                 elif outcome == 'defender_win' and delta > 0:
                     damage_events = _apply_mass_summation_delta_damage(
@@ -511,6 +527,7 @@ def run_mass_phase(room, battle_id, state, battle_state, resolve_intents, charac
                         source_actor=primary_participant_char,
                         source_skill=primary_participant_skill,
                         target_skill=attacker_skill_data,
+                        losers=losers,
                     )
                 if outcome == 'attacker_win':
                     for evt in damage_events:
@@ -544,6 +561,16 @@ def run_mass_phase(room, battle_id, state, battle_state, resolve_intents, charac
                             fired_effects=fired_effects,
                             emit_source='after_damage_apply'
                         )
+
+                if outcome == 'attacker_win' and delta > 0:
+                    for actor_id in defender_actor_ids:
+                        confirm_hit(room, state, attacker_char, characters_by_id.get(actor_id),
+                                    attacker_skill_data, before=hit_before)
+                elif outcome == 'defender_win' and delta > 0:
+                    for entry in participant_entries:
+                        if _resolve_skill_role(entry.get('skill_data')) not in {'defense', 'evade'}:
+                            confirm_hit(room, state, entry['char'], attacker_char, entry.get('skill_data'),
+                                        before=hit_before)
 
                 if outcome == 'attacker_win':
                     winner_message = '攻撃側の勝利'

@@ -23,7 +23,7 @@ from manager.battle.resolve_snapshot_utils import (
     _build_clash_power_snapshot,
 )
 from manager.battle.damage_context import build_damage_context
-from manager.battle.timed_buffs import on_damage_context
+from manager.battle.timed_buffs import confirm_hit, on_damage_context, records_hit_targets
 from manager.battle.origin_power import apply_origin_power_floor
 from manager.battle.combat_session import record_combat_damage
 
@@ -155,6 +155,7 @@ def _apply_thorns_after_match_result(room, actor_char, skill_data, log_snippets=
     return thorn_val
 
 
+@records_hit_targets
 def _resolve_one_sided_by_existing_logic(room, state, attacker_char, defender_char, attacker_skill_data, defender_skill_data):
     """
     Delegate to existing match processing primitives (do not invent formula):
@@ -369,6 +370,8 @@ def _resolve_one_sided_by_existing_logic(room, state, attacker_char, defender_ch
         on_damage_extra = 0
         log_snippets.append("[効果スキル]")
     total_damage = int(final_damage) + int(on_damage_extra)
+    if _resolve_skill_role(attacker_skill_data) not in {'defense', 'evade'}:
+        confirm_hit(room, state, attacker_char, defender_char, attacker_skill_data)
 
     _trigger_skill_timing_effects(
         room=room,
@@ -458,6 +461,7 @@ def _restore_hp_after_non_damage_win(winner, loser, winner_skill_data, before_lo
     loser['hp'] = before_hp - counter_damage
 
 
+@records_hit_targets
 def _resolve_clash_by_existing_logic(
     room,
     state,
@@ -701,6 +705,7 @@ def _resolve_clash_by_existing_logic(
     return {'ok': True, 'summary': summary, 'outcome': outcome}
 
 
+@records_hit_targets
 def _resolve_hard_attack_followup(
     room,
     state,
@@ -826,6 +831,8 @@ def _resolve_hard_attack_followup(
         log_snippets.append("[強硬攻撃] 回避されました")
     else:
         log_snippets.append("[強硬攻撃] 効果スキル")
+    if not blocked_by_evade:
+        confirm_hit(room, state, attacker_char, defender_char, attacker_skill_data)
 
     total_damage = int(final_damage) + int(on_damage_extra)
     after_a = _snapshot_for_outcome(attacker_char)
