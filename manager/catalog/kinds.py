@@ -120,6 +120,10 @@ def inspect_buff_effect(payload, entry_id, stage, add):
         add("default_duration", "-1 または1以上の整数が必要です")
     effect = payload.get("effect", {})
     inspect_tag_conditions(effect, "effect", add)
+    if isinstance(effect, dict):
+        from manager.buffs.handlers.attribute_usage import inspect_usage_rules
+
+        inspect_usage_rules(effect, add)
     if isinstance(effect, dict) and "effects" in effect:
         from manager.json_rule_v2 import JsonRuleV2Error, normalize_timed_buff_effects
 

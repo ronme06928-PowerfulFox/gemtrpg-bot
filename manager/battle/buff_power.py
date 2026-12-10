@@ -1,6 +1,7 @@
 
 from manager.battle import condition_eval as _condition_eval
 from manager.buffs.catalog import resolve_runtime_buff_effect
+from manager.buffs.handlers import attribute_usage
 from manager.buffs.stack_resources import get_stack_variant_bleed_apply_bonus
 
 
@@ -57,12 +58,14 @@ def _calculate_bonus_from_rules(rules, actor, target, actor_skill_data=None, con
 
 def _split_power_bonus_rules(rules):
     """Split power_bonus rules by apply target. If apply_to is missing, treat it as base."""
-    buckets = {"base": [], "dice": [], "final": []}
+    buckets = {"base": [], "dice": [], "final": [], "attribute_usage": []}
     for rule in (rules or []):
         if not isinstance(rule, dict):
             continue
         apply_to = str(rule.get("apply_to", "base") or "base").lower()
-        if apply_to == "dice":
+        if attribute_usage.is_usage_rule(rule):
+            buckets["attribute_usage"].append(rule)
+        elif apply_to == "dice":
             buckets["dice"].append(rule)
         elif apply_to == "final":
             buckets["final"].append(rule)
@@ -83,7 +86,7 @@ def _resolve_runtime_buff_effect_data(buff_row):
 
 
 def calculate_buff_power_bonus_parts(actor, target, actor_skill_data, context=None, get_status_value_fn=None):
-    """Return buff-derived power bonus parts. Returns: {"base": int, "dice": int, "final": int}."""
+    """Return base, dice, and final bonuses, with an attribute usage detail when active."""
     parts = {"base": 0, "dice": 0, "final": 0}
     if not actor or 'special_buffs' not in actor:
         return parts
@@ -97,6 +100,10 @@ def calculate_buff_power_bonus_parts(actor, target, actor_skill_data, context=No
             continue
 
         buckets = _split_power_bonus_rules(effect_data.get('power_bonus', []))
+        if buckets["attribute_usage"] and "attribute_usage" not in parts:
+            bonus = attribute_usage.power_bonus(actor, buckets["attribute_usage"][0], context)
+            parts["attribute_usage"] = bonus
+            parts["final"] += bonus
         parts["base"] += _calculate_bonus_from_rules(
             buckets["base"], actor, target, actor_skill_data, context=context, get_status_value_fn=get_status_value_fn
         )

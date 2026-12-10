@@ -1398,7 +1398,7 @@ class DeclarePanel {
                 if (value !== 0) baseMod += value;
                 return;
             }
-            if (value !== 0) {
+            if (value !== 0 || source === '属性使用の最終威力') {
                 rows.push(`[${source} ${value > 0 ? '+' : ''}${value}]`);
             }
         });

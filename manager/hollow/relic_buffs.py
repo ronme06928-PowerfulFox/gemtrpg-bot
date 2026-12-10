@@ -34,8 +34,9 @@ def load_stages():
     return sorted(available("hollow_load_stage").values(), key=lambda row: row["threshold"])
 
 
-def sync_expedition_buffs(state, run, *, previous_round=None, field_only=False):
+def sync_expedition_buffs(state, run, *, previous_round=None, field_only=False, entrants=None):
     roster = {char["id"]: char for char in state["characters"]}
+    characters = state["characters"] if entrants is None else entrants
     party = [roster.get(key) for key in run["party_order"]]
     desired = defaultdict(dict)
 
@@ -56,7 +57,7 @@ def sync_expedition_buffs(state, run, *, previous_round=None, field_only=False):
         field = target["type"] == "field_allies"
         if field_only and not field:
             continue
-        targets = ([char for char in roster.values() if char.get("type") == "ally" and is_character_targetable(char)]
+        targets = ([char for char in characters if char.get("type") == "ally" and is_character_targetable(char)]
                    if field else _targets(target, party, run, previous_round))
         for char in targets:
             add(char, relic.get("buff_id"), conditional=target["type"] == "condition", order=[2, index, 0], field=field)
@@ -71,7 +72,7 @@ def sync_expedition_buffs(state, run, *, previous_round=None, field_only=False):
             if row["battles_left"] > 0 and row["char_id"] in run["party_order"]:
                 add(roster.get(row["char_id"]), row["buff_id"], temporary=True)
 
-    for char in state["characters"]:
+    for char in characters:
         wanted = desired.get(char["id"], {})
         buffs = char.setdefault("special_buffs", [])
         buffs[:] = [

@@ -123,6 +123,7 @@ def process_battle_start(room, characters, ctx, *, state=None):
     )
     from manager.summons.service import apply_summon_change
     from manager.battle.timed_buffs import buff_timing_order, run_timed_buffs, run_timed_group
+    from manager.buffs.handlers.attribute_usage import initialize
 
     pending = deque(char for char in characters if isinstance(char, dict))
     if not pending:
@@ -151,6 +152,13 @@ def process_battle_start(room, characters, ctx, *, state=None):
                 logs.extend(timed_logs)
             continue
         char = pending.popleft()
+        if state.get("play_mode") == "hollow" and state.get("combat_phase") == "active":
+            run = state.get("hollow", {}).get("run") or {}
+            if run.get("status") == "in_progress" and char.get("type") == "ally":
+                from manager.hollow.relic_buffs import sync_expedition_buffs
+
+                sync_expedition_buffs(state, run, field_only=True, entrants=[char])
+        initialize(state, char)
         entered.append(char)
         processed += 1
         if not live and processed > 512:

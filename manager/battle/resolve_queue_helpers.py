@@ -1,8 +1,32 @@
 import random as _random_module
+from functools import partial
 
 from extensions import all_skill_data
+from manager.battle.action_slot_mode import get_action_unavailable_reason, is_character_targetable, is_round_action_locked
+from manager.battle.system_skills import is_auto_defense_skill_data
 from manager.battle.timeline_helpers import _is_actor_placed
+from manager.buffs.handlers import attribute_usage
 from manager.battle.skill_rules import _is_non_clashable_ally_support_pair
+
+
+def prepare_normal_slot_usage(state, slot_id, intent, actor, skill):
+    """Capture the tracker's input before a Resolve action can change its actor."""
+    if not actor or not actor.get("special_buffs") or not skill or not intent.get("committed"):
+        return None
+    attribute = str(skill.get("属性") or skill.get("attribute") or "").strip()
+    if attribute not in attribute_usage.ATTRIBUTES:
+        return None
+    slot = state["battle_state"]["slots"][slot_id]
+    if (slot.get("actor_id") != actor.get("id") or slot.get("target_only")
+            or slot.get("virtual_reuse") or intent.get("reuse_virtual")
+            or intent.get("tags", {}).get("instant") or is_auto_defense_skill_data(skill)
+            or not is_character_targetable(actor) or get_action_unavailable_reason(actor)
+            or is_round_action_locked(actor, state.get("round"))):
+        return None
+    rule = attribute_usage.active_rule(actor)
+    if rule is not None:
+        return partial(attribute_usage.record, state, actor, rule, attribute, slot_id)
+    return None
 
 
 def _safe_int(value, default=0):

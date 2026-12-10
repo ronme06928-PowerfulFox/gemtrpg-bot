@@ -271,6 +271,8 @@ def calculate_skill_preview(
     resolved_dice = resolve_placeholders(dice_part, actor_char)
 
     correction_details = []
+    if "attribute_usage" in buff_bonus_parts:
+        correction_details.append({"source": "属性使用の最終威力", "value": buff_bonus_parts["attribute_usage"]})
     total_base_mod = base_power_buff_mod + _to_int(external_base_power_mod) + temp_base_power_mod + origin_base_power_mod
     if total_base_mod != 0:
         correction_details.append({'source': key_base_power, 'value': total_base_mod})

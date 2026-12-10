@@ -229,7 +229,8 @@ def _resolve_one_sided_by_existing_logic(room, state, attacker_char, defender_ch
         fired_effects=fired_effects,
     )
 
-    preview = calculate_skill_preview(attacker_char, defender_char, attacker_skill_data, context=context)
+    preview_context = {**context, 'battle_state': state.get('battle_state', {})}
+    preview = calculate_skill_preview(attacker_char, defender_char, attacker_skill_data, context=preview_context)
     final_command = (preview or {}).get('final_command') or "0"
     roll_result = apply_origin_power_floor(roll_dice(final_command), defender_char)
     _consume_fear_dice_reduction(room, attacker_char, preview)
@@ -556,8 +557,9 @@ def _resolve_clash_by_existing_logic(
         emit_source='before_power_roll',
         fired_effects=fired_effects,
     )
-    preview_a = calculate_skill_preview(attacker_char, defender_char, attacker_skill_data, context=context) or {}
-    preview_d = calculate_skill_preview(defender_char, attacker_char, defender_skill_data, context=context) or {}
+    preview_context = {**context, 'battle_state': state.get('battle_state', {})}
+    preview_a = calculate_skill_preview(attacker_char, defender_char, attacker_skill_data, context=preview_context) or {}
+    preview_d = calculate_skill_preview(defender_char, attacker_char, defender_skill_data, context=preview_context) or {}
     command_a = (preview_a or {}).get('final_command') or "0"
     command_d = (preview_d or {}).get('final_command') or "0"
 
@@ -729,7 +731,8 @@ def _resolve_hard_attack_followup(
     attacker_rule = _extract_rule_data_from_skill(attacker_skill_data)
     effects_array_a = attacker_rule.get('effects', []) if isinstance(attacker_rule, dict) else []
 
-    preview_a = calculate_skill_preview(attacker_char, defender_char, attacker_skill_data, context=context) or {}
+    preview_context = {**context, 'battle_state': state.get('battle_state', {})}
+    preview_a = calculate_skill_preview(attacker_char, defender_char, attacker_skill_data, context=preview_context) or {}
     base_damage = int(((preview_a or {}).get('power_breakdown', {}) or {}).get('final_base_power', 0) or 0)
     if base_damage < 0:
         base_damage = 0
@@ -741,7 +744,7 @@ def _resolve_hard_attack_followup(
     defense_power = None
     blocked_by_evade = False
     if isinstance(defender_skill_data, dict):
-        preview_d = calculate_skill_preview(defender_char, attacker_char, defender_skill_data, context=context) or {}
+        preview_d = calculate_skill_preview(defender_char, attacker_char, defender_skill_data, context=preview_context) or {}
         command_d = (preview_d or {}).get('final_command') or "0"
         roll_d = apply_origin_power_floor(roll_dice(command_d), attacker_char)
         _consume_fear_dice_reduction(room, defender_char, preview_d)

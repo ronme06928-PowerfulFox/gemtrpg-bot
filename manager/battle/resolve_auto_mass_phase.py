@@ -5,6 +5,9 @@ from manager.battle.skill_rules import _resolve_skill_category, _resolve_skill_r
 from manager.room_manager import _handle_character_death_transition
 
 
+from manager.battle.resolve_queue_helpers import prepare_normal_slot_usage
+
+
 def _sync_from_core():
     from manager.battle import core as core_mod
     g = globals()
@@ -237,6 +240,8 @@ def run_mass_phase(room, battle_id, state, battle_state, resolve_intents, charac
 
             # Mass attacker skill is resolved in this phase and should count for END_ROUND effects.
             _record_used_skill_for_actor(attacker_char, attacker_skill_id)
+            attacker_used = prepare_normal_slot_usage(state, slot_id, intent, attacker_char, attacker_skill_data)
+            used = False
 
             def _emit_mass_one_sided(defender_actor_id, defender_slot=None, trace_kind='mass_individual', trace_notes=None):
                 defender_char = characters_by_id.get(defender_actor_id)
@@ -252,7 +257,7 @@ def run_mass_phase(room, battle_id, state, battle_state, resolve_intents, charac
                         notes='target_unplaced',
                         extra_fields={'lines': ['reason: target_unplaced'], 'log_lines': ['reason: target_unplaced']},
                     )
-                    return
+                    return False
 
                 defender_intent = intents.get(defender_slot, {}) if defender_slot else {}
                 defender_skill_id = defender_intent.get('skill_id')
@@ -336,6 +341,8 @@ def run_mass_phase(room, battle_id, state, battle_state, resolve_intents, charac
                     }
                 )
 
+                return delegate_ok
+
             # summation/mass_summation uses one aggregate clash against all
             # participants that targeted this mass slot.
             if mass_type in ['summation', 'mass_summation']:
@@ -359,6 +366,7 @@ def run_mass_phase(room, battle_id, state, battle_state, resolve_intents, charac
                 attacker_power = _roll_power_for_slot(battle_state, slot_id)
                 defender_powers = {}
                 participant_entries = []
+                participant_usage = []
                 participant_cost = {'hp': 0, 'mp': 0, 'fp': 0}
                 for p_slot in participant_slots:
                     participant_actor_id = slots.get(p_slot, {}).get('actor_id')
@@ -366,6 +374,10 @@ def run_mass_phase(room, battle_id, state, battle_state, resolve_intents, charac
                     participant_skill_id = (intents.get(p_slot, {}) or {}).get('skill_id')
                     participant_skill_data = all_skill_data.get(participant_skill_id, {}) if participant_skill_id else {}
                     participant_intent = intents.get(p_slot, {}) or {}
+                    used_slot = prepare_normal_slot_usage(
+                        state, p_slot, participant_intent, participant_char, participant_skill_data)
+                    if used_slot:
+                        participant_usage.append(used_slot)
                     if isinstance(participant_char, dict) and not participant_intent.get('cost_consumed_at_resolve_start', False):
                         spent = _consume_duel_skill_cost(room, participant_char, participant_skill_data)
                         for resource, value in spent.items():
@@ -628,6 +640,9 @@ def run_mass_phase(room, battle_id, state, battle_state, resolve_intents, charac
                     }
                 )
 
+                for update in participant_usage:
+                    update()
+                used = True
                 for p_slot in participant_slots:
                     _consume_resolve_slot(battle_state, p_slot)
             else:
@@ -652,6 +667,8 @@ def run_mass_phase(room, battle_id, state, battle_state, resolve_intents, charac
                     if defender_slot and defender_skill_id:
                         defender_char = characters_by_id.get(defender_actor_id)
                         defender_skill_data = all_skill_data.get(defender_skill_id, {}) if defender_skill_id else None
+                        defender_used = prepare_normal_slot_usage(
+                            state, defender_slot, defender_intent, defender_char, defender_skill_data)
                         clash_delegated = _resolve_clash_by_existing_logic(
                             room=room,
                             state=state,
@@ -757,14 +774,20 @@ def run_mass_phase(room, battle_id, state, battle_state, resolve_intents, charac
                                 'log_lines': log_lines
                             }
                         )
+                        if clash_ok and not forced_no_match_reason:
+                            used = True
+                            if defender_used:
+                                defender_used()
                         _consume_resolve_slot(battle_state, defender_slot)
                     else:
-                        _emit_mass_one_sided(
+                        used |= _emit_mass_one_sided(
                             defender_actor_id=defender_actor_id,
                             defender_slot=defender_slot,
                             trace_kind='mass_individual'
                         )
 
+            if used and attacker_used:
+                attacker_used()
             _consume_resolve_slot(battle_state, slot_id)
 
         battle_state['phase'] = 'resolve_single'

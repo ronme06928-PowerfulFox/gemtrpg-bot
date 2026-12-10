@@ -871,7 +871,10 @@ def _process_round_start_impl(room, username):
         return False
 
 
+    from manager.buffs.handlers.attribute_usage import advance_round
+
     state['round'] = state.get('round', 0) + 1
+    advance_round(state)
     state['is_round_ended'] = False
     for char in state.get('characters', []):
         flags = char.get('flags')

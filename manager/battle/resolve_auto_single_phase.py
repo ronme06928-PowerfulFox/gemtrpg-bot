@@ -1,3 +1,4 @@
+from manager.battle.resolve_queue_helpers import prepare_normal_slot_usage
 from manager.battle.skill_rules import is_reciprocal_clash
 from manager.labels import normalize_buff_name
 def _sync_from_core():
@@ -626,7 +627,10 @@ def run_single_phase(room, battle_id, state, battle_state, resolve_intents, char
                 slots, slot_id, target_slot, intent_b, skill_data, defender_skill_data_for_pair,
                 contested=attacker_is_contested_loser,
             )
+            reciprocal = is_clash
             clash_defender_slot = target_slot if is_clash else None
+            attacker_char = characters_by_id.get(attacker_actor_id)
+            attacker_used = prepare_normal_slot_usage(state, slot_id, intent_a, attacker_char, skill_data)
             if (not is_clash) and target_actor_id and (not same_team_pair):
                 evade_slot, evade_reason = select_evade_insert_slot(
                     state, battle_state, target_actor_id, slot_id
@@ -652,7 +656,6 @@ def run_single_phase(room, battle_id, state, battle_state, resolve_intents, char
 
             if is_clash:
                 defender_actor_id = slots.get(clash_defender_slot, {}).get('actor_id') if clash_defender_slot else target_actor_id
-                attacker_char = characters_by_id.get(attacker_actor_id)
                 defender_char = characters_by_id.get(defender_actor_id)
                 clash_intent = intents.get(clash_defender_slot, {}) if clash_defender_slot else {}
                 defender_skill_id = clash_intent.get('skill_id')
@@ -670,6 +673,8 @@ def run_single_phase(room, battle_id, state, battle_state, resolve_intents, char
                     queue_index += 1
                     continue
 
+                defender_used = (prepare_normal_slot_usage(
+                    state, clash_defender_slot, clash_intent, defender_char, defender_skill_data) if reciprocal else None)
                 clash_delegated = _resolve_clash_by_existing_logic(
                     room=room,
                     state=state,
@@ -871,6 +876,11 @@ def run_single_phase(room, battle_id, state, battle_state, resolve_intents, char
                         'log_lines': clash_legacy_lines
                     }
                 )
+                if clash_ok:
+                    if attacker_used:
+                        attacker_used()
+                    if defender_used:
+                        defender_used()
                 attacker_self_destructed = _apply_self_destruct_if_needed(room, attacker_char, skill_data)
                 defender_self_destructed = _apply_self_destruct_if_needed(room, defender_char, defender_skill_data)
                 if (
@@ -1008,7 +1018,6 @@ def run_single_phase(room, battle_id, state, battle_state, resolve_intents, char
                 _mark_processed(slot_id)
                 _mark_processed(clash_defender_slot)
             else:
-                attacker_char = characters_by_id.get(attacker_actor_id)
                 defender_char = characters_by_id.get(target_actor_id)
                 intent_b = intents.get(target_slot, {}) if target_slot else {}
                 defender_skill_id = intent_b.get('skill_id')
@@ -1103,6 +1112,8 @@ def run_single_phase(room, battle_id, state, battle_state, resolve_intents, char
                             'auto_defense': True
                         }
                     )
+                    if clash_ok and attacker_used:
+                        attacker_used()
                     _mark_processed(slot_id)
                     queue_index += 1
                     continue
@@ -1214,6 +1225,8 @@ def run_single_phase(room, battle_id, state, battle_state, resolve_intents, char
                 )
                 attacker_self_destructed = _apply_self_destruct_if_needed(room, attacker_char, skill_data)
                 if delegate_ok:
+                    if attacker_used:
+                        attacker_used()
                     reuse_policy = _collect_reuse_policy(delegate_summary)
                     current_label = trace_display_label
                     if not current_label and isinstance(trace_entry, dict):
