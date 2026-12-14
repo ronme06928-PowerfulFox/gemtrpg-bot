@@ -88,7 +88,16 @@ def test_hollow_cli_scales_cycles_reserves_and_reports_every_encounter(
     assert (b["avg_decision_rounds"], b["min_decision_rounds"], b["max_decision_rounds"]) == (2, 2, 2)
     assert elite["stall_rate"] == 1 and elite["avg_decision_rounds"] is None
     assert boss["weight"] == 1 and boss["avg_decision_rounds"] == 2
-    assert b["in_target"] is True and boss["in_target"] is False
+    assert b["in_target"] is False and boss["in_target"] is False
     normal = payload["by_kind"]["normal"]
     assert normal["avg_decision_rounds"] == 1.75
     assert normal["wipe_rate"] == 0.75
+
+
+def test_hollow_round_targets_are_three_rounds_longer_than_the_first_draft():
+    from manager.sim.hollow_runner import _target_check
+
+    for kind, inside, outside in [("normal", (5, 6), (4.9, 6.1)), ("elite", (6, 7), (5.9, 7.1)),
+                                  ("boss", (7, 9), (6.9, 9.1))]:
+        assert all(_target_check(kind, rounds) for rounds in inside)
+        assert not any(_target_check(kind, rounds) for rounds in outside)

@@ -19,7 +19,7 @@ from manager.units.characters import skill_catalog
 from manager.units.runtime import deployment_store, get_record
 
 
-TARGET_ROUNDS = {"normal": (2, 3), "elite": (3, 4), "boss": (4, 6)}
+TARGET_ROUNDS = {"normal": (5, 6), "elite": (6, 7), "boss": (7, 9)}
 KIND_LABELS = {"normal": "通常", "elite": "精鋭", "boss": "ボス"}
 NODE_TYPES = {"normal": "battle", "elite": "elite", "boss": "boss"}
 
