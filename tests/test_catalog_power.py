@@ -23,13 +23,13 @@ def numbers(result):
 
 
 def test_ranges_follow_the_battle_base_power_and_palette_dice(catalog):
-    assert numbers(preview(catalog, "Ps-04")) == (8, 10.5, 13, "7+1d6")
-    assert numbers(preview(catalog, "Ps-04", {"物理補正": 3})) == (9, 12.5, 16, "7+1d6+1d3")
-    assert numbers(preview(catalog, "Ps-04", {"物理補正": 5})) == (9, 13.5, 18, "7+1d6+1d5")
+    assert numbers(preview(catalog, "Ps-04")) == (6, 9.5, 13, "4+1d4+1d5")
+    assert numbers(preview(catalog, "Ps-04", {"物理補正": 3})) == (7, 11.5, 16, "4+1d4+1d5+1d3")
+    assert numbers(preview(catalog, "Ps-04", {"物理補正": 5})) == (7, 12.5, 18, "4+1d4+1d5+1d5")
     skill = from_cache(CACHE["Ps-04"])
     skill.update(基礎威力="99", ダイス威力="+2d6")
     # 戦闘と同じく、基礎威力は項目から、ダイスはパレットから読む（パレットだけのダイスが無ければダイス威力の項目）。
-    assert numbers(preview(catalog, skill)) == (100, 102.5, 105, "99+1d6")
+    assert numbers(preview(catalog, skill)) == (101, 104.5, 108, "99+1d4+1d5")
     skill["チャットパレット"] = "9+2d6+1d{物理補正} 【試験】"
     assert numbers(preview(catalog, skill)) == (101, 106, 111, "99+2d6")
     skill["チャットパレット"] = "9+1d0"

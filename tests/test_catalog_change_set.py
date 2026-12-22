@@ -235,13 +235,20 @@ def test_plan74_changes_are_in_the_cache_and_pass_every_check(catalog):
     """計画74の変更ファイルは、ブランチのキャッシュと同じ中身。キャッシュの全件が承認の検査を通る。"""
     from manager.cache_paths import load_json_cache
     from manager.catalog.kinds import inspect_payload
-    package = json.loads((catalog_changes.ROOT / "data/changes/plan74.json").read_text(encoding="utf-8"))
     catalogs = {kind: load_json_cache(KINDS[kind]["cache_file"]) for kind in ("skill", "buff")}
-    for entry in package["entries"]:
-        record = catalogs[entry["kind"]][entry["entry_id"]]
-        payload = repo._cache_payload(entry["kind"], record)
-        assert {key: payload[key] for key in entry["fields"]} == {key: row["after"] for key, row in entry["fields"].items()}
-        assert record.get("deprecated", False) == entry.get("deprecated", {}).get("after", False)
+    latest = {}
+    for name in ("plan74", "plan74_combo"):  # 公開する順。後のファイルは、前のファイルの値から書き換える
+        package = json.loads((catalog_changes.ROOT / f"data/changes/{name}.json").read_text(encoding="utf-8"))
+        for entry in package["entries"]:
+            fields = latest.setdefault((entry["kind"], entry["entry_id"]), {})
+            for key, row in entry["fields"].items():
+                assert fields.get(key, row["before"]) == row["before"]
+                fields[key] = row["after"]
+            if "deprecated" in entry:
+                assert catalogs[entry["kind"]][entry["entry_id"]]["deprecated"] == entry["deprecated"]["after"]
+    for (kind, entry_id), fields in latest.items():
+        payload = repo._cache_payload(kind, catalogs[kind][entry_id])
+        assert {key: payload[key] for key in fields} == fields
     problems = [(entry_id, row["field"], row["message"]) for kind, records in catalogs.items() for entry_id, record in records.items()
                 for row in inspect_payload(kind, repo._cache_payload(kind, record), entry_id=entry_id, stage="approve")
                 if row["level"] == "error"]

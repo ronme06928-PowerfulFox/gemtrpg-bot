@@ -525,7 +525,7 @@ class _Host:
                                         rolls["power_b"], message)[0]
 
     def rolls(self, exchange, outcome, damage):
-        """チャットの記録が読む形。74-8で記録と一緒に整理する。"""
+        """チャットの記録と計画73の試作が読む形。計画73の画面をつなぐ時に消す。"""
         events = exchange["events"]
         clash = next((event for event in reversed(events) if event["type"] in ("clash", "evade")), None)
         blow = next((event for event in reversed(events) if event["type"] == "blow"), None)
