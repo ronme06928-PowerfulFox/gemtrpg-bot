@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ジェムリア ｜ 戦闘実験室</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header><div><small>GEMRIA　 /　 BATTLE STUDIES　 01</small><h1>戦闘実験室</h1></div>
+    <nav><button id="save">条件を保存 ↓</button><label class="button">読み込む<input hidden type="file" accept=".json" id="load"></label></nav>
+  </header>
+  <main>
+    <aside>
+      <section>
+        <h2>対決の設定</h2>
+        <label>対決形式<select id="mode">
+          <option value="attack">攻撃 vs 攻撃</option><option value="guard">攻撃 vs 防御</option>
+          <option value="evade">攻撃 vs 回避</option><option value="free">一方攻撃</option>
+        </select></label>
+        <div id="actors"></div>
+        <p>各面は先頭からカンマ区切り。0 は残存する0固定。能力は物理・魔法の該当する補正後面数。</p>
+        <details><summary>同一ラウンドの後続攻撃</summary>
+          <p>A が同じ技で B に続けて一方攻撃。再回避を優先し、待機は2回目以降に使用。待機の性能は B の設定値。</p>
+          <div class="grid">
+            <label>後続回数<input type="number" id="follow" min="0" max="6" value="0"></label>
+            <label>待機1枠<select id="wait"><option value="">なし</option><option value="guard">防御</option><option value="evade">回避</option></select></label>
+            <label>終了時 B 受傷<input type="number" id="end" min="0" max="999" value="0"></label>
+          </div>
+        </details>
+        <div class="grid options">
+          <label>計算<select id="method"><option value="sample">反復</option><option value="exact">全列挙</option></select></label>
+          <label>試行数<input id="count" type="number" min="1" max="50000" value="10000"></label>
+          <label>乱数の種<input id="seed" type="number" min="0" max="999999999" value="42"></label>
+        </div>
+        <button id="calc" class="primary">確率を計算する</button>
+      </section>
+    </aside>
+    <article>
+      <div id="error" role="alert"></div>
+      <section><small>01　/　SUMMARY</small><h2>対決の結果</h2><div id="stats"></div></section>
+      <section><small>02　/　COMPARE</small><h2>条件を変えて比較</h2>
+        <div class="row"><select id="factor" aria-label="比較項目"></select><button id="sweep">比較する</button></div>
+        <p>1対決ずつ、設定した試行数と種で反復。後続・待機・終了時受傷は除外。能力差は A の技を両者に使い、攻撃同士で比較します。</p>
+        <div id="comparison"></div>
+      </section>
+      <section><small>03　/　REPLAY</small><h2>一戦を追う</h2>
+        <label>固定出目<input id="values" placeholder="例　2,3,1,4,5,3"></label>
+        <p>通常は各衝突で A の技→能力→ B の技→能力。一方攻撃と対回避は最初に A の技→能力を振ります。回避する B は各打で技だけを振り、再使用の目はその打の後に入ります。0面は入力不要、1面は1を指定。抽選した出目を編集して再現できます。</p>
+        <div class="row"><button id="random">新しく振る</button><button id="replay">指定した目で再現</button></div>
+        <div id="events"></div>
+      </section>
+    </article>
+  </main>
+  <footer>独立試作版　／　第3回の規則。単体攻撃・守備・状態異常・強硬・牽制・ダイス再使用に対応。広域・スキル再使用・反撃・召喚・本体データは対象外。</footer>
+  <script src="engine.js"></script>
+  <script src="notation.js"></script>
+  <script src="compare.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>
