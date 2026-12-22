@@ -1,0 +1,36 @@
+// 書き出した見本が今の計算と一致し、検討メモの照合例の値を持つ。
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const {samples,cases,write,file}=require('./fixtures.cjs')
+const {fixed}=globalThis.BattleSim
+const byId=Object.fromEntries(samples.map(x=>[x.id,x]))
+const events=(id,type,step=0)=>byId[id].steps[step].exchange.events.filter(e=>e.type===type)
+const dealt=(id,target,step)=>events(id,'damage',step).filter(e=>e.target===target).map(e=>e.amount)
+
+test('コミットした見本は、今の計算から書き出したものと同じ',()=>{
+  for(const [name,data] of [['samples',samples],['cases',cases]])
+    assert.equal(fs.readFileSync(file(name),'utf8').replace(/\r\n/g,'\n'),write(data),name+' は node scripts/battle_sim/fixtures.cjs で書き出し直す')
+})
+test('検討メモの照合例の値',()=>{
+  assert.deepEqual(dealt('triple_free','b'),[5,9,12,5])
+  assert.deepEqual(dealt('hard_restored','b'),[5,5,5])
+  assert.deepEqual(dealt('hard_loser','b'),[3,5])
+  assert.deepEqual(dealt('reuse','b'),[5,9,12,13,5])
+  assert.deepEqual(dealt('thorns','a'),[5,5,5])
+  assert.equal(events('clash_longest','clash').length,5)
+  assert.deepEqual(events('fear_zero','blow').map(e=>e.roll),[2,3,0])
+  assert.equal(events('fissure','status').at(-1).value_after,6)
+  assert.deepEqual(events('rupture','damage').filter(e=>e.source==='rupture').map(e=>e.amount),[4])
+})
+test('広域合算は衝突1回で負けた側が全損し、受けた側は反撃しない',()=>{
+  const spec=(base,faces,rest={})=>({base,faces,...rest})
+  const won=fixed({a:spec(9,[0,0]),b:spec(1,[0,0,0],{hard:[3]}),mode:'attack',sum:true},[])
+  assert.deepEqual([won.clashes,won.a.hits.length,won.b.hits.length],[1,2,0])
+  const lost=fixed({a:spec(1,[0,0]),b:spec(9,[0]),mode:'attack',sum:true},[])
+  assert.deepEqual([lost.clashes,lost.b.win,lost.a.real],[1,1,0])
+  const tie=fixed({a:spec(5,[0,0]),b:spec(5,[0]),mode:'attack',sum:true},[])
+  assert.deepEqual([tie.clashes,tie.draw,tie.a.hits.length],[1,1,0])
+  const kinds=byId.mass_summation.steps.map(s=>s.exchange.events.filter(e=>e.type==='clash').length)
+  assert.ok(kinds.every(n=>n<=1))
+})

@@ -1,7 +1,7 @@
 # 計画74　複数ダイス制の戦闘への切り替え
 
 **作成日**: 2026-12-22
-**状態**: 計画。着手に必要な論点は決定済み。次はPR74-1。
+**状態**: 計画。PR74-1（解決記録の形と見本）は作成済み。次はPR74-2。
 
 ルールの正本は[検討メモ](../projects/battle_rules/multi_dice_match.md)。本書はそのルールをアプリに入れる手順だけを扱い、ルールの説明を繰り返さない。数値の目安は[実測](../projects/battle_rules/simulator_results.md)、現行コードとの差は[影響調査](../projects/battle_rules/current_system_impact.md)を参照する。
 
@@ -74,7 +74,7 @@
 
 **ファイルの担当**　本計画は `manager/`・`events/`・`models.py`・管理画面・解決記録、計画72・73は `static/js/battle/` と `static/js/visual/`。解決記録の形を変えるときは、先に§6と見本を直して相手に知らせる。
 
-**戦闘の長さ**　現行はマッチ1件が5.2秒。計画72の3連撃の試写は7.8〜9.1秒で、新ルールではその前に、3個対3個で最大5回の衝突が入る。衝突1回の長さを短く取った見本を、段階1の見本データで早めに作る。
+**戦闘の長さ**　現行はマッチ1件が5.2秒。計画72の3連撃の試写は7.8〜9.1秒で、新ルールではその前に、3個対3個で最大5回の衝突が入る。最長の見本は `samples.json` の `clash_longest`（衝突5回と1打）、最短は `single_clash`（衝突1回と1打）。計画72・73は、この2つで衝突1回の長さを決める。
 
 ## 6. 実装詳細
 
@@ -88,24 +88,37 @@
 
 動きは [engine.js](../../scripts/battle_sim/engine.js) に合わせる。消滅したダイスも元の位置を保ち、残存数を出目や合計から数えない。HPの変更と的中時効果は既存の効果処理を呼び、計算部分に個別のスキル名やバフ名を書かない。
 
-**照合**　`scripts/battle_sim/fixtures.cjs` で、検討メモの照合例と種を固定した多数の対決を `tests/fixtures/multi_dice/` へJSONで書き出す。Pythonのテストは同じ出目を入れ、出来事の並びとHPが一致するかを調べる。テストの実行にNodeを必要としない。
+**照合**　`node scripts/battle_sim/fixtures.cjs` が、シミュレーターから次の2つを `tests/fixtures/multi_dice/` へ書き出す。
+
+| ファイル | 中身 |
+|---|---|
+| `samples.json` | 名前付きの見本。演出の制作と、検討メモの照合例の両方に使う |
+| `cases.json` | 種を固定した乱数の対決。計算の照合だけに使う |
+
+どちらも1件に、条件（`input`）・振った出目を順に並べた配列（`rolls`）・解決記録（`steps`）・終了時の状態（`final`）を持つ。Pythonのテストは同じ条件と出目を `clash_engine` に入れ、記録と状態が一致するかを調べる。テストの実行にNodeを必要としない。`tests/test_multi_dice_fixtures.py` は、記録だけを順に再生して終了時の状態に着くか、威力と残ったダイスのつじつまが合うかを調べる。
+
+広域の見本は、対象ごとの計算を順につないで作る。N回制限の共有と戦慄の1回だけの消費は見本に含めず、PR74-4のテストで確かめる。
 
 ### 解決記録
 
-1マッチ・1使用を1段とする現行の区切りを保つ。衝突や打ごとに段を増やさない。段の終了処理が重複するため。段の中の経過は `exchange` に入れる。以下は3＋2d4（①に破裂2）が、バリア3を持つ6＋1d5に勝つ例。
+1マッチ・1使用を1段とする現行の区切りを保つ。衝突や打ごとに段を増やさない。段の終了処理が重複するため。段の中の経過は `exchange` に入れる。以下は3＋2d4（①に破裂2）が、バリア3を持つ6＋1d5に勝つ例（見本の `clash_basic`）。
 
 ```json
 {
   "kind": "clash",
   "exchange": {
-    "attacker": {"actor_id": "a", "base": 3, "dice": [4, 4], "hard": [], "stat_faces": 4, "match_power": 0},
-    "defender": {"actor_id": "b", "base": 6, "dice": [5], "hard": [], "stat_faces": 4, "match_power": 0},
+    "attacker": {"actor_id": "a", "role": "attack", "base": 3, "dice": [4, 4], "stat_faces": 4, "match_power": 0, "hard": [], "curb": false, "fear": 0},
+    "defender": {"actor_id": "b", "role": "attack", "base": 6, "dice": [5], "stat_faces": 4, "match_power": 0, "hard": [], "curb": false, "fear": 0},
+    "start": {
+      "a": {"hp": 120, "barrier": 0, "states": {}},
+      "b": {"hp": 120, "barrier": 3, "states": {}}
+    },
     "events": [
       {"type": "clash", "rolls": [[1, 3], [2]], "stat": [2, 2], "power": [9, 10], "winner": "defender", "lost": [[2], []]},
       {"type": "clash", "rolls": [[4, null], [1]], "stat": [4, 1], "power": [11, 8], "winner": "attacker", "lost": [[], [1]]},
       {"type": "decision", "winner": "attacker"},
-      {"type": "strike", "side": "attacker", "dice": [1]},
-      {"type": "hit", "die": 1, "roll": 4, "power": 7, "restored": false, "reused": false},
+      {"type": "strike", "side": "attacker", "dice": [1], "rolls": [4], "stat": 4, "hard": false},
+      {"type": "blow", "die": 1, "roll": 4, "power": 7, "restored": false, "reused": false},
       {"type": "damage", "target": "b", "source": "normal", "amount": 7, "absorbed": 3, "hp_after": 116, "barrier_after": 0},
       {"type": "status", "target": "b", "name": "破裂", "value_after": 2},
       {"type": "damage", "target": "b", "source": "stat", "amount": 4, "absorbed": 0, "hp_after": 112, "barrier_after": 0}
@@ -114,13 +127,36 @@
 }
 ```
 
-- ダイスの番号は1から数える。`null` は消滅済み、`0` は面数0で残っているダイス。真偽で存在を判定しない。
-- `damage.source` は `normal`・`stat`（能力補正）・`fissure`・`thorns`・`extra`。
+**段の見出し**
+
+- `kind` は、相手の枠と対決したら `clash`（防御・回避を含む）、していなければ `one_sided`。広域は `mass_individual`・`mass_summation` で、対象1人につき1段。
+- `attacker` は宣言した側、`defender` は対決した側の技で、いなければ `null`。`role` は `attack`・`guard`・`evade`。
+- `dice` は戦慄を適用した後の面数。`fear` はその技で減らした面数の合計。
+- `start` は段の始めの状態。途中参加や段の送りで、ここから再生できる。`states` は0の項目を書かない。
+
+**出来事**
+
+| `type` | 意味 | 項目 |
+|---|---|---|
+| `clash` | 衝突1回。2つ組は［攻撃側, 守備側］の順 | `rolls` 位置ごとの出目、`stat` 能力補正の目、`power` 比べた威力、`winner`（同値は `null`）、`lost` 割れたダイス |
+| `barrier` | 防御がバリアを得る | `target`、`amount`、`barrier_after` |
+| `decision` | マッチの決着。回避では、尽きた時か攻撃の後 | `winner`（引き分けは `null`） |
+| `wait` | 待機していた技、または再回避が反応する | `side`、`source`（`reserved` 待機・`again` 再回避）、`slot`（再回避は `null`）、`skill`（見出しと同じ形） |
+| `strike` | 一連の攻撃の始まり | `side`、`dice` 打つ順の番号、`rolls` その出目、`stat` 能力補正の目、`hard` 敗者の強硬攻撃か |
+| `blow` | 1打。`evade` が続かなければ的中 | `die`、`roll`、`power`、`restored` 強硬で復帰、`reused` ダイス再使用 |
+| `evade` | 直前の打への回避 | `rolls`、`power` 回避の威力、`evaded` 避けたか、`lost` 割れたダイス |
+| `damage` | ダメージ1件 | `target`、`source`、`amount` 算出値、`absorbed` バリアの吸収、`hp_after`、`barrier_after` |
+| `status` | 状態異常の値が変わる | `target`、`name`、`value_after` |
+| `stop` | 戦闘不能による打ち切り | `side` 打つはずだった側、`unused` 打たなかった番号 |
+
+- ダイスの番号は1から数える。`null` は割れたダイス、`0` は面数0で残っているダイス。真偽で存在を判定しない。
+- `damage.source` は `normal`・`stat`（能力補正）・`fissure`（亀裂）・`thorns`（荊棘）・`rupture`（破裂爆発）・`extra`（その他の追加）。
+- 復帰した強硬ダイスの `roll` は0。敗者の強硬攻撃は、同じ段の2つ目の `strike`（`hard: true`）として続ける。現行の別の段 `hard_attack` は廃止。
+- 防御は、割れなくても負けても `barrier` を1回だけ出す。
 - バリアはキャラの状態に1項目として持ち、ラウンド終了時に消す。
-- 回避は `evade`（攻撃の威力、回避の出目、成否、消えた番号）、防御は `barrier`（獲得量、残量）、待機の発動は `wait`、撃破による打ち切りは `stop`（未実行の打）。
-- 敗者の強硬攻撃は、同じ段の2つ目の `strike` として続ける。現行の別の段 `hard_attack` は廃止。
-- 広域は指定した枠と相手の組ごとに1段。`mass_summation` の参加者合計と差分の項目は廃止。
+- 広域合算の `clash` は1回だけで、`lost` に負けた側の全ダイスが入る。受けた側が勝ったら `decision` で終わる。`mass_summation` の参加者合計と差分の項目は廃止。
 - 画面は出来事を順に再生するだけで、勝敗やHPを計算しない。既存の `rolls` と `applied` のうち、`exchange` から作れる項目は消す。
+- 復活や、個々の効果の名前（どのパッシブが動いたか）は見本に含めない。既存の効果の表示とつなぐPR74-3で項目を足す。
 
 ### データの書き方
 
@@ -155,7 +191,7 @@
 
 | PR | 内容 | 担当 | 確認 |
 |---|---|---|---|
-| 74-1 | 解決記録の見本（単発・三連・防御・回避・強硬・広域・撃破・荊棘）、照合用JSONの書き出し | 本計画 | 見本が照合例と一致。計画72・73へ渡す |
+| 74-1（作成済み） | 解決記録の見本（単発・三連・防御・回避・強硬・広域・撃破・荊棘）、照合用JSONの書き出し | 本計画 | 見本が照合例と一致。計画72・73へ渡す |
 | 74-2 | `clash_engine.py` | 本計画 | 照合用JSONと全件一致 |
 | 74-3 | 単体攻撃・守備・強硬・状態異常・再使用の接続、解決記録 | 本計画 | 1段1マッチ、終了時効果とFPが重複しない、保存と再接続で出来事が残る |
 | 74-4 | 広域個別・合算 | 本計画 | 対象ごとの衝突、非応戦者への一方攻撃、合算の全損 |
@@ -189,7 +225,7 @@
 
 ## 10. 未決定事項
 
-PR74-1の着手を止める論点はない。次は該当するPRで決める。
+PR74-2の着手を止める論点はない。次は該当するPRで決める。
 
 | 論点 | 決める時点 |
 |---|---|
@@ -214,3 +250,4 @@ PR74-1の着手を止める論点はない。次は該当するPRで決める。
 | 2026-12-22 | 荊棘で双方が同時に倒れたとき | **引き分け** | 本人の決定 |
 | 2026-12-22 | 敗者の強硬攻撃への反応 | **待機の回避と再回避は反応する。待機の防御は反応せず残る。既存のバリアは有効** | 本人の決定 |
 | 2026-12-22 | 計算式の端数 | **切り捨て** | 本人の決定 |
+| 2026-12-22 | 解決記録の項目 | **§6の表で固定。段の始めの状態を持たせ、回避・待機・打ち切りも出来事として残す** | 記録だけで再生でき、画面が計算しなくて済む |

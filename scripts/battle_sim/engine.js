@@ -48,7 +48,8 @@ const BattleSim = (() => {
         hard:(s.hard??[]).map(x=>x-1),curb:!!s.curb,
         base:pos(s.base),cap:pos(s.cap??0),m:s.m??0,flat:s.flat??0,out:s.out??[]}
       owner.uses++
-      emit('使用',{側:owner.id,基礎:skill.base,面数:faces.slice(),補正面:skill.cap,戦慄:spent})
+      emit('使用',{側:owner.id,役割:role,基礎:skill.base,面数:faces.slice(),補正面:skill.cap,マッチ威力:skill.m,
+        強硬:skill.hard.map(i=>i+1),牽制:skill.curb,戦慄:spent})
       return skill
     }
     function settle(s) {
@@ -68,8 +69,8 @@ const BattleSim = (() => {
     const order=s=>[...s.live,...s.back].sort((x,y)=>x-y)
     function wither(t) {
       if(!t.thorn) return
-      if(t.tangle) t.tangle--
-      else t.thorn=0
+      if(t.tangle) emit('状態',{対象:t.id,重絡:--t.tangle})
+      else emit('状態',{対象:t.id,荊棘:t.thorn=0})
     }
     function prick(t) {
       if(!t.thorn) return
@@ -115,7 +116,10 @@ const BattleSim = (() => {
         else if(x.type==='破裂爆発') {
           const n=t.rupture
           t.rupture=0
-          if(n) real+=apply(t,n,'extra','破裂爆発')
+          if(n) {
+            emit('状態',{対象:t.id,破裂:0})
+            real+=apply(t,n,'extra','破裂爆発')
+          }
         } else {
           t[states[x.type]]+=x.value
           emit('付与',{対象:t.id,[x.type]:t[states[x.type]]})
@@ -134,7 +138,7 @@ const BattleSim = (() => {
         const x=!live?0:again?die(s.faces[i]):d.x[i]
         p+=x
         const h={i,p,again,hit:true,real:0,total:0}
-        if(again) emit('再使用',{打:i+1,出目:x})
+        emit('打',{打:i+1,出目:x,P:p,復帰:!live,再使用:again})
         again=false
         actor.hits.push(h)
         if(e?.live.length) {
@@ -163,7 +167,7 @@ const BattleSim = (() => {
         prick(actor)
         if(down()) {
           actor.skipped+=queue.length-k-1
-          emit('撃破',{未実行:queue.length-k-1})
+          emit('撃破',{未実行:queue.slice(k+1).map(i=>i+1)})
           break
         }
         if(again) queue.splice(k+1,0,i)
@@ -174,14 +178,16 @@ const BattleSim = (() => {
         decide(e,s)
       }
     }
+    // 広域合算（c.sum）は衝突1回で負けた側が全損し、受けた側は勝っても攻撃しない。
     function clash(s,t,index) {
+      const beaten=(x,enemy)=>{ do lose(x,enemy); while(c.sum && x.live.length) }
       emit('マッチ開始')
       while(true) {
         const l=draw(s), r=draw(t)
         const diff=l.p+s.m-r.p-t.m
         result.clashes++
-        if(diff<=0) lose(s,t)
-        if(diff>=0) lose(t,s)
+        if(diff<=0) beaten(s,t)
+        if(diff>=0) beaten(t,s)
         emit('衝突結果',{左:l.x,右:r.x,能力:[l.cap,r.cap],威力:[l.p+s.m,r.p+t.m],
           勝者:diff===0?'同値':diff>0?'A':'B',残:[s.live.length,t.live.length]})
         if(diff) effects?.clash?.({winner:diff>0?a:b,loser:diff>0?b:a,emit})
@@ -194,11 +200,14 @@ const BattleSim = (() => {
         if(stand(s)===stand(t)) return decide()
         const [w,loser,dw,dl]=stand(s)?[s,t,l,r]:[t,s,r,l]
         decide(w,loser)
-        if(w.role==='attack') {
-          if(down()) w.owner.skipped+=order(w).length
-          else strike(w,loser.owner,dw,null,w.curb&&loser.role==='attack'&&!loser.hard.length?[...w.out,-50]:w.out)
+        const quiet=x=>c.sum && x===t
+        if(w.role==='attack' && !quiet(w)) {
+          if(down()) {
+            w.owner.skipped+=order(w).length
+            emit('撃破',{未実行:order(w).map(i=>i+1)})
+          } else strike(w,loser.owner,dw,null,w.curb&&loser.role==='attack'&&!loser.hard.length?[...w.out,-50]:w.out)
         }
-        if(loser.back.length && !down()) {
+        if(loser.back.length && !quiet(loser) && !down()) {
           // 敗者の強硬には、Bの待機の回避と再回避だけが反応する。待機の防御は残る。
           emit('強硬攻撃',{側:loser.owner.id})
           loser.live=[]
@@ -342,6 +351,6 @@ const BattleSim = (() => {
       visit(1)
     })
   }
-  return {play,fixed,exact,sample,replay,fear,damage,states}
+  return {play,fixed,exact,sample,replay,random,fear,damage,states}
 })()
 globalThis.BattleSim=BattleSim
