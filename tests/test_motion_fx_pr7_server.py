@@ -180,18 +180,3 @@ def test_append_trace_closes_the_step_and_scope_restores(monkeypatch):
         assert step_effects_collector() is None
         start_step_effects()
     assert step_effects_collector() is None
-
-
-def test_clash_reuse_fallback_filters_grants_without_reading_their_term_id(monkeypatch):
-    from manager.battle import core
-    from tests.test_select_resolve_smoke import test_case20_use_skill_again_triggers_after_clash_win
-    original = core.process_skill_effects
-    collected = []
-    def with_grant(effects, *args, **kwargs):
-        result = original([dict(timing='HIT', **grant('出血', 2)), *effects], *args, **kwargs)
-        context = kwargs.get('context') or {}
-        collected.extend(context.get('fired_effects', []))
-        return result
-    monkeypatch.setattr(core, 'process_skill_effects', with_grant)
-    test_case20_use_skill_again_triggers_after_clash_win(monkeypatch)
-    assert any(row['kind'] == 'grant' for row in collected)

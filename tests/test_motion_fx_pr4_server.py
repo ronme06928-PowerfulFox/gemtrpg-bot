@@ -152,16 +152,12 @@ def test_real_resolution_paths_include_fired_effects_and_hp_after(monkeypatch, r
 
 
 def test_hard_attack_collects_hit_effects_without_changing_its_damage(monkeypatch):
-    from manager.battle import core
-    from tests.test_select_resolve_timing_normalization import _patch_deterministic_one_sided, _make_char, _clash_skill
-    _patch_deterministic_one_sided(monkeypatch)
-    a, d = _make_char('A1', 'ally'), _make_char('D1', 'enemy')
-    d['states'].append({'name': '戦慄', 'value': 5})
-    skill = _clash_skill('TEST_HARD', [{'timing': 'HIT', 'type': 'CUSTOM_EFFECT', 'value': '戦慄殺到'}])
-    result = core._resolve_hard_attack_followup('room_t', {'characters': [a, d], 'timeline': []}, a, d, skill)
-    assert result['ok']
-    assert [r['term_id'] for r in result['summary']['fired_effects']] == ['W-07']
-    assert d['mp'] == 45
+    from tests.battle_table import Table, char, skill
+    table = Table(monkeypatch, char('A', 'ally'), char('D', 'enemy', states={'戦慄': 5}))
+    rush = {'timing': 'HIT', 'type': 'CUSTOM_EFFECT', 'value': '戦慄殺到'}
+    table.slot('a', 'A', skill('hard', 2, hard=[1], effects=[rush]), 'd').slot('d', 'D', skill('win', 9), 'a').run()
+    assert [row.get('term_id') for row in table.steps[0]['applied']['fired_effects']] == ['W-07']
+    assert (table.hp(), table.chars['D']['mp']) == ([91, 98], 15)
 
 
 def test_custom_set_deltas_use_pre_effect_values_even_when_plugin_mutates_simulation():

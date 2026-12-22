@@ -36,31 +36,7 @@ def handle_use_skill_again(effect, target_obj, sim_target, session):
         max_reuses = 1
     max_reuses = max(1, max_reuses)
 
-    consume_cost = bool(effect.get("consume_cost", False))
-    raw_reuse_cost = effect.get("reuse_cost", effect.get("reuse_costs", []))
-    if isinstance(raw_reuse_cost, dict):
-        raw_reuse_cost = [raw_reuse_cost]
-    reuse_cost = []
-    if isinstance(raw_reuse_cost, list):
-        for entry in raw_reuse_cost:
-            if not isinstance(entry, dict):
-                continue
-            c_type = str(entry.get("type", "")).strip()
-            if not c_type:
-                continue
-            try:
-                c_val = int(entry.get("value", 0))
-            except (TypeError, ValueError):
-                c_val = 0
-            if c_val <= 0:
-                continue
-            reuse_cost.append({"type": c_type, "value": c_val})
-    request_payload = {
-        "max_reuses": max_reuses,
-        "consume_cost": consume_cost,
-    }
-    if reuse_cost:
-        request_payload["reuse_cost"] = reuse_cost
+    request_payload = {"max_reuses": max_reuses}
     raw_stack_reuse_cost = effect.get("stack_reuse_cost", effect.get("stack_reuse_costs", []))
     if isinstance(raw_stack_reuse_cost, dict):
         raw_stack_reuse_cost = [raw_stack_reuse_cost]
@@ -83,6 +59,12 @@ def handle_use_skill_again(effect, target_obj, sim_target, session):
         request_payload["stack_reuse_cost"] = stack_reuse_cost
     session.changes_to_apply.append((target_obj, "USE_SKILL_AGAIN", "None", request_payload))
     session.log_snippets.append(f"[スキル再使用 x{max_reuses}]")
+
+
+def handle_reuse_die(effect, target_obj, sim_target, session):
+    # 打の指定（die）と回数（limit）は、打ごとの処理（clash_host）が見る。
+    session.changes_to_apply.append((session.actor, "REUSE_DIE", None, None))
+    session.log_snippets.append("[ダイス再使用]")
 
 
 def handle_summon_character(effect, target_obj, sim_target, session):
@@ -220,6 +202,7 @@ HANDLERS = {
     "GRANT_SKILL": handle_grant_skill,
     "REVEAL_PASSIVE": handle_reveal_passive,
     "USE_SKILL_AGAIN": handle_use_skill_again,
+    "REUSE_DIE": handle_reuse_die,
     "SUMMON_CHARACTER": handle_summon_character,
     "SCHEDULE_EFFECT": handle_schedule_effect,
 }
@@ -266,8 +249,6 @@ SCHEMAS = {
         "internal": False,
         "fields": {
             "max_reuses": {"type": "int", "required": False, "label": "再使用上限", "description": "省略時1、最小1。max_reuse_count・valueでも指定可能。"},
-            "consume_cost": {"type": "bool", "required": False, "label": "元のコストを消費", "description": "省略時False。"},
-            "reuse_cost": {"type": "json", "required": False, "label": "再使用コスト", "description": "type・valueを持つ配列または1件。reuse_costsでも指定可能。"},
             "stack_reuse_cost": {"type": "json", "required": False, "label": "再使用スタックコスト", "description": "buff_name・valueを持つ配列または1件。stack_reuse_costsでも指定可能。"},
         },
         "summary": "{target}へスキルを最大{max_reuses}回再使用",
@@ -277,6 +258,18 @@ SCHEMAS = {
             "target": "target",
             "max_reuses": 1,
         },
+    },
+    "REUSE_DIE": {
+        "group": "行動・進行",
+        "label": "ダイスを再使用",
+        "description": "的中したダイスだけを振り直し、もう一度攻撃する。それまでの威力の累積は残る。",
+        "internal": False,
+        "fields": {
+            "die": {"type": "int", "required": True, "label": "ダイスの番号", "description": "左から1。"},
+            "limit": {"type": "int", "required": True, "label": "上限", "description": "1回のスキル使用で再使用する回数。"},
+        },
+        "summary": "{die}番目のダイスを最大{limit}回再使用",
+        "example": {"timing": "HIT", "type": "REUSE_DIE", "die": 2, "limit": 2},
     },
     "SUMMON_CHARACTER": {
         "group": "行動・進行",

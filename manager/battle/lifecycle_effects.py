@@ -78,7 +78,7 @@ def process_on_death(room, char, username, ctx, death_context=None):
                         room,
                         c,
                         "HP",
-                        max(0, current - int(value or 0)),
+                        current - int(value or 0),
                         username=f"[{char['name']}:死亡時:{name}]",
                         damage_context=build_damage_context(
                             actor=char,

@@ -15,8 +15,8 @@ def test_compute_damage_multipliers_combines_outgoing_and_incoming():
     }
     result = compute_damage_multipliers(attacker, defender)
     assert round(float(result["outgoing"]), 4) == 1.2
-    assert round(float(result["incoming"]), 4) == 0.75
-    assert round(float(result["final"]), 4) == 0.9
+    assert round(float(result["incoming"]), 4) == 1.0
+    assert round(float(result["final"]), 4) == 1.2
     assert "Out" in result["outgoing_logs"]
     assert "In" in result["incoming_logs"]
 
@@ -70,3 +70,21 @@ def test_compute_damage_multipliers_honors_outgoing_condition():
     result_miss = compute_damage_multipliers(attacker, defender_without_slow)
     assert round(float(result_miss["outgoing"]), 4) == 1.0
     assert round(float(result_miss["final"]), 4) == 1.0
+
+
+def test_same_side_multipliers_are_added():
+    attacker = {"special_buffs": [{"name": "A", "outgoing_damage_multiplier": 1.5},
+                                  {"name": "B", "outgoing_damage_multiplier": 1.3}]}
+    defender = {"special_buffs": [{"name": "C", "incoming_damage_multiplier": 0.8},
+                                  {"name": "D", "incoming_damage_multiplier": 0.7}]}
+    result = compute_damage_multipliers(attacker, defender)
+    assert round(result["outgoing"], 4) == 1.8
+    assert round(result["incoming"], 4) == 0.5
+    assert round(result["final"], 4) == 0.9
+
+
+def test_multiplier_does_not_go_below_zero():
+    defender = {"special_buffs": [{"name": "A", "incoming_damage_multiplier": 0},
+                                  {"name": "B", "incoming_damage_multiplier": 0.5}]}
+    result = compute_damage_multipliers({}, defender)
+    assert (result["incoming"], result["final"]) == (0, 0)

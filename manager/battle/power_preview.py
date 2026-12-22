@@ -449,6 +449,8 @@ def calculate_skill_preview(
 
     return {
         "final_command": final_command,
+        "dice_spec": _dice_spec(final_base_power + total_flat_bonus, str(dice_part or ""), dice_bonus_power,
+                                actor_char, get_status_value),
         "min_damage": range_min,
         "max_damage": range_max,
         "damage_range_text": f"{range_min} ~ {range_max}",
@@ -457,6 +459,26 @@ def calculate_skill_preview(
         "skill_details": skill_details,
         "power_breakdown": power_breakdown,
     }
+
+
+def _dice_spec(base, dice_part, dice_power, actor, get_status_value):
+    """複数ダイスの計算に渡す形（基礎・技ダイスの面数・能力補正の面数）。戦慄は含めない。
+
+    引くダイスは、データを直すまで平均の切り捨てを基礎から引く。
+    """
+    dice, stat_faces = [], 0
+    pattern = r"([+-]?)\s*(\d+)d(?:\{([^}]+)\}|(\d+))"
+    for sign, count, param, faces in re.findall(pattern, dice_part):
+        count, faces = int(count), int(get_status_value(actor, param) or 0) if param else int(faces)
+        if sign == "-":
+            base -= count * (faces + 1) // 2
+        elif param in ("物理補正", "魔法補正"):
+            stat_faces += count * max(0, faces)
+        else:
+            dice += [max(0, faces + dice_power)] * count
+    base += sum(int(value) for value in re.findall(r"[+-]?\d+", re.sub(pattern, "", dice_part)))
+    return {"base": base, "dice": dice, "stat_faces": stat_faces}
+
 
 def build_power_result_snapshot(preview_data, roll_result):
     """Build a unified snapshot from preview data and roll result."""

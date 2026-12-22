@@ -186,6 +186,14 @@ def _normalize_effect_rows(
         if "min_hp" in row and (type(row["min_hp"]) is not int or row["min_hp"] < 0):
             raise JsonRuleV2Error("min_hp must be a non-negative integer", path=f"{e_path}.min_hp")
 
+        for key in ("die", "limit"):
+            if key not in row and effect_type != "REUSE_DIE":
+                continue
+            if type(row.get(key)) is not int or row[key] < 1:
+                raise JsonRuleV2Error(f"{key} must be a positive integer", path=f"{e_path}.{key}")
+            if row.get("timing") != "HIT":
+                raise JsonRuleV2Error(f"{key} is only available at HIT", path=f"{e_path}.{key}")
+
         if effect_type == "REVEAL_PASSIVE":
             passive_id = row.get("passive_id")
             if not isinstance(passive_id, str) or not re.fullmatch(r"Pa-\d{2,}", passive_id):

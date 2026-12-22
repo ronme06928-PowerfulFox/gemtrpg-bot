@@ -41,6 +41,7 @@ def _patch_deterministic_one_sided(monkeypatch, roll_total=10):
             "min_damage": roll_total,
             "max_damage": roll_total,
             "power_breakdown": {},
+            "dice_spec": {"base": roll_total, "dice": [], "stat_faces": 0},
         },
     )
     monkeypatch.setattr(
@@ -104,11 +105,12 @@ def _patch_deterministic_clash(monkeypatch, attacker_total=10, defender_total=5)
             "min_damage": total,
             "max_damage": total,
             "power_breakdown": {},
+            "dice_spec": {"base": total, "dice": [], "stat_faces": 0},
         }
 
     monkeypatch.setattr(battle_core, "calculate_skill_preview", _preview)
     monkeypatch.setattr(
-        duel_solver_mod,
+        battle_core,
         "compute_damage_multipliers",
         lambda *_args, **_kwargs: {
             "final": 1.0,
@@ -118,8 +120,8 @@ def _patch_deterministic_clash(monkeypatch, attacker_total=10, defender_total=5)
             "outgoing_logs": [],
         },
     )
-    monkeypatch.setattr(duel_solver_mod, "process_on_hit_buffs", lambda *_args, **_kwargs: 0)
-    monkeypatch.setattr(duel_solver_mod, "process_on_damage_buffs", lambda *_args, **_kwargs: 0)
+    monkeypatch.setattr(battle_core, "process_on_hit_buffs", lambda *_args, **_kwargs: 0)
+    monkeypatch.setattr(battle_core, "process_on_damage_buffs", lambda *_args, **_kwargs: 0)
     monkeypatch.setattr(duel_solver_mod, "socketio", SimpleNamespace(emit=lambda *_args, **_kwargs: None))
 
     def _stub_update_char_stat(_room, char, name, value, **_kwargs):
@@ -207,7 +209,7 @@ def test_clash_next_ally_uses_round_timeline(monkeypatch):
     assert [entry["acted"] for entry in timeline] == [True, False, False, False, False]
 
 
-def test_one_sided_end_match_fissure_contributes_before_hit_fissure(monkeypatch):
+def test_one_sided_ignores_end_match_and_hit_fissure_waits_for_the_next_blow(monkeypatch):
     attacker = _make_char("A1", "ally")
     defender = _make_char("B1", "enemy")
     _patch_deterministic_one_sided(monkeypatch, roll_total=10)
@@ -225,35 +227,11 @@ def test_one_sided_end_match_fissure_contributes_before_hit_fissure(monkeypatch)
     result = _resolve_one_sided(monkeypatch, attacker, defender, skill)
 
     assert result["ok"] is True
-    assert result["summary"]["rolls"]["kiretsu"] == 3
-    assert result["summary"]["rolls"]["final_damage"] == 13
-    assert defender["hp"] == 87
-    assert _state_value(defender, "亀裂") == 8
+    assert defender["hp"] == 90
+    assert _state_value(defender, "亀裂") == 5
 
 
-def test_one_sided_win_fissure_contributes_to_same_damage(monkeypatch):
-    attacker = _make_char("A1", "ally")
-    defender = _make_char("B1", "enemy")
-    _patch_deterministic_one_sided(monkeypatch, roll_total=10)
-
-    skill = {
-        "category": "物理",
-        "rule_data": {
-            "effects": [
-                {"timing": "WIN", "type": "APPLY_STATE", "target": "target", "state_name": "亀裂", "value": 4},
-            ]
-        },
-    }
-
-    result = _resolve_one_sided(monkeypatch, attacker, defender, skill)
-
-    assert result["ok"] is True
-    assert result["summary"]["rolls"]["kiretsu"] == 4
-    assert result["summary"]["rolls"]["final_damage"] == 14
-    assert defender["hp"] == 86
-
-
-def test_one_sided_hit_entangle_does_not_protect_current_thorns(monkeypatch):
+def test_one_sided_hit_entangle_protects_current_thorns(monkeypatch):
     attacker = _make_char("A1", "ally")
     defender = _make_char("B1", "enemy")
     attacker["states"] = [
@@ -277,39 +255,11 @@ def test_one_sided_hit_entangle_does_not_protect_current_thorns(monkeypatch):
 
     assert result["ok"] is True
     assert attacker["hp"] == 96
-    assert _state_value(attacker, "荊棘") == 0
-    assert _state_value(attacker, "荊棘重絡") == 1
-
-
-def test_one_sided_end_match_entangle_protects_current_thorns_decay(monkeypatch):
-    attacker = _make_char("A1", "ally")
-    defender = _make_char("B1", "enemy")
-    attacker["states"] = [
-        {"name": "FP", "value": 0},
-        {"name": "亀裂", "value": 0},
-        {"name": "荊棘", "value": 4},
-        {"name": "荊棘重絡", "value": 0},
-    ]
-    _patch_deterministic_one_sided(monkeypatch, roll_total=10)
-
-    skill = {
-        "category": "物理",
-        "rule_data": {
-            "effects": [
-                {"timing": "END_MATCH", "type": "APPLY_STATE", "target": "self", "state_name": "荊棘重絡", "value": 1},
-            ]
-        },
-    }
-
-    result = _resolve_one_sided(monkeypatch, attacker, defender, skill)
-
-    assert result["ok"] is True
-    assert attacker["hp"] == 96
     assert _state_value(attacker, "荊棘") == 4
     assert _state_value(attacker, "荊棘重絡") == 0
 
 
-def test_clash_end_match_fissure_contributes_before_hit_fissure(monkeypatch):
+def test_clash_end_match_fissure_comes_after_the_blows(monkeypatch):
     attacker = _make_char("A1", "ally")
     defender = _make_char("B1", "enemy")
     skill = _clash_skill(
@@ -323,7 +273,7 @@ def test_clash_end_match_fissure_contributes_before_hit_fissure(monkeypatch):
     result = _resolve_clash(monkeypatch, attacker, defender, skill)
 
     assert result["ok"] is True
-    assert defender["hp"] == 87
+    assert defender["hp"] == 90
     assert _state_value(defender, "亀裂") == 8
 
 
@@ -344,7 +294,7 @@ def test_clash_win_fissure_contributes_to_same_damage(monkeypatch):
     assert _state_value(defender, "亀裂") == 4
 
 
-def test_clash_defender_win_result_timing_order_is_end_match_win_lose(monkeypatch):
+def test_clash_defender_win_result_timing_order_is_win_lose_end_match(monkeypatch):
     attacker = _make_char("A1", "ally")
     defender = _make_char("B1", "enemy")
     attacker_skill = _clash_skill("ATK", [])
@@ -363,7 +313,7 @@ def test_clash_defender_win_result_timing_order_is_end_match_win_lose(monkeypatc
             seen.append((timing, actor.get("id")))
         return 0, [], []
 
-    monkeypatch.setattr(duel_solver_mod, "process_skill_effects", _record_process_skill_effects)
+    monkeypatch.setattr(battle_core, "process_skill_effects", _record_process_skill_effects)
 
     result = battle_core._resolve_clash_by_existing_logic(
         room="room_t",
@@ -375,15 +325,15 @@ def test_clash_defender_win_result_timing_order_is_end_match_win_lose(monkeypatc
     )
 
     assert result["ok"] is True
-    assert seen[:4] == [
-        ("END_MATCH", "A1"),
-        ("END_MATCH", "B1"),
+    assert seen == [
         ("WIN", "B1"),
         ("LOSE", "A1"),
+        ("END_MATCH", "A1"),
+        ("END_MATCH", "B1"),
     ]
 
 
-def test_clash_draw_end_match_runs_before_thorns_without_win_lose(monkeypatch):
+def test_clash_draw_end_match_runs_after_thorns_without_win_lose(monkeypatch):
     attacker = _make_char("A1", "ally")
     defender = _make_char("B1", "enemy")
     attacker["states"] = [
@@ -419,12 +369,12 @@ def test_clash_draw_end_match_runs_before_thorns_without_win_lose(monkeypatch):
     assert result["ok"] is True
     assert result["outcome"] == "draw"
     assert attacker["hp"] == 96
-    assert _state_value(attacker, "荊棘") == 4
-    assert _state_value(attacker, "荊棘重絡") == 0
+    assert _state_value(attacker, "荊棘") == 0
+    assert _state_value(attacker, "荊棘重絡") == 1
     assert _state_value(attacker, "FP") == 0
 
 
-def test_clash_hit_entangle_does_not_protect_current_thorns(monkeypatch):
+def test_clash_hit_entangle_protects_only_the_blow(monkeypatch):
     attacker = _make_char("A1", "ally")
     defender = _make_char("B1", "enemy")
     attacker["states"] = [
@@ -448,7 +398,7 @@ def test_clash_hit_entangle_does_not_protect_current_thorns(monkeypatch):
     assert _state_value(attacker, "荊棘重絡") == 1
 
 
-def test_clash_end_match_entangle_protects_current_thorns_decay(monkeypatch):
+def test_clash_end_match_entangle_is_too_late_for_thorns(monkeypatch):
     attacker = _make_char("A1", "ally")
     defender = _make_char("B1", "enemy")
     attacker["states"] = [
@@ -468,8 +418,8 @@ def test_clash_end_match_entangle_protects_current_thorns_decay(monkeypatch):
 
     assert result["ok"] is True
     assert attacker["hp"] == 96
-    assert _state_value(attacker, "荊棘") == 4
-    assert _state_value(attacker, "荊棘重絡") == 0
+    assert _state_value(attacker, "荊棘") == 0
+    assert _state_value(attacker, "荊棘重絡") == 1
 
 
 def test_clash_after_damage_apply_receives_actual_damage(monkeypatch):

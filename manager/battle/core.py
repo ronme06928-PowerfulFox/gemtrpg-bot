@@ -3,6 +3,7 @@ import json
 import time
 import html
 import copy
+from manager.battle import barrier
 from manager.battle.effect_presentation import will_self_destruct, self_destruct_ids
 from extensions import all_skill_data
 from extensions import socketio
@@ -45,10 +46,8 @@ from manager.battle.duel_log_utils import (
     format_duel_result_lines,
 )
 from manager.battle.skill_rules import (
-    _extract_rule_data_from_skill,
     _extract_skill_cost_entries,
     _has_skill_tag,
-    _skill_deals_damage,
     _is_hard_skill,
     _is_feint_skill,
     _is_normal_skill,
@@ -98,7 +97,6 @@ from manager.battle.timeline_helpers import _is_actor_placed
 
 from manager.battle.resolve_snapshot_utils import (
     _estimate_roll_breakdown_from_command_and_total,
-    _build_clash_power_snapshot,
     _extract_step_aux_log_lines,
 )
 
@@ -127,6 +125,7 @@ from manager.battle.resolve_queue_helpers import (
 import manager.battle.resolve_trace_runtime as _resolve_trace_runtime_mod
 import manager.battle.resolve_effect_runtime as _resolve_effect_runtime_mod
 import manager.battle.resolve_legacy_log_adapter as _resolve_legacy_log_adapter_mod
+import manager.battle.clash_host as _clash_host_mod
 import manager.battle.resolve_match_runtime as _resolve_match_runtime_mod
 import manager.battle.resolve_auto_runtime as _resolve_auto_runtime_mod
 
@@ -134,7 +133,6 @@ logger = setup_logger(__name__)
 
 
 COST_CONSUME_POLICY = "on_execute"
-MAX_USE_SKILL_AGAIN_CHAIN_HARD_CAP = 20
 
 
 def _sync_resolve_trace_runtime_deps():
@@ -192,25 +190,10 @@ def _sync_resolve_match_runtime_deps():
     _resolve_match_runtime_mod.all_skill_data = all_skill_data
     _resolve_match_runtime_mod.get_room_state = get_room_state
     _resolve_match_runtime_mod.calculate_skill_preview = calculate_skill_preview
-    _resolve_match_runtime_mod.process_skill_effects = process_skill_effects
     _resolve_match_runtime_mod.get_status_value = get_status_value
-    _resolve_match_runtime_mod.compute_damage_multipliers = compute_damage_multipliers
-    _resolve_match_runtime_mod.build_power_result_snapshot = build_power_result_snapshot
     _resolve_match_runtime_mod.roll_dice = roll_dice
     _resolve_match_runtime_mod._update_char_stat = _update_char_stat
-    _resolve_match_runtime_mod._extract_rule_data_from_skill = _extract_rule_data_from_skill
-    _resolve_match_runtime_mod._skill_deals_damage = _skill_deals_damage
-    _resolve_match_runtime_mod._extract_skill_id_from_data = _extract_skill_id_from_data
-    _resolve_match_runtime_mod._build_clash_power_snapshot = _build_clash_power_snapshot
-    _resolve_match_runtime_mod._record_used_skill_for_actor = _record_used_skill_for_actor
-    _resolve_match_runtime_mod._snapshot_for_outcome = _snapshot_for_outcome
     _resolve_match_runtime_mod._trigger_skill_timing_effects = _trigger_skill_timing_effects
-    _resolve_match_runtime_mod._apply_effect_changes_like_duel = _apply_effect_changes_like_duel
-    _resolve_match_runtime_mod._diff_snapshot = _diff_snapshot
-    _resolve_match_runtime_mod._append_multiplier_logs = _append_multiplier_logs
-    _resolve_match_runtime_mod.process_on_damage_buffs = process_on_damage_buffs
-    _resolve_match_runtime_mod.process_on_hit_buffs = process_on_hit_buffs
-    _resolve_match_runtime_mod._safe_int = _safe_int
 
 
 def _resolve_server_ts():
@@ -235,6 +218,7 @@ def _humanize_resolve_reason_token(token):
         'evade_evade_no_match': '回避どうしのためマッチ不成立',
         'defense_evade_fizzle': '防御と回避のためスキル不発',
         'evade_evade_fizzle': '回避どうしのためスキル不発',
+        'defense_defense_fizzle': '防御どうしのためスキル不発',
     }
     return mapping.get(key, key)
 
@@ -315,25 +299,11 @@ def _humanize_resolve_reason(notes):
     return " / ".join([h for h in humanized if str(h).strip()])
 
 
-def _append_multiplier_logs(log_snippets, mult_info, incoming_label='防御', outgoing_label='攻撃'):
-    if not isinstance(log_snippets, list):
-        return
-    if not isinstance(mult_info, dict):
-        return
-    incoming_logs = mult_info.get('incoming_logs', []) or []
-    outgoing_logs = mult_info.get('outgoing_logs', []) or []
-    incoming = float(mult_info.get('incoming', 1.0) or 1.0)
-    outgoing = float(mult_info.get('outgoing', 1.0) or 1.0)
-    if incoming_logs:
-        log_snippets.append(f"({incoming_label}:{'/'.join(incoming_logs)} x{incoming:.2f})")
-    if outgoing_logs:
-        log_snippets.append(f"({outgoing_label}:{'/'.join(outgoing_logs)} x{outgoing:.2f})")
-
-
 def _apply_self_destruct_if_needed(room, actor_char, skill_data):
     if not will_self_destruct(actor_char, skill_data):
         return False
 
+    barrier.clear(room, actor_char, '[自滅]')
     _update_char_stat(
         room,
         actor_char,
@@ -585,56 +555,26 @@ def _apply_effect_changes_like_duel(
         reuse_requests=reuse_requests,
         attacker_skill_data=attacker_skill_data,
     )
-def _resolve_one_sided_by_existing_logic(room, state, attacker_char, defender_char, attacker_skill_data, defender_skill_data):
-    _sync_resolve_match_runtime_deps()
-    return _resolve_match_runtime_mod._resolve_one_sided_by_existing_logic(
-        room,
-        state,
-        attacker_char,
-        defender_char,
-        attacker_skill_data,
-        defender_skill_data,
-    )
+def _sync_clash_host_deps():
+    for name in _clash_host_mod.DEPENDENCIES:
+        setattr(_clash_host_mod, name, globals()[name])
 
 
-def _resolve_clash_by_existing_logic(
-    room,
-    state,
-    attacker_char,
-    defender_char,
-    attacker_skill_data,
-    defender_skill_data,
-    attacker_apply_cost=True,
-):
-    _sync_resolve_match_runtime_deps()
-    return _resolve_match_runtime_mod._resolve_clash_by_existing_logic(
-        room,
-        state,
-        attacker_char,
-        defender_char,
-        attacker_skill_data,
-        defender_skill_data,
-        attacker_apply_cost=attacker_apply_cost,
-    )
+def _resolve_one_sided_by_existing_logic(room, state, attacker_char, defender_char, attacker_skill_data,
+                                         defender_skill_data, attacker_apply_cost=True, reactions=None):
+    """宣言した対決がない攻撃。`defender_skill_data` は相手が宣言していた技（使われない）。"""
+    _sync_clash_host_deps()
+    return _clash_host_mod.resolve_exchange(
+        room, state, attacker_char, defender_char, attacker_skill_data,
+        pay=attacker_apply_cost, reactions=reactions, opposed_skill=defender_skill_data)
 
 
-def _resolve_hard_attack_followup(
-    room,
-    state,
-    attacker_char,
-    defender_char,
-    attacker_skill_data,
-    defender_skill_data=None,
-):
-    _sync_resolve_match_runtime_deps()
-    return _resolve_match_runtime_mod._resolve_hard_attack_followup(
-        room,
-        state,
-        attacker_char,
-        defender_char,
-        attacker_skill_data,
-        defender_skill_data=defender_skill_data,
-    )
+def _resolve_clash_by_existing_logic(room, state, attacker_char, defender_char, attacker_skill_data,
+                                     defender_skill_data, attacker_apply_cost=True, reactions=None):
+    _sync_clash_host_deps()
+    return _clash_host_mod.resolve_exchange(
+        room, state, attacker_char, defender_char, attacker_skill_data, defender_skill_data,
+        pay=attacker_apply_cost, reactions=reactions)
 
 
 def _roll_power_for_slot(battle_state, slot_id, intents_override=None):

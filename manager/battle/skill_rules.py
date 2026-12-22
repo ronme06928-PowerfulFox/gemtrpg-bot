@@ -244,6 +244,8 @@ def _get_inherent_skill_cancel_reason(attacker_skill_data, defender_skill_data):
         return 'defense_evade_fizzle'
     if attacker_role == 'evade' and defender_role == 'evade':
         return 'evade_evade_fizzle'
+    if roles == {'defense'}:
+        return 'defense_defense_fizzle'
     return None
 
 def _normalize_effect_timing(value):

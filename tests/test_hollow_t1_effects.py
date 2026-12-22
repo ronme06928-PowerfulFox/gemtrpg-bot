@@ -165,7 +165,7 @@ def test_chipped_hammer_multiplier(monkeypatch, mode, attribute, damage):
     if mode == "clash":
         duel_solver = _patch_deterministic_clash(monkeypatch)
         state = {"characters": [actor, enemy], "timeline": []}
-        monkeypatch.setattr(duel_solver, "compute_damage_multipliers", compute_damage_multipliers)
+        monkeypatch.setattr(core, "compute_damage_multipliers", compute_damage_multipliers)
         monkeypatch.setattr(duel_solver, "all_skill_data", {"atk": attack, "def": defense})
         monkeypatch.setattr(duel_solver, "get_room_state", lambda _: state)
         monkeypatch.setattr(room_manager, "active_room_states", {"room_t": state})

@@ -2,7 +2,7 @@ from events.battle import common_routes
 from types import SimpleNamespace
 
 from manager.battle import core as battle_core
-from manager.battle import duel_solver
+from manager.battle import duel_solver, skill_rules
 from manager import room_manager
 
 
@@ -21,12 +21,12 @@ def _state_for_scope_check():
 
 def test_skill_deals_damage_false_by_tag():
     skill = {"tags": ["攻撃", "非ダメージ"]}
-    assert battle_core._skill_deals_damage(skill) is False
+    assert skill_rules._skill_deals_damage(skill) is False
 
 
 def test_skill_deals_damage_false_by_rule_tag():
     skill = {"rule_data": {"tags": ["非ダメージ"]}}
-    assert battle_core._skill_deals_damage(skill) is False
+    assert skill_rules._skill_deals_damage(skill) is False
 
 
 def test_target_scope_blocks_ally_without_ally_tag(monkeypatch):
@@ -71,26 +71,6 @@ def test_clash_win_fp_granted_for_evade_winning_against_attack():
     assert battle_core._should_grant_clash_win_fp(attacker, defender, "attacker_win") is False
 
 
-def test_defense_loss_damage_uses_difference():
-    damage, source = duel_solver._compute_match_damage_from_rolls(
-        winner_total=10,
-        loser_total=8,
-        loser_skill_data={"tags": ["防御"]},
-    )
-    assert damage == 2
-    assert source == "差分ダメージ"
-
-
-def test_attack_loss_damage_remains_full_power():
-    damage, source = duel_solver._compute_match_damage_from_rolls(
-        winner_total=10,
-        loser_total=8,
-        loser_skill_data={"tags": ["攻撃"]},
-    )
-    assert damage == 10
-    assert source == "ダイスダメージ"
-
-
 def test_diff_snapshot_detects_fp_change_outside_states():
     diff = battle_core._diff_snapshot(
         {
@@ -128,85 +108,6 @@ def test_summary_has_positive_fp_gain_handles_id_type_mismatch():
         {"statuses": [{"target_id": "42", "name": "FP", "before": 1, "after": 2, "delta": 1, "source": "match_win_fp"}]},
         42,
     ) is True
-
-
-def test_clash_does_not_reapply_coloration_bonus_to_command(monkeypatch):
-    state = {
-        "timeline": [],
-        "characters": [
-            {
-                "id": "A1",
-                "name": "Attacker",
-                "type": "ally",
-                "hp": 100,
-                "maxHp": 100,
-                "mp": 50,
-                "maxMp": 50,
-                "x": 0,
-                "y": 0,
-                "is_escaped": False,
-                "states": [],
-                "params": [{"label": "出身", "value": "0"}],
-                "special_buffs": [],
-            },
-            {
-                "id": "B1",
-                "name": "Defender",
-                "type": "enemy",
-                "hp": 100,
-                "maxHp": 100,
-                "mp": 50,
-                "maxMp": 50,
-                "x": 1,
-                "y": 0,
-                "is_escaped": False,
-                "states": [],
-                "params": [{"label": "出身", "value": "0"}],
-                "special_buffs": [{"name": "色彩", "lasting": 2}],
-            },
-        ],
-    }
-    monkeypatch.setattr(room_manager, "active_room_states", {"room_t": state})
-    monkeypatch.setattr(duel_solver, "get_room_state", lambda _room: state)
-    monkeypatch.setattr(duel_solver, "broadcast_log", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(duel_solver, "broadcast_state_update", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(duel_solver, "save_specific_room_state", lambda *_args, **_kwargs: True)
-    monkeypatch.setattr(duel_solver, "socketio", SimpleNamespace(emit=lambda *_args, **_kwargs: None))
-
-    def _stub_update_char_stat(_room, char, stat, value, **_kwargs):
-        if str(stat).upper() == "HP":
-            char["hp"] = int(value)
-            return
-        if str(stat).upper() == "MP":
-            char["mp"] = int(value)
-            return
-        states = char.setdefault("states", [])
-        hit = next((s for s in states if str(s.get("name", "")) == str(stat)), None)
-        if hit is None:
-            states.append({"name": str(stat), "value": int(value)})
-        else:
-            hit["value"] = int(value)
-
-    monkeypatch.setattr(duel_solver, "_update_char_stat", _stub_update_char_stat)
-    monkeypatch.setitem(duel_solver.all_skill_data, "ATK", {"category": "attack", "属性": "打撃", "tags": ["攻撃"]})
-    monkeypatch.setitem(duel_solver.all_skill_data, "DEF", {"category": "attack", "属性": "打撃", "tags": ["攻撃"]})
-
-    rolled_commands = []
-
-    def _stub_roll(command):
-        rolled_commands.append(str(command))
-        return {"total": 10, "detail": "stub"}
-
-    monkeypatch.setattr(duel_solver, "roll_dice", _stub_roll)
-
-    attacker, defender = state["characters"]
-    duel_solver.execute_duel_match(
-        "room_t", state, attacker, defender, duel_solver.all_skill_data["ATK"], duel_solver.all_skill_data["DEF"],
-        {"final_command": "10+1"}, {"final_command": "8"}, fired_effects=set(),
-    )
-
-    assert len(rolled_commands) >= 2
-    assert rolled_commands[0] == "10+1"
 
 
 def test_to_legacy_duel_log_input_includes_hp_transition_from_damage():
@@ -476,18 +377,17 @@ def test_clash_captures_core_broadcast_log_lines(monkeypatch):
     monkeypatch.setattr(
         battle_core,
         "calculate_skill_preview",
-        lambda *_args, **_kwargs: {"final_command": "1d6", "min_damage": 1, "max_damage": 6, "power_breakdown": {}},
+        lambda *_args, **_kwargs: {"final_command": "1d6", "min_damage": 1, "max_damage": 6, "power_breakdown": {},
+                                  "dice_spec": {"base": 4 if _args[0] is attacker else 1, "dice": [], "stat_faces": 0}},
     )
 
-    from manager.battle import duel_solver as duel_solver_mod
+    monkeypatch.setattr(room_manager, "active_room_states", {"room_t": state})
 
-    def _fake_execute_duel_match(room, *args, **kwargs):
-        defender["hp"] = 99
-        battle_core.broadcast_log(room, "[色彩] が Defender に付与されました。", "state-change")
-        return {"power_a": 4, "power_d": 3, "roll_a": {}, "roll_d": {}, "log_lines": ["result"]}
+    def _hit(*_args, **_kwargs):
+        battle_core.broadcast_log("room_t", "[色彩] が Defender に付与されました。", "state-change")
+        return 0
 
-
-    monkeypatch.setattr(duel_solver_mod, "execute_duel_match", _fake_execute_duel_match)
+    monkeypatch.setattr(battle_core, "process_on_hit_buffs", _hit)
 
     result = battle_core._resolve_clash_by_existing_logic(
         room="room_t",

@@ -150,21 +150,6 @@ def queue_selected_power_recovery(actor, selected_param):
     return True
 
 
-def queue_selected_power_recovery_from_snapshot(actor, power_snapshot):
-    if not isinstance(power_snapshot, dict):
-        return False
-    selected_param = power_snapshot.get("selected_power_param")
-    if not selected_param:
-        raw = power_snapshot.get("raw")
-        if isinstance(raw, dict):
-            preview = raw.get("preview")
-            if isinstance(preview, dict):
-                breakdown = preview.get("power_breakdown")
-                if isinstance(breakdown, dict):
-                    selected_param = breakdown.get("selected_power_param")
-    return queue_selected_power_recovery(actor, selected_param)
-
-
 def pop_pending_selected_power_recoveries(actor):
     if not isinstance(actor, dict):
         return []

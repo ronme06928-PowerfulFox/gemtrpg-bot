@@ -6,9 +6,11 @@ import copy
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from manager.battle.barrier import BARRIER
+
 
 OUTCOMES = {"VICTORY", "DEFEAT", "RETREAT", "INTERRUPTED"}
-_COMBAT_STATE_NAMES = {"出血", "亀裂", "破裂", "戦慄", "荊棘", "荊棘重絡"}
+_COMBAT_STATE_NAMES = {"出血", "亀裂", "破裂", "戦慄", "荊棘", "荊棘重絡", BARRIER}
 
 
 def _iso_now():

@@ -817,6 +817,9 @@ def _update_char_stat(
             numeric_new = int(float(new_value))
         except Exception:
             numeric_new = 0
+        if numeric_new < int(old_value or 0) and (damage_context or source):
+            from manager.battle import barrier
+            numeric_new += barrier.absorb(room_name, char, int(old_value) - numeric_new)
         max_hp = int(char.get('maxHp', 0) or 0)
         clamped_hp = max(0, numeric_new)
         if max_hp > 0:

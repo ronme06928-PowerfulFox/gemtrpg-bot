@@ -15,8 +15,14 @@ def _skill(skill_id, power):
 
 
 def _corrected(power):
-    # 補正前2以上は−1して最低1、補正前1以下は変えない（下限で引き上げない）。
+    # 威力の見込みと広域合算：補正前2以上は−1して最低1、補正前1以下は変えない。
     return power - 1 if power > 1 else power
+
+
+def _lowered(power):
+    # 複数ダイスの計算：基礎から1を引き、0で止める。
+    return max(0, power - 1)
+
 
 @pytest.mark.parametrize("power", [5, 2, 1, 0])
 @pytest.mark.parametrize("origin", [0, 13])
@@ -35,7 +41,7 @@ def test_valwaire_clash_and_preview_apply_once_with_floor(monkeypatch, power, or
     assert preview["min_damage"] == preview["max_damage"] == expected
     result = core._resolve_clash_by_existing_logic("room_t", state, attacker, defender, attack, defense)
     assert result["ok"]
-    assert result["summary"]["rolls"]["power_snapshot_a"]["final_power"] == expected
+    assert result["summary"]["rolls"]["power_snapshot_a"]["final_power"] == (_lowered(power) if origin == 13 else power)
 
 
 @pytest.mark.parametrize("power", [5, 2, 1, 0])
@@ -50,8 +56,7 @@ def test_valwaire_one_sided_power_has_same_floor(monkeypatch, power, origin):
     monkeypatch.setattr(room_manager, "active_room_states", {"room_t": state})
     result = core._resolve_one_sided_by_existing_logic("room_t", state, attacker, defender, _skill("ATT", power), None)
     assert result["ok"]
-    expected = _corrected(power) if origin == 13 else power
-    assert defender["hp"] == 100 - expected
+    assert defender["hp"] == 100 - (_lowered(power) if origin == 13 else power)
 
 
 def test_other_final_power_debuff_is_not_given_a_floor():
@@ -75,8 +80,8 @@ def test_select_resolve_clash_damage_uses_corrected_power_once(monkeypatch, powe
     )
 
     assert result["ok"]
-    assert result["summary"]["rolls"]["power_a"] == _corrected(power)
-    assert defender["hp"] == 100 - _corrected(power)
+    assert result["summary"]["rolls"]["power_a"] == _lowered(power)
+    assert defender["hp"] == 100 - _lowered(power)
 
 
 @pytest.mark.parametrize("mass_type", ["mass_individual", "mass_summation"])
@@ -97,5 +102,6 @@ def test_select_resolve_mass_keeps_valwaire_floor(monkeypatch, mass_type, power)
     core.run_select_resolve_auto("room_t", "battle_test")
 
     trace, = [trace for trace in battle_state["resolve"]["trace"] if trace["kind"] == mass_type]
-    assert trace["outcome"] == ("attacker_win" if power else "draw")
-    assert defender["hp"] == 100 - _corrected(power)
+    expected = _lowered(power) if mass_type == "mass_individual" else _corrected(power)
+    assert trace["outcome"] == ("attacker_win" if expected else "draw")
+    assert defender["hp"] == 100 - expected

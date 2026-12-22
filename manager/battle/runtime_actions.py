@@ -5,6 +5,7 @@ from manager.game_logic import (
     apply_buff,
     get_status_value,
 )
+from manager.constants import DamageSource
 from manager.logs import setup_logger
 from manager.buffs.catalog import resolve_runtime_buff_effect
 from manager.room_manager import (
@@ -303,8 +304,8 @@ def _apply_on_damage_reaction(room, owner_char, reaction_conf, attacker_char, lo
 
         if damage_amount > 0:
             current_hp = int(reaction_target.get('hp', 0) or 0)
-            next_hp = max(0, current_hp - damage_amount)
-            _update_char_stat(room, reaction_target, 'HP', next_hp, username=f"[{owner_name}]", suppress_log=True)
+            _update_char_stat(room, reaction_target, 'HP', current_hp - damage_amount, username=f"[{owner_name}]",
+                              source=DamageSource.SKILL_EFFECT, suppress_log=True)
             _append_on_damage_log(room, log_snippets, _format_on_damage_damage_log(owner_name, target_name, damage_amount))
 
         for state_row in state_rows:

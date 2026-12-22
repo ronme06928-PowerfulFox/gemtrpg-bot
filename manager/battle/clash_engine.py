@@ -129,7 +129,9 @@ class _Exchange:
             "events": self.log.events,
         }
         defender = defender or self.react("defender")
-        if defender and defender.role != "evade":
+        if self.is_down():
+            pass  # コストや使用時効果で倒れていたら、衝突も攻撃もしない
+        elif defender and defender.role != "evade":
             self.clash()
         else:
             self.strike("attacker", self.draw(attacker), evader=defender)

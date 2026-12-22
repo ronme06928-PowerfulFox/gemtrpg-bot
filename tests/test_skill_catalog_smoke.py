@@ -3,7 +3,6 @@ import json
 
 from manager.battle.effect_handlers.custom import EFFECT_REGISTRY
 from extensions import all_skill_data as GLOBAL_ALL_SKILL_DATA
-from manager.battle import skill_effects
 from manager import room_manager
 from manager.battle import core as battle_core
 from manager.battle import duel_solver
@@ -310,11 +309,9 @@ def _patch_integration_runtime(monkeypatch, state_ref):
     monkeypatch.setattr(runtime_actions, "get_room_state", lambda _room: state_ref["value"])
     monkeypatch.setattr(battle_core, "_update_char_stat", _stub_update_char_stat)
     monkeypatch.setattr(duel_solver, "_update_char_stat", _stub_update_char_stat)
-    monkeypatch.setattr(skill_effects, "_update_char_stat", _stub_update_char_stat)
 
     monkeypatch.setattr(battle_core, "broadcast_log", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(duel_solver, "broadcast_log", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(skill_effects, "broadcast_log", lambda *_args, **_kwargs: None)
 
     monkeypatch.setattr(battle_core, "socketio", _NoopSocket())
     monkeypatch.setattr(duel_solver, "socketio", _NoopSocket())
@@ -608,9 +605,6 @@ def test_skill_rules_json_and_effect_shape_lint():
                     not _can_int(effect.get("max_reuses")) or int(effect.get("max_reuses", 0)) <= 0
                 ):
                     field_errors.append(f"{skill_id}[{idx}]: USE_SKILL_AGAIN max_reuses must be positive int")
-                reuse_cost = effect.get("reuse_cost")
-                if reuse_cost is not None and not isinstance(reuse_cost, (list, dict)):
-                    field_errors.append(f"{skill_id}[{idx}]: reuse_cost must be list or dict")
             elif effect_type == "SUMMON_CHARACTER":
                 template_id = str(
                     effect.get("summon_template_id")

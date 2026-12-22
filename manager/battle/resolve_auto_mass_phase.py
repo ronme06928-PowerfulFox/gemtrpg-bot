@@ -269,7 +269,8 @@ def run_mass_phase(room, battle_id, state, battle_state, resolve_intents, charac
                     attacker_char=attacker_char,
                     defender_char=defender_char,
                     attacker_skill_data=attacker_skill_data,
-                    defender_skill_data=defender_skill_data
+                    defender_skill_data=defender_skill_data,
+                    attacker_apply_cost=False,
                 )
                 delegate_ok = bool((delegated or {}).get('ok', False))
                 delegate_summary = delegated.get('summary', {}) if delegate_ok else {}

@@ -6,28 +6,22 @@ from tests.test_select_resolve_smoke import _add_slot, _set_intent
 
 
 @pytest.mark.parametrize("same_team", [False, True])
-def test_re_evasion_covers_other_attackers_but_excludes_same_team(monkeypatch, same_team):
+def test_waiting_evade_covers_other_attackers_but_excludes_same_team(monkeypatch, same_team):
     state, _ = _setup(monkeypatch, mass=False)
     bs = state["battle_state"]
     defender = state["characters"][1]
-    defender["special_buffs"] = [
-        {"name": "再回避ロック", "buff_id": "Bu-05", "skill_id": "COST_B", "lasting": 1, "delay": 0}
-    ]
     core.all_skill_data["COST_B"].update({"分類": "回避", "tags": ["守備", "回避"]})
-    from manager.battle import common_manager
-    monkeypatch.setattr(common_manager, "all_skill_data", core.all_skill_data)
     # The evasion declaration points at B2, rather than the incoming attacker A.
+    bs["slots"]["B2"]["team"] = "ally"
     bs["intents"]["B1"]["target"] = {"type": "single_slot", "slot_id": "B2"}
     if same_team:
         defender["type"] = "ally"
         bs["slots"]["B1"]["team"] = "ally"
     bs["phase"] = "resolve_single"
     core.run_select_resolve_auto("room_t", "battle_test")
-    inserted = [t for t in bs["resolve"]["trace"]
-                if t["kind"] == "evade_insert" and t["attacker_slot"] == "A"]
-    assert bool(inserted) is (not same_team)
-    if inserted:
-        assert inserted[0]["defender_slot"] == "B1"
+    step = next(t for t in bs["resolve"]["trace"] if t["attacker_slot"] == "A")
+    waits = [event["slot"] for event in step["exchange"]["events"] if event["type"] == "wait"]
+    assert waits == ([] if same_team else ["B1"])
 
 
 @pytest.mark.parametrize("second_initiative,expected", [(8, "B1"), (12, "B1_2")])

@@ -152,6 +152,7 @@ EFFECT_TAG_RULES = {
     "CUSTOM_EFFECT": _TagDerivation.custom_effect,
     "CONVERT_STACK_RESOURCE_VARIANT": _TagDerivation.convert_resource,
     "USE_SKILL_AGAIN": _TagDerivation.reuse_skill,
+    "REUSE_DIE": None,
     "APPLY_FISSURE_BUFFED": None,
     "APPLY_BUFF_FROM_CHARACTER_COUNT": None,
     "REMOVE_BUFF": None,

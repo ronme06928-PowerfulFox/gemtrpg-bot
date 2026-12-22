@@ -1,12 +1,10 @@
-"""Side-effect-free first-duel decisions, shared by live combat and the drill."""
+"""スキルの種類の判定と、演習場が使う旧方式の対決の見込み（計画74 PR74-5で置き換える）。"""
 from typing import NamedTuple
 
 from manager.battle.skill_rules import (
     _collect_skill_tags,
     _has_skill_tag,
-    _is_feint_skill as is_feint_skill,
     _is_hard_skill as is_hard_skill,
-    _is_normal_skill as is_normal_skill,
     _resolve_skill_role,
 )
 from manager.skill_tag_names import Tag
@@ -20,22 +18,6 @@ def is_defense_or_evasion_skill(skill):
     return _resolve_skill_role(skill) in {'defense', 'evade'}
 
 
-def is_damage_reducing_defense_skill(skill):
-    return _resolve_skill_role(skill) == 'defense'
-
-
-def damage_from_rolls(winner_total, loser_total, loser_skill_data):
-    def number(value):
-        try:
-            return int(value or 0)
-        except (ValueError, TypeError, OverflowError):
-            return 0
-    winner, loser = number(winner_total), number(loser_total)
-    if is_damage_reducing_defense_skill(loser_skill_data):
-        return _power_damage(winner, loser, 'defense'), '差分ダメージ'
-    return _power_damage(winner, loser, 'attack'), 'ダイスダメージ'
-
-
 def _power_damage(winner, loser, loser_role):
     return max(0, int(winner) - int(loser) if loser_role == 'defense' else int(winner))
 
@@ -47,10 +29,6 @@ def scale_damage(raw, multiplier):
 def finish_damage(damage, *, feint=False):
     damage = int(damage or 0)
     return 0 if damage <= 0 else damage // 2 if feint else damage
-
-
-def feint_damage(damage, winner_skill, loser_skill):
-    return finish_damage(damage, feint=is_feint_skill(winner_skill) and is_normal_skill(loser_skill))
 
 
 class MatchDecision(NamedTuple):

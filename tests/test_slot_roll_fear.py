@@ -1,9 +1,9 @@
 import pytest
 
 from manager.battle import resolve_match_runtime as runtime
-from manager.game_logic import calculate_skill_preview, process_skill_effects
+from manager.game_logic import calculate_skill_preview
 from tests.test_select_resolve_smoke import _make_actor, _base_state, _add_slot, _set_intent, _state_value
-from tests.test_cost_payment_order import _skill, _update_stat
+from tests.test_cost_payment_order import _update_stat
 
 
 def _setup(monkeypatch, faces=6):
@@ -13,7 +13,6 @@ def _setup(monkeypatch, faces=6):
     defense = {"id": "evade", "分類": "回避", "tags": ["回避", "戦慄"], "基礎威力": 0,
                "チャットパレット": f"/roll 0+2d{faces}"}
     monkeypatch.setattr(runtime, "calculate_skill_preview", calculate_skill_preview)
-    monkeypatch.setattr(runtime, "process_skill_effects", process_skill_effects)
     monkeypatch.setattr(runtime, "_update_char_stat", _update_stat)
     monkeypatch.setattr(runtime, "get_room_state", lambda _room: state)
     commands = []
@@ -24,15 +23,6 @@ def _setup(monkeypatch, faces=6):
 
     monkeypatch.setattr(runtime, "roll_dice", roll)
     return state, actor, defender, defense, commands
-
-
-@pytest.mark.parametrize("faces,remaining", [(6, 2), (2, 4), (1, 5)])
-def test_hard_followup_consumes_actual_defender_fear_reduction(monkeypatch, faces, remaining):
-    state, actor, defender, defense, commands = _setup(monkeypatch, faces)
-    result = runtime._resolve_hard_attack_followup("room_t", state, actor, defender, _skill("hard", 1), defense)
-    assert result["ok"]
-    assert len(commands) == 1 and f"2d{max(1, faces - 3)}" in commands[0]
-    assert _state_value(defender, "戦慄") == remaining
 
 
 @pytest.mark.parametrize("failure", ["consume", "invalid_total"])

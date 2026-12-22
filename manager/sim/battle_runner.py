@@ -9,7 +9,7 @@ from typing import Callable, Literal
 from manager.battle.action_slot_mode import is_character_targetable
 from manager.battle import common_manager as battle_common
 from manager.battle import core as battle_core
-from manager.battle import duel_solver, speed
+from manager.battle import speed
 from manager.battle.battle_result import estimate_battle_result
 from manager.battle.battle_ai import ai_suggest_skill
 from manager.battle.system_skills import ensure_system_skills_registered
@@ -306,7 +306,6 @@ def _patched_headless_runtime(room: str, state: dict, roll_mode: RollMode):
                 set_attr(module, "roll_dice", deterministic_roll_dice)
 
         if deterministic_roll_dice is not None:
-            set_attr(duel_solver, "roll_dice", deterministic_roll_dice)
             set_attr(speed, "roll_speed_range", build_deterministic_speed_roll(roll_mode))
 
         set_attr(room_manager, "save_specific_room_state", lambda *_args, **_kwargs: True)

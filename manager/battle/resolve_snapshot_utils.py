@@ -1,7 +1,4 @@
-import copy
 import re
-
-from manager.game_logic import build_power_result_snapshot
 
 
 def _safe_int(value, default=0):
@@ -44,35 +41,6 @@ def _estimate_roll_breakdown_from_command_and_total(command_text, total_value, f
         "constant_total": int(constant_total),
         "final_total": int(final_total),
     }
-
-
-def _build_clash_power_snapshot(preview, command_text, total_value, roll_result=None):
-    preview_data = preview if isinstance(preview, dict) else {}
-    if isinstance(roll_result, dict):
-        rr = copy.deepcopy(roll_result)
-        rr_total = _safe_int(total_value, _safe_int(rr.get("total", 0), 0))
-        rr["total"] = rr_total
-        br = rr.get("breakdown", {})
-        if isinstance(br, dict):
-            final_total = _safe_int(br.get("final_total", rr_total), rr_total)
-            diff = rr_total - final_total
-            if diff != 0:
-                br["constant_total"] = _safe_int(br.get("constant_total", 0), 0) + diff
-                br["final_total"] = rr_total
-            rr["breakdown"] = br
-        return build_power_result_snapshot(preview_data, rr)
-
-    power_breakdown = preview_data.get("power_breakdown") if isinstance(preview_data.get("power_breakdown"), dict) else {}
-    fallback_constant = _safe_int(power_breakdown.get("final_base_power", 0), 0)
-    roll_breakdown = _estimate_roll_breakdown_from_command_and_total(
-        command_text,
-        total_value,
-        fallback_constant=fallback_constant,
-    )
-    return build_power_result_snapshot(
-        preview_data,
-        {"total": _safe_int(total_value, 0), "breakdown": roll_breakdown},
-    )
 
 
 def _extract_step_aux_log_lines(trace_entry):

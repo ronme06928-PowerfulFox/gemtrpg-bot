@@ -560,7 +560,7 @@ def _apply_step_end_timing_from_trace(room, battle_state, trace_entry):
     if not isinstance(battle_state, dict) or not isinstance(trace_entry, dict):
         return 0
     kind = str(trace_entry.get('kind') or '')
-    if kind not in {'clash', 'one_sided', 'hard_attack', 'mass_individual', 'mass_summation'}:
+    if kind not in {'clash', 'one_sided', 'mass_individual', 'mass_summation'}:
         return 0
 
     state = battle_state.get('__room_state_ref__')
@@ -599,6 +599,9 @@ def _apply_step_end_timing_from_trace(room, battle_state, trace_entry):
         or rolls.get('delta')
         or 0
     )
+    if trace_entry.get('exchange'):
+        base_damage = sum(event['amount'] - event['absorbed'] for event in trace_entry['exchange']['events']
+                          if event['type'] == 'damage')
 
     applied = 0
     if isinstance(attacker_char, dict) and isinstance(attacker_skill_data, dict):
@@ -885,7 +888,7 @@ def _apply_effect_changes_like_duel(
                     room,
                     char,
                     'HP',
-                    max(0, curr_hp - int(value)),
+                    curr_hp - int(value),
                     username=f"[{name}]",
                     source=DamageSource.SKILL_EFFECT,
                     damage_context=build_damage_context(
@@ -902,7 +905,7 @@ def _apply_effect_changes_like_duel(
                     room,
                     char,
                     'HP',
-                    max(0, curr_hp - int(value)),
+                    curr_hp - int(value),
                     username=f"[{name}]",
                     source=DamageSource.SKILL_EFFECT,
                     damage_context=build_damage_context(
@@ -948,25 +951,7 @@ def _apply_effect_changes_like_duel(
             max_reuses = _safe_int(payload.get('max_reuses', 1), 1)
             if max_reuses <= 0:
                 max_reuses = 1
-            raw_reuse_cost = payload.get('reuse_cost', [])
-            if isinstance(raw_reuse_cost, dict):
-                raw_reuse_cost = [raw_reuse_cost]
-            reuse_cost = []
-            if isinstance(raw_reuse_cost, list):
-                for entry in raw_reuse_cost:
-                    if not isinstance(entry, dict):
-                        continue
-                    c_type = str(entry.get('type', '')).strip()
-                    c_val = _safe_int(entry.get('value', 0), 0)
-                    if not c_type or c_val <= 0:
-                        continue
-                    reuse_cost.append({'type': c_type, 'value': c_val})
-            req = {
-                'max_reuses': int(max_reuses),
-                'consume_cost': bool(payload.get('consume_cost', False))
-            }
-            if reuse_cost:
-                req['reuse_cost'] = reuse_cost
+            req = {'max_reuses': int(max_reuses)}
             raw_stack_reuse_cost = payload.get('stack_reuse_cost', [])
             if isinstance(raw_stack_reuse_cost, dict):
                 raw_stack_reuse_cost = [raw_stack_reuse_cost]

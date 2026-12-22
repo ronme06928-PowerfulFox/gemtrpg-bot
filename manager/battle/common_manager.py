@@ -8,6 +8,7 @@ from flask_socketio import emit
 from extensions import socketio, all_skill_data
 from manager.buffs.handlers.registry import buff_registry
 import manager.room_manager as room_manager
+from manager.battle import barrier
 from manager.constants import DamageSource
 from manager.battle.battle_ai import ai_suggest_skill
 from manager.battle.skill_access import list_usable_skill_ids
@@ -139,7 +140,6 @@ from manager.battle.evade_slot_selector import (
     _is_evade_skill as _is_evade_skill_impl,
     _choose_highest_initiative_slot as _choose_highest_initiative_slot_impl,
     select_evade_insert_slot as _select_evade_insert_slot_impl,
-    select_hard_followup_evade_slot as _select_hard_followup_evade_slot_impl,
 )
 
 
@@ -246,53 +246,6 @@ def select_evade_insert_slot(state, battle_state, defender_actor_id, attacker_sl
     _evade_slot_selector_mod.is_dodge_lock_active = is_dodge_lock_active
     _evade_slot_selector_mod.get_dodge_lock_skill_id = get_dodge_lock_skill_id
     return _select_evade_insert_slot_impl(state, battle_state, defender_actor_id, attacker_slot)
-
-
-def select_hard_followup_evade_slot(state, battle_state, defender_actor_id, attacker_slot):
-    _sync_evade_selector_refs()
-    _evade_slot_selector_mod.is_dodge_lock_active = is_dodge_lock_active
-    return _select_hard_followup_evade_slot_impl(state, battle_state, defender_actor_id, attacker_slot)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 def process_full_round_end(room, username):
@@ -568,6 +521,8 @@ def _process_full_round_end_impl(room, username):
 
     run_timed_group(room, state, list(state.get("characters", [])), "END_ROUND",
                     expedition_only=True, context=round_party_use, before_relics=sync_field_buffs)
+    for char in state.get("characters", []):
+        barrier.clear(room, char)
 
     state['is_round_ended'] = True
     mark_round_completed(state)

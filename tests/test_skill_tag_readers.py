@@ -33,7 +33,6 @@ def test_rule_tag_can_provide_role_when_classification_is_absent(monkeypatch):
     (skill_rules._is_hard_skill, "強硬スキル", "強硬"),
     (match_rules.is_hard_skill, "強硬スキル", "hard_skill"),
     (skill_rules._is_feint_skill, "牽制スキル", "牽制"),
-    (match_rules.is_feint_skill, "牽制スキル", "feint_skill"),
     (match_rules.is_unmatchable_skill, "マッチ不可", "unmatchable"),
     (skill_access.is_gem_protect_skill, "宝石の加護", "宝石の加護スキル"),
 ])

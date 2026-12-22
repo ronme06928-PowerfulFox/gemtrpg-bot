@@ -112,7 +112,7 @@ def test_max_hp_damage_is_applied_immediately_without_primary_damage_multiplier(
 
     assert extra == 0
     assert target["hp"] == 0
-    assert calls[0][3] == 0
+    assert calls[0][3] == 12 - 30  # 0で止めるのは更新する側（バリアが超過分も吸収するため）
     context = calls[0][4]["damage_context"]
     assert context["actor"] is actor
     assert context["skill_id"] == "Boss-Absorb"

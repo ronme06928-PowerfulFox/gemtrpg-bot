@@ -1,7 +1,7 @@
 from manager.battle.skill_access import list_usable_skill_ids
 from manager.battle.system_skills import (
     SYS_STRUGGLE_ID,
-    queue_selected_power_recovery_from_snapshot,
+    queue_selected_power_recovery,
     pop_pending_selected_power_recoveries,
 )
 from manager.game_logic import calculate_skill_preview
@@ -66,6 +66,6 @@ def test_sys_struggle_self_target_normalization():
 
 def test_selected_power_recovery_queue_uses_fp_or_mp():
     actor = _char()
-    assert queue_selected_power_recovery_from_snapshot(actor, {"selected_power_param": "物理補正"})
-    assert queue_selected_power_recovery_from_snapshot(actor, {"selected_power_param": "魔法補正"})
+    assert queue_selected_power_recovery(actor, "物理補正")
+    assert queue_selected_power_recovery(actor, "魔法補正")
     assert pop_pending_selected_power_recoveries(actor) == ["FP", "MP"]

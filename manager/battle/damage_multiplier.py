@@ -49,7 +49,7 @@ def _resolve_buff_condition_value(buff_entry):
 
 
 def compute_damage_multipliers(attacker, defender, context=None, check_condition_fn=None):
-    """Calculate outgoing/incoming damage multipliers and their logs."""
+    """与ダメージと被ダメージの増減。同じ側は加算し、それぞれ0を下回らない。"""
     skill = (context or {}).get("actor_skill_data")
     outgoing = 1.0
     incoming = 1.0
@@ -72,7 +72,7 @@ def compute_damage_multipliers(attacker, defender, context=None, check_condition
         if incoming_value is None and buff_name in ("混乱", "混乱(戦慄殺到)"):
             incoming_value = 1.5
         if incoming_value is not None and incoming_value != 1.0:
-            incoming *= incoming_value
+            incoming += incoming_value - 1
             if buff_name:
                 incoming_logs.append(buff_name)
 
@@ -90,10 +90,11 @@ def compute_damage_multipliers(attacker, defender, context=None, check_condition
             keys=['outgoing_damage_multiplier'],
         )
         if outgoing_value is not None and outgoing_value != 1.0:
-            outgoing *= outgoing_value
+            outgoing += outgoing_value - 1
             if buff_name:
                 outgoing_logs.append(buff_name)
 
+    outgoing, incoming = (max(0.0, round(value, 6)) for value in (outgoing, incoming))
     return {
         "outgoing": outgoing,
         "incoming": incoming,

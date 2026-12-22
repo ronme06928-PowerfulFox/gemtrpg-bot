@@ -1,7 +1,6 @@
 import pytest
 
 from manager.battle import core as battle_core
-from manager.battle import duel_solver
 from tests.test_cost_payment_order import _setup, _skill
 
 
@@ -61,7 +60,7 @@ def test_select_resolve_one_sided_passes_attacker_to_on_damage(monkeypatch):
     monkeypatch.setattr(battle_core, "_update_char_stat", _stub_update_char_stat)
 
     def _capture_on_damage(_room, target_char, _incoming_damage, _source, _logs, attacker_char=None, context=None):
-        captured.append((target_char.get("id"), attacker_char.get("id") if attacker_char else None, dict(context or {})))
+        captured.append((target_char.get("id"), attacker_char.get("id") if attacker_char else None, context["room"]))
         return 0
 
     monkeypatch.setattr(battle_core, "process_on_damage_buffs", _capture_on_damage)
@@ -76,10 +75,10 @@ def test_select_resolve_one_sided_passes_attacker_to_on_damage(monkeypatch):
     )
 
     assert result["ok"] is True
-    assert captured == [("B1", "A1", {"timeline": [], "characters": state["characters"], "room": "room_t"})]
+    assert captured == [("B1", "A1", "room_t")]
 
 
-def test_clash_with_unmatchable_skill_passes_attacker_to_on_damage(monkeypatch):
+def test_unmatchable_skill_passes_attacker_to_on_damage(monkeypatch):
     state, _ = _setup(monkeypatch, mass=False)
     attacker, defender, _ = state["characters"]
     attack = _skill("ATK", 10)
@@ -92,9 +91,9 @@ def test_clash_with_unmatchable_skill_passes_attacker_to_on_damage(monkeypatch):
         captured.append((target, attacker_char, damage))
         return 0
 
-    monkeypatch.setattr(duel_solver, "process_on_damage_buffs", capture_on_damage)
+    monkeypatch.setattr(battle_core, "process_on_damage_buffs", capture_on_damage)
 
-    result = battle_core._resolve_clash_by_existing_logic("room_t", state, attacker, defender, attack, defense)
+    result = battle_core._resolve_one_sided_by_existing_logic("room_t", state, attacker, defender, attack, defense)
 
     assert result["ok"]
     assert captured == [(defender, attacker, 10)]
@@ -113,7 +112,6 @@ def test_select_resolve_match_passes_attacker_to_on_damage(monkeypatch, mass):
         captured.append((target, attacker_char, damage))
         return 0
 
-    monkeypatch.setattr(duel_solver, "process_on_damage_buffs", capture_on_damage)
     monkeypatch.setattr(battle_core, "process_on_damage_buffs", capture_on_damage)
     battle_state = state["battle_state"]
     if mass:

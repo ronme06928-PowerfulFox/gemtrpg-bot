@@ -6,7 +6,6 @@ from manager.battle.action_slot_mode import get_action_unavailable_reason, is_ch
 from manager.battle.system_skills import is_auto_defense_skill_data
 from manager.battle.timeline_helpers import _is_actor_placed
 from manager.buffs.handlers import attribute_usage
-from manager.battle.skill_rules import _is_non_clashable_ally_support_pair
 
 
 def prepare_normal_slot_usage(state, slot_id, intent, actor, skill):
@@ -248,68 +247,18 @@ def _compute_single_contention(intents, single_queue):
     }
 
 def _estimate_single_trace_steps(state, battle_state, intents):
-    resolve = battle_state.get('resolve', {}) if isinstance(battle_state, dict) else {}
-    slots = battle_state.get('slots', {}) if isinstance(battle_state, dict) else {}
-    single_queue = resolve.get('single_queue', []) or []
-    processed = set()
-    total = 0
+    """単体の処理で出る段の見込み。対決は2枠で1段、待つ防御・回避は段を作らない。"""
+    from manager.battle.reaction_slots import is_waiting, match_partner
 
-    contention = _compute_single_contention(intents, single_queue)
-    contested_losers = set(contention.get('contested_losers', set()) or set())
-
-    for slot_id in single_queue:
-        if slot_id in processed:
+    board = (state, battle_state.get('slots') or {}, intents)
+    counted, total = set(), 0
+    for slot_id in (battle_state.get('resolve') or {}).get('single_queue') or []:
+        if slot_id in counted:
             continue
-        intent_a = intents.get(slot_id, {}) if isinstance(intents, dict) else {}
-        skill_id = intent_a.get('skill_id') if isinstance(intent_a, dict) else None
-        if not intent_a or not skill_id:
-            total += 1
-            processed.add(slot_id)
-            continue
-
-        target = intent_a.get('target', {}) if isinstance(intent_a, dict) else {}
-        target_slot = target.get('slot_id') if isinstance(target, dict) else None
-        if target.get('type') != 'single_slot' or not target_slot:
-            total += 1
-            processed.add(slot_id)
-            continue
-
-        target_actor_id = (slots.get(target_slot, {}) or {}).get('actor_id') if isinstance(slots, dict) else None
-        if not target_actor_id or not _is_actor_placed(state, target_actor_id):
-            total += 1
-            processed.add(slot_id)
-            continue
-
-        attacker_is_contested_loser = slot_id in contested_losers
-        intent_b = intents.get(target_slot, {}) if isinstance(intents, dict) else {}
-        defender_skill_id = intent_b.get('skill_id') if isinstance(intent_b, dict) else None
-        defender_skill_data = all_skill_data.get(defender_skill_id, {}) if defender_skill_id else None
-        non_clashable_ally_support = _is_non_clashable_ally_support_pair(
-            slots,
-            slot_id,
-            target_slot,
-            all_skill_data.get(skill_id, {}) if skill_id else None,
-            defender_skill_data,
-        )
-        is_clash = (
-            not attacker_is_contested_loser
-            and isinstance(intent_b, dict)
-            and intent_b.get('committed', False)
-            and defender_skill_id
-            and intent_b.get('target', {}).get('type') == 'single_slot'
-            and intent_b.get('target', {}).get('slot_id') == slot_id
-            and target_slot not in processed
-            and (not non_clashable_ally_support)
-        )
-        if is_clash:
-            total += 1
-            processed.add(slot_id)
-            processed.add(target_slot)
-        else:
-            total += 1
-            processed.add(slot_id)
-
-    return int(max(0, total))
+        partner = match_partner(*board, slot_id, skills=all_skill_data)
+        counted.update({slot_id, partner})
+        total += bool(partner or not is_waiting(*board, slot_id, skills=all_skill_data))
+    return total
 
 def _consume_resolve_slot(battle_state, slot_id):
     if not isinstance(battle_state, dict) or not slot_id:

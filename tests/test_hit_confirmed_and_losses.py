@@ -57,28 +57,24 @@ def test_hit_confirmed_runs_once_per_hit_target(monkeypatch, mode):
     assert _state_value(actor, "出血") == 0
 
 
-def test_defensive_win_and_evaded_followup_do_not_confirm_a_hit(monkeypatch):
-    from manager.battle import core
+def test_defensive_win_and_evade_do_not_confirm_a_hit(monkeypatch):
     from tests.test_cost_payment_order import _skill
     from tests.test_select_resolve_smoke import _make_actor, _state_value
-    from tests.test_select_resolve_timing_normalization import _patch_deterministic_one_sided, _resolve_clash
+    from tests.test_select_resolve_timing_normalization import _resolve_clash
 
     actor, enemy = _make_actor("A1", "ally"), _make_actor("B1", "enemy")
     actor["special_buffs"] = fighter("buff", effects=[_confirmed()])["special_buffs"]
     enemy["special_buffs"] = fighter("buff", effects=[_confirmed()])["special_buffs"]
     guard = _skill("guard", 1)
     guard["分類"], guard["tags"] = "防御", ["防御"]
-    # 道具の威力は A1 が10、B1 が5。A1 の防御が B1 の攻撃に勝つので、どちらも的中しない。
-    assert _resolve_clash(monkeypatch, actor, enemy, guard, _skill("atk", 10))["ok"]
+    # 道具の威力は A1 が10、B1 が5。B1 の攻撃は A1 の防御に負けるので、的中しない。
+    assert _resolve_clash(monkeypatch, enemy, actor, _skill("atk", 10), guard)["ok"]
     assert (_state_value(enemy, "出血"), _state_value(actor, "出血")) == (0, 0)
 
-    _patch_deterministic_one_sided(monkeypatch, roll_total=3)
     evade = _skill("evade", 10)
     evade["分類"], evade["tags"] = "回避", ["回避"]
-    result = core._resolve_hard_attack_followup("room_t", {"characters": [actor, enemy], "timeline": []},
-                                                actor, enemy, _skill("atk", 3), evade)
-    assert result["summary"]["rolls"]["blocked_by_evade"]
-    assert _state_value(enemy, "出血") == 0
+    assert _resolve_clash(monkeypatch, enemy, actor, _skill("atk", 10), evade)["ok"]
+    assert (_state_value(enemy, "出血"), _state_value(actor, "出血")) == (0, 0)
 
 
 def test_hit_target_before_ignores_fissure_from_the_same_action(monkeypatch):
@@ -162,9 +158,9 @@ def test_clash_losses_are_recorded_and_unopposed_attacks_are_not(monkeypatch):
         result = _resolve_clash(monkeypatch, actor, enemy, attack, defense)
         assert result["ok"]
 
-    from manager.battle import duel_solver
+    from manager.battle import clash_host
 
-    monkeypatch.setattr(duel_solver, "record_match_loss",
+    monkeypatch.setattr(clash_host, "record_match_loss",
                         lambda state, char, skill: losses.append((char["id"], skill["id"])))
     clash(_skill("atk", 10), _skill("def", 1))
     guard = _skill("guard", 1)

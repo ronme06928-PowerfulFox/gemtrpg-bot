@@ -151,7 +151,7 @@ def test_unexecuted_and_virtual_slots_do_not_advance_history(scene, exclusion, m
     elif exclusion == "instant":
         battle["intents"]["a0"]["tags"]["instant"] = True
     else:
-        battle["intents"]["a0"]["reuse_virtual"] = True
+        battle["intents"]["a0"].update(reuse_virtual=True, reuse_depth=1)
         battle["slots"]["a0"]["virtual_reuse"] = True
     _resolve(state)
     assert _preview(monkeypatch, state) == 1
@@ -212,41 +212,36 @@ def test_generated_reuse_does_not_reduce_previous_attribute_twice(scene):
     assert battle["attribute_usage"]["A"]["slots"] == ["a0"]
 
 
-def test_inserted_evade_does_not_count_as_its_own_declaration(scene, monkeypatch):
-    from manager.battle import common_manager
-
+def test_waiting_evade_counts_when_it_reacts(scene):
+    """待っていた回避は、反応した時に使ったことになる。"""
     state = scene
     battle = _round_actions(state, 1, "slash")
     _add_slot(state, "evade", "B", "enemy", 6, index_in_actor=1)
     core.all_skill_data["evade"] = _skill("evade", 9) | {"属性": "打撃", "分類": "回避", "tags": ["回避"]}
-    common_manager_skills = {**core.all_skill_data}
-    monkeypatch.setattr(common_manager, "all_skill_data", common_manager_skills)
-    monkeypatch.setattr(common_manager, "is_dodge_lock_active", lambda _, actor_id: actor_id == "B")
-    monkeypatch.setattr(common_manager, "get_dodge_lock_skill_id", lambda *_: None)
     _set_intent(state, "evade", "B", "evade", "single_slot", "a0")
-    steps = _resolve(state)
-    assert any(step["kind"] == "evade_insert" for step in steps)
-    assert next(step for step in steps if step["kind"] == "clash")["defender_slot"] == "evade"
+    step = next(step for step in _resolve(state) if step["attacker_slot"] == "a0")
+    assert [event["slot"] for event in step["exchange"]["events"] if event["type"] == "wait"] == ["evade"]
     assert battle["attribute_usage"]["A"]["used"] == ["斬撃"]
-    assert battle["attribute_usage"].get("B", {}).get("used", []) == []
+    assert battle["attribute_usage"]["B"]["used"] == ["打撃"]
 
 
-def test_hard_followup_does_not_count_a_second_use(scene):
+def test_hard_attack_does_not_count_a_second_use(scene):
     state = scene
     _round_actions(state, 1, "slash")
     _set_intent(state, "b", "B", "strike", "single_slot", "a0")
     _resolve(state)
-    core.all_skill_data["strike"] = _skill("strike", 4) | {"属性": "打撃", "tags": ["攻撃", "強硬スキル"]}
+    core.all_skill_data["strike"] = _skill("strike", 4) | {"属性": "打撃"}
+    core.all_skill_data["strike"]["rule_data"]["hard_dice"] = [1]
     battle = _round_actions(state, 2, "slash")
     _set_intent(state, "b", "B", "strike", "single_slot", "a0")
-    steps = _resolve(state)
-    assert [step["kind"] for step in steps] == ["clash", "hard_attack"]
+    step, = _resolve(state)
+    assert [event["hard"] for event in step["exchange"]["events"] if event["type"] == "strike"] == [False, True]
     assert battle["attribute_usage"]["B"]["value"] == 1
     assert battle["attribute_usage"]["B"]["slots"] == ["b"]
 
 
 def test_auto_defense_consumes_charge_without_using_declared_attribute(scene, monkeypatch):
-    from manager.battle import resolve_auto_single_phase
+    from manager.battle import reaction_slots
 
     state = scene
     battle = _round_actions(state, 1, "slash")
@@ -255,7 +250,7 @@ def test_auto_defense_consumes_charge_without_using_declared_attribute(scene, mo
     _set_intent(state, "b", "B", "defense", "single_slot", "b")
     battle["timeline"].remove("b")
     battle["timeline"].insert(0, "b")
-    monkeypatch.setattr(resolve_auto_single_phase, "get_system_skill", lambda _: defense)
+    monkeypatch.setattr(reaction_slots, "get_system_skill", lambda _: defense)
     steps = _resolve(state)
     assert any(step.get("auto_defense") for step in steps)
     assert battle["attribute_usage"]["A"]["slots"] == ["a0"]
