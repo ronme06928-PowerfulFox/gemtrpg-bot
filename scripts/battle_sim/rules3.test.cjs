@@ -85,18 +85,26 @@ test('21 防御に敗れても強硬は出る',()=>{
   const r=run(skill(3,[0,0,0],{cap:5,hard:[3]}),skill(11),'guard',[5,5,5])
   assert.deepEqual([r.b.win,r.b.gain,r.b.real,r.b.barrier],[1,11,0,3])
 })
-test('敗者の強硬は勝者の攻撃の後。引き分けでは出ず、待機で応じられる',()=>{
+test('敗者の強硬は勝者の攻撃の後。引き分けでは出ず、守備は回避だけが反応する',()=>{
   const a=skill(1,[0],{hard:[1]}), b=skill(7)
   const r=run(a,b)
   assert.deepEqual(r.log.filter(x=>x.type==='攻撃').map(x=>x.側),['B','A'])
   assert.deepEqual([r.b.real,r.a.real],[1,7])
   assert.equal(run(a,skill(1,[0],{hard:[1]})).a.hits.length,0)
-  const wait=role=>[{role,skill:skill(5),speed:1,slot:1,from:0}]
-  const e=run(a,b,'attack',[],{wait:wait('evade')})
-  assert.deepEqual([e.b.real,e.b.win],[0,2])
-  // 復帰した強硬は衝突に出られない。防御は衝突せずバリアだけを得る。
-  const g=run(a,b,'attack',[],{wait:wait('guard')})
-  assert.deepEqual([g.clashes,g.b.gain,g.b.barrier,g.b.real],[1,5,4,0])
+  // 待機の防御は使われずに残り、次の一方攻撃で発動する。
+  const slot=(role,speed)=>({role,skill:skill(5),speed,slot:speed,from:0})
+  const guard=run(a,b,'attack',[],{wait:[slot('guard',1)]})
+  assert.deepEqual([guard.b.real,guard.b.uses],[1,1])
+  const next=run(a,b,'attack',[],{wait:[slot('guard',1)],follow:[{skill:skill(1)}]})
+  assert.deepEqual([next.b.real,next.b.uses],[1,2])
+  // 待機の回避は、速い防御があっても先に反応し、残れば再回避する。
+  const evade=run(a,b,'attack',[],{wait:[slot('guard',2),slot('evade',1)]})
+  assert.deepEqual([evade.b.real,evade.b.win,evade.b.uses,evade.b.gain],[0,2,2,0])
+  const again=run(a,b,'attack',[],{wait:[slot('evade',1)],follow:[{skill:skill(1)}]})
+  assert.deepEqual([again.b.real,again.b.uses,again.b.avoids],[0,2,2])
+  // 既存のバリアは強硬も吸収する。
+  const g=run(a,{...b,barrier:3})
+  assert.deepEqual([g.b.barrier,g.b.real],[2,0])
 })
 test('効果の書き方',()=>{
   require('./notation.js')

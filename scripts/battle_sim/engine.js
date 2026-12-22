@@ -199,10 +199,12 @@ const BattleSim = (() => {
           else strike(w,loser.owner,dw,null,w.curb&&loser.role==='attack'&&!loser.hard.length?[...w.out,-50]:w.out)
         }
         if(loser.back.length && !down()) {
-          // 敗者の強硬は一方攻撃。待機と再回避を持つのはBだけ。
+          // 敗者の強硬には、Bの待機の回避と再回避だけが反応する。待機の防御は残る。
           emit('強硬攻撃',{側:loser.owner.id})
           loser.live=[]
-          assault(loser,w.owner,dl,w.owner===b?respond(index):null)
+          const e=w.owner===b?respond(index,true):null
+          strike(loser,w.owner,dl,e)
+          finish(e)
         }
         return
       }
@@ -212,26 +214,18 @@ const BattleSim = (() => {
       t.owner.gain+=n
       emit('防御',{獲得:n,残壁:t.owner.barrier})
     }
-    // 強硬ダイスは衝突に出られないため、待機の防御は衝突せずバリアだけを得る（試作の仮定）。
-    function assault(s,t,d,e) {
-      if(e?.role==='guard') {
-        protect(e,draw(e).p)
-        strike(s,t,d)
-      } else strike(s,t,d,e)
-      finish(e)
-    }
     function finish(t) {
       if(!t) return
       if(t!==evade) settle(t)
       if(t.role==='evade') evade=t.live.length?t:null
     }
     // 再回避を優先し、なければ待機から1枠を出す。
-    function respond(index) {
+    function respond(index,evadeOnly=false) {
       if(evade) {
         emit('再回避',{面数:evade.live.map(i=>evade.faces[i])})
         return evade
       }
-      const i=wait.findIndex(w=>w.from<=index)
+      const i=wait.findIndex(w=>w.from<=index && (!evadeOnly || w.role==='evade'))
       if(i<0) return null
       const [w]=wait.splice(i,1)
       emit('待機発動',{枠:w.slot})
