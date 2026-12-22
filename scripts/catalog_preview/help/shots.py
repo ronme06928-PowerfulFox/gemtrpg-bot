@@ -8,6 +8,7 @@
 --publish を付けると、使い方ページ用の範囲に切り出して static/help/master_data/ に書く。
 """
 import argparse
+import json
 import sqlite3
 import sys
 import uuid
@@ -18,7 +19,9 @@ from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
+from manager.cache_paths import SKILLS_CACHE_FILE, load_json_cache  # noqa: E402
 from manager.local_db_guard import is_local_db  # noqa: E402
+from scripts import catalog_changes  # noqa: E402
 OUT = ROOT / "_local" / "catalog_preview" / "help" / "shots"
 PUBLISHED = ROOT / "static" / "help" / "master_data"
 # 試作の「要る所を切り出す」の範囲（1280×720、左・上・幅・高さ）。
@@ -96,6 +99,27 @@ def capture_skill_json(page, base, capture):
     help_table.get_by_text("timing · タイミング", exact=True).click()
     expect(help_table.get_by_role("row", name="BATTLE_START")).to_contain_text("戦闘突入時")
     capture(page, "11_skill_json", selector=".cat-text-help")
+
+
+def capture_changes(page, base, capture):
+    reasons = {"Ps-01": "威力を1下げる", "Mp-01": "威力を1下げる"}
+    cache = load_json_cache(SKILLS_CACHE_FILE)
+    package = catalog_changes.make({
+        "title": "スキルの威力の調整", "note": "取り込みの例です。",
+        "skill": {key: {"reason": reason, "fields": {"基礎威力": str(int(cache[key]["基礎威力"]) - 1)}}
+                  for key, reason in reasons.items()}}, {"skill": cache})
+    page.set_viewport_size({"width": 1280, "height": 720})
+    # 承認の写真で作った Ps-01 の下書きが残っていると、取り込めない。
+    page.evaluate("""async () => {
+        const data = await fetch('/api/catalog/skill').then(r => r.json());
+        for (const row of data.drafts) await fetch('/api/catalog/drafts/' + row.id, {method: 'DELETE'});
+    }""")
+    open_workspace(page, base)
+    page.locator('[data-action="changes"]').click()
+    page.locator('[data-change-file]').set_input_files({"name": "changes.json", "mimeType": "application/json",
+                                                       "buffer": json.dumps(package).encode("utf-8")})
+    page.locator('.cat-change-row summary').first.click()
+    capture(page, "12_changes")
 
 
 def capture_skill_tags(page, base, capture):
@@ -245,6 +269,7 @@ def main():
         capture(page, "09_known", selector="#cat-input-content")
         capture_hidden_passive(page, args.base, capture)
         capture_skill_json(page, args.base, capture)
+        capture_changes(page, args.base, capture)
         browser.close()
 
 

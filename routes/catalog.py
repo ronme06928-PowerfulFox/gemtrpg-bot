@@ -6,8 +6,8 @@ from sqlalchemy import func
 from flask import Blueprint, abort, g, jsonify, request
 
 from extensions import db, socketio
-from models import User, CatalogEntry, CatalogDraft, CatalogHistory, CatalogEffectRequest
-from manager.catalog import effect_requests, repository
+from models import User, CatalogEntry, CatalogDraft, CatalogHistory, CatalogEffectRequest, CatalogChangeSet
+from manager.catalog import change_set, effect_requests, repository
 from manager.catalog.kinds import KINDS, MARK_KINDS, MARK_LABELS, CatalogValidationError, inspect_payload
 from manager.catalog.references import find_outgoing, find_references
 from manager.catalog.skill_effect_tags import derive_skill_effect_tags
@@ -83,6 +83,39 @@ def _effect_tag_fields(kind, payload):
         return {}
     rule = payload.get("特記処理") if isinstance(payload, dict) else None
     return {"effect_tags": derive_skill_effect_tags(rule)}
+
+
+def _change_set_json(row):
+    return {"id": row.id, "title": row.title, "note": row.note, "entries": row.entries,
+            "created_by_name": _name(row.created_by), "created_at": _time(row.created_at),
+            "undone_by_name": _name(row.undone_by), "undone_at": _time(row.undone_at)}
+
+
+@catalog_bp.get("/api/catalog/changes")
+@_endpoint("admin")
+def list_change_sets():
+    return jsonify(changes=[_change_set_json(row) for row in
+                            CatalogChangeSet.query.order_by(CatalogChangeSet.id.desc())])
+
+
+@catalog_bp.post("/api/catalog/changes/preview")
+@_endpoint("admin")
+def preview_change_set():
+    return jsonify(change_set.preview(_body().get("package")))
+
+
+@catalog_bp.post("/api/catalog/changes/confirm")
+@_endpoint("admin")
+def confirm_change_set():
+    return jsonify(_change_set_json(change_set.confirm(_body().get("package"), g.authenticated_user.id)))
+
+
+@catalog_bp.post("/api/catalog/changes/<int:change_set_id>/undo")
+@_endpoint("admin")
+def undo_change_set(change_set_id):
+    if db.session.get(CatalogChangeSet, change_set_id) is None:
+        abort(404)
+    return jsonify(_change_set_json(change_set.undo(change_set_id, g.authenticated_user.id)))
 
 
 def _entry_json(row):

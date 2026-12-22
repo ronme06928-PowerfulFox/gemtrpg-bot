@@ -509,3 +509,20 @@
 .cat-bulk-dialog::backdrop { background: var(--ui-overlay); }
 .cat-bulk-dialog ul { max-height: 36dvh; overflow: auto; }
 .cat-bulk-dialog button, .cat-bulk-dialog select { padding: 7px 12px; border: 1px solid var(--ui-gold-strong); border-radius: 4px; background: var(--cat-bg); color: var(--cat-text); }
+
+/* 変更をまとめたファイルの取り込み。 */
+.cat-changes { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.cat-changes-body { flex: 1; min-height: 0; overflow: auto; padding: 16px 18px; }
+.cat-change-list { display: grid; gap: 8px; }
+.cat-change-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--cat-edge); border-radius: 7px; background: var(--cat-bg); }
+.cat-change-row.is-off { opacity: .55; }
+.cat-change-main { flex: 1; min-width: 0; }
+.cat-change-main summary { cursor: pointer; }
+.cat-change-main summary small { display: block; color: var(--cat-sub); }
+.cat-change-main .cat-review-grid { margin-top: 10px; }
+.cat-change-problems:not(:empty) { margin-top: 8px; }
+.cat-change-actions { position: sticky; bottom: -16px; align-items: center; margin: 12px 0 24px; padding: 10px 0; background: var(--cat-bg); }
+.cat-change-file { max-width: 460px; }
+.cat-change-history { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cat-change-history li { display: flex; gap: 12px; justify-content: space-between; align-items: center; padding: 10px 12px; border: 1px solid var(--cat-edge); border-radius: 7px; }
+.cat-change-history small { display: block; color: var(--cat-sub); }

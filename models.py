@@ -305,6 +305,20 @@ class CatalogHistory(db.Model):
                       db.CheckConstraint("action IN ('import', 'publish', 'deprecate', 'undeprecate', 'restore')"))
 
 
+class CatalogChangeSet(db.Model):
+    """まとめて取り込んだ変更の記録。entriesは項目ごとの前後の版番号。"""
+    __tablename__ = 'catalog_change_sets'
+
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(120), nullable=False)
+    note = db.Column(db.Text, nullable=False)
+    entries = db.Column(db.JSON, nullable=False)
+    created_by = db.Column(db.String(36), db.ForeignKey('users.id', ondelete='SET NULL'))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    undone_by = db.Column(db.String(36), db.ForeignKey('users.id', ondelete='SET NULL'))
+    undone_at = db.Column(db.DateTime)
+
+
 class HollowRecipeDiscovery(db.Model):
     __tablename__ = "hollow_recipe_discoveries"
 

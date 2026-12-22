@@ -84,6 +84,7 @@ const CLASSIC_SCRIPTS = [
   'js/master_data/effect_requests.js',
   'js/master_data/workspace_parts.js',
   'js/master_data/bulk.js',
+  'js/master_data/change_set.js',
   'js/master_data/workspace.js',
   'js/units/api.js',
   'js/units/patterns.js',

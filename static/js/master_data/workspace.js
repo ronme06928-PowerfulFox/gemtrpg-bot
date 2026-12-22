@@ -42,7 +42,7 @@
     let model = models[options.origin?.kind || options.kind || 'glossary'];
     if (!model) throw new Error('未対応の種類です。');
     panel.classList.add('bo-workspace', 'cat-workspace');
-    panel.innerHTML = `<header class="bo-workspace__header"><div><h2>マスターデータ</h2></div><div class="bo-workspace__header-actions"><span id="cat-request-action"></span><span id="cat-pending-action"></span><a class="cat-button cat-help-link" href="/static/help/master_data.html" target="_blank" rel="noopener">使い方</a>${button('← マスターデータ', 'master-back', '', 'id="cat-skill-return" hidden')}${button('更新', 'refresh')}${options.onClose ? button('閉じる', 'close') : ''}</div></header><div class="cat-message" role="alert" hidden></div><div class="cat-leave-overlay" hidden></div><div class="cat-scene"><p class="cat-empty">読み込み中…</p></div>`;
+    panel.innerHTML = `<header class="bo-workspace__header"><div><h2>マスターデータ</h2></div><div class="bo-workspace__header-actions"><span id="cat-changes-action"></span><span id="cat-request-action"></span><span id="cat-pending-action"></span><a class="cat-button cat-help-link" href="/static/help/master_data.html" target="_blank" rel="noopener">使い方</a>${button('← マスターデータ', 'master-back', '', 'id="cat-skill-return" hidden')}${button('更新', 'refresh')}${options.onClose ? button('閉じる', 'close') : ''}</div></header><div class="cat-message" role="alert" hidden></div><div class="cat-leave-overlay" hidden></div><div class="cat-scene"><p class="cat-empty">読み込み中…</p></div>`;
     const scene = panel.querySelector('.cat-scene');
     const message = panel.querySelector('.cat-message');
     let destroyed = false;
@@ -53,6 +53,11 @@
     let inspectionTimer, inspectionToken = 0;
     const leaveOverlay = panel.querySelector('.cat-leave-overlay');
     const listeners = [];
+    const changeSets = window.CatalogChangeSet?.mount({scene, request, models, button, renderProblems, notice, onPublished: clearCache});
+    async function withChangeSets(task) {
+      try { await task(); }
+      catch (error) { notice(Object.values(error.errors || {}).join(' / ') || error.message, true); }
+    }
     const bulkSelected = new Map();
     const bulkAllowed = () => author() && (!!markLabels() || ['buff','glossary'].includes(state.kind));
     const trail = [...(options.trail || [])];
@@ -162,6 +167,7 @@
       if (passives) state.catalogs.passive = passives;
       if (kind === 'skill') { await prepareSkill(token); if (!alive() || token !== state.listRequest || kind !== state.kind) return; }
       renderRequestCount();
+      panel.querySelector('#cat-changes-action').innerHTML = state.user.is_app_admin ? button('変更を取り込む', 'changes') : '';
       panel.querySelector('#cat-pending-action').innerHTML = state.user.is_app_admin ? button(`承認待ち ${overview.pending.length}件`, 'pending') : '';
       if (destination) {
         const target = rows().find(row => row.key === (destination.key || `entry:${destination.id}`))
@@ -750,6 +756,14 @@
           } });
         return;
       }
+      if (action === 'changes') {
+        if (!await allowLeave()) return;
+        const schemas = await cachedSchemas();
+        infoTools.close(); textTools?.destroy(); textTools = null;
+        state.scene = 'changes'; header(false);
+        return withChangeSets(() => changeSets.open({schemas, marks: state.overview.marks?.labels}));
+      }
+      if (action.startsWith('changes-')) return withChangeSets(() => changeSets.onAction(action, control));
       if (action === 'requests' || action.startsWith('request-')) {
         try { await onRequestAction(action,control); }
         catch (error) { notice(Object.values(error.errors || {}).join(' / ') || error.message,true); }
@@ -995,6 +1009,7 @@
     });
     listen('input', event => {
       const control = event.target;
+      if (state.scene === 'changes') { run(() => withChangeSets(() => changeSets.onChange(control))); return; }
       if (control.dataset.bulkSelect) {
         const row = rows().find(row => !row.isDraft && row.target_id === control.dataset.bulkSelect);
         if (row && control.checked) bulkSelected.set(row.target_id, row); else bulkSelected.delete(control.dataset.bulkSelect);

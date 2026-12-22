@@ -110,6 +110,7 @@ tbody th { width: 34%; }
     <li><a href="#withdraw">取り下げと却下</a></li>
     <li class="help-toc-admin"><a href="#approve">承認する</a></li>
     <li class="help-toc-admin"><a href="#deprecate">廃止と版の戻し</a></li>
+    <li class="help-toc-admin"><a href="#changes">変更をまとめて取り込む</a></li>
     <li class="help-toc-admin"><a href="#answer">リクエストに答える</a></li>
     <li><a href="#appendix">付録</a></li>
   </ol>
@@ -335,8 +336,25 @@ tbody th { width: 34%; }
   <p>前の版に戻すときは、詳細の<b class="ui">履歴</b>を開き、戻したい版の<b class="ui">この版に戻す</b>を押します。その版の内容で、新しい版として公開し直します。</p>
 </section>
 
+<section id="changes" class="help-admin">
+  <h2><span class="help-num">10</span>変更をまとめて取り込む<span class="help-role">管理者</span></h2>
+  <p class="help-pre"><span>前提</span>この章の操作には、「アプリ管理者」ロールと、変更をまとめたファイル（JSON）が必要です。ファイルは開発の依頼で作ってもらいます。</p>
+  <ol class="help-steps">
+    <li>見出しの<b class="ui">変更を取り込む</b>を押し、ファイルを選びます。</li>
+    <li>一覧の行を開いて、変更前と変更後を確かめます。取り込まない物はチェックを外します。</li>
+    <li>問題のある物が残っていると公開できません。<b class="ui">問題のある物を外す</b>を押すか、ファイルを直してもらいます。</li>
+    <li>件数の書かれた公開のボタンを押し、確認の窓で<b class="ui">公開する</b>を押します。</li>
+  </ol>
+  <figure class="help-figure">
+    <img width="1280" height="720" loading="lazy" src="master_data/12_changes.png" alt="変更の取り込みの画面。項目ごとに変更前と変更後が並び、下に公開のボタン">
+    <figcaption><span class="help-fig-no">図10-1</span>変更の取り込み。選んだ物を全部同時に公開します。</figcaption>
+  </figure>
+  <p class="help-result"><span>結果</span>選んだ物が全部同時に公開中になります。途中で止まって一部だけ変わることはありません。</p>
+  <p>元に戻すときは、同じ画面の<b class="ui">取り込みの記録</b>で<b class="ui">この取り込みを取り消す</b>を押します。直した物は前の内容へ戻り、新しく作った物は廃止になります。取り込みの後に手で直した物があるときは、まとめて戻せません。</p>
+</section>
+
 <section id="answer" class="help-admin">
-  <h2><span class="help-num">10</span>リクエストに答える<span class="help-role">管理者</span></h2>
+  <h2><span class="help-num">11</span>リクエストに答える<span class="help-role">管理者</span></h2>
   <p class="help-pre"><span>前提</span>この章の操作には、「アプリ管理者」ロールが必要です。</p>
   <ol class="help-steps">
     <li>見出しの<b class="ui">リクエスト</b>を押し、一覧から1つ選びます。</li>

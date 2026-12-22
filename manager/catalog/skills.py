@@ -26,6 +26,16 @@ def omits_correction(category, notes):
     return False
 
 
+def standard_palette(payload, entry_id):
+    """威力・補正・名前から決まる、チャットパレットの定型。"""
+    category = payload.get("分類")
+    correction = {"物理": "+1d{物理補正}", "魔法": "+1d{魔法補正}"}.get(category, "")
+    if omits_correction(category, payload.get("特記")):
+        correction = ""
+    name, base, dice = (payload.get(key, "") for key in ("デフォルト名称", "基礎威力", "ダイス威力"))
+    return f"{base}{dice}{correction} 【{entry_id or ''} {name}】"
+
+
 PREFIXES = ("Ps", "Pb", "Pp", "Ms", "Mb", "Mp", "D", "B", "C", "E")
 TEXT_FIELDS = ("デフォルト名称", "チャットパレット", "分類", "距離", "属性", "取得コスト",
                "基礎威力", "ダイス威力", "コスト", "特記", "発動時効果")
@@ -136,11 +146,7 @@ def inspect_skill(payload, entry_id, stage, add):
         for problem in _lint_embedded_skill_constraints(normalized.get("effects"), skill_id=entry_id, source_path="特記処理"):
             add(problem["path"], problem["error"])
     record = to_memory(payload, entry_id or "")
-    name, base, dice = (payload.get(key, "") for key in ("デフォルト名称", "基礎威力", "ダイス威力"))
-    correction = {"物理": "+1d{物理補正}", "魔法": "+1d{魔法補正}"}.get(payload.get("分類"), "")
-    if omits_correction(payload.get("分類"), payload.get("特記")):
-        correction = ""
-    expected = f"{base}{dice}{correction} 【{entry_id or ''} {name}】"
+    expected = standard_palette(payload, entry_id)
     if payload.get("チャットパレット", "") != expected:
         add("チャットパレット", f"定型と異なります（例: {expected}）", "warning")
     for warning in warn_catalog({entry_id or "": record}, buff_resolver=resolver):

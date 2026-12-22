@@ -237,6 +237,55 @@ GMが画面で行う手順は[A02](A02_GM_Creator_Manual.md)を入口にする�
 
 未認証401、権限不足403、未知の種類・ID・下書き404、版・状態・IDの競合409、入力の検査失敗422です。409・422は `{error, errors: {項目名: 理由}}` を返します。保存処理は `manager/catalog/repository.py` を呼び、成功した公開・廃止変更・復元の後だけ全接続へ `catalog_updated`（`{kind, entry_id, revision}`）を送ります。用語ではルームログを追加しません。用語図鑑は通知を受けるとすぐ公開API `/api/get_glossary_data` から読み直し、読み終わるまでは古い中身を表示し続けます。公開APIは引き続き認証不要です。
 
+### 変更をまとめて取り込む（2026-12-22）
+
+何十件ものマスターデータを、1つのファイルから同時に直す手段。流れは「直す内容を書く → 写しのDBで検査 → 管理画面で前後を見比べて公開」。AIエージェントはファイルを作るところまでを受け持ち、本番への公開はアプリ管理者が画面で行う。画面は [E02「変更の取り込み」](E02_UI_Component_Specs.md#変更の取り込み2026-12-22)。処理は `manager/catalog/change_set.py`。
+
+ファイルの形（JSON）：
+
+```json
+{
+  "format": "gemtrpg-catalog-changes-v1",
+  "title": "連撃スキルの第1陣",
+  "note": "全体の説明（任意）",
+  "entries": [
+    {"kind": "skill", "entry_id": "Mp-09", "reason": "三連にする",
+     "fields": {"基礎威力": {"before": "6", "after": "1"}}},
+    {"kind": "buff", "entry_id": "Bu-70", "payload": {"name": "新しいバフ"}},
+    {"kind": "skill", "entry_id": "E-06", "deprecated": {"before": false, "after": true}}
+  ]
+}
+```
+
+- 既存の項目は、直す項目だけを `fields` に変更前と変更後の組で書く。書かなかった項目は本番の値を保つ。廃止の印は `deprecated` で変える。
+- 新しい項目は正式IDと `payload` を書く。使われたことのあるIDは使えない。
+- **変更前の値が今の公開版と違う項目は止める。** ファイルを作った後に本番で直された物を上書きしない。版番号ではなく中身で比べるので、手元と本番で版が違っても使える。
+- 下書きが残っている項目、バフの内部名の変更も止める。
+- 検査は、ファイルの変更を全部当てた後の状態で、承認と同じ規則で行う。同じファイルに入れた新しいバフをスキルから参照できる。
+- **全部公開するか、1件も公開しないか。** 1件でも問題があれば公開しない。画面で外してから公開する。
+- 公開した束は `catalog_change_sets` に、項目ごとの前後の版番号と一緒に残る。取り消しは全項目を前の版の中身へ戻し（履歴は `restore`）、新しく作った項目は廃止にする。公開後に1件でも直されていれば取り消しを止め、該当のIDを示す。
+- 取り消した束の中の新しい項目のIDは使用済みになるため、同じファイルは再び使えない。変更だけの束は使える。
+
+手元のコマンド（`scripts/catalog_changes.py`）：
+
+```bash
+python app.py --pull                                   # 変更前の値を本番に合わせる（ユーザーが行う）
+python scripts/catalog_changes.py make edits.json -o changes.json
+python scripts/catalog_changes.py check changes.json --db _local/agent_db/copy.db
+python scripts/catalog_changes.py apply changes.json --db _local/agent_db/copy.db   # 写しで試遊するとき
+```
+
+`make` に渡す `edits.json` は `{"title", "note", "skill": {"Mp-09": {"reason", "fields": {"基礎威力": "1"}}}, "buff": {"Bu-70": {"payload": {...}}}}` の形で、変更後の値だけを書く。変更前の値は `data/cache/` から補う。スキルのチャットパレットが定型どおりなら、威力や名前に合わせて自動で作り直す。`check` は写しのDBを変えず、問題があれば終了コード1で終わる。
+
+| メソッド・パス | 権限 | 入力・返却 |
+|---|---|---|
+| POST `/api/catalog/changes/preview` | 管理者 | `{package}`。`{title, note, entries}` を返す。各項目に変更前後の中身・`errors`・`warnings`。DB は変更しない |
+| POST `/api/catalog/changes/confirm` | 管理者 | `{package}`。全件を1つのトランザクションで公開し、束の記録を返す。問題があれば422 |
+| GET `/api/catalog/changes` | 管理者 | `{changes}`。新しい順の束の記録 |
+| POST `/api/catalog/changes/<id>/undo` | 管理者 | 束ごと前の版へ戻す。取り消し済み・公開後の変更があれば409 |
+
+公開と取り消しの後は、変わった種類ごとに `catalog_updated`（`{kind}`）を1回送る。
+
 ### 本番の公開データを手元へ取り込む（計画60 PR60-9）
 
 `python app.py --pull` は本番の公開APIから用語・バフ・スキル・アイテム・特殊パッシブ・輝化スキル・召喚テンプレートを取得し、`data/cache/`の対応する7つのキャッシュを書き換えます。既定の取得先は `https://gemtrpg-diceapp.onrender.com`。別の環境を読む場合は環境変数 `CATALOG_PULL_BASE_URL` にURLを指定します。公開APIだけを読み、認証情報や本番への書き込みは使いません。
