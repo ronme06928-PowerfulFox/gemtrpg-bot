@@ -30,7 +30,7 @@ assert.ok(out.includes('[data-gallery-resolve-panel] .resolve-flow-card, [data-g
 assert.ok(/@media \(max-width: 980px\) \{\n\[data-gallery-resolve-panel\] \.resolve-flow-card \{ width: 10px; \}\n\}/.test(out));
 const real=extractResolvePanelCss(fs.readFileSync('static/css/modules/visual_battle.css','utf8'));
 assert.ok(!real.includes('#resolve-flow-panel'));
-for(const selector of ['.theatre','.arena','.combatant','.participants','.participant-column','.skill-descriptions'])
+for(const selector of ['.theatre','.arena','.combatant','.dice-row','.exchange-caption','.skill-descriptions'])
   assert.ok(real.includes('[data-gallery-resolve-panel] '+selector),selector);
 })().catch(e=>{console.error(e);process.exit(1);});
 """)

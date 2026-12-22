@@ -93,6 +93,7 @@ class ResolveSteps:
         summary = dict(delegated.get('summary') or {})
         exchange, evading = summary.pop('exchange', None), summary.pop('evading', None)
         reacted = summary.get('reacted_slots') or []
+        opponent = summary.pop('opponent_skill', None) or {}
         self.keep_evading(evading, partner)
         label = reuse_label(intent)
         manner = 'clash' if partner else 'one_sided'
@@ -104,6 +105,7 @@ class ResolveSteps:
             outcome=delegated.get('outcome', 'attacker_win') if ok else 'no_effect',
             notes=None if ok else delegated.get('reason'),
             display_label=label, exchange=exchange, auto_defense=None in reacted,
+            defender_skill_id=_extract_skill_id_from_data(opponent), defender_skill_name=opponent.get('デフォルト名称'),
             self_destructed=self_destruct_ids(*((self.char(slot), self.skill(slot)) for slot in done)),
             **({'resolution_kind': manner} if mass else {}))
         for update in filter(None, used if ok else ()):

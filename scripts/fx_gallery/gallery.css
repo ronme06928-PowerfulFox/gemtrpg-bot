@@ -47,10 +47,6 @@ h3 { font-size: 16px; font-weight: 500; margin: 0; overflow-wrap: anywhere; }
 .stage .character-name { position: absolute; bottom: 12px; width: 100%; text-align: center; font-size: 12px; text-shadow: 0 1px 3px #000; }
 .stage .power-number { position: absolute; top: 18px; left: 40%; font: 900 28px var(--fx-number-font); }
 .stage .clash-point { position: absolute; top: 90px; left: 45%; width: 10%; text-align: center; color: #d4bb89; }
-.stage .participants { position: absolute; inset: 50px 2px 28px; display: flex; gap: 4px; }
-.stage .participant { position: relative; min-width: 0; flex: 1; }
-.stage .participant .portrait { inset: 0; }
-.stage .participant-name { position: absolute; bottom: 0; font-size: 9px; }
 .stage .damage-lane, .stage .band-lane { position: absolute; top: 30%; left: 25%; width: 22%; height: 60%; }
 .stage .damage-lane.defender, .stage .band-lane.defender { left: 53%; }
 .stage .chat-total { position: absolute; left: 16%; top: 215px; width: 50px; height: 28px; color: #88ce9a; }

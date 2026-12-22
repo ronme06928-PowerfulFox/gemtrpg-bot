@@ -83,7 +83,7 @@ def test_presentation_skips_internal_trace_entries_and_uses_raw_indexes():
     state['resolve']['trace'] = [
         {'kind': 'redirect'},
         {'step_index': 1, 'kind': 'clash'},
-        {'step_index': 2, 'kind': 'evade_insert'},
+        {'step_index': 2, 'kind': 'redirect'},
         {'step_index': 3, 'kind': 'fizzle', 'notes': 'no_intent'},
         {'step_index': 4, 'kind': 'one_sided'},
     ]
@@ -127,7 +127,7 @@ def test_advance_rejects_non_controller_and_returns_latest_state():
 def test_advance_request_accepts_current_visible_raw_index_and_skips_internal_steps():
     state = _battle_state(trace_count=0)
     state['resolve']['trace'] = [
-        {'step_index': 0, 'kind': 'evade_insert'},
+        {'step_index': 0, 'kind': 'redirect'},
         {'step_index': 1, 'kind': 'clash'},
         {'step_index': 2, 'kind': 'redirect'},
         {'step_index': 3, 'kind': 'one_sided'},

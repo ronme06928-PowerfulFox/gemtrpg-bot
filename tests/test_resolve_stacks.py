@@ -20,7 +20,7 @@ from manager.battle import resolve_trace_runtime as trace
 from tests.test_motion_fx_frontend import _run_node
 
 
-@pytest.mark.parametrize('kind', ['one_sided', 'clash', 'hard_attack', 'mass_individual', 'mass_summation', 'fizzle'])
+@pytest.mark.parametrize('kind', ['one_sided', 'clash', 'mass_individual', 'mass_summation', 'fizzle'])
 def test_step_stacks_are_ordered_snapshots_at_start_and_close(monkeypatch, kind):
     a = {'id': 'a', 'states': [{'name': '破裂', 'value': 4}, {'name': '出血', 'value': 2}]}
     d = {'id': 'd', 'states': [{'name': '戦慄', 'value': 3}]}
@@ -125,7 +125,7 @@ def test_stack_timeline_layout_and_seek_are_shared():
  assert.ok(stacksAt(step,plan,'d',grant)[0].pulse>0);
  assert.strictEqual(stacksAt(step,plan,'d',grant,'light')[0].pulse,0);
  assert.strictEqual(stacksAt(step,plan,'d',grant+0.401)[0].pulse,0);
- assert.deepStrictEqual(stacksAt({...step,kind:'mass_summation'},plan,'d',grant),[]);
+ assert.deepStrictEqual(stacksAt({...step,kind:'mass_summation'},plan,'d',grant),stacksAt(step,plan,'d',grant));
  const items=['出血','破裂','亀裂','戦慄','荊棘','荊棘重絡','凝魔','蓄力'].map(s=>row(s,3));
  for(const width of [1180,660]) {
   const l=getLayout(width),box=stackBox(l,'attacker'),right=stackBox(l,'defender');

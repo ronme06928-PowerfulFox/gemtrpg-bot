@@ -30,22 +30,13 @@ def test_stage_layout_is_shared_with_preview_and_fits_available_height():
  assert.strictEqual(prod.getLayout,preview.getLayout);
  for(const width of [1180,660]) {
   const l=prod.getLayout(width);
-  for(const n of [0,1,3,4,5,6,7,8]) {
-   const sample={step:{participants:Array.from({length:n},(_,i)=>'s'+i),rolls:{defender_powers:Object.fromEntries(Array.from({length:n},(_,i)=>['s'+i,i]))}},state:{slots:Object.fromEntries(Array.from({length:n},(_,i)=>['s'+i,{actor_id:'c'+i}]))}};
-   const slots=prod.participantSlots(l,sample);
-   assert.strictEqual(slots.items.length,n>6?5:n);
-   assert.strictEqual(slots.more?.count||0,n>6?n-5:0);
-   if(n>6) assert.deepStrictEqual(slots.hidden,['c0','c1','c2'].slice(0,n-5));
-   if(n>3) assert.ok(Math.abs(slots.items[1].x-slots.width*0.6)<1e-8);
-  }
   const fit=prod.fitStage(l,width,768);
   assert.strictEqual(fit.copyHeight,Math.min(l.copyHeight,768-108-l.cardHeight-14));
   // 高さが足りなくても説明は本文2行の欄を残し、その分だけ縮める。説明の無い段は0のまま。
   const tiny=prod.fitStage(l,width,400);
   assert.strictEqual(tiny.copyHeight,l.minCopyHeight);assert.ok(tiny.scale*tiny.height<=292+1e-9);
   assert.strictEqual(prod.fitStage({...l,copyHeight:0},width,400).copyHeight,0);
-  const base={y:l.damage.y+l.damage.height-42};
-  assert.strictEqual(prod.damageCeiling(l,base,'dice'),l.damage.height-42-23);
+  assert.strictEqual(prod.damageCeiling(l,prod.damageBase(l,'attacker'),'dice'),l.damage.height-42-23);
  }
  assert.deepStrictEqual([prod.getLayout(1180).minCopyHeight,prod.getLayout(660).minCopyHeight],[100,128]);
  // 組は実際に出る札の文字（plaqueFont×縮小率）が大きい方（同じなら1180）。少し縮む1180を、縮まない660より小さく見せない。
@@ -73,16 +64,19 @@ def test_stage_markup_covers_kinds_missing_portraits_and_skill_text():
  const {ResolveFlowPanel}=await import('./static/js/battle/components/ResolveFlowPanel.js');
  const {renderResolveStage}=await import('./static/js/battle/components/resolve_stage.js');
  const {getLayout}=await import('./static/js/battle/components/resolve_stage_layout.js');
+ const {isOneSided}=await import('./static/js/battle/components/resolve_exchange.js');
+ const {exchangeOf}=await import('./scripts/fx_gallery/exchange.mjs');
  const flow=new ResolveFlowPanel();
  flow._skillById=id=>({'デフォルト名称':'技'+id,'属性':'斬撃','コスト':'[[W-01|出血]]3','発動時効果':'  ','特記':'<注記>'});
  const state={characters:[{id:'a',name:'攻撃'},{id:'b',name:'防御',image:'/b.png'}],slots:{}};
- for(const kind of ['clash','one_sided','hard_attack','mass_individual','mass_summation','fizzle']) {
-  const step={kind,attackerActorId:'a',defenderActorId:'b',attackerSkillId:'S-1',defenderSkillId:'S-2',rolls:{power_a:9,power_b:5},outcome:'attacker_win',participants:[]};
+ for(const kind of ['clash','one_sided','mass_individual','mass_summation','fizzle']) {
+  const step={kind,attackerActorId:'a',defenderActorId:'b',attackerSkillId:'S-1',defenderSkillId:'S-2',outcome:'attacker_win',
+   exchange:kind==='fizzle'?null:exchangeOf({actors:['a','b'],powers:kind==='one_sided'?[9,null]:[9,5]})};
   const html=renderResolveStage(flow,step,state,getLayout(1180));
-  assert.ok(html.includes('silhouette-initial'));assert.ok(html.includes('/b.png')||kind==='mass_summation');
+  assert.ok(html.includes('silhouette-initial'));assert.ok(html.includes('/b.png'));
   assert.ok(html.includes('出血3')&&!html.includes('[[W-01|'));
   assert.ok(html.includes('&lt;注記&gt;')&&!html.includes('data-field="発動時効果"'));
-  const unarmed=kind!=='fizzle'&&flow._isOneSidedPresentation(step);
+  const unarmed=kind!=='fizzle'&&isOneSided(step);
   assert.strictEqual((html.match(/class="skill-plaque/g)||[]).length,unarmed?1:2);
   assert.ok(html.includes(kind==='fizzle'?'不発':unarmed?flow._kindLabel(kind):'VS'));
   for(const old of ['power-detail','resolve-flow-versus','participant-chip','summation-chips']) assert.ok(!html.includes(old));
@@ -100,16 +94,17 @@ def test_nonrolling_defenders_have_only_their_portrait_and_name_except_fizzle():
  const flow=new ResolveFlowPanel();
  flow._skillById=id=>({'デフォルト名称':id,'コスト':id==='S-2'?'DEFENDER_TEXT':'ATTACKER_TEXT'});
  const state={characters:[{id:'a',name:'攻撃'},{id:'d',name:'防御'}],slots:{}};
+ const {exchangeOf}=await import('./scripts/fx_gallery/exchange.mjs');
+ const free=exchangeOf({powers:[9,null]}),both=exchangeOf();
  const cases=[
-  ['one_sided',{},null,true,'一方攻撃'],
-  ['hard_attack',{blocked_by_evade:false},null,true,'強硬攻撃'],
-  ['hard_attack',{blocked_by_evade:true},null,false,'VS'],
-  ['mass_individual',{},'one_sided',true,'広域-個別'],
-  ['mass_individual',{},'clash',false,'VS'],
-  ['fizzle',{},null,false,'不発'],
+  ['one_sided',free,true,'一方攻撃'],
+  ['mass_individual',free,true,'広域-個別'],
+  ['mass_individual',both,false,'VS'],
+  ['mass_summation',both,false,'VS'],
+  ['fizzle',null,false,'不発'],
  ];
- for(const width of [1180,660])for(const [kind,rolls,resolutionKind,unarmed,central] of cases) {
-  const step={kind,resolutionKind,rolls,attackerActorId:'a',defenderActorId:'d',attackerSkillId:'S-1',defenderSkillId:'S-2'};
+ for(const width of [1180,660])for(const [kind,exchange,unarmed,central] of cases) {
+  const step={kind,exchange,attackerActorId:'a',defenderActorId:'d',attackerSkillId:'S-1',defenderSkillId:'S-2'};
   const html=renderResolveStage(flow,step,state,getLayout(width));
   const defender=html.split('<div class="combatant defender')[1].split('<div class="damage-lane"')[0];
   assert.ok(defender.includes('class="portrait')&&defender.includes('class="character-name"'));
@@ -124,89 +119,29 @@ def test_nonrolling_defenders_have_only_their_portrait_and_name_except_fizzle():
 """)
 
 
-def test_summation_hides_defender_bands_but_preserves_the_entire_outcome_plan():
-    from tests.test_motion_fx_pr3_frontend import FLOW_SETUP
-
-    _run_node("(async()=>{" + FLOW_SETUP + r"""
-const {sceneSamples}=await import('./scripts/fx_gallery/samples.mjs');
-const {planResolveOutcome}=await import('./static/js/battle/components/resolve_flow_result_fx.js');
-const {collectDamagePopups,resolveOutcomeWindow}=await import('./static/js/battle/components/resolve_flow_fx.js');
-const original=structuredClone(sceneSamples.find(s=>s.id==='eight-effects'));
-original.step.applied.damage.push({target_id:'d',hp:2,source:'rupture'});
-const mixed=structuredClone(original);
-mixed.step.applied.fired_effects.push({term_id:'W-58',name:'自分への効果',actor_id:'a',target_id:'a',results:[]});
-for(const width of [1180,660])for(const scene of [original,mixed]) {
- const {step,state}=scene;
- targets.set('.resolve-stage-canvas',{classList:{contains:()=>width===660}});
- flow._slotActorId=slot=>state.slots[slot]?.actor_id;
- for(const slot of step.participants)targets.set(`[data-anchor="power:${flow._slotActorId(slot)}"]`,{style:{},parentElement:{}});
- run(step,'power');assert.strictEqual(calls.filter(c=>c[0]==='power-roll').length,2+step.participants.length);
- const entries=flow._collectDamageSummary(step,state).entries;
- const popups=collectDamagePopups(entries,[...(step.applied.damage||[]),...(step.damageEvents||[])]);
- const expected=planResolveOutcome(step,popups,resolveOutcomeWindow(step),window.Fx,id=>id==='a'?'attacker':'defender');
- calls.length=0;flow._activeStep=step;flow._stepStartedAt=Date.now()-flowStageStartsMs.outcome;
- const actual=playResolveStageFx(flow,{stage:'outcome',outcome:step.outcome},state);
- assert.deepStrictEqual(actual,expected);
- assert.ok(expected.events.some(e=>e.name==='effect-band'&&e.lane==='defender'));
- const visible=expected.events.filter(e=>!(e.name==='effect-band'&&e.lane==='defender'));
- const played=calls.filter(c=>['effect-band','resolve-damage','ko-shatter'].includes(c[0]));
- assert.deepStrictEqual(played.map(c=>[c[0],c[2].delaySeconds,c[1].duration]),visible.map(e=>[e.name,e.at,e.params.duration]));
- assert.ok(!played.some(c=>c[0]==='effect-band'&&c[1].side==='defender'));
- assert.strictEqual(played.filter(c=>c[0]==='effect-band').length,scene===mixed?1:0);
- assert.ok(played.some(c=>c[0]==='resolve-damage'&&c[1].kind==='effect'));
- assert.ok(played.some(c=>c[0]==='ko-shatter'));
- assert.strictEqual(flow._outcomeFxDeadline.atMs,flow._stepStartedAt+flowStageStartsMs.outcome+expected.endSeconds*1000);
-}
-})().catch(e=>{console.error(e);process.exitCode=1;});
-""")
-
-
-def test_participant_markup_and_fx_use_the_same_slots_and_design_coordinates():
+def test_stage_fx_use_the_design_coordinates_of_their_side():
     _run_node(r"""
 (async()=>{
- const {ResolveFlowPanel}=await import('./static/js/battle/components/ResolveFlowPanel.js');
- const {renderResolveStage}=await import('./static/js/battle/components/resolve_stage.js');
- const {getLayout,participantSlots,stageFxPlacement,sideBox,damageCeiling}=await import('./static/js/battle/components/resolve_stage_layout.js');
- const flow=new ResolveFlowPanel();
- for(const width of [1180,660])for(const n of [3,5,8]) {
-  const layout=getLayout(width),ids=Array.from({length:n},(_,i)=>'d'+i);
-  const state={characters:[{id:'a',name:'A'},...ids.map(id=>({id,name:id}))],slots:Object.fromEntries(ids.map(id=>['s'+id,{actor_id:id}]))};
-  const step={kind:'mass_summation',participants:ids.map(id=>'s'+id),attackerActorId:'a',outcome:'attacker_win',rolls:{defender_powers:Object.fromEntries(ids.map((id,i)=>['s'+id,i]))}};
-  const sample={step,state},slots=participantSlots(layout,sample),html=renderResolveStage(flow,step,state,layout);
-  assert.strictEqual((html.match(/data-actor-id=/g)||[]).length,n>6?5:n);
-  assert.strictEqual(html.includes('participant-more'),n>6);
-  if(n<=6)assert.ok(html.includes('data-anchor="power:d0">0</strong>'));
-  for(const item of slots.items) {
-   const damage=stageFxPlacement(layout,sample,'resolve-damage','defender',item.id,'dice');
-   assert.strictEqual(damage.anchor,'damage:participants');assert.strictEqual(damage.top,layout.participants.baseY);
-   assert.strictEqual(damage.left,layout.width/2+layout.participants.x+item.x+item.width/2);
-   assert.strictEqual(damage.ceiling,damageCeiling(layout,{y:layout.participants.baseY,top:layout.participants.gemBottom+4},'dice'));
-   const ko=stageFxPlacement(layout,sample,'ko-shatter','defender',item.id);
-   assert.strictEqual(ko.width,item.step);assert.strictEqual(ko.height,layout.participants.columnHeight);
-   assert.strictEqual(ko.classes,'column-ko');
-   const power=stageFxPlacement(layout,sample,'power-roll','defender',item.id);
-   assert.strictEqual(power.anchor,'power:'+item.id);
-  }
-  for(const id of slots.hidden)for(const name of ['resolve-damage','ko-shatter','power-roll'])assert.strictEqual(stageFxPlacement(layout,sample,name,'defender',id),null);
-  for(const side of ['attacker','defender']) {
-   const band=stageFxPlacement(layout,sample,'effect-band',side);
-   assert.deepStrictEqual([band.left,band.top,band.width],[side==='attacker'?0:layout.band.width,layout.band.height,layout.band.width*2]);
-   const shade=stageFxPlacement(layout,sample,'clash-shade',side);
-   assert.deepStrictEqual([shade.left,shade.width,shade.height],[width*(side==='attacker'?0.25:0.75),width/2,layout.arenaHeight]);
-   // 攻撃は受けた側の立ち絵の胸（上から45%）が命中の点。引き分けだけ舞台の中央。
-   // 打撃だけは上から70%（腰）。
-   const portraitX=layout.portraitInset+layout.portraitWidth/2,below=name=>name==='attack-strike'?0.3:0.55;
-   for(const name of ['attack-slash','attack-strike','attack-pierce','attack-flash']) {
-    const hit=stageFxPlacement(layout,sample,name,side,null,'hit');
-    assert.deepStrictEqual([hit.anchor,hit.left,hit.top,hit.width,hit.height],['arena',side==='attacker'?portraitX:width-portraitX,layout.arenaHeight-layout.portraitBottom-layout.portraitHeight*below(name),layout.portraitWidth*1.5,layout.portraitHeight]);
-    const draw=stageFxPlacement(layout,sample,name,side,null,'draw');
-    assert.deepStrictEqual([draw.left,draw.top],[width/2,layout.arenaHeight*0.48]);
-   }
-   const p=layout.participants;
-   for(const name of ['attack-slash','attack-strike']) {
-    const wide=stageFxPlacement(layout,sample,name,'defender',null,'wide');
-    assert.deepStrictEqual([wide.left,wide.top,wide.width,wide.height],[width/2+p.x+p.width/2,layout.arenaHeight-p.bottom-p.portraitBottom-p.portraitHeight*below(name),p.width,p.columnHeight]);
-   }
+ const {getLayout,stageFxPlacement,damageBase,damageCeiling}=await import('./static/js/battle/components/resolve_stage_layout.js');
+ for(const width of [1180,660])for(const side of ['attacker','defender']) {
+  const layout=getLayout(width),place=(name,kind)=>stageFxPlacement(layout,name,side,kind);
+  const damage=place('resolve-damage','dice');
+  assert.deepStrictEqual([damage.anchor,damage.left,damage.top],['damage:'+side,layout.damage.width/2,layout.damage.height-42]);
+  assert.strictEqual(damage.ceiling,damageCeiling(layout,damageBase(layout,side),'dice'));
+  const ko=place('ko-shatter');
+  assert.deepStrictEqual([ko.width,ko.height,ko.classes],[width/2,layout.arenaHeight,'half-ko '+side]);
+  assert.strictEqual(place('power-roll').anchor,'power:'+side);
+  const band=place('effect-band');
+  assert.deepStrictEqual([band.left,band.top,band.width],[side==='attacker'?0:layout.band.width,layout.band.height,layout.band.width*2]);
+  const shade=place('clash-shade');
+  assert.deepStrictEqual([shade.left,shade.width,shade.height],[width*(side==='attacker'?0.25:0.75),width/2,layout.arenaHeight]);
+  // 攻撃は受けた側の立ち絵の胸（上から45%）が命中の点。引き分けだけ舞台の中央。打撃だけは上から70%（腰）。
+  const portraitX=layout.portraitInset+layout.portraitWidth/2;
+  for(const name of ['attack-slash','attack-strike','attack-pierce','attack-flash']) {
+   const hit=place(name,'hit'),below=name==='attack-strike'?0.3:0.55;
+   assert.deepStrictEqual([hit.anchor,hit.left,hit.top,hit.width,hit.height],['arena',side==='attacker'?portraitX:width-portraitX,layout.arenaHeight-layout.portraitBottom-layout.portraitHeight*below,layout.portraitWidth*1.5,layout.portraitHeight]);
+   const draw=place(name,'draw');
+   assert.deepStrictEqual([draw.left,draw.top],[width/2,layout.arenaHeight*0.48]);
   }
  }
 })().catch(e=>{console.error(e);process.exitCode=1;});

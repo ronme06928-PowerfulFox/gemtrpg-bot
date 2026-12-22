@@ -13,6 +13,8 @@ from tests.test_motion_fx_frontend import ROOT, _run_node
 def test_preview_samples_and_timeline_keep_the_production_outcome_plan():
     _run_node(r"""
 (async () => {
+  global.window = {};
+  const { outcomeDamage } = await import('./static/js/battle/components/resolve_exchange.js');
   const fx = loadShared({});
   const { loadSamples } = await import('./scripts/resolve_preview/skills.mjs');
   const samples = await loadSamples();
@@ -28,7 +30,6 @@ def test_preview_samples_and_timeline_keep_the_production_outcome_plan():
   assert.ok(samples.find(s=>s.id==='long-names').skills.attacker.name.length >= 20);
   assert.ok(samples.find(s=>s.id==='silhouette').state.characters.some(c=>!c.image));
   assert.strictEqual(collectKnockouts(samples.find(s=>s.id==='enemy-ko').step).size,1);
-  assert.strictEqual(samples.find(s=>s.id==='summation').step.damageEvents.length,3);
   assert.ok(new Set(samples.map(s=>s.state.characters.find(c=>c.id==='a').image)).size>=3);
   for (const sample of samples) for (const level of ['light','normal','rich']) for (const waitSeconds of [0.5,1,2]) {
     const timeline = createTimeline(sample, fx, level, waitSeconds);
@@ -47,35 +48,35 @@ def test_preview_samples_and_timeline_keep_the_production_outcome_plan():
     assert.ok(Math.abs(timeline.duration-Math.max(planned,timeline.outcomeStart+(timeline.plan?.endSeconds||0)))<1e-9);
     assert.strictEqual(phaseAt(timeline,0),offset?'prelude':'names');
     assert.strictEqual(phaseAt(timeline,timeline.starts.power),'power');
-    assert.strictEqual(phaseAt(timeline,(outcomeStart*1000-1)/1000),fizzle?'power':'attack');
+    assert.strictEqual(phaseAt(timeline,(outcomeStart*1000-1)/1000),timing.at(-2).stage);
     assert.strictEqual(phaseAt(timeline,(outcomeStart*1000+1)/1000),'outcome');
     assert.strictEqual(phaseAt(timeline,timeline.outcomeStart),'outcome');
     assert.strictEqual(phaseAt(timeline,timeline.waitStart),'wait');
-    const plan=planResolveOutcome(sample.step,timeline.popups,timeline.outcomeWindow,fx,
+    const plan=planResolveOutcome(sample.step,outcomeDamage(sample.step),timeline.outcomeWindow,fx,
       id=>id===sample.step.attackerActorId?'attacker':'defender');
-    const actual=timeline.events.filter(e=>['resolve-damage','effect-band','ko-shatter'].includes(e.name));
+    const actual=timeline.events.filter(e=>e.at>=timeline.outcomeStart&&['resolve-damage','effect-band','ko-shatter'].includes(e.name));
     assert.deepStrictEqual(actual.map(e=>[e.name,e.at,e.targetId,e.params.until]),
       plan.events.map(e=>[e.name,e.at+timeline.outcomeStart,e.targetId,e.params.until]));
     for (const event of timeline.events) {
       assert.ok(event.at>=0);
       assert.ok(event.at+(event.params.duration??fx.get(event.name).duration)<=timeline.duration+1e-6, sample.id);
-      assert.ok(event.anchor);
     }
     if (fizzle) {
       assert.strictEqual(timeline.events.length,0);
       assert.ok(Math.abs(timeline.duration-(T.names+T.power+T.fizzleOutcome+FIZZLE_WAIT_MS)/1000)<1e-9);
-    } else {
+    } else if (timing.at(-2).stage==='attack') {
       // 定義の0.7秒の命中は、速めた再生で勝敗の開始ちょうどに当たる。
-      const attack=timeline.events.find(e=>e.name.startsWith('attack-'));
+      const attack=timeline.events.findLast(e=>e.name.startsWith('attack-'));
       assert.ok(Math.abs(attack.at+0.7/attack.rate-timeline.outcomeStart)<1e-9);
       assert.ok(attack.at+fx.get(attack.name).duration/attack.rate>timeline.outcomeStart);
     }
     if (sample.step.kind==='one_sided') {
       assert.strictEqual(timeline.events.filter(e=>e.name==='power-roll').length,1);
     }
-    if (sample.step.kind==='mass_summation') {
-      assert.strictEqual(timeline.events.filter(e=>e.name==='power-roll').length,2+sample.step.participants.length);
-      assert.ok(actual.filter(e=>e.name==='resolve-damage').every(e=>e.anchor==='portrait:'+e.targetId));
+    // 衝突ごとに両者が振り、打ごとに1回攻撃する。
+    if (sample.id==='clash-longest') {
+      assert.strictEqual(timeline.events.filter(e=>e.name==='power-roll').length,10);
+      assert.strictEqual(timeline.events.filter(e=>e.name.startsWith('attack-')).length,1);
     }
   }
 })().catch(e=>{ console.error(e);process.exitCode=1; });
@@ -108,7 +109,8 @@ def test_v2_skills_are_cache_values_and_missing_data_stops_build():
 def test_v2_fixed_boxes_and_shared_damage_bases_do_not_intersect():
     _run_node(r"""
 (async()=>{
-  const { getLayout, damageBases, damageCeiling, sideBox, participantSlots }=await import('./scripts/resolve_preview/layout.mjs');
+  global.window={};
+  const { getLayout, damageBase, damageCeiling, sideBox }=await import('./scripts/resolve_preview/layout.mjs');
   const { loadSamples }=await import('./scripts/resolve_preview/skills.mjs');
   const { createTimeline }=await import('./scripts/resolve_preview/timeline.mjs');
   const fx=loadShared({});
@@ -123,15 +125,9 @@ def test_v2_fixed_boxes_and_shared_damage_bases_do_not_intersect():
     assert.ok(rightDamage.x+rightDamage.width<rightBand.x);
     for(const sample of await loadSamples()) for(const wait of [0.5,1,2]) {
       const timeline=createTimeline(sample,fx,'rich',wait);
-      const bases=damageBases(sample,timeline,layout);
-      // 「+N」にまとめた参加者の数字は出さない。
-      const hidden=new Set(sample.step.kind==='mass_summation'?participantSlots(layout,sample).hidden:[]);
-      const damageEvents=timeline.events.filter(e=>e.name==='resolve-damage'&&!hidden.has(e.targetId));
-      assert.strictEqual(bases.size,new Set(damageEvents.map(e=>e.targetId)).size);
-      for(const event of damageEvents) {
-        const base=bases.get(event.targetId);
-        assert.ok(base.x>=0&&base.y>=damage.y&&base.y<=damage.y+damage.height);
-      }
+      const damageEvents=timeline.events.filter(e=>e.name==='resolve-damage');
+      const bases=new Map(damageEvents.map(e=>[e.targetId,damageBase(layout,e.side)]));
+      for(const base of bases.values()) assert.ok(base.x>=0&&base.y>=damage.y&&base.y<=damage.y+damage.height);
       // 実際の定義を描き、同時に入る追加数字も0.1秒ごとに交差しないことを確認する。
       for(const level of ['light','normal','rich']) {
         const doc=makeDocument();
@@ -228,7 +224,7 @@ function run(reduced) {
   function matches(node,selector) {
     const anchor=selector.match(/\[data-anchor="([^"]+)"\]/);
     if(anchor) return node.dataset.anchor===anchor[1];
-    if(selector.startsWith('.')) return node.className.split(' ').includes(selector.slice(1));
+    if(selector.startsWith('.')) return selector.slice(1).split('.').every(c=>node.className.split(' ').includes(c));
     return node.tagName===selector;
   }
   doc.createElement=tag=>{
@@ -275,7 +271,8 @@ function run(reduced) {
   const canvas=()=>host.children[0];
   const input=value=>{seek.value=String(value);seek.events.input();};
   assert.ok(clock.value.startsWith('4.60'));
-  assert.strictEqual(sample.children.length,16);
+  assert.strictEqual(sample.children.length,23);
+  const multi=['clash-basic','clash-longest','triple-free','guard-win','evade-break','hard-restored','hard-loser','reuse','defeat-midway'];
   for(const option of sample.children) {
     sample.value=option.value;sample.events.change();
     assert.ok(clock.value.startsWith('0.00'));
@@ -305,8 +302,10 @@ function run(reduced) {
         // 計画58の段階表：不発は3.1秒、待ちの開始は通常4.6秒・KOは6.1秒。
         if(option.value==='fizzle') {assert.ok(wait.disabled);assert.strictEqual(Number(seek.max),3.1);}
         // 効果が多い見本は、本番と同じく勝敗の表示が終わるまで延びる。
-        else {assert.ok(!wait.disabled);const planned=(option.value==='enemy-ko'||option.value.startsWith('summation')?6.1:option.value==='gem-blessing'?9.1:4.6)+Number(value);
-          assert.ok(['long-names','mass-individual','ally-win','gem-blessing'].includes(option.value)?Number(seek.max)>=planned-1e-6:Math.abs(Number(seek.max)-planned)<1e-6,option.value);}
+        else {assert.ok(!wait.disabled);const planned=(option.value==='enemy-ko'?6.1:option.value==='gem-blessing'?9.1:4.6)+Number(value);
+          // 複数ダイスの長さは区切りの数で決まる。目印の「待ち」の時刻と合うことだけを見る。
+          if(multi.includes(option.value)) {const mark=find('marker-buttons').children.at(-1).textContent.match(/([\d.]+)s/)[1];assert.ok(Number(seek.max)>=Number(mark)+Number(value)-0.051,option.value);}
+          else assert.ok(['long-names','mass-individual','ally-win','gem-blessing'].includes(option.value)?Number(seek.max)>=planned-1e-6:Math.abs(Number(seek.max)-planned)<1e-6,option.value);}
       }
       if(option.value==='one-sided') {
         const defender=canvas().querySelectorAll('.combatant').find(n=>n.className.includes('defender'));
@@ -315,24 +314,12 @@ function run(reduced) {
         assert.strictEqual(defender.querySelector('.unarmed'),null);
         assert.strictEqual(canvas().querySelector('.clash-point').textContent,'一方攻撃');
       }
-      if(option.value==='summation') {
-        assert.strictEqual(canvas().querySelectorAll('.participant').length,3);
-        assert.strictEqual(canvas().querySelectorAll('.small-gem').length,3);
-      }
-      // 4〜6人は重ねて並べ、7人以上は威力の大きい5人と「+N」にまとめる。
-      if(option.value==='summation-5') {
-        assert.strictEqual(canvas().querySelectorAll('.participant').length,5);
-        assert.ok(canvas().querySelector('.participants').className.includes('overlapped'));
-        assert.strictEqual(canvas().querySelector('.participant-more'),null);
-      }
-      if(option.value==='summation-8') {
-        assert.strictEqual(canvas().querySelectorAll('.participant').length,5);
-        assert.strictEqual(canvas().querySelector('.participant-more').textContent,'+3');
-      }
-      // 参加者の戦闘不能は、その人の列いっぱいの縦長のひび。
-      if(option.value.startsWith('summation')) {
-        const column=canvas().querySelector('.column-ko');
-        assert.ok(column);assert.strictEqual(canvas().querySelector('.half-ko'),null);
+      // ダイスの列は、振る前は面数、割れたダイスは✕。
+      if(option.value==='clash-basic') {
+        const texts=()=>canvas().querySelector('.dice-row').children.map(n=>n.textContent);
+        input(0);assert.deepStrictEqual(texts(),['d4','d4']);
+        input(1.6);assert.deepStrictEqual(texts(),['1','3']);
+        input(3);assert.deepStrictEqual(texts(),['4','✕']);
       }
       // 狭い画面のスキルの文章は、攻撃側・防御側をタブで切り替える。
       const descriptions=canvas().querySelector('.skill-descriptions');

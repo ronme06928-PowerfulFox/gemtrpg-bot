@@ -36,6 +36,7 @@ def test_motion_positions_opacity_scale_and_brightness_are_seekable_for_all_leve
 (async()=>{
  const {stageMotionAt}=await import('./static/js/battle/components/resolve_stage_motion.js');
  const {resolveStageStarts}=await import('./static/js/battle/components/resolve_stage_timing.js');
+ const {exchangeOf}=await import('./scripts/fx_gallery/exchange.mjs');
  const step={kind:'clash',outcome:'attacker_win'};
  // 動きの時刻は段階の開始からの相対で書く（段階の長さは本番の段階表から求める）。
  const s=resolveStageStarts(step),f=resolveStageStarts({kind:'fizzle'});
@@ -50,15 +51,14 @@ def test_motion_positions_opacity_scale_and_brightness_are_seekable_for_all_leve
   near(slide.sides.attacker.plaqueX,light?0:-18);
   near(slide.sides.defender.plaqueX,light?0:18);
   near(slide.sides.attacker.plaqueOpacity,light?0.5:1);
-  near(slide.sides.attacker.smallGemX,0);
   const peak=stageMotionAt(step,s.outcome+0.35,level);
   near(peak.sides.attacker.gemScale,light?1:1.1);
   near(peak.sides.attacker.gemBrightness,light?1:2.2);
   near(peak.sides.defender.gemScale,1);near(peak.sides.defender.gemBrightness,0.42);
   near(stageMotionAt(step,s.outcome-0.1,level).centralOpacity,0.3);
   near(stageMotionAt(step,s.outcome,level).centralOpacity,0);
-  for(const kind of ['one_sided','hard_attack','mass_individual']) {
-   const one={kind,resolutionKind:'one_sided'},o=resolveStageStarts(one);
+  for(const kind of ['one_sided','mass_individual']) {
+   const one={kind,exchange:exchangeOf({powers:[9,null]})},o=resolveStageStarts(one);
    near(stageMotionAt(one,o.outcome-0.1,level).centralOpacity,0.8);
    near(stageMotionAt(one,o.outcome+0.15,level).centralOpacity,0.4);
    near(stageMotionAt(one,o.outcome+0.3,level).centralOpacity,0);
@@ -112,7 +112,7 @@ def test_real_playback_clock_manual_auto_claim_sync_and_deferred_log_boundary():
  const {store}=await import('./static/js/battle/core/BattleStore.js');
  const {socketClient}=await import('./static/js/battle/core/SocketClient.js');
  const {eventBus}=await import('./static/js/battle/core/EventBus.js');
- const {RESOLVE_TEMPO:T,RESOLVE_WAIT_MS,FIZZLE_WAIT_MS}=await import('./static/js/battle/components/resolve_stage_timing.js');
+ const {RESOLVE_TEMPO:T,RESOLVE_WAIT_MS,FIZZLE_WAIT_MS,beatAt}=await import('./static/js/battle/components/resolve_stage_timing.js');
  const flow=new ResolveFlowPanel(),timers=new Map(),intervals=new Map(),sent=[],logs=[],finished=[],sounds=[];
  let now=100000,seq=0;
  const saved={now:Date.now,timeout:global.setTimeout,clear:global.clearTimeout,interval:global.setInterval,clearInterval:global.clearInterval};
@@ -127,9 +127,9 @@ def test_real_playback_clock_manual_auto_claim_sync_and_deferred_log_boundary():
  eventBus.on('battle:resolve:flow:step-finished',p=>finished.push([now,p.key]));
  flow._renderStep=()=>{
   if(!flow._activeStep)return;
-  const step=flow._activeStep,stage=flow._revealStageByElapsed(now-flow._stepStartedAt,step);
-  flow._tryPlayPowerRevealSe(flow._traceKey(step),stage);
-  flow._notifyStage(flow._traceKey(step),stage,step);
+  const step=flow._activeStep,beat=beatAt(step,now-flow._stepStartedAt);
+  flow._tryPlayPowerRevealSe(flow._traceKey(step),beat);
+  flow._notifyStage(flow._traceKey(step),beat,step);
  };
  const advance=ms=>{
   const end=now+ms;
@@ -143,7 +143,7 @@ def test_real_playback_clock_manual_auto_claim_sync_and_deferred_log_boundary():
   const step0=100000+T.names+T.power+T.attack+T.outcome,sent0=step0+RESOLVE_WAIT_MS;
   const sent1=sent0+T.names+T.power+T.fizzleOutcome+FIZZLE_WAIT_MS,power2=sent1+T.names;
   flow._playNextStep();advance(T.names);assert.strictEqual(sounds.length,1);
-  advance(T.power);advance(T.attack);assert.strictEqual(flow._revealStageByElapsed(now-flow._stepStartedAt,flow._activeStep),'outcome');
+  advance(T.power);advance(T.attack);assert.strictEqual(beatAt(flow._activeStep,now-flow._stepStartedAt).stage,'outcome');
   advance(T.outcome);assert.strictEqual(now,step0);assert.ok(flow._waitingForAdvance);
   assert.deepStrictEqual(finished,[[step0,'raw:0']]);assert.deepStrictEqual(logs,[]);
   advance(RESOLVE_WAIT_MS-1);assert.strictEqual(sent.length,0);advance(1);assert.strictEqual(sent[0][0],sent0);
@@ -176,11 +176,11 @@ def test_dom_motion_renderer_restores_every_style_without_measuring():
  const doc=makeDocument(),canvas=doc.createElement('div'),nodes={};
  for(const side of ['attacker','defender']) {
   const node=doc.createElement('div'),portrait=doc.createElement('div'),name=doc.createElement('div');
-  const plaque=doc.createElement('div'),gem=doc.createElement('div'),small=doc.createElement('div');
-  gem.className='gem';small.className='gem small-gem';plaque.className='skill-plaque';
-  [portrait,name,plaque,gem,small].forEach(el=>node.appendChild(el));canvas.appendChild(node);
-  node.querySelector=()=>name;node.querySelectorAll=s=>s==='.portrait'?[portrait]:[plaque,gem,small];
-  nodes[side]={node,portrait,name,plaque,gem,small};
+  const plaque=doc.createElement('div'),gem=doc.createElement('div'),dice=doc.createElement('div');
+  gem.className='gem';dice.className='dice-row';plaque.className='skill-plaque';
+  [portrait,name,plaque,gem,dice].forEach(el=>node.appendChild(el));canvas.appendChild(node);
+  node.querySelector=()=>name;node.querySelectorAll=s=>s==='.portrait'?[portrait]:[plaque,gem,dice];
+  nodes[side]={node,portrait,name,plaque,gem,dice};
  }
  const central=doc.createElement('div');canvas.appendChild(central);
  canvas.querySelector=s=>s==='.clash-point'?central:nodes[s.split('.')[2]]?.node;
@@ -190,7 +190,7 @@ def test_dom_motion_renderer_restores_every_style_without_measuring():
   const draw=t=>{renderStageMotion(canvas,stageMotionAt({kind:'clash',outcome:'attacker_win'},t,level));return snapshot(canvas);};
   const frames=times.map(draw);
   for(const i of [7,0,6,1,5,3,2,4])assert.strictEqual(draw(times[i]),frames[i]);
-  draw(0.75);assert.ok(nodes.defender.small.style.transform.startsWith('translateX(0px)'));
+  draw(0.75);assert.strictEqual(nodes.defender.dice.style.transform.split(' scale')[0],nodes.defender.plaque.style.transform.split(' scale')[0]);
   if(level==='light')assert.strictEqual(nodes.attacker.gem.style.transform,'translateX(0px) scale(1)');
  }
 })().catch(e=>{console.error(e);process.exitCode=1;});

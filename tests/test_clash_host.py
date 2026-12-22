@@ -97,11 +97,12 @@ def _third(monkeypatch, *extra, **b_fields):
 
 def test_guard_without_a_match_waits_for_the_next_attack(monkeypatch):
     table = _third(monkeypatch)
-    table.slot("b", "B", skill("def", 6, kind="防御", cost=[("MP", 3)]), "a", 9)
+    table.slot("b", "B", skill("def", 6, kind="防御", cost=[("MP", 3)], デフォルト名称="守り"), "a", 9)
     table.slot("a", "A", skill("other", 1), "a", 1).battle["intents"].pop("a")
     table.slot("c", "C", skill("atk", 10), "b", 5).run()
     step = next(step for step in table.steps if step["kind"] == "one_sided")
     assert table.events("wait", table.steps.index(step))[0]["slot"] == "b"
+    assert (step["defender_skill_id"], step["defender_skill_name"]) == ("def", "守り")
     assert table.hp("B") == 96 and table.chars["B"]["mp"] == 17
     assert sum(step["kind"] == "one_sided" for step in table.steps) == 1
 

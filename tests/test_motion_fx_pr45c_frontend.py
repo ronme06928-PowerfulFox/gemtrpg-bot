@@ -6,9 +6,9 @@ from tests.test_motion_fx_pr3_frontend import FLOW_SETUP
 def test_recorded_knockouts_extend_only_outcome_once_and_drive_all_timing():
     _run_node("(async()=>{"+FLOW_SETUP+r"""
 const {OUTCOME_EXTENSIONS,resolveStageTiming,resolveOutcomeWindow}=await import('./static/js/battle/components/resolve_flow_fx.js');
-const {RESOLVE_TEMPO:T,RESOLVE_WAIT_MS,resolveStageStarts}=await import('./static/js/battle/components/resolve_stage_timing.js');
+const {RESOLVE_TEMPO:T,RESOLVE_WAIT_MS,resolveStageStarts,beatAt}=await import('./static/js/battle/components/resolve_stage_timing.js');
 assert.strictEqual(OUTCOME_EXTENSIONS.knockout,1500);
-const lethal={...base,applied:{damage:[{target_id:'d',hp:2,hp_after:0,source:'dice'}]}};
+const lethal=make({damage:[{target_id:'d',hp:2,hp_after:0,source:'dice'}]});
 const self={...base,selfDestructed:['a']};
 const multiple={...lethal,selfDestructed:['a','e']};
 for(const step of [base,lethal,self,multiple]) {
@@ -21,7 +21,7 @@ for(const step of [base,lethal,self,multiple]) {
  assert.strictEqual(resolveOutcomeWindow(step),(outcomeMs+RESOLVE_WAIT_MS)/1000);
  const s=Object.fromEntries(Object.entries(resolveStageStarts(step)).map(([k,v])=>[k,v*1000]));
  for(const [t,stage] of [[0,'names'],[s.power,'power'],[s.attack-1,'power'],[s.attack,'attack'],[s.outcome-1,'attack'],[s.outcome,'outcome'],[s.wait+100,'outcome']]) {
-  assert.strictEqual(flow._revealStageByElapsed(t,step),stage);
+  assert.strictEqual(beatAt(step,t).stage,stage);
  }
 }
 const koWindow=resolveOutcomeWindow(lethal);
@@ -49,12 +49,11 @@ const {RESOLVE_TEMPO:T}=await import('./static/js/battle/components/resolve_stag
 const {planResolveOutcome,collectKnockouts}=await import('./static/js/battle/components/resolve_flow_result_fx.js');
 const panel={id:'scene',getBoundingClientRect:()=>({left:0,top:0}),querySelector:()=>({getBoundingClientRect:()=>({left:0,top:0,width:200,height:240})})};
 global.document={getElementById:()=>panel};
-assert.ok(sceneSamples.some(s=>s.id==='summation-two-ko'));
 for(const scene of sceneSamples) {
  const plan=collectSceneEvents(scene,panel,'normal');
  const windowSeconds=resolveOutcomeWindow(scene.step);
  assert.strictEqual(plan.windowSeconds,windowSeconds);
- assert.strictEqual(resolveStageTiming(scene.step).reduce((n,r)=>n+r.ms,0),T.names+T.power+T.attack+T.outcome+(collectKnockouts(scene.step).size?T.knockout:0));
+ assert.strictEqual(resolveStageTiming(scene.step).at(-1).ms,T.outcome+(collectKnockouts(scene.step).size?T.knockout:0));
  const kos=plan.events.filter(e=>e.name==='ko-shatter');
  assert.strictEqual(kos.length,collectKnockouts(scene.step).size);
  for(const ko of kos) {
@@ -64,14 +63,9 @@ for(const scene of sceneSamples) {
   const own=plan.events.filter(e=>e.name==='effect-band').flatMap(b=>b.params.groups.filter(l=>l.targetId===ko.params.targetId).map(l=>b.at+l.at));
   for(const at of own) if(scene.id!=='eight-effects') assert.ok(ko.at>at);
  }
- // 二人目は0.3秒後。期限（窓の終わりから3.1秒前）を越えるなら期限まで詰める。
- if(scene.id==='summation-two-ko') {
-  assert.ok(kos[1].at>kos[0].at);
-  assert.ok(Math.abs(kos[1].at-Math.min(kos[0].at+0.3,windowSeconds-3.1))<1e-9);
- }
 }
 const ids=Array.from({length:12},(_,i)=>'d'+i);
-const step={kind:'mass_summation',attackerActorId:'a',selfDestructed:ids};
+const step={kind:'clash',attackerActorId:'a',selfDestructed:ids};
 const popups=ids.map(targetId=>({targetId,kind:'dice',amount:2}));
 const plan=planResolveOutcome(step,popups,6.1,window.Fx);
 const kos=plan.events.filter(e=>e.name==='ko-shatter');
@@ -80,7 +74,7 @@ const gap=kos[1].at-kos[0].at;assert.ok(gap>0&&gap<0.3);
 for(let i=0;i<kos.length;i++) {
  assert.ok(Math.abs(kos[i].at-kos[0].at-i*gap)<1e-8);
  assert.ok(kos[i].at<=3.0+1e-8);
- assert.ok(kos[i].at>popups.indexOf(popups.find(p=>p.targetId===kos[i].targetId))*0.15+0.9);
+ assert.ok(kos[i].at>0.9);
 }
 })().catch(e=>{console.error(e);process.exitCode=1;});
 """)

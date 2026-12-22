@@ -36,10 +36,10 @@ def test_actual_use_belongs_only_to_matching_slot_and_is_consumed_once():
     record_resolve_gem(state, {'id': 'B'}, {'id': 'N'})
     record_resolve_gem(state, {'id': 'C'}, GEM, slot_id='c')
     assert take_resolve_gem_users(state, {'attacker_slot_id': 'b'}) == []
-    users = take_resolve_gem_users(state, {'attacker_slot_id': 'a', 'participants': ['c']})
+    users = take_resolve_gem_users(state, {'attacker_slot_id': 'a', 'defender_slot_id': 'c'})
     assert users == [{'side': 'attacker', 'actor_id': 'A', 'slot_id': 'a'},
                      {'side': 'defender', 'actor_id': 'C', 'slot_id': 'c'}]
-    assert take_resolve_gem_users(state, {'attacker_slot_id': 'a', 'participants': ['c']}) == []
+    assert take_resolve_gem_users(state, {'attacker_slot_id': 'a', 'defender_slot_id': 'c'}) == []
 
 
 def test_combat_entry_discards_both_presentation_queues():

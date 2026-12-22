@@ -1,5 +1,5 @@
 import { resolveStageStarts, RESOLVE_TEMPO } from './resolve_stage_timing.js';
-import { isOneSidedPresentation } from './resolve_stage.js';
+import { isOneSided } from './resolve_exchange.js';
 
 const clamp = x => Math.max(0, Math.min(1, x));
 // Fx.progと同じease。舞台の計算はwindowやFxの再生状態を読まずに完結する。
@@ -12,7 +12,7 @@ export function stageMotionAt(step, time, level = 'normal', tempo = RESOLVE_TEMP
   const starts = resolveStageStarts(step, tempo);
   const light = level === 'light';
   const fizzle = step.kind === 'fizzle';
-  const oneSided = !fizzle && isOneSidedPresentation(step);
+  const oneSided = !fizzle && isOneSided(step);
   const winner = fizzle ? null : oneSided ? 'attacker'
     : { attacker_win: 'attacker', defender_win: 'defender' }[step.outcome];
   const entrance = progress(time, starts.names, 0.5);
@@ -27,7 +27,7 @@ export function stageMotionAt(step, time, level = 'normal', tempo = RESOLVE_TEMP
       portraitOpacity: entrance, nameOpacity: entrance,
       plaqueX: light ? 0 : direction * 36 * (1 - slide),
       plaqueOpacity: powerVisible ? light ? slide : 1 : 0,
-      smallGemX: 0, gemScale: winning ? 1 + pulse * 0.1 : 1,
+      gemScale: winning ? 1 + pulse * 0.1 : 1,
       gemBrightness: time >= starts.outcome && winner ? winning ? 1 + pulse * 1.2 : 0.42 : null,
     }];
   }));
@@ -49,12 +49,11 @@ export function renderStageMotion(canvas, frame) {
       portrait.style.transform = `translateX(${motion.portraitX}px)`;
       portrait.style.opacity = String(motion.portraitOpacity);
     }
-    for (const item of node.querySelectorAll('.skill-plaque, .gem')) {
+    for (const item of node.querySelectorAll('.skill-plaque, .gem, .dice-row')) {
       const gem = item.classList.contains('gem');
-      const small = item.classList.contains('small-gem');
       item.style.visibility = frame.powerVisible ? 'visible' : 'hidden';
       item.style.opacity = String(motion.plaqueOpacity);
-      item.style.transform = `translateX(${small ? motion.smallGemX : motion.plaqueX}px) scale(${gem ? motion.gemScale : 1})`;
+      item.style.transform = `translateX(${motion.plaqueX}px) scale(${gem ? motion.gemScale : 1})`;
       item.style.filter = gem && motion.gemBrightness !== null ? `brightness(${motion.gemBrightness})` : '';
     }
   }

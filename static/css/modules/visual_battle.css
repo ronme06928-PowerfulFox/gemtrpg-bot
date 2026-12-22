@@ -401,15 +401,13 @@
   --resolve-text-copy: 14px;
   --resolve-text-result: 17px;
   --resolve-text-result-narrow: 15px;
-  --resolve-text-participant: 13px;
-  --resolve-text-participant-narrow: 11px;
   --resolve-text-stack: 14px;
+  --resolve-text-die: 15px;
+  --resolve-text-vitals: 14px;
   --resolve-text-stack-narrow: 13px;
   --resolve-text-note: 11px;
   --resolve-text-skill-id: 10px;
   --resolve-text-skill-id-narrow: 8px;
-  --resolve-text-more: 18px;
-  --resolve-text-chip: 18px;
   --resolve-text-clash: 30px;
   --resolve-text-initial: 48px;
 }
@@ -434,7 +432,17 @@
 #resolve-flow-panel .attacker > .portrait { left: var(--portrait-inset); mask-image: var(--portrait-fade-left); }
 #resolve-flow-panel .defender > .portrait { right: var(--portrait-inset); mask-image: var(--portrait-fade-right); }
 #resolve-flow-panel .portrait img { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
-#resolve-flow-panel .character-name { position: absolute; z-index: 3; bottom: 4px; width: 88%; left: 6%; text-align: center; line-height: 1.1; font-size: var(--name-size); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 7px var(--ui-stage-black); }
+#resolve-flow-panel .character-name { position: absolute; z-index: 3; bottom: 4px; width: 88%; left: 6%; display: flex; justify-content: center; align-items: baseline; gap: 10px; line-height: 1.1; font-size: var(--name-size); white-space: nowrap; overflow: hidden; text-shadow: 0 2px 7px var(--ui-stage-black); }
+#resolve-flow-panel .name-text { overflow: hidden; text-overflow: ellipsis; }
+#resolve-flow-panel .vitals { flex: none; font: var(--resolve-text-vitals) var(--ui-stage-label-font); color: var(--ui-sub); }
+#resolve-flow-panel .dice-row { position: absolute; z-index: 5; top: calc(var(--plaque-top) + var(--plaque-height) + 6px); left: calc(var(--plaque-inset) + 14px); display: flex; gap: 6px; }
+#resolve-flow-panel .defender .dice-row { left: auto; right: calc(var(--plaque-inset) + 14px); }
+#resolve-flow-panel .die { min-width: 38px; height: 30px; padding-inline: 5px; display: grid; place-items: center; border: 1px solid var(--ui-stage-team); border-radius: 5px; background: var(--ui-stage-bg); color: var(--ui-text); font: 700 var(--resolve-text-die) var(--ui-stage-label-font); }
+#resolve-flow-panel .die.hard { border: 2px solid var(--ui-gold); }
+#resolve-flow-panel .die.active { background: var(--ui-stage-team); box-shadow: 0 0 10px var(--ui-stage-team); }
+#resolve-flow-panel .die.breaking { opacity: 0.6; text-decoration: line-through; }
+#resolve-flow-panel .die.lost { border-color: var(--ui-line); color: var(--ui-sub); opacity: 0.55; }
+#resolve-flow-panel .exchange-caption { position: absolute; left: 0; right: 0; top: calc(35px + var(--arena-height)); height: 42px; padding-inline: 12px; display: flex; justify-content: center; align-items: center; overflow: hidden; white-space: nowrap; font-size: var(--resolve-text-result); color: var(--ui-text); }
 #resolve-flow-panel .skill-plaque { position: absolute; z-index: 4; top: var(--plaque-top); left: var(--plaque-inset); width: var(--plaque-width); height: var(--plaque-height); display: flex; align-items: center; gap: 10px; padding: 0 27px 0 24px; isolation: isolate; }
 #resolve-flow-panel .skill-plaque::before, #resolve-flow-panel .skill-plaque::after { content: ""; position: absolute; inset: 0; clip-path: var(--plaque-shape); z-index: -1; }
 #resolve-flow-panel .skill-plaque::before { background: var(--ui-stage-team); }
@@ -455,21 +463,14 @@
 #resolve-flow-panel .result-band { display: flex; justify-content: center; align-items: center; height: 42px; padding-inline: 22px; border-block: 1px solid var(--ui-gold-strong); color: var(--ui-gold); background: var(--ui-page); font-size: var(--resolve-text-result); white-space: nowrap; }
 #resolve-flow-panel .result-winner { overflow: hidden; text-overflow: ellipsis; max-width: 49%; }
 #resolve-flow-panel .result-damage { flex-shrink: 0; }
+#resolve-flow-panel .result-notes { min-width: 0; flex-shrink: 100; margin-left: 1em; overflow: hidden; text-overflow: ellipsis; }
+#resolve-flow-panel .result-notes:empty { display: none; }
 #resolve-flow-panel .progress-band { height: 49px; display: flex; justify-content: center; align-items: center; gap: 25px; font: var(--resolve-text-progress) var(--ui-stage-label-font); }
 #resolve-flow-panel .skill-descriptions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 14px; margin-top: 14px; height: var(--copy-height); }
 #resolve-flow-panel .description { min-height: 0; overflow: hidden; display: flex; flex-direction: column; padding: 13px 17px; border-top: 1px solid var(--ui-line); background: var(--ui-bg); }
 #resolve-flow-panel .description-tabs { display: none; }
 #resolve-flow-panel .description h3 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin: 0 0 8px; font: var(--resolve-text-label) var(--ui-stage-label-font); color: var(--ui-gold); letter-spacing: 0.05em; }
 #resolve-flow-panel .skill-copy { flex: 1; min-height: 0; overflow-y: auto; font: var(--resolve-text-copy)/1.65 var(--ui-stage-body-font); color: var(--ui-sub); }
-#resolve-flow-panel .participants { position: absolute; top: var(--participants-top); bottom: var(--participants-bottom); }
-#resolve-flow-panel .participant { position: absolute; bottom: 0; height: var(--participants-column-height); }
-#resolve-flow-panel .participant-column { position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); pointer-events: none; }
-#resolve-flow-panel .participant-more { position: absolute; top: calc(100% - var(--participants-column-height)); height: var(--small-gem); display: grid; place-items: center; border: 1px solid var(--ui-stage-team); border-radius: 50%; background: color-mix(in srgb, var(--ui-stage-team) 22%, var(--ui-stage-bg)); color: var(--ui-text); font: 900 var(--resolve-text-more) "Cinzel", var(--ui-stage-body-font); }
-#resolve-flow-panel .participant .portrait { width: 100%; height: var(--participants-portrait-height); bottom: var(--participants-portrait-bottom); mask-image: none; }
-#resolve-flow-panel .participant-name { display: block; position: absolute; width: var(--slot); left: calc(50% - var(--slot) / 2); bottom: 0; text-align: center; font-size: var(--resolve-text-participant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#resolve-flow-panel .small-gem { --gem-size: var(--small-gem); --gem-number: calc(var(--small-gem) / 2); top: 0; left: calc(50% - var(--small-gem) / 2); }
-#resolve-flow-panel .small-gem .power-number { top: var(--small-number-top); height: calc(var(--small-gem) * var(--small-number-ratio)); }
-#resolve-flow-panel .small-gem .power-range { display: none; }
 #resolve-flow-panel .missing-portrait { color: var(--ui-stage-team); }
 #resolve-flow-panel .silhouette-head { position: absolute; width: 65px; height: 76px; left: calc(50% - 32px); top: 12%; background: color-mix(in srgb, var(--ui-stage-team) 28%, var(--ui-stage-bg)); border: 1px solid var(--ui-stage-team); border-radius: 45%; }
 #resolve-flow-panel .silhouette-body { position: absolute; inset: 32% 16% 0; background: linear-gradient(var(--ui-stage-team-deep), var(--ui-stage-bg)); clip-path: polygon(33% 0, 67% 0, 90% 25%, 100% 70%, 78% 72%, 70% 45%, 80% 100%, 20% 100%, 30% 45%, 22% 72%, 0 70%, 10% 25%); }
@@ -479,14 +480,12 @@
 #resolve-flow-panel .arena .fx-root { z-index: 8; }
 #resolve-flow-panel .arena .event-power-roll { z-index: 6; }
 #resolve-flow-panel .arena .event-power-roll .fx-power-roll { font-size: var(--gem-number); background: transparent; color: var(--ui-text); line-height: 1; }
-#resolve-flow-panel .small-gem .event-power-roll { --gem-number: calc(var(--small-gem) / 2); }
 #resolve-flow-panel .arena [hidden] { display: none !important; }
 #resolve-flow-panel .arena .fx-effect-band { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ui-page) 70%, transparent)); }
 #resolve-flow-panel .arena .fx-root.event-ko-shatter { z-index: 7; }
 #resolve-flow-panel .arena .fx-root.event-resolve-damage, #resolve-flow-panel .arena .fx-root.event-effect-band { z-index: 9; }
 #resolve-flow-panel .damage-lane, #resolve-flow-panel .band-lane { position: absolute; overflow: hidden; pointer-events: none; z-index: 9; }
 #resolve-flow-panel .narrow .damage-lane { --fx-scale: 0.82; }
-#resolve-flow-panel .damage-lane .fx-resolve-damage.chip { font-size: var(--resolve-text-chip); }
 #resolve-flow-panel .half-ko.attacker .fx-ko {
   mask-image: linear-gradient(90deg, var(--ui-stage-black) 0, var(--ui-stage-black) calc(100% - 32px), transparent 100%), linear-gradient(transparent 0, var(--ui-stage-black) 24px, var(--ui-stage-black) calc(100% - 24px), transparent 100%);
 }
@@ -494,12 +493,6 @@
   mask-image: linear-gradient(270deg, var(--ui-stage-black) 0, var(--ui-stage-black) calc(100% - 32px), transparent 100%), linear-gradient(transparent 0, var(--ui-stage-black) 24px, var(--ui-stage-black) calc(100% - 24px), transparent 100%);
 }
 #resolve-flow-panel .half-ko .fx-ko { mask-composite: intersect; -webkit-mask-composite: source-in; }
-/* 広域-合算の参加者の戦闘不能：その人の列いっぱいの縦長のひび。四方の縁を溶かして四角を見せない。 */
-#resolve-flow-panel .column-ko .fx-ko {
-  mask-image: linear-gradient(90deg, transparent 0, var(--ui-stage-black) 14px, var(--ui-stage-black) calc(100% - 14px), transparent 100%), linear-gradient(transparent 0, var(--ui-stage-black) 20px, var(--ui-stage-black) calc(100% - 20px), transparent 100%);
-  mask-composite: intersect; -webkit-mask-composite: source-in;
-}
-#resolve-flow-panel .arena .fx-root.event-ko-shatter.column-ko { z-index: 7; }
 #resolve-flow-panel .narrow .skill-plaque { padding-inline: 17px 21px; gap: 6px; }
 #resolve-flow-panel .narrow .skill-plaque { padding-right: 42px; }
 #resolve-flow-panel .narrow .defender .skill-plaque { padding-left: 42px; padding-right: 17px; }
@@ -508,16 +501,14 @@
 #resolve-flow-panel .narrow .combatant > .gem .power-number { top: var(--power-number-top); height: var(--power-number-height); }
 #resolve-flow-panel .narrow .power-range { bottom: 7px; }
 #resolve-flow-panel .narrow .result-band { font-size: var(--resolve-text-result-narrow); padding-inline: 12px; }
+#resolve-flow-panel .narrow .dice-row { gap: 4px; }
+#resolve-flow-panel .narrow .die { min-width: 30px; height: 26px; padding-inline: 3px; }
+#resolve-flow-panel .narrow .exchange-caption { font-size: var(--resolve-text-result-narrow); }
 #resolve-flow-panel .narrow .skill-descriptions { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0; }
 #resolve-flow-panel .narrow .description-tabs { display: flex; gap: 4px; }
 #resolve-flow-panel .description-tab { font: var(--resolve-text-label) var(--ui-stage-label-font); padding: 5px 12px; border-radius: 4px 4px 0 0; border-bottom: 0; color: var(--ui-sub); }
 #resolve-flow-panel .narrow .skill-descriptions[data-active="attacker"] .description-tab.attacker, #resolve-flow-panel .narrow .skill-descriptions[data-active="defender"] .description-tab.defender { color: var(--ui-gold); background: var(--ui-bg); }
 #resolve-flow-panel .narrow .skill-descriptions[data-active="attacker"] .description.defender, #resolve-flow-panel .narrow .skill-descriptions[data-active="defender"] .description.attacker { display: none; }
-#resolve-flow-panel .narrow .participants { top: var(--participants-top); }
-#resolve-flow-panel .narrow .participant-more { top: calc(100% - var(--participants-column-height)); }
-#resolve-flow-panel .narrow .participant { height: var(--participants-column-height); }
-#resolve-flow-panel .narrow .participant .portrait { height: var(--participants-portrait-height); }
-#resolve-flow-panel .narrow .participant-name { font-size: var(--resolve-text-participant-narrow); }
 
 #resolve-flow-panel .reveal-block { visibility: hidden; }
 /* rAFが威力段階の通知より先に描いても、ロール前の確定数字を見せない。 */

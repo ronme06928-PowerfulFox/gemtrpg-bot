@@ -114,7 +114,7 @@ fx.render(number.params.leaveAt+0.15);assert.ok(Number(fx.el.style.opacity)<0.6)
 def test_connection_supplies_recorded_status_icons_and_self_tone_on_both_sides():
     _run_node("(async()=>{"+FLOW_SETUP+r"""
 window.STATUS_CONFIG={'破裂':{icon:'rupture.png'},'凝魔':{icon:'gyoma.png'}};
-const step={...base,applied:{damage:[],fired_effects:[{kind:'grant',actor_id:'a',target_id:'d',name:'破裂',status:'破裂',delta:3},{kind:'grant',actor_id:'a',target_id:'a',name:'凝魔-血漿',status:'凝魔',delta:2}]}};
+const step={...base,applied:{fired_effects:[{kind:'grant',actor_id:'a',target_id:'d',name:'破裂',status:'破裂',delta:3},{kind:'grant',actor_id:'a',target_id:'a',name:'凝魔-血漿',status:'凝魔',delta:2}]}};
 run(step,'outcome');
 const bands=calls.filter(c=>c[0]==='effect-band');assert.strictEqual(bands.length,2);
 assert.strictEqual(bands.find(c=>c[1].side==='defender')[1].groups[0].lines[0].icon,'/static/images/rupture.png');

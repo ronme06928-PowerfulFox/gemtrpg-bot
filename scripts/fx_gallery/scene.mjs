@@ -28,8 +28,10 @@ export function collectSceneEvents(scene, panel, level) {
       events.push({ name, params: values, at: (options.delaySeconds || 0) - (options.elapsedSeconds || 0),
         rate: options.rate || 1, host: options.host, className: options.className, left: options.left, top: options.top });
     };
-    playResolveStageFx(flow, { stage: 'attack', outcome: scene.step.outcome }, scene.state);
-    plan = playResolveStageFx(flow, { stage: 'outcome', outcome: scene.step.outcome }, scene.state);
+    const rows = resolveStageTiming(scene.step);
+    // 場面カードは最後の打から見せる。途中の打と衝突は解決パネルの見本で見る。
+    if (rows.at(-2)?.stage === 'attack') playResolveStageFx(flow, { stage: 'attack', order: rows.length - 2 }, scene.state);
+    plan = playResolveStageFx(flow, { stage: 'outcome' }, scene.state);
   } finally {
     Date.now = previousNow;
     if (previousPlay === undefined) delete fx.play;

@@ -1,4 +1,5 @@
 import { sceneSamples, characters } from '../fx_gallery/samples.mjs';
+import { exchangeOf } from '../fx_gallery/exchange.mjs';
 
 const copy = value => JSON.parse(JSON.stringify(value));
 const skillIds = {
@@ -9,7 +10,6 @@ const skillIds = {
   summation: ['E-11', 'Ps-01'],
   fizzle: ['Pp-06', 'E-04'],
   silhouette: ['Pb-07', 'Ps-03'],
-  'hard-attack': ['E-23', 'Pb-01'],
   'mass-individual': ['E-33', 'Ps-01'],
 };
 function fromGallery(source, id, label, order) {
@@ -30,9 +30,8 @@ allyWin.step.applied.fired_effects = [{ kind: 'grant', actor_id: 'a', target_id:
 allyWin.step.applied.statuses = [];
 const enemyKo = fromGallery('fear-ko', 'enemy-ko', '02 · 敵勝利 / 味方が戦闘不能', [3, 2, 1, 0]);
 enemyKo.step.outcome = 'defender_win';
-enemyKo.step.rolls.power_a = 4;
-enemyKo.step.rolls.power_b = 8;
-enemyKo.step.applied = { damage: [{ target_id: 'a', hp: 12, hp_after: 0, source: 'dice' }], statuses: [], fired_effects: [] };
+enemyKo.step.exchange = exchangeOf({ winner: 'defender', powers: [4, 8], ranges: [[4, 12], [2, 8]], damage: [{ target_id: 'a', hp: 8, hp_after: 0, source: 'dice' }] });
+enemyKo.step.applied = { statuses: [], fired_effects: [] };
 enemyKo.step.stacks.d.after = copy(enemyKo.step.stacks.d.before);
 const longNames = fromGallery('many-lines', 'long-names', '03 · 長い名前 / 長いスキル文章', [1, 3, 0, 2]);
 longNames.state.characters[0].name = '夜明けを待つ蒼天の誓いを継ぎし放浪の剣士';
@@ -42,51 +41,34 @@ longNames.nameOverrides = {
   defender: '忘れ去られた星々の祈りを抱く永遠なる防壁',
 };
 const oneSided = fromGallery('rupture', 'one-sided', '04 · 一方攻撃 / 破裂爆発', [3, 1, 0, 2]);
-const summation = fromGallery('summation', 'summation', '05 · 広域-合算 / 3人被弾・1人戦闘不能', [2, 0, 3, 1]);
+const summation = fromGallery('summation', 'summation', '05 · 広域-合算 / 1人分の段', [2, 0, 3, 1]);
 const fizzle = fromGallery('fear-ko', 'fizzle', '06 · 不発', [0, 2, 1, 3]);
 fizzle.step.kind = 'fizzle';
 fizzle.step.outcome = 'fizzle';
-fizzle.step.applied = { damage: [], statuses: [], fired_effects: [] };
+fizzle.step.exchange = null;
+fizzle.step.applied = { statuses: [], fired_effects: [] };
 fizzle.step.stacks.d.after = copy(fizzle.step.stacks.d.before);
 const silhouette = fromGallery('rupture', 'silhouette', '07 · 立ち絵なし / シルエット', [2, 3, 0, 1]);
 silhouette.step.kind = 'clash';
+silhouette.step.exchange = exchangeOf({ damage: [{ target_id: 'd', hp: 9, hp_after: 21, source: 'dice' }, { target_id: 'd', hp: 6, hp_after: 15, source: 'rupture' }] });
 silhouette.state.characters[0].image = null;
 silhouette.state.characters[0].name = '影の旅人';
-const hard = fromGallery('rupture', 'hard-attack', '08 · 強硬攻撃', [0, 2, 3, 1]);
-hard.step.kind = 'hard_attack';
-const individual = fromGallery('many-lines', 'mass-individual', '09 · 広域-個別', [1, 0, 2, 3]);
+const individual = fromGallery('many-lines', 'mass-individual', '08 · 広域-個別', [1, 0, 2, 3]);
 individual.step.kind = 'mass_individual';
-// 人数の多い広域-合算。立ち絵は4枚を使い回し、1人は立ち絵なしにする。
-function crowd(id, label, count, koIndex) {
-  const sample = fromGallery('summation', id, label, [2, 0, 3, 1]);
-  const extra = Array.from({ length: count - 3 }, (_, i) => ({ ...characters[i % 4], id: `p${i}`,
-    name: `${characters[i % 4].name}・${i + 2}`, image: i === 1 ? null : characters[i % 4].image }));
-  sample.state.characters.push(...extra);
-  for (const c of extra) sample.state.slots[`s${c.id}`] = { actor_id: c.id };
-  const ids = ['d', 'e', 'f', ...extra.map(c => c.id)];
-  sample.step.participants = ids.map(c => `s${c}`);
-  sample.step.rolls.defender_powers = Object.fromEntries(ids.map((c, i) => [`s${c}`, 3 + (i * 5) % 7]));
-  sample.step.rolls.defender_sum = Object.values(sample.step.rolls.defender_powers).reduce((a, b) => a + b, 0);
-  sample.step.damageEvents = ids.map((target_id, i) => ({ target_id, hp: 4 + i % 5,
-    hp_after: i === koIndex ? 0 : 10, damage_type: 'mass_summation_delta' }));
-  return sample;
-}
-skillIds['summation-5'] = skillIds['summation-8'] = skillIds.summation;
-const crowd5 = crowd('summation-5', '10 · 広域-合算 / 5人（重ねて並べる）', 5, 3);
-const crowd8 = crowd('summation-8', '11 · 広域-合算 / 8人（5人＋まとめ）', 8, 1);
 const gem = copy(allyWin);
-gem.id = 'gem-blessing'; gem.label = '12 · 宝石の加護 / 前置き2人 → 解決中';
+gem.id = 'gem-blessing'; gem.label = '09 · 宝石の加護 / 前置き2人 → 解決中';
 gem.step.gemBlessingUsers = [{ side: 'attacker', actor_id: 'a', slot_id: 'sa' }];
 gem.preludeStep = { kind: 'gem_blessing_prelude', gemBlessings: [
   { actor_id: 'a', skill_name: '星々の記憶を受け継ぐ永遠の宝石の祈り' },
   { actor_id: 'd', skill_name: '消えない灯火の加護' },
 ] };
 gem.state.characters[1].image = null;
-const pr7 = ['grant-consume', 'grant-effect-grant', 'self-charge', 'variant-grant'].map((id, i) => {
+const extra = ['grant-consume', 'grant-effect-grant', 'self-charge', 'variant-grant',
+  'clash-basic', 'clash-longest', 'triple-free', 'draw', 'guard-win', 'evade-break', 'hard-restored', 'hard-loser', 'reuse', 'defeat-midway'].map((id, i) => {
   skillIds[id] = skillIds['ally-win'];
-  return fromGallery(id, id, `${13 + i} · ${sceneSamples.find(s => s.id === id).label}`, [0, 1, 2, 3]);
+  return fromGallery(id, id, `${10 + i} · ${sceneSamples.find(s => s.id === id).label}`, [0, 1, 2, 3]);
 });
-export const samples = [allyWin, enemyKo, longNames, oneSided, summation, fizzle, silhouette, hard, individual, crowd5, crowd8, gem, ...pr7];
+export const samples = [allyWin, enemyKo, longNames, oneSided, summation, fizzle, silhouette, individual, gem, ...extra];
 
 // 本番traceと同じ前後の記録。長い名前の見本は8状態・狭い組の「+N」も確かめる。
 const fullStacks = [

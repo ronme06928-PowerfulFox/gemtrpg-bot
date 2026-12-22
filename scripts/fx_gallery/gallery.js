@@ -35,7 +35,6 @@ function createStage(host, scene) {
   stage.classList.add('theatre');
   const arena = el('div', 'arena');
   stage.append(arena);
-  const summation = scene?.step?.kind === 'mass_summation' || scene?.params?.group || scene?.params?.mode === 'wide' || scene?.params?.mode === 'chip';
   for (const [side, character] of [['attacker', characters[0]], ['defender', characters[1]]]) {
     const combatant = el('div', `combatant ${side}`);
     combatant.dataset.anchor = `half:${side}`;
@@ -46,21 +45,11 @@ function createStage(host, scene) {
     power.dataset.anchor = `power:${side}`;
     combatant.append(figure, el('div', 'character-name', character.name), power);
     arena.append(combatant);
-    if (side === 'defender' && summation) {
-      combatant.removeChild(figure);
-      const participants = el('div', 'participants');
-      for (const member of characters.slice(1)) {
-        const item = el('div', 'participant'); item.dataset.actorId = member.id;
-        const image = el('div', 'portrait'); image.dataset.anchor = `portrait:${member.id}`;
-        image.append(portrait(member)); item.append(image, el('span', 'participant-name', member.name)); participants.append(item);
-      }
-      combatant.append(participants);
-    }
   }
   arena.append(el('div', 'clash-point', 'VS'));
   stage.append(el('div', 'chat-total', ''), el('span', 'stage-caption', 'RESOLVE / 舞台の単体見本'));
   arena.dataset.anchor = 'arena';
-  for (const anchor of ['damage:attacker', 'damage:defender', 'damage:participants', 'band:attacker', 'band:defender']) {
+  for (const anchor of ['damage:attacker', 'damage:defender', 'band:attacker', 'band:defender']) {
     const target = el('div', `${anchor.startsWith('damage') ? 'damage' : 'band'}-lane ${anchor.split(':')[1]}`);
     target.dataset.anchor = anchor;
     arena.append(target);

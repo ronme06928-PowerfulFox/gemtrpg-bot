@@ -11,12 +11,7 @@ assert.deepStrictEqual(RESOLVE_STAGE_TIMING.map(r=>r.ms),[500,1200,700,2200]);
 assert.strictEqual(flow._stepDuration(base),4600);
 assert.strictEqual(resolveOutcomeWindow(base),2.8);
 assert.strictEqual(resolveOutcomeWindow(base,500),2.7);
-flow._commandForSide=(_,side)=>side==='attacker'?'2d6+3':'1d8+2';
-const bounded={...base,rolls:{...base.rolls,min_damage_a:6,max_damage_a:14}};
-assert.deepStrictEqual(flow._resolvePowerBounds(bounded),{attacker:{min:6,max:14},defender:{min:3,max:10}});
-assert.deepStrictEqual(flow._resolvePowerRanges(bounded),{attacker:'6~14',defender:'3~10'});
-run(bounded,'power');assert.deepStrictEqual(calls[0][1].range,{min:6,max:14});
-assert.strictEqual(flow._resolvePowerBounds({...bounded,kind:'mass_summation'}).defender,null);
+run(base,'power');assert.deepStrictEqual(calls.map(c=>c[1].range),[{min:5,max:12},{min:2,max:8}]);
 })().catch(e=>{console.error(e);process.exitCode=1;});
 """)
 
@@ -83,10 +78,6 @@ const effect=calls.find(c=>c[0]==='effect-band');
 assert.strictEqual(effect[2].left,layout.band.width);
 assert.strictEqual(effect[2].top,layout.band.height);
 assert.ok(Math.abs(effect[2].delaySeconds-0.1)<1e-9);
-const mass={...step,kind:'mass_summation',participants:['sd','se'],rolls:{delta:2},applied:{damage:[],fired_effects:['d','e'].map(target_id=>({term_id:'W-58',name:'再使用',actor_id:'a',target_id,results:[]}))}};
-run(mass,'outcome');
-const effects=calls.filter(c=>c[0]==='effect-band');
-assert.strictEqual(effects.length,0);
 })().catch(e=>{console.error(e);process.exitCode=1;});
 """)
 

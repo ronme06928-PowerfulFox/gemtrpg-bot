@@ -27,7 +27,7 @@ for(const level of ['light','normal','rich']) {
 """)
 
 
-def test_scene_groups_use_constant_speed_and_preserve_mass_numbers_and_ko_times():
+def test_scene_groups_use_constant_speed_and_preserve_ko_times():
     _run_node(r"""
 (async()=>{
 global.window={Fx:loadShared({})};
@@ -38,10 +38,8 @@ const panel={id:'scene',getBoundingClientRect:()=>({left:0,top:0}),querySelector
 global.document={getElementById:()=>panel};
 for(const scene of sceneSamples) {
  const plan=collectSceneEvents(scene,panel,'normal');
- if(scene.step.kind==='mass_summation') {
-  assert.ok(!plan.events.some(e=>e.name==='effect-band'&&e.params.side==='defender'));
-  if(scene.id==='eight-effects'){assert.strictEqual(plan.groupCount,8);assert.ok(plan.endSeconds>plan.windowSeconds);}
- } else assert.strictEqual(plan.groupCount,plan.events.filter(e=>e.name==='effect-band').reduce((n,b)=>n+b.params.groups.length,0));
+ assert.strictEqual(plan.groupCount,plan.events.filter(e=>e.name==='effect-band').reduce((n,b)=>n+b.params.groups.length,0));
+ if(scene.id==='eight-effects'){assert.strictEqual(plan.groupCount,8);assert.ok(plan.endSeconds>plan.windowSeconds);}
  for(const band of plan.events.filter(e=>e.name==='effect-band')) {
   assert.strictEqual(band.at,0.1);
   const groups=band.params.groups;
@@ -51,10 +49,6 @@ for(const scene of sceneSamples) {
  }
  const kos=plan.events.filter(e=>e.name==='ko-shatter');assert.strictEqual(kos.length,collectKnockouts(scene.step).size);
  for(const ko of kos) {assert.ok(ko.at>0.9&&ko.at<=plan.windowSeconds-3.1+1e-8);assert.ok(Math.abs(ko.at+ko.params.duration-plan.windowSeconds)<1e-8);}
- if(scene.id==='summation') {
-  const numbers=plan.events.filter(e=>e.name==='resolve-damage');
-  assert.deepStrictEqual(numbers.map(e=>e.at),[0,0.15,0.3]);assert.deepStrictEqual(numbers.map(e=>e.params.amount),[8,3,8]);
- }
  if(scene.id==='rupture') {
   const band=plan.events.find(e=>e.name==='effect-band'),extra=plan.events.find(e=>e.name==='resolve-damage'&&e.params.kind==='effect');
   // 本体の数字と同じ対象なら、本体が昇るのを待ってから出る。
@@ -82,15 +76,10 @@ Fx.finishAll(host);
 """)
 
 
-def test_mass_connection_uses_three_icons_and_one_shared_band_and_extends_overflow_wait():
+def test_connection_uses_one_band_per_side_and_extends_overflow_wait():
     _run_node("(async()=>{"+FLOW_SETUP+r"""
-const {sceneSamples}=await import('./scripts/fx_gallery/samples.mjs');
 const {RESOLVE_WAIT_MS}=await import('./static/js/battle/components/resolve_stage_timing.js');
-const mass=sceneSamples.find(s=>s.id==='summation');
-flow._slotActorId=id=>mass.state.slots[id]?.actor_id;
-run(mass.step,'outcome');
-calls.filter(c=>c[0]==='resolve-damage').forEach((c,i)=>assert.ok(Math.abs(c[2].left-([590+118+428/6,590+118+428/2+7,590+118+428*5/6+14][i]))<1e-8));
-const crowded={...base,selfDestructed:['d'],applied:{damage:base.applied.damage,fired_effects:Array.from({length:50},(_,i)=>({name:'効果'+i,target_id:'d',actor_id:'a',results:[]}))}};
+const crowded={...base,selfDestructed:['d'],applied:{fired_effects:Array.from({length:50},(_,i)=>({name:'効果'+i,target_id:'d',actor_id:'a',results:[]}))}};
 run(crowded,'outcome');assert.strictEqual(calls.filter(c=>c[0]==='effect-band').length,1);
 flow._waitingForAdvance=true;flow._autoAdvanceEnabled=true;flow._canDriveResolveFlow=()=>true;
 const oldTimeout=global.setTimeout,oldNow=Date.now;

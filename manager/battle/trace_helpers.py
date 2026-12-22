@@ -14,8 +14,6 @@ def _trace_kind_label(kind):
         return '広域-合算'
     if k == 'mass_individual':
         return '広域-個別'
-    if k == 'hard_attack':
-        return '強硬攻撃'
     return k or '解決'
 
 def _trace_outcome_label(outcome):

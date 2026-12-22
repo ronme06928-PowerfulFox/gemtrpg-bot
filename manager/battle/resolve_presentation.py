@@ -5,7 +5,6 @@ VALID_STATUSES = {'idle', 'playing', 'completed'}
 INTERNAL_TRACE_KINDS = {
     'redirect',
     'redirect_cancelled_by_no_redirect',
-    'evade_insert',
 }
 
 

@@ -52,12 +52,13 @@ assert.ok(!shake.includes('translateX('));
 
 FLOW_SETUP = r"""
 const { ResolveFlowPanel } = await import('./static/js/battle/components/ResolveFlowPanel.js');
+const { exchangeOf } = await import('./scripts/fx_gallery/exchange.mjs');
 const { playResolveStageFx, attackEffect, attackTier } = await import('./static/js/battle/components/resolve_flow_fx.js');
 // 段階の開始時刻（ms）は本番の段階表から求め、テストで複製しない。
 const flowStageStartsMs = Object.fromEntries(Object.entries(
   (await import('./static/js/battle/components/resolve_stage_timing.js')).resolveStageStarts({})).map(([k,s]) => [k,s*1000]));
 const flow = new ResolveFlowPanel(), calls = [], measured = [];
-const selectors = ['arena','power:attacker','power:defender','damage:attacker','damage:defender','damage:participants','band:attacker','band:defender'];
+const selectors = ['arena','power:attacker','power:defender','damage:attacker','damage:defender','band:attacker','band:defender'];
 const targets = new Map(selectors.map(s => [`[data-anchor="${s}"]`,{style:{},parentElement:{},getBoundingClientRect(){ throw Error('舞台の演出は画面座標を測らない'); }}]));
 const panel = {querySelector(s) { measured.push(s);return targets.get(s); }};
 global.document = {getElementById:() => panel};
@@ -67,9 +68,11 @@ global.window = {Fx:{...loadShared({}),getLevel:() => level,play:(...args) => ca
 flow._slotActorId = id => ({sa:'a',sd:'d',se:'e'}[id]);
 flow._characterById = id => ({id,type:id==='a'?'ally':'enemy',hp:0});
 flow._skillById = id => ({A:{'属性':'斬撃'},D:{'属性':'打撃'},P:{'属性':'貫通'}}[id]);
-const base = {kind:'clash',outcome:'attacker_win',attackerActorId:'a',defenderActorId:'d',
-  attackerSkillId:'A',defenderSkillId:'D',rolls:{power_a:9,power_b:4},
-  applied:{damage:[{target_id:'d',hp:9,source:'dice'},{target_id:'d',hp:6,source:'rupture'}]}};
+// 記録（exchange）を持つ段を作る。powers の防御側が null なら一方攻撃。
+const make = ({damage=[],powers=[9,4],ranges,outcome='attacker_win',...rest}={}) => ({kind:'clash',outcome,attackerActorId:'a',defenderActorId:'d',
+  attackerSkillId:'A',defenderSkillId:'D',applied:{fired_effects:[]},
+  exchange:exchangeOf({powers,ranges,damage,winner:{attacker_win:'attacker',defender_win:'defender'}[outcome]||null}),...rest});
+const base = make({damage:[{target_id:'d',hp:9,source:'dice'},{target_id:'d',hp:6,source:'rupture'}]});
 const run = (step,stage,late=0) => {
   calls.length=0; measured.length=0; flow._activeStep=step;
   flow._stepStartedAt=Date.now()-flowStageStartsMs[stage]-late;
@@ -106,22 +109,6 @@ for(const name of ['attack-strike','attack-pierce','attack-slash']) {
 """)
 
 
-def test_mass_summation_draw_does_not_read_a_representative_defender_attribute():
-    _run_node("(async () => {" + FLOW_SETUP + r"""
-const read=[];
-flow._skillById=id=>{read.push(id);return {'属性':id==='A'?'斬撃':'打撃'};};
-run({...base,kind:'mass_summation',outcome:'draw'},'attack');
-assert.deepStrictEqual(names(),['attack-slash','attack-flash']);
-assert.deepStrictEqual(read,['A']);
-assert.deepStrictEqual(calls.map(c=>[c[1].direction,c[1].tier,c[1].mode]),[[1,'small','draw'],[-1,'small','draw']]);
-read.length=0;
-run({...base,outcome:'draw'},'attack');
-assert.deepStrictEqual(names(),['attack-slash','attack-strike']);
-assert.deepStrictEqual(read,['A','D']);
-})().catch(e=>{console.error(e);process.exitCode=1;});
-""")
-
-
 def test_attribute_tiers_clash_draw_and_impact_rules():
     _run_node("(async () => {" + FLOW_SETUP + r"""
 assert.deepStrictEqual(['斬撃','打撃','貫通','',null,'魔法'].map(attackEffect),
@@ -134,27 +121,27 @@ assert.strictEqual(calls[0][1].tone,'enemy');
 assert.strictEqual(calls[0][1].direction,1);
 assert.ok(calls[0][2].elapsedSeconds>=0.1 && calls[0][2].elapsedSeconds<0.15);
 assert.ok(measured.includes('[data-anchor="arena"]'));
-run({...base,outcome:'defender_win',applied:{damage:[{target_id:'a',hp:8,source:'dice'}]}},'attack');
+run(make({outcome:'defender_win',powers:[4,8],damage:[{target_id:'a',hp:8,source:'dice'}]}),'attack');
 assert.strictEqual(calls[0][0],'attack-strike'); assert.strictEqual(calls[0][1].direction,-1);
 assert.strictEqual(calls[0][1].tone,'ally');
 for (const lv of ['light','normal','rich']) for (const hp of [0,7,8,14,15]) {
   level=lv;
-  run({...base,applied:{damage:[{target_id:'d',hp,source:'dice'}]}},'outcome');
+  run(make({damage:[{target_id:'d',hp,source:'dice'}]}),'outcome');
   assert.strictEqual(names().includes('impact-flash'),lv==='rich' && hp>=15);
   const damage=calls.filter(c=>c[0]==='resolve-damage');
   assert.strictEqual(damage.reduce((sum,c)=>sum+c[1].amount,0),hp);
   assert.ok(damage.every(c=>c[1].shake===undefined));
 }
-level='rich'; run({...base,outcome:'draw'},'attack');
+level='rich'; run(make({outcome:'draw'}),'attack');
 assert.deepStrictEqual(names(),['attack-slash','attack-strike']);
 assert.deepStrictEqual(calls.map(c=>[c[1].mode,c[1].tier,c[1].direction,c[1].tone]),
   [['draw','small',1,'neutral'],['draw','small',-1,'neutral']]);
-run({...base,outcome:'draw'},'outcome');
+run(make({outcome:'draw'}),'outcome');
 assert.ok(names().includes('clash-flash')); assert.ok(!names().includes('clash-shade'));
 assert.ok(!names().includes('impact-flash'));
  run(base,'attack');
 assert.strictEqual(calls.length,1); assert.ok(measured.includes('[data-anchor="arena"]'));
-run({...base,applied:{damage:[]}},'attack'); assert.strictEqual(calls[0][1].tier,'small');
+run(make(),'attack'); assert.strictEqual(calls[0][1].tier,'small');
 // 結果からの同期では、過ぎた攻撃の動きを再生しない。
 run(base,'outcome',250); assert.ok(!names().some(n=>n.startsWith('attack-')));
 assert.ok(calls.every(c=>c[2].elapsedSeconds>=0.25 && c[2].elapsedSeconds<0.3));
@@ -162,55 +149,25 @@ assert.ok(calls.every(c=>c[2].elapsedSeconds>=0.25 && c[2].elapsedSeconds<0.3));
 """)
 
 
-def test_one_sided_hard_attack_fizzle_and_mass_summation():
+def test_one_sided_fizzle_and_mass_steps():
     _run_node("(async () => {" + FLOW_SETUP + r"""
-for (const kind of ['one_sided','hard_attack']) {
-  const step={...base,kind,rolls:{base_damage:9}};
+const free={powers:[9,null],damage:[{target_id:'d',hp:9,source:'dice'},{target_id:'d',hp:3,source:'on_hit'}]};
+for (const kind of ['one_sided','mass_individual']) {
+  const step=make({...free,kind});
   run(step,'power'); assert.deepStrictEqual(names(),['power-roll']);
   run(step,'attack'); assert.deepStrictEqual(names(),['attack-slash']);
   run(step,'outcome'); assert.ok(!names().includes('clash-flash'));
   assert.deepStrictEqual(calls.filter(c=>c[0]==='clash-shade').map(c=>c[1].winner),[false]);
+  assert.deepStrictEqual(calls.filter(c=>c[0]==='resolve-damage').map(c=>c[1].amount),[9,3]);
 }
-const blocked={...base,kind:'hard_attack',rolls:{power_a:9,power_b:12,blocked_by_evade:true}};
-run(blocked,'power'); assert.deepStrictEqual(names(),['power-roll','power-roll']);
-run(blocked,'outcome'); assert.ok(names().includes('clash-flash'));
-assert.strictEqual(calls.filter(c=>c[0]==='clash-shade').length,2);
 for(const stage of ['names','power','attack','outcome']) {
   run({...base,kind:'fizzle'},stage); assert.strictEqual(calls.length,0);
 }
-// 広域個別はkindが共通で、resolution_kindが実際の解決方式。
-for (const resolution_kind of ['clash','one_sided']) {
-  const step=flow._normalizeTraceEntry({kind:'mass_individual',resolution_kind,
-    outcome:'attacker_win',attacker_actor_id:'a',target_actor_id:'d',
-    rolls:{power_a:9,power_b:4,base_damage:9},
-    applied:{damage:[{target_id:'d',hp:12,source:'ダメージ'}]}});
-  assert.strictEqual(step.resolutionKind,resolution_kind);
-  run(step,'power'); assert.strictEqual(calls.length,resolution_kind==='clash'?2:1);
-  run(step,'outcome'); assert.strictEqual(names().includes('clash-flash'),resolution_kind==='clash');
-  assert.deepStrictEqual(calls.filter(c=>c[0]==='resolve-damage').map(c=>c[1].amount),[9,3]);
+// 広域は相手1人につき1段なので、ふつうのマッチと同じ演出になる。
+for (const kind of ['mass_individual','mass_summation']) for(const stage of ['power','attack','outcome']) {
+  run(base,stage); const plain=calls.map(c=>[c[0],c[1].side,c[1].amount,c[1].mode]);
+  run({...base,kind},stage); assert.deepStrictEqual(calls.map(c=>[c[0],c[1].side,c[1].amount,c[1].mode]),plain);
 }
-const mass={...base,applied:{damage:[]},kind:'mass_summation',participants:['sd','se'],
-  rolls:{attacker_power:25,defender_sum:10,delta:15},damageEvents:[
-    {target_id:'d',hp:10,damage_type:'mass_summation_delta'},
-    {target_id:'e',hp:15,damage_type:'mass_summation_delta'}]};
-run(mass,'power'); assert.strictEqual(calls.length,2);
-assert.ok(measured.includes('[data-anchor="power:defender"]'));
-run(mass,'attack'); assert.deepStrictEqual(names(),['attack-slash']);
-assert.strictEqual(calls[0][1].mode,'wide'); assert.strictEqual(calls[0][1].tier,'large');
-assert.ok(measured.includes('[data-anchor="arena"]'));
-run(mass,'outcome'); const damage=calls.filter(c=>c[0]==='resolve-damage');
-assert.strictEqual(damage.length,2); assert.deepStrictEqual(damage.map(c=>c[1].amount),[10,15]);
-assert.ok(!names().includes('clash-flash'));
-run({...mass,outcome:'defender_win'},'attack');
-assert.deepStrictEqual(names(),['attack-flash']); assert.strictEqual(calls[0][1].direction,-1);
-assert.ok(measured.includes('[data-anchor="arena"]'));
-run({...mass,outcome:'defender_win',damageEvents:[{target_id:'a',hp:15,damage_type:'mass_summation_delta'}]},'outcome');
-assert.strictEqual(calls.filter(c=>c[0]==='resolve-damage').length,1);
-assert.ok(measured.includes('[data-anchor="arena"]'));
-run({...mass,outcome:'draw'},'attack'); assert.strictEqual(calls.length,2);
-assert.ok(calls.every(c=>c[1].mode==='draw'));
-run({...mass,outcome:'draw',damageEvents:[]},'outcome'); assert.deepStrictEqual(names(),['clash-flash']);
-run({...mass,rolls:{delta:0},damageEvents:[]},'outcome'); assert.ok(!names().includes('resolve-damage'));
 })().catch(e=>{console.error(e);process.exitCode=1;});
 """)
 

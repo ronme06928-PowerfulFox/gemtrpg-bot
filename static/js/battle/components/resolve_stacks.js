@@ -20,7 +20,7 @@ export function stackSlots(items, layout) {
 // timeは勝敗からの秒数。毎回beforeから計算し、逆シーク・同期でも同じ値と光を返す。
 export function stacksAt(step, plan, actorId, time, level = 'normal', waitAt = Infinity) {
   const id = String(actorId);
-  if (step.kind === 'gem_blessing_prelude' || (step.kind === 'mass_summation' && id !== String(step.attackerActorId))) return [];
+  if (step.kind === 'gem_blessing_prelude') return [];
   const record = step.stacks?.[id];
   if (!record) return [];
   const values = new Map(record.before.map(row => [row.status, { ...row }])), changed = new Map();

@@ -1,13 +1,14 @@
-import { RESOLVE_WAIT_MS, resolveWaitMs, resolveStageStarts } from './resolve_stage_timing.js';
+import { beatAt, RESOLVE_WAIT_MS, resolveWaitMs, resolveStageStarts } from './resolve_stage_timing.js';
 import { renderStageStacks } from './resolve_stacks.js';
 import { stageMotionAt, renderStageMotion } from './resolve_stage_motion.js';
 import { pickStageLayout } from './resolve_stage_layout.js';
-import { renderResolveStage, fitResolveStage, isOneSidedPresentation, currentStageLayout } from './resolve_stage.js';
+import { exchangeAt, isOneSided } from './resolve_exchange.js';
+import { renderResolveStage, renderExchange, fitResolveStage, currentStageLayout } from './resolve_stage.js';
 import { store } from '../core/BattleStore.js';
 import { skillNameFromCommands } from '../utils/SkillUtils.js';
 import { eventBus } from '../core/EventBus.js';
 import { socketClient } from '../core/SocketClient.js';
-import { resolveStageTiming, playResolveStageFx, isDiceDamageSource, resolveOutcomePlan } from './resolve_flow_fx.js';
+import { resolveStageTiming, playResolveStageFx, resolveOutcomePlan } from './resolve_flow_fx.js';
 
 class ResolveFlowPanel {
     constructor() {
@@ -156,11 +157,9 @@ class ResolveFlowPanel {
         const map = {
             clash: '\u30de\u30c3\u30c1',
             one_sided: '\u4e00\u65b9\u653b\u6483',
-            hard_attack: '\u5f37\u786c\u653b\u6483',
             mass_individual: '\u5e83\u57df-\u500b\u5225',
             mass_summation: '\u5e83\u57df-\u5408\u7b97',
-            fizzle: '\u4e0d\u767a',
-            evade_insert: '\u56de\u907f\u5dee\u3057\u8fbc\u307f'
+            fizzle: '\u4e0d\u767a'
         };
         return map[String(kind || '')] || String(kind || 'unknown');
     }
@@ -260,9 +259,6 @@ class ResolveFlowPanel {
         const slotKey = side === 'attacker' ? step.attackerSlotId : step.defenderSlotId;
         const actorKey = side === 'attacker' ? step.attackerActorId : step.defenderActorId;
         const fromSlot = this._slotActorId(slotKey, state);
-        if (side === 'defender' && String(step.kind) === 'mass_summation' && !fromSlot && !actorKey) {
-            return '\u9632\u885b\u5074\u5168\u4f53';
-        }
         const name = this._actorNameById(actorKey || fromSlot, state);
         return name || '-';
     }
@@ -522,26 +518,15 @@ class ResolveFlowPanel {
             this._outcomeFxDeadline?.step === this._activeStep ? this._outcomeFxDeadline.atMs - Date.now() : 0));
     }
 
-    _revealStageByElapsed(elapsedMs, step) {
-        const timing = resolveStageTiming(step);
-        const elapsed = Math.max(0, elapsedMs);
-        let end = 0;
-        for (const row of timing) {
-            end += row.ms;
-            if (elapsed < end) return row.stage;
-        }
-        return timing[timing.length - 1].stage;
-    }
-
-    _notifyStage(stepKey, stage, step) {
-        const key = `${stepKey}:${stage}`;
+    _notifyStage(stepKey, { stage, order }, step) {
+        const key = `${stepKey}:${order}`;
         if (this._lastStageKey === key) return;
         this._lastStageKey = key;
         // 前置きのtraceは同期にも含まれる。直前の解決開始の合図と一致したときだけ鳴らす。
         const liveGemPrelude = step.kind === 'gem_blessing_prelude'
             && this._liveGemPreludeTimestamp !== null
             && this._liveGemPreludeTimestamp === step.timestamp;
-        const payload = { stepKey, stage, kind: step.kind, outcome: step.outcome };
+        const payload = { stepKey, stage, order, kind: step.kind, outcome: step.outcome };
         if (liveGemPrelude) {
             this._liveGemPreludeTimestamp = null;
             payload.liveGemPrelude = true;
@@ -568,12 +553,11 @@ class ResolveFlowPanel {
         keep.forEach((k) => this._powerRevealSePlayedKeys.add(k));
     }
 
-    _tryPlayPowerRevealSe(stepKey, revealStage) {
-        if (!stepKey) return;
-        const stage = String(revealStage || '');
-        if (stage !== 'power' && stage !== 'outcome') return;
-        if (this._powerRevealSePlayedKeys.has(stepKey)) return;
-        this._rememberPowerSePlayed(stepKey);
+    _tryPlayPowerRevealSe(stepKey, { stage, order }) {
+        if (!stepKey || stage !== 'power') return;
+        const key = `${stepKey}:${order}`;
+        if (this._powerRevealSePlayedKeys.has(key)) return;
+        this._rememberPowerSePlayed(key);
         if (typeof window === 'undefined') return;
         const sfx = window.SoundFx;
         if (!sfx || typeof sfx.playDiceRoll !== 'function') return;
@@ -617,17 +601,8 @@ class ResolveFlowPanel {
         const attackerSlotId = raw.attacker_slot_id || raw.attacker_slot || null;
         const defenderSlotId = raw.defender_slot_id || raw.defender_slot || null;
         const payload = (raw.outcome_payload && typeof raw.outcome_payload === 'object') ? raw.outcome_payload : {};
-        const delegateSummary = (payload.delegate_summary && typeof payload.delegate_summary === 'object')
-            ? payload.delegate_summary
-            : {};
-        const summaryRolls = (delegateSummary.rolls && typeof delegateSummary.rolls === 'object')
-            ? delegateSummary.rolls
-            : {};
-        const rolls = (raw.rolls && typeof raw.rolls === 'object') ? raw.rolls : {};
-        const parsedAtk = this._parseSkillFromCommand(rolls.command || summaryRolls.command || '');
-        const parsedDef = this._parseSkillFromCommand(rolls.command_b || summaryRolls.command_b || '');
-        const attackerSkillId = payload.skill_id || this._intentSkillId(state, attackerSlotId) || parsedAtk.id || null;
-        const defenderSkillId = raw.defender_skill_id || this._intentSkillId(state, defenderSlotId) || parsedDef.id || null;
+        const attackerSkillId = payload.skill_id || this._intentSkillId(state, attackerSlotId) || null;
+        const defenderSkillId = raw.defender_skill_id || this._intentSkillId(state, defenderSlotId) || null;
         const attackerSkillData = this._skillById(attackerSkillId);
         const defenderSkillData = this._skillById(defenderSkillId);
         // キャラが付けた名前（チャットパレットの【ID 名前】）を、スキルデータの名前より先に使う。
@@ -637,11 +612,10 @@ class ResolveFlowPanel {
         const attackerSkillName = ownName(raw.attacker_actor_id, attackerSlotId, attackerSkillId)
             || this._skillNameFromData(payload.skill)
             || this._skillNameFromData(attackerSkillData)
-            || parsedAtk.name
             || null;
         const defenderSkillName = ownName(raw.defender_actor_id || raw.target_actor_id, defenderSlotId, defenderSkillId)
             || this._skillNameFromData(defenderSkillData)
-            || parsedDef.name
+            || raw.defender_skill_name
             || null;
 
         return {
@@ -652,7 +626,7 @@ class ResolveFlowPanel {
             kind: String(raw.kind || 'unknown'),
             gemBlessings: Array.isArray(raw.gem_blessings) ? raw.gem_blessings : [],
             gemBlessingUsers: Array.isArray(raw.gem_blessing_users) ? raw.gem_blessing_users : [],
-            resolutionKind: raw.resolution_kind || null,
+            exchange: raw.exchange || null,
             outcome: String(raw.outcome || 'no_effect'),
             phase: String(raw.phase || ''),
             attackerSlotId,
@@ -666,7 +640,6 @@ class ResolveFlowPanel {
                 ? String(raw.display_label)
                 : null,
             timestamp: this._toNumber(raw.timestamp, Math.floor(Date.now() / 1000)),
-            rolls,
             applied: {
                 ...((raw.applied && typeof raw.applied === 'object') ? raw.applied : {}),
                 fired_effects: raw.applied?.fired_effects || raw.fired_effects || [],
@@ -674,8 +647,6 @@ class ResolveFlowPanel {
             selfDestructed: Array.isArray(raw.self_destructed) ? raw.self_destructed : [],
             stacks: raw.stacks || {},
             outcomePayload: payload,
-            damageEvents: Array.isArray(raw.damage_events) ? raw.damage_events : [],
-            participants: Array.isArray(raw.participants) ? raw.participants : [],
             attackerSkillId: attackerSkillId ? String(attackerSkillId) : null,
             defenderSkillId: defenderSkillId ? String(defenderSkillId) : null,
             attackerSkillNameHint: attackerSkillName ? String(attackerSkillName) : null,
@@ -699,7 +670,7 @@ class ResolveFlowPanel {
     _shouldHideStep(step) {
         if (!step || typeof step !== 'object') return false;
         const kind = String(step.kind || '');
-        if (kind === 'redirect' || kind === 'redirect_cancelled_by_no_redirect' || kind === 'evade_insert') {
+        if (kind === 'redirect' || kind === 'redirect_cancelled_by_no_redirect') {
             return true;
         }
         const notes = String(step.notes || '');
@@ -981,8 +952,14 @@ class ResolveFlowPanel {
         const shell = panel || document.getElementById(this._panelId);
         const elapsed = elapsedMs ?? Math.max(0, Date.now() - this._stepStartedAt);
         const level = typeof window !== 'undefined' && window.Fx?.getLevel ? window.Fx.getLevel() : 'normal';
-        renderStageMotion(shell?.querySelector('.resolve-stage-canvas'), stageMotionAt(this._activeStep, elapsed / 1000,
-            level));
+        const canvas = shell?.querySelector('.resolve-stage-canvas');
+        renderStageMotion(canvas, stageMotionAt(this._activeStep, elapsed / 1000, level));
+        if (canvas && this._activeStep.exchange) {
+            const beat = beatAt(this._activeStep, elapsed), state = store.state || {};
+            const names = Object.fromEntries(['attacker', 'defender'].map(side =>
+                [side, this._actorNameFromStep(this._activeStep, { ...state, stepActorVisuals: this._activeStep.actorVisuals }, side)]));
+            renderExchange(canvas, exchangeAt(this._activeStep, beat.index, beat.progress, names));
+        }
         if (window.Fx && shell) {
             const step = this._activeStep, starts = resolveStageStarts(step);
             const plan = step.kind === 'fizzle' ? null : resolveOutcomePlan(this, step, store.state);
@@ -1184,351 +1161,40 @@ class ResolveFlowPanel {
         return null;
     }
 
-    _parseSkillFromCommand(commandText) {
-        const src = String(commandText || '').trim();
-        if (!src) return { id: null, name: null };
-        const m = src.match(/\u3010\s*([^\s\u3011]+)(?:\s+([^\u3011]+))?\s*\u3011/);
-        if (!m) return { id: null, name: null };
-        return {
-            id: m[1] ? String(m[1]).trim() : null,
-            name: m[2] ? String(m[2]).trim() : null
-        };
-    }
-
     _resolveSkillMeta(step, side) {
         const payload = step?.outcomePayload || {};
-        const delegateSummary = (payload.delegate_summary && typeof payload.delegate_summary === 'object')
-            ? payload.delegate_summary
-            : {};
-        const summaryRolls = (delegateSummary.rolls && typeof delegateSummary.rolls === 'object')
-            ? delegateSummary.rolls
-            : {};
-        const rolls = step?.rolls || {};
-        const ownCommand = side === 'attacker'
-            ? (rolls.command || summaryRolls.command || '')
-            : (rolls.command_b || summaryRolls.command_b || '');
-        const parsed = this._parseSkillFromCommand(ownCommand);
-
         if (side === 'attacker') {
-            const skillId = step?.attackerSkillId || payload.skill_id || this._intentSkillId(store.state || {}, step?.attackerSlotId) || parsed.id || null;
+            const skillId = step?.attackerSkillId || payload.skill_id || this._intentSkillId(store.state || {}, step?.attackerSlotId) || null;
             const skillData = this._skillById(skillId);
             const skillName = step?.attackerSkillNameHint
                 || this._skillNameFromData(payload.skill)
                 || this._skillNameFromData(skillData)
-                || parsed.name
                 || skillId
                 || '-';
             return { id: skillId || '-', name: skillName || '-' };
         }
 
-        if (this._isOneSidedPresentation(step)) {
+        if (isOneSided(step)) {
             return { id: '-', name: '-' };
         }
 
         const inferredIntentSkillId = this._intentSkillId(store.state || {}, step?.defenderSlotId);
-        const defenderId = step?.defenderSkillId || inferredIntentSkillId || parsed.id || null;
+        const defenderId = step?.defenderSkillId || inferredIntentSkillId || null;
         const defenderSkillData = this._skillById(defenderId);
         const defenderName = step?.defenderSkillNameHint
             || this._skillNameFromData(defenderSkillData)
-            || parsed.name
             || defenderId
             || '-';
         return { id: defenderId || '-', name: defenderName || '-' };
     }
 
-    _isOneSidedPresentation(step) {
-        return isOneSidedPresentation(step);
-    }
-
-    _resolvePowerValues(step) {
-        const rolls = step?.rolls || {};
-        const attackerSnapshot = this._powerSnapshotForSide(step, 'attacker') || {};
-        const defenderSnapshot = this._powerSnapshotForSide(step, 'defender') || {};
-        const isOneSided = this._isOneSidedPresentation(step);
-        let attackPower = (
-            rolls.power_a ??
-            rolls.attacker_power ??
-            rolls.total_damage ??
-            rolls.final_damage ??
-            rolls.base_damage ??
-            attackerSnapshot.final_power ??
-            '-'
-        );
-        // One-sided flow should display the dice roll power (base), not post-effect total.
-        if (isOneSided) {
-            attackPower = (
-                rolls.base_damage ??
-                rolls.power_a ??
-                rolls.attacker_power ??
-                rolls.total_damage ??
-                rolls.final_damage ??
-                attackerSnapshot.final_power ??
-                '-'
-            );
-        }
-
-        let defensePower = rolls.power_b ?? rolls.defender_sum ?? defenderSnapshot.final_power ?? '-';
-        if (isOneSided) defensePower = '-';
-        return {
-            attacker: String(attackPower),
-            defender: String(defensePower)
-        };
-    }
-
-    _powerSnapshotForSide(step, side) {
-        const payload = step?.outcomePayload || {};
-        const delegateSummary = (payload.delegate_summary && typeof payload.delegate_summary === 'object')
-            ? payload.delegate_summary
-            : {};
-        const summaryRolls = (delegateSummary.rolls && typeof delegateSummary.rolls === 'object')
-            ? delegateSummary.rolls
-            : {};
-        const rolls = (step?.rolls && typeof step.rolls === 'object') ? step.rolls : {};
-
-        if (side === 'attacker') {
-            const snapshot = rolls.power_snapshot_a || rolls.power_snapshot || summaryRolls.power_snapshot_a || summaryRolls.power_snapshot;
-            return (snapshot && typeof snapshot === 'object') ? snapshot : null;
-        }
-
-        const snapshot = rolls.power_snapshot_b || summaryRolls.power_snapshot_b;
-        return (snapshot && typeof snapshot === 'object') ? snapshot : null;
-    }
-
-    _isDiceDamageSource(sourceRaw) {
-        return isDiceDamageSource(sourceRaw);
-    }
-
-    _commandForSide(step, side) {
-        const payload = step?.outcomePayload || {};
-        const delegateSummary = (payload.delegate_summary && typeof payload.delegate_summary === 'object')
-            ? payload.delegate_summary
-            : {};
-        const summaryRolls = (delegateSummary.rolls && typeof delegateSummary.rolls === 'object')
-            ? delegateSummary.rolls
-            : {};
-        const rolls = (step?.rolls && typeof step.rolls === 'object') ? step.rolls : {};
-        return side === 'attacker'
-            ? (rolls.command || summaryRolls.command || '')
-            : (rolls.command_b || rolls.command_d || summaryRolls.command_b || summaryRolls.command_d || '');
-    }
-
-    _resolveRangeFromRolls(step, side) {
-        const rolls = (step?.rolls && typeof step.rolls === 'object') ? step.rolls : {};
-        const minCandidates = side === 'attacker'
-            ? [rolls.min_damage_a, rolls.min_a, rolls.min_damage, rolls.min]
-            : [rolls.min_damage_b, rolls.min_b, rolls.min_damage_d, rolls.min_d, rolls.min];
-        const maxCandidates = side === 'attacker'
-            ? [rolls.max_damage_a, rolls.max_a, rolls.max_damage, rolls.max]
-            : [rolls.max_damage_b, rolls.max_b, rolls.max_damage_d, rolls.max_d, rolls.max];
-
-        const pick = (arr) => {
-            for (const v of arr) {
-                const n = Number(v);
-                if (Number.isFinite(n)) return n;
-            }
-            return null;
-        };
-        const min = pick(minCandidates);
-        const max = pick(maxCandidates);
-        if (!Number.isFinite(min) || !Number.isFinite(max)) return null;
-        return { min, max };
-    }
-
-    _diceRangeFromCommand(commandText) {
-        const raw = String(commandText || '').trim();
-        if (!raw) return null;
-        const cleaned = raw
-            .replace(/\u3010[^\u3011]*\u3011/g, '')
-            .replace(/\s+/g, '');
-        if (!cleaned) return null;
-        const terms = cleaned.match(/[+\-]?[^+\-]+/g);
-        if (!terms || terms.length === 0) return null;
-
-        let min = 0;
-        let max = 0;
-        let valid = false;
-        for (let termRaw of terms) {
-            if (!termRaw) continue;
-            let sign = 1;
-            if (termRaw[0] === '+') {
-                termRaw = termRaw.slice(1);
-            } else if (termRaw[0] === '-') {
-                sign = -1;
-                termRaw = termRaw.slice(1);
-            }
-            if (!termRaw) continue;
-
-            const diceMatch = termRaw.match(/^(\d*)d(\d+)$/i);
-            if (diceMatch) {
-                const count = diceMatch[1] ? Number(diceMatch[1]) : 1;
-                const faces = Number(diceMatch[2]);
-                if (!Number.isFinite(count) || !Number.isFinite(faces) || count <= 0 || faces <= 0) return null;
-                const tMin = count;
-                const tMax = count * faces;
-                if (sign > 0) {
-                    min += tMin;
-                    max += tMax;
-                } else {
-                    min -= tMax;
-                    max -= tMin;
-                }
-                valid = true;
-                continue;
-            }
-
-            if (/^\d+$/.test(termRaw)) {
-                const v = Number(termRaw);
-                if (!Number.isFinite(v)) return null;
-                min += sign * v;
-                max += sign * v;
-                valid = true;
-                continue;
-            }
-            return null;
-        }
-        if (!valid) return null;
-        return { min, max };
-    }
-
-    _resolvePowerBounds(step) {
-        return Object.fromEntries(['attacker', 'defender'].map(side => [side,
-            (side === 'defender' && (this._isOneSidedPresentation(step) || step.kind === 'mass_summation')) ? null
-                : this._resolveRangeFromRolls(step, side) || this._diceRangeFromCommand(this._commandForSide(step, side))
-        ]));
-    }
-
-    _resolvePowerRanges(step) {
-        return Object.fromEntries(Object.entries(this._resolvePowerBounds(step)).map(([side, range]) =>
-            [side, range ? `${range.min}~${range.max}` : '-']));
-    }
-
-    _collectDamageSummary(step, state) {
-        const bucket = new Map();
-        const pushDamage = (targetIdRaw, amountRaw, sourceRaw = '', forcedKind = null) => {
-            const amount = this._toNumber(amountRaw, 0);
-            if (amount <= 0) return;
-            const targetId = String(targetIdRaw || '');
-            const key = targetId || 'unknown';
-            if (!bucket.has(key)) {
-                bucket.set(key, { targetId, total: 0, dice: 0, effect: 0, details: [] });
-            }
-            const row = bucket.get(key);
-            row.total += amount;
-            const source = String(sourceRaw || '').trim();
-            const kind = forcedKind || (this._isDiceDamageSource(source) ? 'dice' : 'effect');
-            const normalizedSource = source.toLowerCase().includes('mass_summation_delta')
-                ? '合計ダメージ'
-                : (source || (kind === 'dice' ? 'ダイスダメージ' : 'キーワード効果ダメージ'));
-            row.details.push({ source: normalizedSource, amount, kind });
-            if (kind === 'dice') row.dice += amount;
-            else row.effect += amount;
-        };
-
-        const applied = step?.applied || {};
-        const appliedDamage = Array.isArray(applied.damage) ? applied.damage : [];
-        const massDamage = Array.isArray(step?.damageEvents) ? step.damageEvents : [];
-        const allDamageRows = [];
-        appliedDamage.forEach((d) => {
-            if (!d || typeof d !== 'object') return;
-            allDamageRows.push({
-                target_id: d.target_id,
-                amount: d.hp ?? d.amount ?? 0,
-                source: d.source || ''
-            });
-        });
-        massDamage.forEach((d) => {
-            if (!d || typeof d !== 'object') return;
-            allDamageRows.push({
-                target_id: d.target_id,
-                amount: d.hp ?? d.amount ?? 0,
-                source: d.damage_type || d.source || ''
-            });
-        });
-
-        const kind = String(step?.kind || '');
-        const rolls = step?.rolls || {};
-        const baseRoll = this._toNumber(rolls.base_damage, 0);
-        if ((kind === 'clash' || (kind === 'mass_individual' && step.resolutionKind === 'clash')) && allDamageRows.length > 0) {
-            const outcome = String(step?.outcome || '');
-            const powerA = this._toNumber(rolls.power_a, 0);
-            const powerB = this._toNumber(rolls.power_b, 0);
-            let primaryTargetId = '';
-            let primaryDice = 0;
-            if (outcome === 'attacker_win') {
-                primaryTargetId = String(step?.defenderActorId || step?.targetActorId || allDamageRows[0]?.target_id || '');
-                primaryDice = powerA;
-            } else if (outcome === 'defender_win') {
-                primaryTargetId = String(step?.attackerActorId || allDamageRows[0]?.target_id || '');
-                primaryDice = powerB;
-            }
-            let primaryTotal = 0;
-            const secondary = [];
-            allDamageRows.forEach((row) => {
-                const targetId = String(row?.target_id || '');
-                const amount = this._toNumber(row?.amount, 0);
-                if (amount <= 0) return;
-                if (primaryTargetId && targetId === primaryTargetId) primaryTotal += amount;
-                else secondary.push(row);
-            });
-            if (primaryTotal > 0) {
-                const dicePart = Math.min(Math.max(0, primaryDice), primaryTotal);
-                const effectPart = Math.max(0, primaryTotal - dicePart);
-                if (dicePart > 0) pushDamage(primaryTargetId, dicePart, 'ダイスダメージ', 'dice');
-                if (effectPart > 0) pushDamage(primaryTargetId, effectPart, 'キーワード効果ダメージ', 'effect');
-            }
-            secondary.forEach((row) => {
-                pushDamage(row.target_id, row.amount, row.source || 'キーワード効果ダメージ', 'effect');
-            });
-        } else if (this._isOneSidedPresentation(step) && allDamageRows.length > 0) {
-            const primaryTargetId = String(
-                step?.targetActorId || step?.defenderActorId || allDamageRows[0]?.target_id || ''
-            );
-            let primaryTotal = 0;
-            const secondary = [];
-            allDamageRows.forEach((row) => {
-                const targetId = String(row?.target_id || '');
-                const amount = this._toNumber(row?.amount, 0);
-                if (amount <= 0) return;
-                if (targetId === primaryTargetId) primaryTotal += amount;
-                else secondary.push(row);
-            });
-            if (primaryTotal > 0) {
-                const dicePart = Math.min(baseRoll, primaryTotal);
-                const effectPart = Math.max(0, primaryTotal - dicePart);
-                if (dicePart > 0) pushDamage(primaryTargetId, dicePart, 'ダイスダメージ', 'dice');
-                if (effectPart > 0) pushDamage(primaryTargetId, effectPart, 'キーワード効果ダメージ', 'effect');
-            }
-            secondary.forEach((row) => {
-                pushDamage(row.target_id, row.amount, row.source || 'キーワード効果ダメージ', 'effect');
-            });
-        } else {
-            allDamageRows.forEach((row) => {
-                pushDamage(row.target_id, row.amount, row.source || '');
-            });
-        }
-
-        const entries = Array.from(bucket.values());
-        const total = entries.reduce((sum, row) => sum + this._toNumber(row.total, 0), 0);
-        const diceTotal = entries.reduce((sum, row) => sum + this._toNumber(row.dice, 0), 0);
-        const effectTotal = entries.reduce((sum, row) => sum + this._toNumber(row.effect, 0), 0);
-        return {
-            entries,
-            total,
-            text: total > 0 ? `${total}` : '\u30c0\u30e1\u30fc\u30b8\u306a\u3057',
-            diceTotal,
-            effectTotal
-        };
-    }
-
     _outcomeHeadline(step, attackerName, defenderName) {
-        const kind = String(step?.kind || '');
-        if (this._isOneSidedPresentation(step)) {
+        if (isOneSided(step)) {
             return `${attackerName} 勝利`;
         }
         const outcome = String(step?.outcome || 'no_effect');
         if (outcome === 'attacker_win') return `${attackerName} \u52dd\u5229`;
         if (outcome === 'defender_win') {
-            if (kind === 'mass_summation') return '\u9632\u885b\u5074\u52dd\u5229';
             return `${defenderName} \u52dd\u5229`;
         }
         if (outcome === 'draw') return '\u5f15\u304d\u5206\u3051';
@@ -1636,8 +1302,9 @@ class ResolveFlowPanel {
         const elapsed = Math.max(0, Date.now() - this._stepStartedAt);
         const durationMs = this._stepDuration(step);
         const progress = Math.round(Math.max(0, Math.min(1, elapsed / durationMs)) * 100);
-        const revealStage = this._revealStageByElapsed(elapsed, step);
-        this._tryPlayPowerRevealSe(stepKey, revealStage);
+        const beat = beatAt(step, elapsed);
+        const revealStage = beat.stage;
+        this._tryPlayPowerRevealSe(stepKey, beat);
         const stepNum = Number(step.presentedIndex) > 0 ? step.presentedIndex
             : Number(step.displayIndex) > 0 ? step.displayIndex : Math.max(1, Number(step.stepIndex || 0) + 1);
         const stepNumLabel = step.displayLabel?.trim() || String(stepNum);
@@ -1675,7 +1342,7 @@ class ResolveFlowPanel {
         }
 
         const revealNode = panel.querySelector('.resolve-flow-reveal-stage');
-        this._notifyStage(stepKey, revealStage, step);
+        this._notifyStage(stepKey, beat, step);
         if (revealNode) {
             revealNode.textContent = this._revealLabel(revealStage);
         }

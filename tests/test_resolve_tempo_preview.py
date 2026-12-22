@@ -22,7 +22,7 @@ def test_production_tempo_is_plan_a_with_a_short_wait():
  // 別の段階の長さを渡せる（プレビューの比較用）。
  const quick={names:350,power:900,attack:600,outcome:1800,knockout:1200,fizzleOutcome:800};
  assert.deepStrictEqual(t.resolveStageTiming(clash,quick).map(r=>r.ms),[350,900,600,1800]);
- assert.strictEqual(t.fxPlaybackRate('attack',quick),700/600);
+ assert.strictEqual(t.fxPlaybackRate('attack',quick.attack),700/600);
  const before=stageMotionAt(clash,1.84,'normal',quick),after=stageMotionAt(clash,1.86,'normal',quick);
  assert.strictEqual(before.sides.attacker.gemBrightness,null);assert.ok(after.sides.attacker.gemBrightness>=1);
 })().catch(e=>{console.error(e);process.exitCode=1;});
@@ -62,7 +62,7 @@ def test_preview_tempo_variants_scale_the_roll_and_attack_but_not_the_numbers():
  const {createTimeline}=await import('./scripts/resolve_preview/timeline.mjs');
  const {loadSamples}=await import('./scripts/resolve_preview/skills.mjs');
  const t=await import('./static/js/battle/components/resolve_stage_timing.js');
- const fx=loadShared({});
+ const fx=loadShared({});global.window={};
  assert.deepStrictEqual(Object.keys(TEMPO_VARIANTS),['current','previous','quick']);
  assert.strictEqual(TEMPO_VARIANTS.current.tempo,t.RESOLVE_TEMPO);assert.strictEqual(TEMPO_VARIANTS.current.wait,600);
  const sample=(await loadSamples()).find(s=>s.id==='one-sided');
@@ -71,8 +71,8 @@ def test_preview_tempo_variants_scale_the_roll_and_attack_but_not_the_numbers():
   const sum=v.tempo.names+v.tempo.power+v.tempo.attack+v.tempo.outcome;
   assert.ok(Math.abs(tl.waitStart-sum/1000)<1e-9,key);assert.strictEqual(tl.wait,v.wait/1000);
   const roll=tl.events.find(e=>e.name==='power-roll'),attack=tl.events.find(e=>e.name.startsWith('attack-'));
-  assert.ok(Math.abs(roll.rate-t.fxPlaybackRate('power',v.tempo))<1e-9);
-  assert.ok(Math.abs(attack.rate-t.fxPlaybackRate('attack',v.tempo))<1e-9);
+  assert.ok(Math.abs(roll.rate-t.fxPlaybackRate('power',v.tempo.power))<1e-9);
+  assert.ok(Math.abs(attack.rate-t.fxPlaybackRate('attack',v.tempo.attack))<1e-9);
   // 命中（攻撃の定義の0.7秒目）が勝敗の始まりと一致する。
   assert.ok(Math.abs(attack.at+0.7/attack.rate-tl.outcomeStart)<1e-9,key);
   assert.ok(tl.events.filter(e=>e.name==='resolve-damage').every(e=>!e.rate||e.rate===1));

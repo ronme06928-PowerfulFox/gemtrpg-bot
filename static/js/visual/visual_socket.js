@@ -359,83 +359,14 @@ window.setupVisualSocketHandlers = function () {
         ].join('|');
     };
 
-    const isDiceDamageSource = (sourceRaw) => {
-        const source = String(sourceRaw || '').trim();
-        if (!source) return false;
-        const lower = source.toLowerCase();
-        if (source.includes('ダイス')) return true;
-        if (lower.includes('dice')) return true;
-        if (lower.includes('base_damage') || lower.includes('power_roll')) return true;
-        if (lower.includes('mass_summation_delta')) return true;
-        if (source.includes('差分ダメージ')) return true;
-        if (source.includes('合計ダメージ')) return true;
-        return false;
-    };
-
     const splitDamageOfTraceRow = (row) => {
-        const appliedDamage = Array.isArray(row?.applied?.damage) ? row.applied.damage : [];
-        const eventDamage = Array.isArray(row?.damage_events) ? row.damage_events : [];
-        const all = [...appliedDamage, ...eventDamage];
-        const kind = String(row?.kind || '');
-        let total = 0;
-        let dice = 0;
-        let effect = 0;
-
-        if ((kind === 'one_sided' || kind === 'fizzle') && Number.isFinite(Number(row?.rolls?.base_damage))) {
-            const base = Math.max(0, Number(row?.rolls?.base_damage || 0));
-            total = all.reduce((sum, d) => {
-                const n = Number(d?.hp ?? d?.amount ?? 0);
-                return sum + (Number.isFinite(n) && n > 0 ? n : 0);
-            }, 0);
-            dice = Math.min(base, total);
-            effect = Math.max(0, total - dice);
-            return { total, dice, effect };
-        }
-
-        if (kind === 'clash') {
-            const rolls = (row?.rolls && typeof row.rolls === 'object') ? row.rolls : {};
-            const outcome = String(row?.outcome || '');
-            const powerA = Number(rolls?.power_a ?? 0);
-            const powerB = Number(rolls?.power_b ?? 0);
-            const primaryTarget = (
-                outcome === 'attacker_win'
-                    ? String(row?.defender_actor_id || row?.target_actor_id || all?.[0]?.target_id || '')
-                    : (outcome === 'defender_win'
-                        ? String(row?.attacker_actor_id || all?.[0]?.target_id || '')
-                        : '')
-            );
-            const primaryDice = outcome === 'attacker_win'
-                ? (Number.isFinite(powerA) ? Math.max(0, powerA) : 0)
-                : (outcome === 'defender_win'
-                    ? (Number.isFinite(powerB) ? Math.max(0, powerB) : 0)
-                    : 0);
-
-            let primaryTotal = 0;
-            let secondaryTotal = 0;
-            all.forEach((d) => {
-                const n = Number(d?.hp ?? d?.amount ?? 0);
-                if (!Number.isFinite(n) || n <= 0) return;
-                total += n;
-                const targetId = String(d?.target_id || '');
-                if (primaryTarget && targetId === primaryTarget) primaryTotal += n;
-                else secondaryTotal += n;
-            });
-            if (primaryTotal > 0) {
-                dice = Math.min(primaryDice, primaryTotal);
-                effect = Math.max(0, primaryTotal - dice) + Math.max(0, secondaryTotal);
-                return { total, dice, effect };
-            }
-        }
-
-        all.forEach((d) => {
-            const n = Number(d?.hp ?? d?.amount ?? 0);
-            if (!Number.isFinite(n) || n <= 0) return;
-            total += n;
-            const src = d?.source ?? d?.damage_type ?? '';
-            if (isDiceDamageSource(src)) dice += n;
-            else effect += n;
+        const split = { total: 0, dice: 0, effect: 0 };
+        (row?.exchange?.events || []).filter((event) => event.type === 'damage').forEach((event) => {
+            const amount = event.amount - event.absorbed;
+            split.total += amount;
+            split[event.source === 'normal' ? 'dice' : 'effect'] += amount;
         });
-        return { total, dice, effect };
+        return split;
     };
 
     const buildResolveSummaryLines = (stateLike) => {
@@ -445,7 +376,7 @@ window.setupVisualSocketHandlers = function () {
         const seen = new Set();
         trace.forEach((row, idx) => {
             const kind = String(row?.kind || '');
-            if (!kind || kind === 'evade_insert') return;
+            if (!kind) return;
             const key = resolveTraceKey(row, idx);
             if (seen.has(key)) return;
             seen.add(key);

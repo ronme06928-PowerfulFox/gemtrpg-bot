@@ -1,20 +1,13 @@
+import { knockedOut } from './resolve_exchange.js';
+
 // 記録から結果段階の表示順を決める。現在HPやログ文からは推測しない。
 const EFFECT_SOURCE_STATUS = Object.freeze({ 'W-01': '出血', 'W-03': '破裂', 'W-05': '亀裂', 'W-07': '戦慄', 'W-09': '荊棘' });
 // 同じ対象の数字を縦に並べるときの行の高さ（本体・追加）と、行の間のゆとり。後の数字を出す間隔はここから決める。
 export const DAMAGE_STACK_ROW_HEIGHTS = Object.freeze({ dice: 52, effect: 36 });
 export const DAMAGE_STACK_MARGIN = 8;
 
-export function collectDamageKnockouts(step) {
-  const ids = new Set();
-  for (const row of [...(step.applied?.damage || []), ...(step.damageEvents || [])]) {
-    if (row.hp_after === null || row.hp_after === undefined) continue;
-    if (Number(row.hp_after) === 0 && Number(row.hp ?? row.amount) >= 1 && row.target_id) ids.add(String(row.target_id));
-  }
-  return ids;
-}
-
 export function collectKnockouts(step) {
-  return new Set([...collectDamageKnockouts(step), ...(step.selfDestructed || []).map(String)]);
+  return new Set([...knockedOut(step), ...(step.selfDestructed || []).map(String)]);
 }
 
 export function planResolveOutcome(step, popups, windowSeconds, fx, laneFor = id => id) {
@@ -55,10 +48,9 @@ export function planResolveOutcome(step, popups, windowSeconds, fx, laneFor = id
   const entries = new Map();
   for (const [lane, groups] of lanes) groups.forEach((group, i) => entries.set(group, layouts.get(lane).groups[i]));
   const koIds = collectKnockouts(step);
-  let wave = 0;
   const events = popups.filter(popup => popup.kind === 'dice').map(popup => ({
     name: 'resolve-damage', targetId: popup.targetId, params: { ...popup },
-    at: step.kind === 'mass_summation' && popup.targetId !== String(step.attackerActorId) ? wave++ * 0.15 : 0,
+    at: 0,
   }));
   let stopSeconds = 0, groupCount = 0;
   for (const [lane, layout] of layouts) {

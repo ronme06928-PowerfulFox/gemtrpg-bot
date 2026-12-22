@@ -25,7 +25,7 @@ def main():
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.route("https://**", lambda route: route.abort())
         page.goto((ROOT / "_local/fx_gallery/fx_gallery.html").as_uri(), wait_until="domcontentloaded")
-        assert page.locator(".gallery-card").count() == 25
+        assert page.locator(".gallery-card").count() == 38
         for effect in ["attack-slash", "attack-strike", "attack-pierce", "hit-react", "hit-shake"]:
             card = f'.effect-card[data-effect="{effect}"]'
             options = page.locator(card + " .sample option").evaluate_all("els=>els.map(el=>el.value)")
@@ -54,7 +54,7 @@ def main():
         page.goto((ROOT / "_local/resolve_preview/resolve_preview.html").as_uri(), wait_until="domcontentloaded")
         for width in ["1180", "660"]:
             choose(page.locator(".width-select"), width)
-            for sample in ["ally-win", "enemy-ko", "one-sided", "summation", "fizzle", "hard-attack", "mass-individual"]:
+            for sample in ["ally-win", "enemy-ko", "one-sided", "summation", "fizzle", "mass-individual", "clash-longest", "triple-free", "evade-break"]:
                 choose(page.locator(".sample-select"), sample)
                 for level in ["light", "normal", "rich"]:
                     choose(page.locator(".level-select"), level)
@@ -66,19 +66,12 @@ def main():
                         assert page.locator(".preview-canvas").evaluate("el=>JSON.stringify([...el.querySelectorAll('*')].map(n=>[n.getAttribute('class'),n.style.cssText,n.getAttribute('transform'),n.getAttribute('d'),n.children.length?null:n.textContent]))") == shot, (sample, level, t)
                         checks += 1
                     if sample == "summation" and level != "light":
-                        seek(page, 2.44)
-                        assert page.locator(".participants .portrait").evaluate_all("els=>els.every(el=>!!el.style.translate)")
                         seek(page, 2.52)
-                        data = page.evaluate("""() => {
-                          const lane=document.querySelector('[data-anchor="damage:participants"]');
-                          const group=document.querySelector('.participants');
-                          const attack=document.querySelector('.event-attack-slash,.event-attack-strike,.event-attack-pierce,.event-attack-flash');
-                          const numbers=[...lane.querySelectorAll('.fx-root')];
-                          return {lane:lane.style.translate,group:group.style.translate,attack:attack.style.translate,
-                            inBounds:numbers.every(el=>parseFloat(el.style.left)>0&&parseFloat(el.style.left)<parseFloat(lane.style.width))};
-                        }""")
-                        assert data["lane"] and data["lane"] == data["group"] == data["attack"], data
-                        assert data["inBounds"], data
+                        data = page.evaluate("""() => [document.querySelector('[data-anchor="damage:defender"]'),
+                          document.querySelector('.combatant.defender'),
+                          document.querySelector('.event-attack-slash,.event-attack-strike,.event-attack-pierce,.event-attack-flash')]
+                          .map(el => el.style.translate)""")
+                        assert data[0] and len(set(data)) == 1, data
         choose(page.locator(".sample-select"), "summation")
         choose(page.locator(".width-select"), "1180")
         choose(page.locator(".level-select"), "rich")

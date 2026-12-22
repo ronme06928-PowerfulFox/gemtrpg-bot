@@ -29,9 +29,10 @@ def test_knocked_out_target_numbers_and_band_leave_when_the_glass_breaks():
 (async()=>{
 const Fx=loadShared({});
 const {planResolveOutcome}=await import('./static/js/battle/components/resolve_flow_result_fx.js');
-const step={kind:'clash',applied:{damage:[{target_id:'d',hp:9,hp_after:0,source:'dice'}],statuses:[],fired_effects:[
+const {exchangeOf}=await import('./scripts/fx_gallery/exchange.mjs');
+const step={kind:'clash',exchange:exchangeOf({damage:[{target_id:'d',hp:9,hp_after:0,source:'dice'}]}),applied:{statuses:[],fired_effects:[
   {term_id:'W-07',name:'戦慄殺到',actor_id:'a',target_id:'d',results:[{name:'戦慄',delta:-5},{name:'MP',delta:-5}]},
-]},damageEvents:[]};
+]}};
 const popups=[{targetId:'d',amount:9,kind:'dice'}];
 const plan=planResolveOutcome(step,popups,6.1,Fx,()=>'defender');
 const ko=plan.events.find(e=>e.name==='ko-shatter');

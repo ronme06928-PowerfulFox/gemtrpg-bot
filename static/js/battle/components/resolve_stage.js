@@ -1,16 +1,6 @@
 import { resolveWaitMs } from './resolve_stage_timing.js';
-import { applyLayout, getLayout, participantSlots, sideBox, fitStage } from './resolve_stage_layout.js';
-
-export function isOneSidedPresentation(step) {
-  const kind = String(step?.kind || '');
-  if (kind === 'one_sided' || kind === 'fizzle') return true;
-  if (kind === 'mass_individual') return step.resolutionKind === 'one_sided';
-  if (kind === 'hard_attack') {
-    const rolls = (step?.rolls && typeof step.rolls === 'object') ? step.rolls : {};
-    return !Boolean(rolls.blocked_by_evade);
-  }
-  return false;
-}
+import { isOneSided, resultText } from './resolve_exchange.js';
+import { applyLayout, getLayout, sideBox, fitStage } from './resolve_stage_layout.js';
 
 export const plainSkillText = text => String(text).replace(/\[\[[^|\]]+\|([^\]]+)\]\]/g, '$1');
 const attributePaths = {
@@ -19,32 +9,20 @@ const attributePaths = {
   貫通: 'M20 3 27 15l-5 8v14h-4V23l-5-8Z M10 28h20',
 };
 
-export function stageSample(flow, step, state) {
-  const participants = step.participants || Object.keys(step.rolls?.defender_powers || {});
-  const slots = { ...state.slots };
-  for (const slot of participants) slots[slot] ||= { actor_id: flow._slotActorId(slot, state) || slot };
-  return { step: { ...step, participants }, state: { ...state, slots } };
-}
-
 export function renderResolveStage(flow, step, state, layout) {
   state = { ...state, stepActorVisuals: step.actorVisuals };
   const e = value => flow._escape(String(value ?? ''));
-  const sample = stageSample(flow, step, state);
-  const summation = step.kind === 'mass_summation';
-  const oneSided = step.kind !== 'fizzle' && flow._isOneSidedPresentation(step);
-  const powers = flow._resolvePowerValues(step);
-  const ranges = flow._resolvePowerRanges(step);
+  const oneSided = step.kind !== 'fizzle' && isOneSided(step);
   const portrait = id => {
     const visual = flow._actorVisualMeta(id, state);
     return `<div class="portrait${visual.image ? '' : ' missing-portrait'}" data-anchor="portrait:${e(id)}">${visual.image
       ? `<img src="${e(visual.image)}" alt="${e(visual.name)}" draggable="false">`
       : `<div class="silhouette-head"></div><div class="silhouette-body"></div><span class="silhouette-initial">${e(Array.from(visual.name)[0] || '?')}</span>`}</div>`;
   };
-  const gem = (value, range, key, small = false) => `<div class="gem${small ? ' small-gem' : ''} reveal-block reveal-power"><div class="gem-facets"></div><strong class="power-number" data-anchor="power:${e(key)}">${e(value ?? '—')}</strong><small class="power-range">${e(range || '合計')}</small></div>`;
+  const gem = side => `<div class="gem reveal-block reveal-power"><div class="gem-facets"></div><strong class="power-number" data-anchor="power:${side}">—</strong><small class="power-range"></small></div>`;
   const descriptions = [];
   const combatants = ['attacker', 'defender'].map(side => {
     const id = step[`${side}ActorId`] || flow._slotActorId(step[`${side}SlotId`], state) || (side === 'defender' ? step.targetActorId : null);
-    const group = summation && side === 'defender';
     const unarmed = oneSided && side === 'defender';
     const meta = flow._resolveSkillMeta(step, side);
     // 不発の守備側も札を残す。進行・判定用の一方攻撃判定とは分ける。
@@ -52,51 +30,67 @@ export function renderResolveStage(flow, step, state, layout) {
       meta.id = step.defenderSkillId;
       meta.name = step.defenderSkillNameHint || flow._skillNameFromData(flow._skillById(meta.id)) || meta.id;
     }
-    if (group && meta.id === '-') {
-      meta.id = '';
-      meta.name = '防御威力合計';
-    }
     const data = flow._skillById(meta.id) || {};
     const char = flow._characterById(id, state);
-    const first = sample.step.participants[0];
-    const toneChar = group ? flow._characterById(flow._slotActorId(first, state), state) : char;
     const enemy = typeof window !== 'undefined' && typeof window.resolveTokenSide === 'function'
-      ? window.resolveTokenSide(toneChar) === 'enemy' : toneChar?.type === 'enemy';
-    const name = group ? `防御側 · ${sample.step.participants.length}人` : flow._actorNameById(id, state) || '-';
-    let figures = portrait(id);
-    if (group) {
-      const slots = participantSlots(layout, sample);
-      figures = `<div class="participants" style="left:${layout.participants.x}px;width:${layout.participants.width}px;--slot:${slots.step}px;--small-gem:${slots.gem}px">${slots.items.map((p, i) => {
-        const member = flow._actorVisualMeta(p.id, state);
-        return `<div class="participant ${flow._characterById(p.id, state)?.type === 'enemy' ? 'enemy' : 'ally'}" data-actor-id="${e(p.id)}" style="left:${p.x}px;width:${p.width}px;z-index:${i + 1}"><div class="participant-column" data-anchor="participant:${e(p.id)}" style="width:${p.step}px"></div>${gem(p.power, null, p.id, true)}${portrait(p.id)}<span class="participant-name" title="${e(member.name)}">${e(member.name)}</span></div>`;
-      }).join('')}${slots.more ? `<div class="participant-more" title="ほか${slots.more.count}人" style="left:${slots.more.x + (slots.width - slots.gem) / 2}px;width:${slots.gem}px">+${slots.more.count}</div>` : ''}</div>`;
-    }
+      ? window.resolveTokenSide(char) === 'enemy' : char?.type === 'enemy';
+    const name = flow._actorNameById(id, state) || '-';
     const fields = ['コスト', '発動時効果', '特記'].filter(label => String(data[label] || '').trim());
     if (!unarmed && fields.length) descriptions.push({ side, name: meta.name, fields: fields.map(label => `<div class="skill-field" data-field="${label}">${label}　${e(plainSkillText(data[label]))}</div>`).join('') });
     const attribute = data['属性'] || '';
-    const plaque = unarmed ? '' : `<div class="skill-plaque reveal-block reveal-power"><span class="attribute-icon">${attributePaths[attribute] ? `<svg viewBox="0 0 40 40" role="img" aria-label="${e(attribute)}"><path d="${attributePaths[attribute]}"></path></svg>` : ''}</span><span class="skill-name" title="${e(meta.name)}">${e(meta.name)}</span><small class="skill-id">${e(meta.id)}</small></div>${gem(step.kind === 'fizzle' ? '—' : powers[side], group ? null : ranges[side]?.replace('~', '〜'), side)}`;
-    const stacks = group ? '' : `<div class="stack-row ${side}" data-stack-actor-id="${e(id)}"></div>`;
-    return `<div class="combatant ${side} ${enemy ? 'enemy' : 'ally'}" data-anchor="half:${side}">${figures}${stacks}<div class="character-name" title="${e(name)}">${e(name)}</div>${plaque}</div>`;
+    const plaque = unarmed ? '' : `<div class="skill-plaque reveal-block reveal-power"><span class="attribute-icon">${attributePaths[attribute] ? `<svg viewBox="0 0 40 40" role="img" aria-label="${e(attribute)}"><path d="${attributePaths[attribute]}"></path></svg>` : ''}</span><span class="skill-name" title="${e(meta.name)}">${e(meta.name)}</span><small class="skill-id">${e(meta.id)}</small></div>${gem(side)}<div class="dice-row reveal-block reveal-power"></div>`;
+    return `<div class="combatant ${side} ${enemy ? 'enemy' : 'ally'}" data-anchor="half:${side}">${portrait(id)}<div class="stack-row ${side}" data-stack-actor-id="${e(id)}"></div><div class="character-name" title="${e(name)}"><span class="name-text">${e(name)}</span><span class="vitals"></span></div>${plaque}</div>`;
   }).join('');
-  const lanes = (summation ? `<div class="damage-lane" data-anchor="damage:participants" style="left:0;top:0;width:${layout.width}px;height:${layout.arenaHeight}px"></div>` : '') + ['attacker', 'defender'].map(side => ['damage', 'band'].map(kind => {
+  const lanes = ['attacker', 'defender'].map(side => ['damage', 'band'].map(kind => {
     const b = sideBox(layout, layout[kind], side);
     return `<div class="${kind}-lane" data-anchor="${kind}:${side}" style="left:${b.x}px;top:${b.y}px;width:${b.width}px;height:${b.height}px"></div>`;
   }).join('')).join('');
-  const damage = flow._collectDamageSummary(step, state);
   const attacker = flow._actorNameFromStep(step, state, 'attacker');
-  const defender = summation ? '防御側' : flow._actorNameFromStep(step, state, 'defender');
+  const defender = flow._actorNameFromStep(step, state, 'defender');
+  const result = resultText(step, { attacker, defender });
   const headline = step.kind === 'fizzle' ? '不発' : oneSided ? `${attacker} 勝利` : flow._outcomeHeadline(step, attacker, defender);
   const tiebreak = flow._tiebreakNoteForStep(step, state);
   return `<div class="resolve-stage-host"><div class="resolve-stage-canvas${layout.width === 660 ? ' narrow' : ''}${step.kind === 'fizzle' ? ' fizzle' : ''}">
     <div class="resolve-flow-card theatre">
       <div class="top-band"><span class="resolve-title">GEMLIA / RESOLVE</span><span class="resolve-flow-kind">${e(flow._kindLabel(step.kind))}　#<span class="step-number"></span></span><span class="resolve-flow-reveal-stage phase-label"></span></div>
       <div class="arena" data-anchor="arena">${combatants}${lanes}<div class="clash-point" data-anchor="clash">${step.kind === 'fizzle' ? '不発' : oneSided ? e(flow._kindLabel(step.kind)) : 'VS'}</div></div>
-      <div class="result-band reveal-block reveal-outcome"><span class="result-winner" title="${e(headline)}">${e(headline)}</span><span class="result-damage">・ 総ダメージ ${damage.total}（ダイス ${damage.diceTotal} ／ 効果 ${damage.effectTotal}）</span></div>
+      <div class="result-band reveal-block reveal-outcome"><span class="result-winner" title="${e(headline)}">${e(headline)}</span><span class="result-damage">・ ${e(result.damage)}</span><span class="result-notes" title="${e(result.notes)}">${e(result.notes)}</span></div>
+      <div class="exchange-caption"></div>
       <div class="progress-band"><button type="button" class="resolve-flow-next-btn">次のマッチへ</button><button type="button" class="resolve-flow-claim-btn">進行役を引き継ぐ</button><label class="resolve-flow-auto-label"><input type="checkbox" class="resolve-flow-auto-checkbox"> 自動進行（表示後${resolveWaitMs(step) / 1000}秒）</label><div class="resolve-flow-waiting"></div><div class="resolve-flow-timer"><div class="fill"></div></div></div>
       <div class="resolve-stage-notes">${tiebreak ? `<div class="resolve-flow-tiebreak">${e(tiebreak)}</div>` : ''}${step.notes ? `<div class="resolve-flow-notes reveal-block reveal-outcome">${e(step.notes)}</div>` : ''}</div>
     </div>
     <div class="skill-descriptions reveal-block reveal-power" data-active="${descriptions[0]?.side || 'attacker'}"${descriptions.length ? '' : ' hidden'}><div class="description-tabs">${descriptions.map(d => `<button type="button" class="description-tab ${d.side}" data-side="${d.side}" aria-pressed="${d.side === descriptions[0].side}">${d.side === 'attacker' ? '攻撃側' : '防御側'}</button>`).join('')}</div>${descriptions.map(d => `<section class="description ${d.side}"><h3>${d.side === 'attacker' ? '攻撃側' : '防御側'} / ${e(d.name)}</h3><div class="skill-copy">${d.fields}</div></section>`).join('')}</div>
   </div></div>`;
+}
+
+// 区切りごとに変わる文字だけを書き換える。同じ内容なら触らない。
+export function renderExchange(canvas, frame) {
+  const write = (node, key, text) => {
+    if (!node || node.dataset.key === key) return false;
+    node.dataset.key = key;
+    if (text !== undefined) node.textContent = text;
+    return true;
+  };
+  for (const side of ['attacker', 'defender']) {
+    const { dice, power, range, note, hp, barrier } = frame[side];
+    const node = canvas.querySelector(`.combatant.${side}`);
+    if (!node) continue;
+    const vitals = hp === null ? '' : `HP ${hp}${barrier ? `　バリア ${barrier}` : ''}`;
+    write(node.querySelector('.vitals'), vitals, vitals);
+    write(node.querySelector('.power-number'), String(power ?? '—'), String(power ?? '—'));
+    const small = note || (range ? `${range.min}〜${range.max}` : '');
+    write(node.querySelector('.power-range'), small, small);
+    const row = node.querySelector('.dice-row');
+    if (write(row, JSON.stringify(dice))) row.replaceChildren(...dice.map((die, i) => {
+      const chip = row.ownerDocument.createElement('span');
+      chip.className = ['die', die.state, die.hard && 'hard', die.active && 'active'].filter(Boolean).join(' ');
+      chip.textContent = die.text;
+      chip.title = [`${i + 1}個目`, die.faces === null ? '消滅済み' : `d${die.faces}`, die.hard && '強硬',
+        { lost: '消滅', breaking: '消滅', restored: '出目0で復帰' }[die.state]].filter(Boolean).join('・');
+      return chip;
+    }));
+  }
+  write(canvas.querySelector('.exchange-caption'), frame.caption, frame.caption);
 }
 
 export function fitNames(canvas) {

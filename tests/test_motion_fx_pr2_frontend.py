@@ -28,24 +28,24 @@ def test_weighted_stages_and_notifications_do_not_repeat_on_rerender():
 (async () => {
 const { ResolveFlowPanel } = await import('./static/js/battle/components/ResolveFlowPanel.js');
 const { eventBus } = await import('./static/js/battle/core/EventBus.js');
-const { resolveStageStarts } = await import('./static/js/battle/components/resolve_stage_timing.js');
+const { resolveStageStarts, beatAt } = await import('./static/js/battle/components/resolve_stage_timing.js');
 const flow = new ResolveFlowPanel();
 // 段階の境界は本番の段階表から求める。
 const s = Object.fromEntries(Object.entries(resolveStageStarts({})).map(([k,v]) => [k,v*1000]));
 const cases = [[-1,'names'],[0,'names'],[s.power-1,'names'],[s.power,'power'],[s.attack-1,'power'],
   [s.attack,'attack'],[s.outcome-1,'attack'],[s.outcome,'outcome'],[s.wait+600,'outcome'],[9000,'outcome']];
-for (const [t, stage] of cases) assert.strictEqual(flow._revealStageByElapsed(t,{}),stage);
-assert.strictEqual(flow._revealStageByElapsed(s.power/2,{}),'names');
+for (const [t, stage] of cases) assert.strictEqual(beatAt({},t).stage,stage);
+assert.strictEqual(beatAt({},s.power/2).stage,'names');
 const seen = [];
 eventBus.on('battle:resolve:flow:stage', p => seen.push(p));
 const step = {kind:'clash',outcome:'draw'};
-for (const stage of ['names','names','power','power','attack','outcome','outcome']) {
-  flow._notifyStage('raw:0',stage,step);
-}
-assert.deepStrictEqual(seen.map(p => p.stage),['names','power','attack','outcome']);
-assert.deepStrictEqual(seen[3], {stepKey:'raw:0', stage:'outcome', kind:'clash', outcome:'draw'});
-flow._notifyStage('raw:1','power',step);
-assert.strictEqual(seen.length,5);
+// 同じ段階でも、2回目の衝突・打は別の区切りとして1回ずつ知らせる。
+const rows = ['names','power','power','attack','outcome'].map((stage,order) => ({stage,order}));
+for (const beat of rows) for (let i=0;i<3;i++) flow._notifyStage('raw:0',beat,step);
+assert.deepStrictEqual(seen.map(p => [p.stage,p.order]),rows.map(r => [r.stage,r.order]));
+assert.deepStrictEqual(seen[4], {stepKey:'raw:0', stage:'outcome', order:4, kind:'clash', outcome:'draw'});
+flow._notifyStage('raw:1',rows[1],step);
+assert.strictEqual(seen.length,6);
 })().catch(e => { console.error(e); process.exitCode = 1; });
 """)
 
@@ -64,47 +64,10 @@ assert.strictEqual(host.children.length,0);
 """)
 
 
-def test_damage_popups_keep_existing_totals_and_preserve_known_effect_sources():
-    _run_node(r"""
-(async () => {
-const { ResolveFlowPanel } = await import('./static/js/battle/components/ResolveFlowPanel.js');
-const { collectDamagePopups } = await import('./static/js/battle/components/resolve_flow_fx.js');
-const flow = new ResolveFlowPanel();
-const step = {kind:'clash',outcome:'attacker_win',attackerActorId:'a',defenderActorId:'d',
-  rolls:{power_a:9,power_b:4}, applied:{damage:[
-    {target_id:'d',hp:9,source:'ダイスダメージ'},
-    {target_id:'d',hp:2,source:'rupture'}, {target_id:'d',hp:3,source:'on_hit'},
-    {target_id:'a',hp:1,source:'thorns'}, {target_id:'a',hp:2,source:'bleed_flood'},
-    {target_id:'a',hp:3,source:'fissure'}, {target_id:'a',hp:4,source:'出血'},
-    {target_id:'a',hp:-4,source:'heal'}, {target_id:'a',hp:'bad',source:'rupture'},
-  ]}};
-const summary = flow._collectDamageSummary(step, {});
-const result = collectDamagePopups(summary.entries, step.applied.damage);
-assert.strictEqual(result.reduce((n,r) => n+r.amount,0), summary.total);
-assert.deepStrictEqual(result.filter(r => r.kind === 'dice').map(r => [r.targetId,r.amount]),[['d',9]]);
-assert.deepStrictEqual(result.filter(r => r.status).map(r => r.status),['破裂','荊棘','出血','亀裂','出血']);
-assert.strictEqual(result.find(r => r.source === 'on_hit').status, null);
-// 現行traceの汎用HP差分から、存在しない状態のアイコンを推測しない。
-step.applied.damage = [{target_id:'d',hp:12,source:'ダメージ'}];
-const generic = collectDamagePopups(flow._collectDamageSummary(step,{}).entries,step.applied.damage);
-assert.deepStrictEqual(generic.map(r => [r.amount,r.kind,r.status]),[[9,'dice',null],[3,'effect',null]]);
-step.applied.damage = [{target_id:'d',hp:9,source:'dice'},
-  {target_id:'d',hp:2,source:'END_MATCH'}, {target_id:'d',hp:3,source:'未知の効果'}];
-const unknown = collectDamagePopups(flow._collectDamageSummary(step,{}).entries,step.applied.damage);
-assert.deepStrictEqual(unknown.map(r => [r.amount,r.status]),[[9,null],[2,null],[3,null]]);
-// 引き分けでも記録の対象だけへ。空・ゼロは何も出さない。
-step.outcome = 'draw'; step.applied.damage = [{target_id:'a',hp:2,source:'荊棘'}];
-assert.strictEqual(collectDamagePopups(flow._collectDamageSummary(step,{}).entries,step.applied.damage)[0].targetId,'a');
-assert.deepStrictEqual(collectDamagePopups([],[]),[]);
-})().catch(e => {console.error(e); process.exitCode = 1;});
-""")
-
-
 def test_portraits_are_stage_figures_with_a_silhouette_fallback():
     stage = (ROOT / "static/js/battle/components/resolve_stage.js").read_text(encoding="utf-8")
     assert 'silhouette-initial' in stage
     assert 'missing-portrait' in stage
-    assert 'participant-column' in stage
     assert 'resolve-flow-background' not in stage
 
 

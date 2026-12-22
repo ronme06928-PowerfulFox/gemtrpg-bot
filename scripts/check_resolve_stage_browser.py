@@ -1,6 +1,7 @@
 """PR57-1: 実DOMで描画・縮小・タブ・演出座標を検査する（Playwright + Chrome）。"""
 import json
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from tempfile import TemporaryDirectory
 from pathlib import Path
 
@@ -18,7 +19,8 @@ import './static/js/fx/fx_effects.js';
 import {ResolveFlowPanel} from './static/js/battle/components/ResolveFlowPanel.js';
 import {store} from './static/js/battle/core/BattleStore.js';
 import {playResolveStageFx,resolveStageTiming} from './static/js/battle/components/resolve_flow_fx.js';
-import {getLayout,participantSlots,stageFxPlacement,fitStage} from './static/js/battle/components/resolve_stage_layout.js';
+import {getLayout,stageFxPlacement,fitStage} from './static/js/battle/components/resolve_stage_layout.js';
+import {isOneSided} from './static/js/battle/components/resolve_exchange.js';
 import {resolveStageStarts} from './static/js/battle/components/resolve_stage_timing.js';
 import {stageMotionAt,renderStageMotion} from './static/js/battle/components/resolve_stage_motion.js';
 const samples=__SAMPLES__,skills=__SKILLS__;
@@ -32,7 +34,7 @@ window.Fx.play=(name,params,options)=>{
   const fx=Object.create(window.Fx.get(name));fx.mount(root,{...params,level:'normal'});fx.render(0.5);
   const item={name,params,options,root,fx};events.push(item);return item;
 };
-window.qa={samples,getLayout,participantSlots,stageFxPlacement,fitStage,flow,seekMotion(time,level){
+window.qa={samples,getLayout,stageFxPlacement,fitStage,isOneSided,flow,seekMotion(time,level){
   const canvas=document.querySelector('.resolve-stage-canvas');
   renderStageMotion(canvas,stageMotionAt(flow._activeStep,time,level));
   return [...canvas.querySelectorAll('.portrait,.skill-plaque,.gem,.character-name,.clash-point')].map(el=>el.style.cssText);
@@ -65,6 +67,116 @@ await writeFile(process.argv[1],html,'utf8');
 """
 
 
+SIZES = [(1440, 1080), (1180, 768), (980, 900), (800, 768), (660, 600), (480, 400)]
+
+
+def open_fixture(browser, fixture):
+    page = browser.new_page()
+    page.set_default_timeout(10000)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.route("https://**", lambda route: route.abort())
+    page.goto(fixture.as_uri(), wait_until="domcontentloaded")
+    # 画像はローカルの実アセットを使う。ルート相対URLをファイルURLへ直す。
+    page.evaluate("""root => {
+      qa.assetRoot=root;
+      for(const sample of qa.samples)for(const c of sample.state.characters)if(c.image)c.image=root+c.image;
+    }""", ROOT.as_uri())
+    return page, errors
+
+
+def check_size(fixture, size):
+    """1つの画面サイズで、全ての見本と段階の配置を調べる。"""
+    width, height = size
+    checks = 0
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome")
+        page, errors = open_fixture(browser, fixture)
+        print(f"Checking {width} x {height}", flush=True)
+        page.set_viewport_size({"width": width, "height": height})
+        for sample in page.evaluate("qa.samples.map(s=>s.id)"):
+            for phase in ["names", "power", "attack", "outcome"]:
+                page.evaluate("([id,phase])=>qa.render(id,phase)", [sample, phase])
+                result = page.evaluate("""() => {
+                  const panel=document.getElementById('resolve-flow-panel'),canvas=panel.querySelector('.resolve-stage-canvas');
+                  const rect=canvas.getBoundingClientRect(),host=panel.querySelector('.resolve-stage-host').getBoundingClientRect();
+                  const desc=panel.querySelector('.skill-descriptions');
+                  const layout=qa.getLayout(parseFloat(canvas.style.width));
+                  const expected=qa.fitStage(layout,(panel.clientWidth||innerWidth)*0.92,innerHeight).copyHeight;
+                  const visible=el=>getComputedStyle(el).visibility==='visible';
+                  const step=qa.flow._activeStep;
+                  const unarmed=step.kind!=='fizzle'&&qa.isOneSided(step);
+                  const overlap=(a,b)=>a.left<b.right-0.1&&a.right>b.left+0.1&&a.top<b.bottom-0.1&&a.bottom>b.top+0.1;
+                  const stackRows=[...canvas.querySelectorAll('.stack-row')].map(row=>{
+                    const side=row.classList.contains('attacker')?'attacker':'defender';
+                    const bounds=row.getBoundingClientRect();
+                    const name=row.parentElement.querySelector('.character-name').getBoundingClientRect();
+                    const band=canvas.querySelector(`[data-anchor="band:${side}"]`).getBoundingClientRect();
+                    const damage=canvas.querySelector(`[data-anchor="damage:${side}"]`).getBoundingClientRect();
+                    return {side,overlap:[name,band,damage].some(box=>overlap(bounds,box)),
+                      boxes:[bounds,name,band,damage].map(box=>box.toJSON()),
+                      count:row.querySelectorAll('.stack-chip').length,more:row.querySelector('.stack-more')?.textContent||null};
+                  });
+                  const box=s=>canvas.querySelector(s)?.getBoundingClientRect();
+                  const diceOverlap=['attacker','defender'].some(side=>{
+                    const row=box(`.combatant.${side} .dice-row`);
+                    return row&&[`.combatant.${side} .skill-plaque`,`.combatant.${side} .gem`,`[data-anchor="damage:${side}"]`,`[data-anchor="band:${side}"]`]
+                      .some(s=>overlap(row,box(s)));
+                  });
+                  const caption=box('.exchange-caption'),band=box('.result-band');
+                  return {width:rect.width,height:host.height,diceOverlap,captionGap:Math.abs(caption.top-band.top)+Math.abs(caption.height-band.height),
+                    dice:canvas.querySelectorAll('.die').length,captionText:canvas.querySelector('.exchange-caption').textContent,card:panel.querySelector('.theatre').getBoundingClientRect().height,
+                    stackRows,
+                    copy:parseFloat(desc.style.height),copyDisplay:getComputedStyle(desc).display,narrow:canvas.classList.contains('narrow'),
+                    expected,expectedNarrow:layout.width===660,phase:panel.className,plaque:[...panel.querySelectorAll('.skill-plaque')].every(visible),
+                    summary:visible(panel.querySelector('.result-band')),nan:canvas.innerHTML.includes('NaN'),
+                    unarmed,defenderPlaque:!!panel.querySelector('.combatant.defender .skill-plaque'),
+                    defenderGem:!!panel.querySelector('.combatant.defender > .gem'),
+                    defenderCopy:!!panel.querySelector('.description.defender'),
+                    central:panel.querySelector('.clash-point').textContent,
+                    expectedCentral:step.kind==='fizzle'?'不発':unarmed?qa.flow._kindLabel(step.kind):'VS',
+                    gem:panel.querySelector('.gem')&&getComputedStyle(panel.querySelector('.gem')).getPropertyValue('--ui-stage-team').trim(),
+                    rollMisaligned:[...panel.querySelectorAll('.event-power-roll')].some(root=>{
+                      const number=root.parentElement.querySelector('.power-number').getBoundingClientRect(),r=root.getBoundingClientRect();
+                      return Math.abs(r.x-number.x-number.width/2)>0.1||Math.abs(r.y-number.y-number.height/2)>0.1;
+                    })};
+                }""")
+                assert result["width"] <= width + 1, (sample, result)
+                assert result["height"] <= height - 108 + 1, (sample, result)
+                assert result["copy"] == result["expected"], (sample, result)
+                assert result["narrow"] == result["expectedNarrow"]
+                assert result["plaque"] == (phase != "names"), (sample, phase, result)
+                assert result["summary"] == (phase == "outcome" or (sample in ("fizzle", "guard-win") and phase == "attack")), (sample, phase, result)
+                assert not result["nan"], (sample, result)
+                assert len(result['stackRows']) == 2, (sample, result)
+                assert not any(row['overlap'] for row in result['stackRows']), (sample, result)
+                if sample == 'long-names' and phase == 'names':
+                    defender = next(row for row in result['stackRows'] if row['side'] == 'defender')
+                    assert defender['count'] == (5 if result['narrow'] else 8), result
+                    assert defender['more'] == ('+3' if result['narrow'] else None), result
+                assert not result["diceOverlap"] and result["captionGap"] < 1, (sample, width, phase, result)
+                assert (result["dice"] > 0) == (sample != "fizzle"), (sample, result)
+                assert phase != "outcome" or not result["captionText"], (sample, result)
+                assert not result["rollMisaligned"], (sample, width, phase, result)
+                assert result["defenderPlaque"] == (not result["unarmed"]), (sample, result)
+                assert result["defenderGem"] == (not result["unarmed"]), (sample, result)
+                if result["unarmed"]:
+                    assert not result["defenderCopy"], (sample, result)
+                assert result["central"] == result["expectedCentral"], (sample, result)
+                if sample == "fizzle":
+                    assert result["gem"] == "#6d737c", result
+                checks += 1
+        page.evaluate("qa.render('long-names','outcome')")
+        if width <= 980 and height >= 768:
+            page.locator('.description-tab.defender').click()
+            assert page.locator('.skill-descriptions').get_attribute('data-active') == 'defender'
+            assert page.locator('.description.defender').is_visible()
+            assert not page.locator('.description.attacker').is_visible()
+        assert not errors, errors
+        browser.close()
+    return checks
+
+
 def main():
     temporary = TemporaryDirectory(prefix="gem-resolve-stage-")
     fixture = Path(temporary.name) / "production_check.html"
@@ -72,91 +184,13 @@ def main():
     subprocess.run(["node", "--input-type=module", "-e", BUNDLE, str(fixture)], cwd=ROOT, check=True,
                    stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
     OUT.mkdir(parents=True, exist_ok=True)
-    checks = 0
+    # 画面サイズごとに別のブラウザで同時に調べる。
+    with ThreadPoolExecutor(len(SIZES)) as pool:
+        checks = sum(pool.map(lambda size: check_size(fixture, size), SIZES))
     with sync_playwright() as pw:
         print("Launching Chrome", flush=True)
         browser = pw.chromium.launch(channel="chrome")
-        page = browser.new_page()
-        page.set_default_timeout(10000)
-        errors = []
-        page.on("pageerror", lambda error: errors.append(str(error)))
-        page.route("https://**", lambda route: route.abort())
-        page.goto(fixture.as_uri(), wait_until="domcontentloaded")
-        # 画像はローカルの実アセットを使う。ルート相対URLをファイルURLへ直す。
-        page.evaluate("""root => {
-          qa.assetRoot=root;
-          for(const sample of qa.samples)for(const c of sample.state.characters)if(c.image)c.image=root+c.image;
-        }""", ROOT.as_uri())
-        for width, height in [(1440, 1080), (1180, 768), (980, 900), (800, 768), (660, 600), (480, 400)]:
-            print(f"Checking {width} x {height}", flush=True)
-            page.set_viewport_size({"width": width, "height": height})
-            for sample in page.evaluate("qa.samples.map(s=>s.id)"):
-                for phase in ["names", "power", "attack", "outcome"]:
-                    page.evaluate("([id,phase])=>qa.render(id,phase)", [sample, phase])
-                    result = page.evaluate("""() => {
-                      const panel=document.getElementById('resolve-flow-panel'),canvas=panel.querySelector('.resolve-stage-canvas');
-                      const rect=canvas.getBoundingClientRect(),host=panel.querySelector('.resolve-stage-host').getBoundingClientRect();
-                      const desc=panel.querySelector('.skill-descriptions');
-                      const layout=qa.getLayout(parseFloat(canvas.style.width));
-                      const expected=qa.fitStage(layout,(panel.clientWidth||innerWidth)*0.92,innerHeight).copyHeight;
-                      const visible=el=>getComputedStyle(el).visibility==='visible';
-                      const step=qa.flow._activeStep;
-                      const unarmed=step.kind!=='fizzle'&&qa.flow._isOneSidedPresentation(step);
-                      const overlap=(a,b)=>a.left<b.right-0.1&&a.right>b.left+0.1&&a.top<b.bottom-0.1&&a.bottom>b.top+0.1;
-                      const stackRows=[...canvas.querySelectorAll('.stack-row')].map(row=>{
-                        const side=row.classList.contains('attacker')?'attacker':'defender';
-                        const bounds=row.getBoundingClientRect();
-                        const name=row.parentElement.querySelector('.character-name').getBoundingClientRect();
-                        const band=canvas.querySelector(`[data-anchor="band:${side}"]`).getBoundingClientRect();
-                        const damage=canvas.querySelector(`[data-anchor="damage:${side}"]`).getBoundingClientRect();
-                        return {side,overlap:[name,band,damage].some(box=>overlap(bounds,box)),
-                          boxes:[bounds,name,band,damage].map(box=>box.toJSON()),
-                          count:row.querySelectorAll('.stack-chip').length,more:row.querySelector('.stack-more')?.textContent||null};
-                      });
-                      return {width:rect.width,height:host.height,card:panel.querySelector('.theatre').getBoundingClientRect().height,
-                        stackRows,
-                        copy:parseFloat(desc.style.height),copyDisplay:getComputedStyle(desc).display,narrow:canvas.classList.contains('narrow'),
-                        expected,expectedNarrow:layout.width===660,phase:panel.className,plaque:[...panel.querySelectorAll('.skill-plaque')].every(visible),
-                        summary:visible(panel.querySelector('.result-band')),nan:canvas.innerHTML.includes('NaN'),
-                        unarmed,defenderPlaque:!!panel.querySelector('.combatant.defender .skill-plaque'),
-                        defenderGem:!!panel.querySelector('.combatant.defender > .gem'),
-                        defenderCopy:!!panel.querySelector('.description.defender'),
-                        central:panel.querySelector('.clash-point').textContent,
-                        expectedCentral:step.kind==='fizzle'?'不発':unarmed?qa.flow._kindLabel(step.kind):'VS',
-                        gem:panel.querySelector('.gem')&&getComputedStyle(panel.querySelector('.gem')).getPropertyValue('--team').trim(),
-                        rollMisaligned:[...panel.querySelectorAll('.event-power-roll')].some(root=>{
-                          const number=root.parentElement.querySelector('.power-number').getBoundingClientRect(),r=root.getBoundingClientRect();
-                          return Math.abs(r.x-number.x-number.width/2)>0.1||Math.abs(r.y-number.y-number.height/2)>0.1;
-                        })};
-                    }""")
-                    assert result["width"] <= width + 1, (sample, result)
-                    assert result["height"] <= height - 108 + 1, (sample, result)
-                    assert result["copy"] == result["expected"], (sample, result)
-                    assert result["narrow"] == result["expectedNarrow"]
-                    assert result["plaque"] == (phase != "names"), (sample, phase, result)
-                    assert result["summary"] == (phase == "outcome" or (sample == "fizzle" and phase == "attack"))
-                    assert not result["nan"], (sample, result)
-                    assert len(result['stackRows']) == (1 if sample.startswith('summation') else 2), (sample, result)
-                    assert not any(row['overlap'] for row in result['stackRows']), (sample, result)
-                    if sample == 'long-names' and phase == 'names':
-                        defender = next(row for row in result['stackRows'] if row['side'] == 'defender')
-                        assert defender['count'] == (5 if result['narrow'] else 8), result
-                        assert defender['more'] == ('+3' if result['narrow'] else None), result
-                    assert not result["rollMisaligned"], (sample, width, phase, result)
-                    assert result["defenderPlaque"] == (not result["unarmed"]), (sample, result)
-                    assert result["defenderGem"] == (not result["unarmed"]), (sample, result)
-                    if result["unarmed"]:
-                        assert not result["defenderCopy"], (sample, result)
-                    assert result["central"] == result["expectedCentral"], (sample, result)
-                    if sample == "fizzle":
-                        assert result["gem"] == "#6d737c", result
-                    checks += 1
-            page.evaluate("qa.render('long-names','outcome')")
-            if width <= 980 and height >= 768:
-                page.locator('.description-tab.defender').click()
-                assert page.locator('.skill-descriptions').get_attribute('data-active') == 'defender'
-                assert page.locator('.description.defender').is_visible()
-                assert not page.locator('.description.attacker').is_visible()
+        page, errors = open_fixture(browser, fixture)
         page.set_viewport_size({"width": 1440, "height": 1080})
         page.evaluate("qa.render('ally-win','attack')")
         tail = page.evaluate("qa.tail()")
@@ -182,9 +216,9 @@ def main():
         for width in [1440, 800]:
             page.set_viewport_size({"width": width, "height": 1080})
             eight = page.locator('.scene-card[data-effect="eight-effects"]')
-            assert eight.locator('.stage-host .event-effect-band').count() == 0
-            assert eight.locator('.stage-host .event-ko-shatter').count() == 3
-            assert eight.locator('.stage-host .event-resolve-damage').count() == 3
+            assert eight.locator('.stage-host .event-effect-band').count() == 1
+            assert eight.locator('.stage-host .event-ko-shatter').count() == 1
+            assert eight.locator('.stage-host .event-resolve-damage').count() == 1
             assert float(eight.get_attribute('data-end')) > float(eight.get_attribute('data-window'))
         page.goto((ROOT / "_local/resolve_preview/resolve_preview.html").as_uri(), wait_until="domcontentloaded")
         preview_checks = 0

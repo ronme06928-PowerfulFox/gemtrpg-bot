@@ -49,7 +49,6 @@ def record_resolve_gem(state, actor, skill, slot_id=None):
 
 def take_resolve_gem_users(state, entry):
     sides = {entry.get('attacker_slot_id'): 'attacker', entry.get('defender_slot_id'): 'defender'}
-    sides.update({sid: 'defender' for sid in entry.get('participants', [])})
     pending = state.setdefault('resolve', {}).get('pending_gem_uses', [])
     used = [{ 'side': sides[row['slot_id']], **row} for row in pending if row['slot_id'] in sides]
     state['resolve']['pending_gem_uses'] = [row for row in pending if row['slot_id'] not in sides]

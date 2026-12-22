@@ -42,7 +42,7 @@ def test_gallery_samples_cover_exactly_the_registered_effects_and_variants():
   for (const effect of ['attack-slash','attack-strike','attack-pierce']) {
     const rows = effectSamples.filter(s => s.effect === effect);
     for (const tier of ['small','medium','large']) for (const direction of [1,-1]) {
-      for (const mode of ['hit','wide','draw']) {
+      for (const mode of ['hit','draw']) {
         assert.ok(rows.some(s => s.params.tier === tier && s.params.direction === direction && s.params.mode === mode));
       }
     }
@@ -66,7 +66,6 @@ def test_gallery_samples_cover_exactly_the_registered_effects_and_variants():
   for (const tone of ['ally','enemy','self']) assert.ok(effects.some(s => s.params.groups.some(g=>g.lines.some(line=>line.tone === tone))));
   assert.ok(effects.some(s => s.params.groups.some(g=>g.lines.filter(line=>line.kind==='result').length > 1)));
   assert.ok(effects.some(s => s.params.groups.length===1 && s.params.groups[0].lines.length===1 && s.params.groups[0].lines[0].text==='混乱'));
-  for (const mode of ['hit','chip']) assert.ok(effectSamples.some(s => s.effect === 'ko-shatter' && s.params.mode === mode));
 })().catch(e => { console.error(e); process.exitCode = 1; });
 """)
 
@@ -77,42 +76,37 @@ def test_scene_events_use_the_production_plan_positions_tones_and_fit_the_derive
   global.window = { Fx: loadShared({}) };
   const { sceneSamples } = await import('./scripts/fx_gallery/samples.mjs');
   const { collectSceneEvents } = await import('./scripts/fx_gallery/scene.mjs');
-  const { ResolveFlowPanel } = await import('./static/js/battle/components/ResolveFlowPanel.js');
-  const { collectDamagePopups, attackTier, resolveOutcomeWindow } = await import('./static/js/battle/components/resolve_flow_fx.js');
-  const { planResolveOutcome, collectKnockouts, collectDamageKnockouts } = await import('./static/js/battle/components/resolve_flow_result_fx.js');
-  const { RESOLVE_TEMPO } = await import('./static/js/battle/components/resolve_stage_timing.js');
-  assert.strictEqual(sceneSamples.length, 11);
+  const { attackTier, resolveOutcomeWindow, resolveStageTiming } = await import('./static/js/battle/components/resolve_flow_fx.js');
+  const { outcomeDamage, knockedOut } = await import('./static/js/battle/components/resolve_exchange.js');
+  const { planResolveOutcome, collectKnockouts } = await import('./static/js/battle/components/resolve_flow_result_fx.js');
+  assert.strictEqual(sceneSamples.length, 20);
   const panels = new Map();
   global.document = { getElementById: id => panels.get(id) };
   for (const scene of sceneSamples) {
     const {step, state} = scene;
     assert.ok(step.kind && step.outcome && step.attackerActorId && step.defenderActorId);
-    assert.ok(step.rolls && Array.isArray(step.applied.damage) && Array.isArray(step.applied.fired_effects));
-    assert.ok(Array.isArray(step.applied.statuses) && Array.isArray(step.damageEvents) && Array.isArray(step.selfDestructed));
+    assert.ok(step.exchange && Array.isArray(step.applied.fired_effects));
+    assert.ok(Array.isArray(step.applied.statuses) && Array.isArray(step.selfDestructed));
     const measured = [];
     const panel = {id: scene.id, getBoundingClientRect: () => ({left:0,top:0}),
       querySelector(selector) {
         measured.push(selector);
-        const chip = selector.includes('participant-chip');
-        return {getBoundingClientRect: () => ({left:chip?200:100,top:50,width:chip?32:160,height:chip?32:240})};
+        return {getBoundingClientRect: () => ({left:100,top:50,width:160,height:240})};
       }};
     panels.set(panel.id, panel);
-    const flow = new ResolveFlowPanel();
-    const entries = flow._collectDamageSummary(step, state).entries;
-    const popups = collectDamagePopups(entries, [...step.applied.damage, ...step.damageEvents]);
-    const planned = planResolveOutcome(step, popups, resolveOutcomeWindow(step), window.Fx, id=>id==='a'?'attacker':'defender');
+    const planned = planResolveOutcome(step, outcomeDamage(step), resolveOutcomeWindow(step), window.Fx, id=>id==='a'?'attacker':'defender');
     const plan = planned.events;
     for (const level of ['light','normal','rich']) {
       const {events,groupCount,stopSeconds,endSeconds} = collectSceneEvents(scene, panel, level);
       assert.strictEqual(endSeconds,planned.endSeconds);
       assert.ok(Number.isInteger(groupCount));assert.ok(stopSeconds>=0);
-      const actual = events.filter(e => ['resolve-damage','effect-band','ko-shatter'].includes(e.name));
-      const visiblePlan=plan.filter(e=>!(step.kind==='mass_summation'&&e.name==='effect-band'&&e.lane==='defender'));
-      assert.deepStrictEqual(actual.map(e => [e.name,e.at]), visiblePlan.map(e => [e.name,e.at]));
+      const actual = events.filter(e => e.at >= 0 && ['resolve-damage','effect-band','ko-shatter'].includes(e.name));
+      const lead = resolveStageTiming(step).at(-2).ms / 1000;
+      assert.deepStrictEqual(actual.map(e => [e.name,e.at]), plan.map(e => [e.name,e.at]));
       for (const event of events) {
         // 効果が多くて枠に入らない場面は、本番と同じく表示が終わるまで延びる。
         // 攻撃は攻撃の段階の頭（決着の開始から段階の長さだけ前）から始まる。
-        assert.ok((event.name.startsWith('attack-') ? Math.abs(event.at + RESOLVE_TEMPO.attack / 1000) < 1e-9 : event.at >= 0) && event.at + (event.params.duration??window.Fx.get(event.name).duration) <= Math.max(resolveOutcomeWindow(step), planned.endSeconds)+0.000001, scene.id);
+        assert.ok((event.at >= 0 || (event.name.startsWith('attack-') ? Math.abs(event.at + lead) < 1e-9 : event.at >= -lead - 1e-9)) && event.at + (event.params.duration??window.Fx.get(event.name).duration) <= Math.max(resolveOutcomeWindow(step), planned.endSeconds)+0.000001, scene.id);
         assert.ok(event.params.width > 0 && event.params.height > 0);
       }
       for (const event of actual) {
@@ -122,22 +116,14 @@ def test_scene_events_use_the_production_plan_positions_tones_and_fit_the_derive
         // 追加ダメージも本体と同じく、受けた側の色（計画58 §5.4）。
         if (event.name === 'resolve-damage' && !event.params.self) assert.ok(['enemy','ally'].includes(event.params.tone));
       }
-      if (step.kind === 'mass_summation') {
-        assert.strictEqual(actual.filter(e => e.name === 'resolve-damage').length, 3 + plan.filter(e=>e.name==='resolve-damage'&&e.params.kind!=='dice').length);
-        const ko = actual.find(e => e.name === 'ko-shatter');
-        assert.strictEqual(ko.params.mode, 'hit');
-        assert.ok(ko.className.includes('column-ko'));
-        assert.strictEqual(ko.params.width, (442-14)/3);
-        assert.ok(measured.some(s => s.includes('data-anchor="arena"')));
-      }
     }
     if (scene.id === 'fear-ko') {
-      assert.ok(collectDamageKnockouts(step).has('d'));
+      assert.ok(knockedOut(step).has('d'));
       assert.strictEqual(plan.find(e => e.name === 'effect-band').params.groups[0].lines.at(-1).text,'混乱');
     }
     if (scene.id === 'self-destruct') {
       assert.ok(collectKnockouts(step).has('a'));
-      assert.ok(!collectDamageKnockouts(step).has('a'));
+      assert.ok(!knockedOut(step).has('a'));
       assert.strictEqual(attackTier(2),'small');
     }
   }
@@ -291,8 +277,8 @@ context.window=context;
 vm.createContext(context);
 for (const script of scripts) vm.runInContext(script,context);
 const cards=all.filter(node=>node.className.split(' ').includes('gallery-card'));
-    assert.strictEqual(cards.length,29);
-    assert.strictEqual(cards.filter(c=>c.className.includes('scene-card')).length,11);
+    assert.strictEqual(cards.length,38);
+    assert.strictEqual(cards.filter(c=>c.className.includes('scene-card')).length,20);
 for (const card of cards) {
   assert.strictEqual(Boolean(card.querySelector('.sound-choice')), card.dataset.effect==='gem-blessing');
   assert.strictEqual(Boolean(card.querySelector('.sound-volume')), card.dataset.effect==='gem-blessing');

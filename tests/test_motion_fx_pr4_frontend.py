@@ -43,8 +43,8 @@ assert.strictEqual(Number(item.fx.el.style.opacity),0);
 def test_effects_results_damage_and_ko_fit_the_existing_wait_without_losing_entries():
     _run_node("(async()=>{"+FLOW_SETUP+r"""
 const {planResolveOutcome,collectKnockouts}=await import('./static/js/battle/components/resolve_flow_result_fx.js');
-const step={...base,selfDestructed:['a'],applied:{damage:[{target_id:'d',hp:3,hp_after:0}],
-  fired_effects:[{term_id:'W-03',name:'破裂爆発',actor_id:'a',target_id:'d',results:[{name:'HP',delta:-3},{name:'破裂',delta:-3}]}]}};
+const step=make({selfDestructed:['a'],damage:[{target_id:'d',hp:3,hp_after:0,source:'dice'}],applied:{
+  fired_effects:[{term_id:'W-03',name:'破裂爆発',actor_id:'a',target_id:'d',results:[{name:'HP',delta:-3},{name:'破裂',delta:-3}]}]}});
 const popups=[{targetId:'d',amount:7,kind:'dice'},{targetId:'d',amount:3,kind:'effect',status:'破裂'}];
 const events=planResolveOutcome(step,popups,6.1,window.Fx).events;
 const d=events.filter(e=>e.targetId==='d');
@@ -53,7 +53,7 @@ assert.ok(d[0].at<d[1].at && d[1].at<d[2].at);
 assert.ok(d[3].at>=d[2].at+0.29);
 assert.ok(d[1].params.groups[0].lines.every(r=>r.text!=='HP'));
 assert.deepStrictEqual([...collectKnockouts(step)].sort(),['a','d']);
-assert.strictEqual(collectKnockouts({applied:{damage:[{target_id:'d',hp:5},{target_id:'a',hp:0,hp_after:0}]}}).size,0);
+assert.strictEqual(collectKnockouts(make({damage:[{target_id:'d',hp:5,source:'dice'}]})).size,0);
 step.applied.fired_effects=Array.from({length:40},(_,i)=>({term_id:'W-58',name:'再使用'+i,actor_id:'d',target_id:'d',results:[]}));
 const many=planResolveOutcome(step,popups,6.1,window.Fx).events;
 assert.strictEqual(many.find(e=>e.name==='effect-band').params.groups.length,40);
@@ -79,31 +79,23 @@ assert.strictEqual(planResolveOutcome({applied},[],4.6,window.Fx).events[0].para
 """)
 
 
-def test_actual_connection_places_self_effects_and_chip_ko_and_promotes_lethal_attacks():
+def test_actual_connection_places_self_effects_and_ko_and_promotes_lethal_attacks():
     _run_node("(async()=>{"+FLOW_SETUP+r"""
 flow._autoAdvanceDelayMs=2000;
-const lethal={...base,applied:{damage:[{target_id:'d',hp:2,hp_after:0,source:'dice'}],
-  fired_effects:[{term_id:'W-58',name:'再使用',actor_id:'a',target_id:'a',results:[]}]}};
+const lethal=make({damage:[{target_id:'d',hp:2,hp_after:0,source:'dice'}],
+  applied:{fired_effects:[{term_id:'W-58',name:'再使用',actor_id:'a',target_id:'a',results:[]}]}});
 run(lethal,'attack');assert.strictEqual(calls[0][1].tier,'large');
 run(lethal,'outcome');
 assert.ok(names().includes('ko-shatter'));
 assert.strictEqual(calls.find(c=>c[0]==='effect-band')[1].groups[0].lines[0].tone,'self');
 assert.ok(calls.find(c=>c[0]==='ko-shatter')[2].delaySeconds>=0.3);
-run({...lethal,kind:'mass_summation',participants:['sd'],rolls:{delta:2},damageEvents:lethal.applied.damage,
- applied:{fired_effects:[]}},'attack');assert.strictEqual(calls[0][1].tier,'large');
-run(flow._activeStep,'outcome');
-const ko=calls.find(c=>c[0]==='ko-shatter');assert.strictEqual(ko[1].mode,'hit');
-assert.ok(ko[2].className.includes('column-ko'));
-assert.strictEqual(ko[1].width,442);
+const ko=calls.find(c=>c[0]==='ko-shatter');
+assert.ok(ko[2].className.includes('half-ko defender'));
 assert.strictEqual(calls.filter(c=>c[0]==='resolve-damage').length,1);
 const normalized=flow._normalizeTraceEntry({kind:'mass_summation',fired_effects:[{term_id:'W-58'}],
  statuses:[{name:'MP'}],self_destructed:['a']});
 assert.deepStrictEqual(normalized.applied.fired_effects,[{term_id:'W-58'}]);
 assert.deepStrictEqual(normalized.selfDestructed,['a']);
-const {stageSample}=await import('./static/js/battle/components/resolve_stage.js');
-const {participantSlots,getLayout}=await import('./static/js/battle/components/resolve_stage_layout.js');
-const sample=stageSample(flow,{attackerActorId:'a',rolls:{defender_powers:{sd:5}}},{});
-assert.deepStrictEqual(participantSlots(getLayout(1180),sample).items.map(r=>r.id),['d']);
 })().catch(e=>{console.error(e);process.exitCode=1;});
 """)
 
@@ -126,34 +118,17 @@ Fx.finishAll(host);
 """)
 
 
-def test_summation_defender_bands_are_hidden_and_ko_keeps_its_column():
-    _run_node("(async()=>{"+FLOW_SETUP+r"""
-const step={...base,kind:'mass_summation',participants:['sd','se'],rolls:{delta:2},applied:{damage:[],
-  fired_effects:['d','e'].map(target_id=>({term_id:'W-58',name:'再使用',actor_id:'a',target_id,results:[]}))}};
-run(step,'outcome');
-const effects=calls.filter(c=>c[0]==='effect-band');
-assert.strictEqual(effects.length,0);
-run({...step,selfDestructed:['e']},'outcome');
-assert.ok(names().includes('ko-shatter'));
-assert.ok(measured.includes('[data-anchor="arena"]'));
-})().catch(e=>{console.error(e);process.exitCode=1;});
-""")
-
-
 def test_self_destruction_shatters_without_promoting_a_nonlethal_attack():
     _run_node("(async()=>{"+FLOW_SETUP+r"""
-const {collectKnockouts,collectDamageKnockouts}=await import('./static/js/battle/components/resolve_flow_result_fx.js');
-const self={...base,selfDestructed:['d'],applied:{damage:[{target_id:'d',hp:2,hp_after:98,source:'dice'}]}};
-assert.deepStrictEqual([...collectDamageKnockouts(self)],[]);
+const {collectKnockouts}=await import('./static/js/battle/components/resolve_flow_result_fx.js');
+const {knockedOut}=await import('./static/js/battle/components/resolve_exchange.js');
+const self=make({selfDestructed:['d'],damage:[{target_id:'d',hp:2,hp_after:98,source:'dice'}]});
+assert.deepStrictEqual([...knockedOut(self)],[]);
 assert.deepStrictEqual([...collectKnockouts(self)],['d']);
 run(self,'attack');assert.strictEqual(calls[0][1].tier,'small');
 run(self,'outcome');assert.ok(names().includes('ko-shatter'));
-const lethal={...self,selfDestructed:[],applied:{damage:[{target_id:'d',hp:2,hp_after:0,source:'dice'}]}};
-assert.deepStrictEqual([...collectDamageKnockouts(lethal)],['d']);
+const lethal=make({damage:[{target_id:'d',hp:2,hp_after:0,source:'dice'}]});
+assert.deepStrictEqual([...knockedOut(lethal)],['d']);
 run(lethal,'attack');assert.strictEqual(calls[0][1].tier,'large');
-run({...self,kind:'mass_summation',participants:['sd'],rolls:{delta:2}},'attack');
-assert.strictEqual(calls[0][1].tier,'small');
-run({...lethal,kind:'mass_summation',participants:['sd'],rolls:{delta:2}},'attack');
-assert.strictEqual(calls[0][1].tier,'large');
 })().catch(e=>{console.error(e);process.exitCode=1;});
 """)

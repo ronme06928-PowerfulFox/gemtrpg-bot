@@ -506,6 +506,7 @@ class _Host:
         logs = [*effect_logs, *self.logs]
         summary.update(
             fired_effects=self.fired_effects, cost=self.cost, hit=bool(summary["damage"]), win=outcome != "draw",
+            opponent_skill=self.pair[1] and self.pair[1].data,
             logs=logs, reuse_requests=self.reuses, reacted_slots=self.reacted, evading=self.evading,
             exchange=exchange, rolls=self.rolls(exchange, outcome, summary["damage"]))
         if self.pair[1]:
@@ -524,7 +525,7 @@ class _Host:
                                         rolls["power_b"], message)[0]
 
     def rolls(self, exchange, outcome, damage):
-        """今の解決パネルとログが読む形。PR74-7で画面を `exchange` に替えたら消す。"""
+        """チャットの記録が読む形。74-8で記録と一緒に整理する。"""
         events = exchange["events"]
         clash = next((event for event in reversed(events) if event["type"] in ("clash", "evade")), None)
         blow = next((event for event in reversed(events) if event["type"] == "blow"), None)

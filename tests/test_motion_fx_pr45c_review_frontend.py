@@ -35,7 +35,7 @@ assert.ok(css.includes('.fx-effect-number')&&css.includes('flex-shrink: 0'));
 
 def test_horizontal_positions_separate_numbers_and_bands():
     _run_node("(async()=>{"+FLOW_SETUP+r"""
-run({...base,applied:{damage:[...base.applied.damage,{target_id:'a',hp:2,source:'thorns'}],fired_effects:[{name:'効果',actor_id:'a',target_id:'d',results:[]}]}},'outcome');
+run(make({damage:[{target_id:'d',hp:9,source:'dice'},{target_id:'a',hp:2,source:'thorns'}],applied:{fired_effects:[{name:'効果',actor_id:'a',target_id:'d',results:[]}]}}),'outcome');
 for(const side of ['attacker','defender']) {
  const {getLayout}=await import('./static/js/battle/components/resolve_stage_layout.js');const layout=getLayout(1180);
  const number=calls.find(c=>c[0]==='resolve-damage'&&c[1].side===side);
