@@ -1,7 +1,7 @@
 # tests/test_thin_effect_branches.py
 """
 process_skill_effects の薄い分岐（DAMAGE_BONUS / MODIFY_ROLL / FORCE_UNOPPOSED /
-MODIFY_FINAL_POWER / DRAIN_HP）の特性化テスト。
+MODIFY_MATCH_POWER / DRAIN_HP）の特性化テスト。
 
 計画書 29（game_logic.py 分割）Phase 0 で追加。分割前後で入出力が変わらないことを
 固定するのが目的のため、期待値は現行実装の観測値に一致させている。
@@ -80,41 +80,41 @@ class TestForceUnopposed:
         assert value == 0
 
 
-class TestModifyFinalPower:
+class TestModifyMatchPower:
     def test_positive_value(self, sample_actor, sample_target):
-        effects = [{"timing": "PRE_MATCH", "type": "MODIFY_FINAL_POWER", "value": 5}]
+        effects = [{"timing": "PRE_MATCH", "type": "MODIFY_MATCH_POWER", "value": 5}]
 
         bonus, logs, changes = process_skill_effects(
             effects, "PRE_MATCH", sample_actor, sample_target
         )
 
-        final_changes = [c for c in changes if c[1] == "MODIFY_FINAL_POWER"]
-        assert len(final_changes) == 1
-        assert final_changes[0][0] is sample_target
-        assert final_changes[0][2] is None
-        assert final_changes[0][3] == 5
-        assert any("[最終威力 +5]" in log for log in logs)
+        match_changes = [c for c in changes if c[1] == "MODIFY_MATCH_POWER"]
+        assert len(match_changes) == 1
+        assert match_changes[0][0] is sample_target
+        assert match_changes[0][2] is None
+        assert match_changes[0][3] == 5
+        assert any("[マッチ威力 +5]" in log for log in logs)
 
     def test_negative_value(self, sample_actor, sample_target):
-        effects = [{"timing": "PRE_MATCH", "type": "MODIFY_FINAL_POWER", "value": -3}]
+        effects = [{"timing": "PRE_MATCH", "type": "MODIFY_MATCH_POWER", "value": -3}]
 
         bonus, logs, changes = process_skill_effects(
             effects, "PRE_MATCH", sample_actor, sample_target
         )
 
-        final_changes = [c for c in changes if c[1] == "MODIFY_FINAL_POWER"]
-        assert len(final_changes) == 1
-        assert final_changes[0][3] == -3
-        assert any("[最終威力 -3]" in log for log in logs)
+        match_changes = [c for c in changes if c[1] == "MODIFY_MATCH_POWER"]
+        assert len(match_changes) == 1
+        assert match_changes[0][3] == -3
+        assert any("[マッチ威力 -3]" in log for log in logs)
 
     def test_zero_value_is_ignored(self, sample_actor, sample_target):
-        effects = [{"timing": "PRE_MATCH", "type": "MODIFY_FINAL_POWER", "value": 0}]
+        effects = [{"timing": "PRE_MATCH", "type": "MODIFY_MATCH_POWER", "value": 0}]
 
         bonus, logs, changes = process_skill_effects(
             effects, "PRE_MATCH", sample_actor, sample_target
         )
 
-        assert [c for c in changes if c[1] == "MODIFY_FINAL_POWER"] == []
+        assert [c for c in changes if c[1] == "MODIFY_MATCH_POWER"] == []
 
 
 class TestDrainHp:

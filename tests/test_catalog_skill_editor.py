@@ -23,7 +23,7 @@ const context=vm.createContext({window,console,setTimeout,clearTimeout,fetchWith
 }});
 context.skillTagNames=JSON.parse(fs.readFileSync('data/skill_tag_names.json','utf8'));
 context.catalogNoCorrectionNotes=JSON.parse(fs.readFileSync('data/skill_no_correction_notes.json','utf8'));
-for(const name of ['json','catalog_api','glossary','text_tools','buff','skill_effects','skill_inputs','editor','review','info','skill_notes','skill'])
+for(const name of ['json','catalog_api','glossary','text_tools','buff','skill_effects','skill_inputs','skill_dice','editor','review','info','skill_notes','skill'])
  vm.runInContext(fs.readFileSync(`static/js/master_data/${name}.js`,'utf8'),context);
 const model=window.CatalogSkill, effects=window.CatalogSkillEffects, api=window.CatalogApi;
 """

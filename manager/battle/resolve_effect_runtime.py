@@ -972,8 +972,8 @@ def _apply_effect_changes_like_duel(
                 reuse_requests.append(req)
         elif effect_type == "MODIFY_BASE_POWER":
             char['_base_power_bonus'] = int(char.get('_base_power_bonus', 0) or 0) + int(value or 0)
-        elif effect_type == "MODIFY_FINAL_POWER":
-            char['_final_power_bonus'] = int(char.get('_final_power_bonus', 0) or 0) + int(value or 0)
+        elif effect_type == "MODIFY_MATCH_POWER":
+            char['_match_power_bonus'] = int(char.get('_match_power_bonus', 0) or 0) + int(value or 0)
         elif effect_type == "SET_FLAG":
             if 'flags' not in char:
                 char['flags'] = {}

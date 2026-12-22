@@ -401,6 +401,13 @@ def process_skill_effects(
             if round_key in recent and recent[round_key] == effect_round:
                 continue
 
+        limit_key = effect.get("_buff_limit_key")
+        use_counts = (context or {}).get("skill_use_counts")
+        if limit_key and use_counts is not None:
+            limit_key = f"{actor.get('id')}:{limit_key}"
+            if use_counts.get(limit_key, 0) >= effect["limit"]:
+                continue
+
         # Target Resolution
         t_select = effect.get("target_select") # NORMAL (default), RANDOM
 
@@ -490,6 +497,7 @@ def process_skill_effects(
         if not targets_list: continue
 
         chance = effect.get("chance") if effect.get("_buff_timing_name") else None
+        fired = False
         for target_obj in targets_list:
             sim_actor = get_simulated_char(actor)
             sim_target = get_simulated_char(target_obj)
@@ -536,12 +544,15 @@ def process_skill_effects(
                 lines = [f"[{buff_name}] {line}" for line in log_snippets[log_start:]] or [f"[{buff_name}] {BUFF_TIMING_LABELS.get(timing_to_check, timing_to_check)}"]
                 log_snippets[log_start:] = lines
                 log_timed_buff_effect((context or {}).get("room"), lines)
+                fired = True
                 if party_key and party_use is not None:
                     party_use.add(party_key)
                 if round_key:
                     recent[round_key] = effect_round
                     if not party_key:
                         break
+        if fired and limit_key and use_counts is not None:
+            use_counts[limit_key] = use_counts.get(limit_key, 0) + 1
     return session.total_bonus_damage, session.log_snippets, session.changes_to_apply
 
 def calculate_power_bonus(actor, target, power_bonus_data, context=None):

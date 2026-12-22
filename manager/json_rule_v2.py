@@ -20,6 +20,12 @@ EFFECT_TARGETS = ("", "self", "target", "ALL_ENEMIES", "ALL_ALLIES", "ALL_OTHER_
 BUFF_SKILL_TIMINGS = frozenset(("PRE_MATCH", "HIT", "WIN", "LOSE", "UNOPPOSED", "END_MATCH"))
 BUFF_EFFECT_TIMINGS = BUFF_SKILL_TIMINGS | {"START_ROUND", "END_ROUND", "BATTLE_START", "ON_KILL", "RESOLVE_START", "ON_DAMAGE",
                                              "HIT_CONFIRMED"}
+BUFF_LIMIT_TIMINGS = ("HIT", "HIT_CONFIRMED", "ON_DAMAGE")  # 「1回のスキル使用でN回まで」を数えられるバフのタイミング
+POWER_DESTINATIONS = ("base", "dice", "match")
+EFFECT_POWER_DESTINATIONS = {
+    "CONSUME_BUFF_COUNT_FOR_POWER": ("base", "match"),
+    "APPLY_BUFF_FROM_CHARACTER_COUNT": ("base", "match", "stack"),
+}
 BUFF_TIMING_LABELS = {
     "PRE_MATCH": "使用時", "HIT": "的中時", "WIN": "マッチ勝利時", "LOSE": "マッチ敗北時",
     "UNOPPOSED": "一方攻撃時", "END_MATCH": "マッチ終了時", "START_ROUND": "ラウンド開始時",
@@ -137,6 +143,11 @@ def _validate_condition_row(condition_obj, *, path):
     _validate_condition_param_notation(condition_obj.get("param"), path=f"{path}.param")
 
 
+def _check_power_destination(value, choices, *, path):
+    if value not in (None, *choices):
+        raise JsonRuleV2Error(f"apply_to must be one of {', '.join(choices)}", path=f"{path}.apply_to")
+
+
 def _normalize_cost_entries(rows, *, path=""):
     if rows is None:
         return []
@@ -164,6 +175,7 @@ def _normalize_effect_rows(
     require_buff_id_for_apply=False,
     require_buff_id_for_remove=False,
     buff_resolver=None,
+    in_buff=False,
 ):
     if effects is None:
         return []
@@ -191,8 +203,14 @@ def _normalize_effect_rows(
                 continue
             if type(row.get(key)) is not int or row[key] < 1:
                 raise JsonRuleV2Error(f"{key} must be a positive integer", path=f"{e_path}.{key}")
-            if row.get("timing") != "HIT":
-                raise JsonRuleV2Error(f"{key} is only available at HIT", path=f"{e_path}.{key}")
+            if row.get("timing") not in (BUFF_LIMIT_TIMINGS if in_buff else ("HIT",)) or (in_buff and key == "die"):
+                raise JsonRuleV2Error(f"{key} is not available here", path=f"{e_path}.{key}")
+
+        choices = EFFECT_POWER_DESTINATIONS.get(effect_type)
+        if choices:
+            _check_power_destination(row.get("apply_to"), choices, path=e_path)
+        if isinstance(row.get("data"), dict):
+            _check_power_destination(row["data"].get("apply_to"), ("base", "match"), path=f"{e_path}.data")
 
         if effect_type == "REVEAL_PASSIVE":
             passive_id = row.get("passive_id")
@@ -306,7 +324,7 @@ def normalize_timed_buff_effects(effects):
     path = "effect.effects"
     if not isinstance(effects, list):
         raise JsonRuleV2Error("effects must be list", path=path)
-    rows = _normalize_effect_rows(effects, path=path)
+    rows = _normalize_effect_rows(effects, path=path, in_buff=True)
     for index, row in enumerate(rows):
         row_path = f"{path}[{index}]"
         timing = row.get("timing")
@@ -392,6 +410,7 @@ def normalize_skill_rule_object(rule_obj, *, source_path="rule_data", strict=PHA
             raise JsonRuleV2Error("power_bonus entry must be object", path=pb_path)
         _validate_condition_row(row.get("condition"), path=f"{pb_path}.condition")
         _validate_condition_param_notation(row.get("param"), path=f"{pb_path}.param")
+        _check_power_destination(row.get("apply_to"), POWER_DESTINATIONS, path=pb_path)
     out["power_bonus"] = power_bonus_rows
     out["cost"] = _normalize_cost_entries(out.get("cost", []), path=f"{source_path}.cost")
     if "tags" in out and not isinstance(out.get("tags"), list):

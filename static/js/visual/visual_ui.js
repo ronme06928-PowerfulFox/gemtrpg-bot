@@ -82,7 +82,7 @@ const _resolveSidePowerLines = (side) => {
     if (!hasSnapshot && !hasBreakdown) {
         return {
             line1: '計算データなし',
-            line2: '補正: 基礎威力+0 / ダイス威力+0 / 最終威力+0'
+            line2: '補正: 基礎威力+0 / ダイス威力+0 / マッチ威力+0'
         };
     }
 
@@ -99,11 +99,11 @@ const _resolveSidePowerLines = (side) => {
     const flatShown = flatBonus - ruleBase;
     const baseMod = _toResolveNum(breakdown.base_power_mod, 0);
     const diceMod = _toResolveNum(breakdown.dice_bonus_power, 0);
-    const finalMod = _toResolveNum(breakdown.final_power_mod, flatShown);
+    const matchPower = _toResolveNum(breakdown.match_power, 0);
 
     return {
         line1: `基礎${baseShown} + ダイス${dice} + 属性${_signedResolveNum(attr)} + 定数${_signedResolveNum(flatShown)} = 合計${final}`,
-        line2: `補正: 基礎威力${_signedResolveNum(baseMod)} / ダイス威力${_signedResolveNum(diceMod)} / 最終威力${_signedResolveNum(finalMod)}`
+        line2: `補正: 基礎威力${_signedResolveNum(baseMod)} / ダイス威力${_signedResolveNum(diceMod)} / マッチ威力${_signedResolveNum(matchPower)}`
     };
 };
 
@@ -655,11 +655,11 @@ window.openVisualLogHistoryModal = function () {
         const flatShown = flatBonus - ruleBase;
         const baseMod = _toResolveNum(breakdown.base_power_mod, 0);
         const diceMod = _toResolveNum(breakdown.dice_bonus_power, 0);
-        const finalMod = _toResolveNum(breakdown.final_power_mod, flatShown);
+        const matchPower = _toResolveNum(breakdown.match_power, 0);
         return {
             final,
             line1: `基礎${baseShown} + ダイス${dice} + 属性${_signedResolveNum(attr)} + 定数${_signedResolveNum(flatShown)} = 合計${final}`,
-            line2: `補正: 基礎威力${_signedResolveNum(baseMod)} / ダイス威力${_signedResolveNum(diceMod)} / 最終威力${_signedResolveNum(finalMod)}`
+            line2: `補正: 基礎威力${_signedResolveNum(baseMod)} / ダイス威力${_signedResolveNum(diceMod)} / マッチ威力${_signedResolveNum(matchPower)}`
         };
     };
 

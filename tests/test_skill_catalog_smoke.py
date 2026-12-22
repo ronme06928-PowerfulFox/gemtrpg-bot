@@ -35,7 +35,7 @@ SUPPORTED_EFFECT_TYPES = {
     "CUSTOM_EFFECT",
     "FORCE_UNOPPOSED",
     "MODIFY_BASE_POWER",
-    "MODIFY_FINAL_POWER",
+    "MODIFY_MATCH_POWER",
     "DRAIN_HP",
     "SUMMON_CHARACTER",
     "SCHEDULE_EFFECT",
@@ -113,7 +113,7 @@ SIGNAL_EXPECTED_TYPES = {
     "CUSTOM_EFFECT",
     "FORCE_UNOPPOSED",
     "MODIFY_BASE_POWER",
-    "MODIFY_FINAL_POWER",
+    "MODIFY_MATCH_POWER",
     "DRAIN_HP",
     "SUMMON_CHARACTER",
     "SCHEDULE_EFFECT",
@@ -588,7 +588,7 @@ def test_skill_rules_json_and_effect_shape_lint():
             elif effect_type == "REMOVE_BUFF":
                 if not str(effect.get("buff_id", "")).strip():
                     field_errors.append(f"{skill_id}[{idx}]: REMOVE_BUFF needs buff_id")
-            elif effect_type in {"DAMAGE_BONUS", "MODIFY_ROLL", "MODIFY_BASE_POWER", "MODIFY_FINAL_POWER"}:
+            elif effect_type in {"DAMAGE_BONUS", "MODIFY_ROLL", "MODIFY_BASE_POWER", "MODIFY_MATCH_POWER"}:
                 if not _can_int(effect.get("value")):
                     field_errors.append(f"{skill_id}[{idx}]: {effect_type} value must be int")
             elif effect_type == "DRAIN_HP":

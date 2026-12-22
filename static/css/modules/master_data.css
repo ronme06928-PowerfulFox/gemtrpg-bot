@@ -383,6 +383,12 @@
 .cat-workspace .cat-dice-row input[type="number"] { display: inline-block; width: 64px; margin: 0; }
 .cat-workspace .cat-dice .cat-check { display: inline-flex; align-items: center; gap: 5px; margin-right: 6px; color: var(--cat-text); font-size: 12px; cursor: pointer; }
 .cat-workspace .cat-dice .cat-check input[type="checkbox"] { display: inline-block; width: 16px; min-width: 16px; height: 16px; min-height: 16px; margin: 0; padding: 0; }
+.cat-dice-list { margin: 0; padding: 0; list-style: none; }
+.cat-dice-list .cat-dice-row { padding: 6px 0; border-bottom: 1px solid var(--cat-edge); }
+.cat-dice-mark { min-width: 1.6em; font-size: 16px; }
+.cat-dice-effects { display: flex; flex: 1 1 220px; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cat-dice-tools { display: inline-flex; gap: 4px; }
+.cat-workspace .cat-dice-row .cat-button { min-height: 28px; padding: 3px 9px; }
 .cat-dice-d { font-weight: 700; }
 .cat-dice-value { margin-left: 4px; padding: 1px 8px; border-radius: 999px; background: var(--cat-soft); color: var(--cat-sub); font: 12px ui-monospace, Consolas, monospace; }
 .cat-workspace .cat-key-toggle { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px; color: var(--cat-sub); font-size: 12px; cursor: pointer; }

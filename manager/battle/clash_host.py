@@ -66,7 +66,7 @@ class MassUse:
 
 @dataclass(eq=False)
 class Use:
-    """1回のスキル使用。`fired` は効果の行ごとの発動回数。"""
+    """1回のスキル使用。`fired` は、技とバフの効果の行ごとの発動回数。"""
 
     char: dict
     data: dict
@@ -174,10 +174,10 @@ class _Host:
             if not (use.mass and use.mass.opened):
                 self.pay(use, pay)
         for char in {id(char): char for use, target, _ in fresh for char in (use.char, target)}.values():
-            char["_base_power_bonus"] = char["_final_power_bonus"] = 0
+            char["_base_power_bonus"] = char["_match_power_bonus"] = 0
         for use, _, _ in fresh:
             if use.mass:
-                use.char["_base_power_bonus"], use.char["_final_power_bonus"] = use.mass.bonus
+                use.char["_base_power_bonus"], use.char["_match_power_bonus"] = use.mass.bonus
         for timing in ("PRE_MATCH", "BEFORE_POWER_ROLL"):
             for use, target, _ in fresh:
                 if use.mass and use.mass.opened:
@@ -187,7 +187,7 @@ class _Host:
                     self.run_effects(timing, use, target)
         for use, target, _ in fresh:
             if use.mass:
-                use.mass.bonus = use.char["_base_power_bonus"], use.char["_final_power_bonus"]
+                use.mass.bonus = use.char["_base_power_bonus"], use.char["_match_power_bonus"]
             self.set_power(use, target)
             if use.mass:
                 use.mass.opened = True
@@ -228,7 +228,7 @@ class _Host:
         self.reacted.append(choice.slot)
         if use.again:
             saved = choice.saved
-            use.fired = {int(index): count for index, count in saved["fired"].items()}
+            use.fired = dict(saved["fired"])
             use.skill = prepare(use.id, use.role, base=saved["base"], dice=saved["dice"])
             use.skill.live = list(saved["live"])
             self.register(use)
@@ -312,7 +312,7 @@ class _Host:
         rows = use.effects if rows is None else rows
         bonus, lines, changes = process_skill_effects(
             rows, timing, use.char, target, self.skill_against(use), base_damage=base,
-            context=self.context(actor_skill_data=use.data, **dict.fromkeys(skip, True)))
+            context=self.context(actor_skill_data=use.data, skill_use_counts=use.fired, **dict.fromkeys(skip, True)))
         self.logs.extend(lines or [])
         for change in changes:
             self.apply(change, use, target, base)
@@ -399,10 +399,10 @@ class _Host:
                 row = {key: value for key, value in row.items() if key != "condition"} if _reads_fissure(row) else row
                 if self.run_effects("HIT", use, target, [row], base=normal,
                                     skip=("skip_builtin_effects", "skip_timed_buffs")):
-                    use.fired[index] = use.fired.get(index, 0) + 1
+                    use.fired[str(index)] = use.fired.get(str(index), 0) + 1
         self.run_effects("HIT", use, target, [], base=normal)
         self.after_blow(use)
-        confirm_hit(self.room, self.game, use.char, target, use.data)
+        confirm_hit(self.room, self.game, use.char, target, use.data, counts=use.fired)
         self.sync()
         return self.reuse_die
 
@@ -427,7 +427,7 @@ class _Host:
     def may_fire(use, target, index, row, blow, fissure):
         if row.get("timing") != "HIT" or row.get("die", blow.die) != blow.die:
             return False
-        if row.get("limit") and use.fired.get(index, 0) >= row["limit"]:
+        if row.get("limit") and use.fired.get(str(index), 0) >= row["limit"]:
             return False
         # 亀裂の条件は、この打の亀裂ダメージと同じ「当たった時点の値」で見る。
         return not _reads_fissure(row) or check_condition(
@@ -440,7 +440,7 @@ class _Host:
             if amount > 0 and char_id != use.id:
                 char = self.chars[char_id]
                 process_on_damage_buffs(self.room, char, amount, "[被弾]", self.logs, attacker_char=use.char,
-                                        context=on_damage_context(char, use.data, self.context()))
+                                        context=on_damage_context(char, use.data, self.context(skill_use_counts=use.fired)))
         self.sync()
 
     def stat_damage(self, log, skill, target_id, amount):
@@ -479,7 +479,7 @@ class _Host:
         if use.role == "evade" and use is not self.pair[0]:
             self.evading = {"actor_id": use.id, "slot": use.slot, "skill_id": _extract_skill_id_from_data(use.data),
                             "base": skill.base, "dice": list(skill.dice), "live": list(skill.live),
-                            "fired": {str(index): count for index, count in use.fired.items()}}
+                            "fired": dict(use.fired)}
 
     def spend_fear(self, use):
         """面数を減らした分の戦慄を消す。使っている間に付いた分は残す。"""

@@ -57,7 +57,8 @@ def test_master_data_help_is_public_and_its_assets_and_links_resolve():
 
 def test_master_data_help_uses_labels_from_the_workspace():
     html = (ROOT / "static/help/master_data.html").read_text(encoding="utf-8")
-    source = "\n".join(path.read_text(encoding="utf-8") for path in (ROOT / "static/js/master_data").glob("*.js"))
+    source = "\n".join(path.read_text(encoding="utf-8") for path in (*(ROOT / "static/js/master_data").glob("*.js"),
+                                                               ROOT / "manager/battle/effect_handlers/__init__.py"))
     markup = HelpMarkup(html)
     assert markup.labels
     assert not sorted(label for label in markup.labels if label not in source)

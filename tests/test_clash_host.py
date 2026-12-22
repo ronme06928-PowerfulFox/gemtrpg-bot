@@ -374,3 +374,31 @@ def test_events_survive_saving_and_reconnecting(table):
     assert saved["battle_state"]["resolve"]["trace"][0]["exchange"] == record
     payload = build_select_resolve_state_payload("room_t", battle_id="battle_test")
     assert payload["trace"][0]["exchange"] == record
+
+
+# ---- マッチ威力とバフの回数制限（PR74-6） ----
+def _buff(name, buff_id=None, **data):
+    return {"name": name, "buff_id": buff_id, "delay": 0, "lasting": 1, "data": data}
+
+
+def test_match_power_only_works_in_the_clash(table):
+    table.chars["A"]["special_buffs"] = [_buff("攻撃威力アップ", "Bu-32", value=3, apply_to="match")]
+    _duel(table, skill("atk", 1, [4]), skill("ans", 3, [4])).run(2, 2)
+    assert table.events("clash")[0]["power"] == [6, 5]
+    assert table.damage() == [("B", "normal", 3)]
+
+
+def test_power_up_goes_to_the_base_by_default(table):
+    table.chars["A"]["special_buffs"] = [_buff("攻撃威力アップ", "Bu-32", value=3)]
+    _duel(table, skill("atk", 1, [4]), skill("ans", 3, [4])).run(2, 2)
+    assert table.damage() == [("B", "normal", 6)]
+
+
+@pytest.mark.parametrize("owner, timing, target", [("A", "HIT", "target"), ("A", "HIT_CONFIRMED", "target"), ("B", "ON_DAMAGE", "self")])
+def test_buff_limit_counts_one_skill_use(table, owner, timing, target):
+    rows = [_state("破裂", 1, timing, target, limit=2), _state("出血", 1, timing, target)]
+    table.chars[owner]["special_buffs"] = [_buff("試し", effects=rows)]
+    table.slot("a", "A", skill("atk", 1, [2, 2, 2]), "b", 9).slot("a2", "A", skill("atk", 1, [2, 2, 2]), "b", 8, index=1)
+    table.slot("b", "B", skill("idle"), "a").battle["intents"].pop("b")
+    table.run()
+    assert (table.value("B", "破裂"), table.value("B", "出血")) == (4, 6)

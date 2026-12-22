@@ -21,7 +21,7 @@ const window = {};
 const skillTagNames = JSON.parse(readFileSync(path.join(root, 'data/skill_tag_names.json'), 'utf8'));
 const context = vm.createContext({ window, console, skillTagNames });
 context.catalogNoCorrectionNotes = JSON.parse(readFileSync(path.join(root, 'data/skill_no_correction_notes.json'), 'utf8'));
-for (const name of ['json', 'glossary', 'skill_text_help', 'skill_notes', 'skill_text']) {
+for (const name of ['json', 'glossary', 'skill_dice', 'skill_text_help', 'skill_notes', 'skill_text']) {
   vm.runInContext(readFileSync(path.join(root, `static/js/master_data/${name}.js`), 'utf8'), context);
 }
 // 画面（static/js/master_data/workspace.js の prepareSkill）と同じ参照データを渡す。

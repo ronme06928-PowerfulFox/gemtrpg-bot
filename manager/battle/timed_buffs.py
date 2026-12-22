@@ -90,6 +90,8 @@ def buff_rows(actor, timing, *, expedition=None, buffs=None):
                     resolved["_buff_round_key"] = row_key
                 if row.get("once_per_party"):
                     resolved["_buff_party_key"] = row_key
+                if row.get("limit"):
+                    resolved["_buff_limit_key"] = row_key
                 if effect_type in {"APPLY_BUFF", "REMOVE_BUFF", "APPLY_BUFF_PER_N"} and row.get("buff_id") and not row.get("buff_name"):
                     referenced = get_buff_by_id(row["buff_id"])
                     if referenced:
@@ -216,12 +218,12 @@ def records_hit_targets(resolve):
     return wrapper
 
 
-def confirm_hit(room, state, attacker, target, skill, *, before=None):
+def confirm_hit(room, state, attacker, target, skill, *, before=None, counts=None):
     """攻撃が相手に的中したあと、生存している相手ごとに HIT_CONFIRMED のバフの行を動かす。"""
     if not isinstance(attacker, dict) or not isinstance(target, dict) or int(target.get("hp", 0) or 0) <= 0:
         return []
     before = before if before is not None else (_hit_targets_before.get() or {})
-    shared = {"hit_target_before": before.get(target.get("id"), target)}
+    shared = {"hit_target_before": before.get(target.get("id"), target), "skill_use_counts": counts}
     return run_timed_buffs(room, state, attacker, "HIT_CONFIRMED", target=target, skill=skill,
                            shared_context=shared)[0]
 
@@ -232,11 +234,11 @@ def on_damage_context(target, skill, context=None):
     return context
 
 
-def process_skill_hit(room, state, victim, attacker, skill, damage, *, rows=None):
+def process_skill_hit(room, state, victim, attacker, skill, damage, *, rows=None, counts=None):
     if damage <= 0 or not skill or attacker is victim:
         return []
     return run_timed_buffs(room, state, victim, "ON_DAMAGE", target=attacker, skill=skill,
-                           base_damage=damage, rows=rows)[0]
+                           base_damage=damage, rows=rows, shared_context={"skill_use_counts": counts})[0]
 
 
 def process_kill(room, state, victim, cause):

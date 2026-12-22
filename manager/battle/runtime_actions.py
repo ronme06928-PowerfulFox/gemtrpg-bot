@@ -24,43 +24,6 @@ from manager.battle.origin_effects import apply_origin_bonus_buffs, get_round_en
 
 logger = setup_logger(__name__)
 
-def calculate_opponent_skill_modifiers(actor_char, target_char, actor_skill_data, target_skill_data, all_skill_data_ref):
-    """
-    相手スキルの PRE_MATCH 効果を評価し、対象に適用される威力補正を返す。
-    """
-    modifiers = {
-        "base_power_mod": 0,
-        "final_power_mod": 0,
-        "dice_power_mod": 0,
-        "stat_correction_mod": 0,
-        "additional_power": 0
-    }
-
-    if not actor_skill_data:
-        return modifiers
-
-    try:
-        rule_data = _extract_rule_data_from_skill(actor_skill_data)
-        effects_array = rule_data.get("effects", []) if isinstance(rule_data, dict) else []
-
-        # PRE_MATCH タイミングの効果を評価
-        _, logs, changes = process_skill_effects(
-            effects_array, "PRE_MATCH", actor_char, target_char, target_skill_data
-        )
-
-        for (char, effect_type, name, value) in changes:
-            if effect_type == "MODIFY_BASE_POWER":
-                # ターゲットへの基礎威力補正
-                if char and target_char and char.get('id') == target_char.get('id'):
-                    modifiers["base_power_mod"] += value
-            elif effect_type == "MODIFY_FINAL_POWER":
-                if char and target_char and char.get('id') == target_char.get('id'):
-                    modifiers["final_power_mod"] += value
-    except Exception as e:
-        logger.error(f"calculate_opponent_skill_modifiers: {e}")
-
-    return modifiers
-
 def extract_cost_from_text(text):
     """
     テキストログからコスト表記を抽出する。
@@ -379,7 +342,8 @@ def process_on_damage_buffs(room, char, damage_val, username, log_snippets, atta
         if rows:
             state = state or get_room_state(room)
             if state:
-                lines = process_skill_hit(room, state, char, attacker_char, skill_data, damage_val, rows=rows)
+                lines = process_skill_hit(room, state, char, attacker_char, skill_data, damage_val, rows=rows,
+                                          counts=context.get("skill_use_counts"))
                 if isinstance(log_snippets, list):
                     log_snippets.extend(lines)
     return total_applied_damage

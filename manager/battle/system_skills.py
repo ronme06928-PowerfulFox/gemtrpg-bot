@@ -31,7 +31,6 @@ SYSTEM_SKILLS = {
             "mode": "max",
             "params": ["物理補正", "魔法補正"],
             "tie_breaker": "物理補正",
-            "apply_as": "final_power",
         },
         "auto_defense": {
             "enabled": True,
@@ -50,7 +49,6 @@ SYSTEM_SKILLS = {
                 "mode": "max",
                 "params": ["物理補正", "魔法補正"],
                 "tie_breaker": "物理補正",
-                "apply_as": "final_power",
             },
             "auto_defense": {
                 "enabled": True,

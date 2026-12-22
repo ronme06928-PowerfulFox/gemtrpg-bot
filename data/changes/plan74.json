@@ -1,0 +1,965 @@
+{
+  "format": "gemtrpg-catalog-changes-v1",
+  "title": "複数ダイス制への切り替え（1）",
+  "note": "計画74 PR74-6。最終威力・引くダイス・再使用のコスト・強硬の書き方を、複数ダイス制の書き方へ直す。段階5で新しいアプリと一緒に公開する。",
+  "entries": [
+    {
+      "kind": "skill",
+      "entry_id": "B-01",
+      "reason": "宝石の加護は基礎威力＋5にする",
+      "fields": {
+        "発動時効果": {
+          "before": "[即時発動]:このラウンドで、自分の使用する[[W-38|攻撃]]スキルの[[W-52|最終威力]]+5",
+          "after": "[即時発動]:このラウンドで、自分の使用する[[W-38|攻撃]]スキルの[[W-50|基礎威力]]+5"
+        }
+      }
+    },
+    {
+      "kind": "skill",
+      "entry_id": "B-02",
+      "reason": "宝石の加護は基礎威力＋5にする",
+      "fields": {
+        "発動時効果": {
+          "before": "[即時発動]:このラウンドで、自分の使用する[[W-39|守備]]スキルの[[W-52|最終威力]]+5",
+          "after": "[即時発動]:このラウンドで、自分の使用する[[W-39|守備]]スキルの[[W-50|基礎威力]]+5"
+        }
+      }
+    },
+    {
+      "kind": "skill",
+      "entry_id": "E-33",
+      "reason": "最終威力を基礎威力にする。値は同じ",
+      "fields": {
+        "特記": {
+          "before": "([[W-27|戦闘開始時]]):フィールドに存在する全ての「鉄交じりの瓦礫」のHPを0にする。その後、存在していた「鉄交じりの瓦礫」が1体につき1、このラウンドで自身が使うスキルの[[W-52|最終威力]]をアップする。",
+          "after": "([[W-27|戦闘開始時]]):フィールドに存在する全ての「鉄交じりの瓦礫」のHPを0にする。その後、存在していた「鉄交じりの瓦礫」が1体につき1、このラウンドで自身が使うスキルの[[W-50|基礎威力]]をアップする。"
+        },
+        "特記処理": {
+          "before": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_E33",
+            "target_scope": "opposing_team",
+            "power_bonus": [],
+            "cost": [],
+            "effects": [
+              {
+                "timing": "RESOLVE_START",
+                "type": "APPLY_BUFF_FROM_CHARACTER_COUNT",
+                "target": "self",
+                "buff_name": "瓦礫吸収",
+                "lasting": 1,
+                "delay": 0,
+                "value_per_character": 1,
+                "apply_to": "final",
+                "character_filter": {
+                  "team": "same_team",
+                  "required_tag_ids": [
+                    "瓦礫"
+                  ],
+                  "alive": true,
+                  "placed": true
+                }
+              },
+              {
+                "timing": "RESOLVE_START",
+                "type": "CUSTOM_EFFECT",
+                "target": "FILTERED_CHARACTERS",
+                "value": "DEAL_TARGET_MAX_HP_DAMAGE",
+                "character_filter": {
+                  "team": "same_team",
+                  "required_tag_ids": [
+                    "瓦礫"
+                  ],
+                  "alive": true,
+                  "placed": true
+                }
+              },
+              {
+                "timing": "HIT",
+                "type": "APPLY_STATE",
+                "target": "target",
+                "state_name": "破裂",
+                "value": 10
+              },
+              {
+                "timing": "HIT",
+                "type": "APPLY_STATE",
+                "target": "target",
+                "state_name": "亀裂",
+                "value": 3,
+                "rounds": 3
+              }
+            ]
+          },
+          "after": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_E33",
+            "target_scope": "opposing_team",
+            "power_bonus": [],
+            "cost": [],
+            "effects": [
+              {
+                "timing": "RESOLVE_START",
+                "type": "APPLY_BUFF_FROM_CHARACTER_COUNT",
+                "target": "self",
+                "buff_name": "瓦礫吸収",
+                "lasting": 1,
+                "delay": 0,
+                "value_per_character": 1,
+                "apply_to": "base",
+                "character_filter": {
+                  "team": "same_team",
+                  "required_tag_ids": [
+                    "瓦礫"
+                  ],
+                  "alive": true,
+                  "placed": true
+                }
+              },
+              {
+                "timing": "RESOLVE_START",
+                "type": "CUSTOM_EFFECT",
+                "target": "FILTERED_CHARACTERS",
+                "value": "DEAL_TARGET_MAX_HP_DAMAGE",
+                "character_filter": {
+                  "team": "same_team",
+                  "required_tag_ids": [
+                    "瓦礫"
+                  ],
+                  "alive": true,
+                  "placed": true
+                }
+              },
+              {
+                "timing": "HIT",
+                "type": "APPLY_STATE",
+                "target": "target",
+                "state_name": "破裂",
+                "value": 10
+              },
+              {
+                "timing": "HIT",
+                "type": "APPLY_STATE",
+                "target": "target",
+                "state_name": "亀裂",
+                "value": 3,
+                "rounds": 3
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "kind": "skill",
+      "entry_id": "Mb-13",
+      "reason": "最終威力を基礎威力にする。値は同じ",
+      "fields": {
+        "発動時効果": {
+          "before": "([[W-19|使用時]]):自分の[[W-75|凝魔]]を可能な限り消費し(最大で5)、消費した値だけこのスキルの最終威力を上昇させる。([[W-20|的中時]]):[[W-02|破裂]]6を付与。",
+          "after": "([[W-19|使用時]]):自分の[[W-75|凝魔]]を可能な限り消費し(最大で5)、消費した値だけこのスキルの[[W-50|基礎威力]]を上昇させる。([[W-20|的中時]]):[[W-02|破裂]]6を付与。"
+        },
+        "特記処理": {
+          "before": {
+            "cost": [
+              {
+                "type": "FP",
+                "value": 2
+              }
+            ],
+            "effects": [
+              {
+                "apply_to": "final",
+                "buff_name": "凝魔",
+                "consume_max": 5,
+                "min_consume": 1,
+                "target": "self",
+                "timing": "PRE_MATCH",
+                "type": "CONSUME_BUFF_COUNT_FOR_POWER",
+                "value_per_stack": 1
+              },
+              {
+                "state_name": "破裂",
+                "target": "target",
+                "timing": "HIT",
+                "type": "APPLY_STATE",
+                "value": 6
+              }
+            ],
+            "id": "SKILL_Mb13",
+            "power_bonus": [
+              {
+                "apply_to": "base",
+                "max_bonus": 3,
+                "operation": "PER_N_BONUS",
+                "param": "破裂",
+                "per_N": 4,
+                "source": "target",
+                "value": 1
+              }
+            ],
+            "schema": "skill_json_rule_v2"
+          },
+          "after": {
+            "cost": [
+              {
+                "type": "FP",
+                "value": 2
+              }
+            ],
+            "effects": [
+              {
+                "apply_to": "base",
+                "buff_name": "凝魔",
+                "consume_max": 5,
+                "min_consume": 1,
+                "target": "self",
+                "timing": "PRE_MATCH",
+                "type": "CONSUME_BUFF_COUNT_FOR_POWER",
+                "value_per_stack": 1
+              },
+              {
+                "state_name": "破裂",
+                "target": "target",
+                "timing": "HIT",
+                "type": "APPLY_STATE",
+                "value": 6
+              }
+            ],
+            "id": "SKILL_Mb13",
+            "power_bonus": [
+              {
+                "apply_to": "base",
+                "max_bonus": 3,
+                "operation": "PER_N_BONUS",
+                "param": "破裂",
+                "per_N": 4,
+                "source": "target",
+                "value": 1
+              }
+            ],
+            "schema": "skill_json_rule_v2"
+          }
+        }
+      }
+    },
+    {
+      "kind": "skill",
+      "entry_id": "Pb-14",
+      "reason": "最終威力を基礎威力にする。値は同じ",
+      "fields": {
+        "特記": {
+          "before": "自分の[[W-74|蓄力]]3につきこのスキルの最終威力+1。(最大で7)",
+          "after": "自分の[[W-74|蓄力]]3につきこのスキルの[[W-50|基礎威力]]+1。(最大で7)"
+        },
+        "特記処理": {
+          "before": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_Pb14",
+            "target_scope": "opposing_team",
+            "cost": [
+              {
+                "type": "FP",
+                "value": 2
+              }
+            ],
+            "power_bonus": [
+              {
+                "operation": "PER_N_BONUS",
+                "source": "self",
+                "param": "蓄力_count",
+                "apply_to": "final",
+                "value": 1,
+                "per_N": 3,
+                "max_bonus": 7
+              }
+            ],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "APPLY_BUFF_PER_N",
+                "target": "self",
+                "source": "target",
+                "source_param": "状態異常スタック合計:破裂,出血",
+                "buff_id": "Bu-30",
+                "value": 1,
+                "per_N": 3,
+                "max_count": 7
+              }
+            ]
+          },
+          "after": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_Pb14",
+            "target_scope": "opposing_team",
+            "cost": [
+              {
+                "type": "FP",
+                "value": 2
+              }
+            ],
+            "power_bonus": [
+              {
+                "operation": "PER_N_BONUS",
+                "source": "self",
+                "param": "蓄力_count",
+                "apply_to": "base",
+                "value": 1,
+                "per_N": 3,
+                "max_bonus": 7
+              }
+            ],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "APPLY_BUFF_PER_N",
+                "target": "self",
+                "source": "target",
+                "source_param": "状態異常スタック合計:破裂,出血",
+                "buff_id": "Bu-30",
+                "value": 1,
+                "per_N": 3,
+                "max_count": 7
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "kind": "skill",
+      "entry_id": "Mp-06",
+      "reason": "引くダイスをやめる。威力の範囲は同じ",
+      "fields": {
+        "チャットパレット": {
+          "before": "12-1d4+1d{魔法補正} 【Mp-06 恐れはしない】",
+          "after": "7+1d4+1d{魔法補正} 【Mp-06 恐れはしない】"
+        },
+        "基礎威力": {
+          "before": "12",
+          "after": "7"
+        },
+        "ダイス威力": {
+          "before": "-1d4",
+          "after": "+1d4"
+        },
+        "特記": {
+          "before": "",
+          "after": "自分の[[W-06|戦慄]]1につき、このスキルの[[W-50|基礎威力]]+1(最大で3)。"
+        },
+        "特記処理": {
+          "before": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_Mp06",
+            "power_bonus": [],
+            "cost": [
+              {
+                "type": "MP",
+                "value": 1
+              },
+              {
+                "type": "FP",
+                "value": 1
+              }
+            ],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "APPLY_STATE_PER_N",
+                "source": "self",
+                "source_param": "戦慄",
+                "per_N": 2,
+                "target": "target",
+                "state_name": "亀裂",
+                "value": 1,
+                "max_value": 2,
+                "rounds": 3
+              }
+            ]
+          },
+          "after": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_Mp06",
+            "power_bonus": [
+              {
+                "operation": "PER_N_BONUS",
+                "source": "self",
+                "param": "戦慄",
+                "per_N": 1,
+                "value": 1,
+                "max_bonus": 3,
+                "apply_to": "base"
+              }
+            ],
+            "cost": [
+              {
+                "type": "MP",
+                "value": 1
+              },
+              {
+                "type": "FP",
+                "value": 1
+              }
+            ],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "APPLY_STATE_PER_N",
+                "source": "self",
+                "source_param": "戦慄",
+                "per_N": 2,
+                "target": "target",
+                "state_name": "亀裂",
+                "value": 1,
+                "max_value": 2,
+                "rounds": 3
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "kind": "skill",
+      "entry_id": "Ms-09",
+      "reason": "引くダイスをやめる。威力の範囲は同じ",
+      "fields": {
+        "チャットパレット": {
+          "before": "22-1d6+1d{魔法補正} 【Ms-09 瀉血】",
+          "after": "15+1d6+1d{魔法補正} 【Ms-09 瀉血】"
+        },
+        "基礎威力": {
+          "before": "22",
+          "after": "15"
+        },
+        "ダイス威力": {
+          "before": "-1d6",
+          "after": "+1d6"
+        },
+        "特記": {
+          "before": "自分の[[W-00|出血]]2につきダイス威力-1(最小で-5)。自分に[[W-00|出血]]が2以上ないなら[[W-50|基礎威力]]-7。",
+          "after": "自分の[[W-00|出血]]2につきダイス威力-1(最小で-5)。自分の[[W-00|出血]]2につき[[W-50|基礎威力]]+1(最大で5)。自分に[[W-00|出血]]が2以上ないなら[[W-50|基礎威力]]-7。"
+        },
+        "特記処理": {
+          "before": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_Ms09",
+            "power_bonus": [
+              {
+                "operation": "PER_N_BONUS",
+                "per_N": 2,
+                "value": -1,
+                "source": "self",
+                "param": "出血",
+                "min_bonus": -5,
+                "apply_to": "dice"
+              },
+              {
+                "value": -7,
+                "condition": {
+                  "source": "self",
+                  "param": "出血",
+                  "operator": "LT",
+                  "value": 2
+                }
+              }
+            ],
+            "cost": [
+              {
+                "type": "MP",
+                "value": 2
+              },
+              {
+                "type": "HP",
+                "value": 6
+              },
+              {
+                "type": "FP",
+                "value": 2
+              }
+            ],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "CUSTOM_EFFECT",
+                "target": "self",
+                "value": "出血氾濫"
+              },
+              {
+                "timing": "WIN",
+                "type": "APPLY_STATE_PER_N",
+                "target": "target",
+                "source": "self",
+                "source_param": "出血",
+                "state_name": "出血",
+                "per_N": 1,
+                "value": 2
+              }
+            ]
+          },
+          "after": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_Ms09",
+            "power_bonus": [
+              {
+                "operation": "PER_N_BONUS",
+                "per_N": 2,
+                "value": -1,
+                "source": "self",
+                "param": "出血",
+                "min_bonus": -5,
+                "apply_to": "dice"
+              },
+              {
+                "operation": "PER_N_BONUS",
+                "source": "self",
+                "param": "出血",
+                "per_N": 2,
+                "value": 1,
+                "max_bonus": 5,
+                "apply_to": "base"
+              },
+              {
+                "value": -7,
+                "condition": {
+                  "source": "self",
+                  "param": "出血",
+                  "operator": "LT",
+                  "value": 2
+                }
+              }
+            ],
+            "cost": [
+              {
+                "type": "MP",
+                "value": 2
+              },
+              {
+                "type": "HP",
+                "value": 6
+              },
+              {
+                "type": "FP",
+                "value": 2
+              }
+            ],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "CUSTOM_EFFECT",
+                "target": "self",
+                "value": "出血氾濫"
+              },
+              {
+                "timing": "WIN",
+                "type": "APPLY_STATE_PER_N",
+                "target": "target",
+                "source": "self",
+                "source_param": "出血",
+                "state_name": "出血",
+                "per_N": 1,
+                "value": 2
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "kind": "skill",
+      "entry_id": "Mp-09",
+      "reason": "再使用ごとのFP1をなくす（再使用にコストを付ける書き方は廃止）",
+      "fields": {
+        "発動時効果": {
+          "before": "([[W-20|的中時]]):FPを1消費し、このスキルを[[W-58|再使用]]。(この効果による[[W-58|再使用]]は2回まで)",
+          "after": "([[W-20|的中時]]):このスキルを[[W-58|再使用]]。(この効果による[[W-58|再使用]]は2回まで)"
+        },
+        "特記処理": {
+          "before": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_Mp09",
+            "power_bonus": [],
+            "cost": [
+              {
+                "type": "MP",
+                "value": 3
+              }
+            ],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "USE_SKILL_AGAIN",
+                "max_reuses": 2,
+                "consume_cost": false,
+                "reuse_cost": [
+                  {
+                    "type": "FP",
+                    "value": 1
+                  }
+                ]
+              }
+            ]
+          },
+          "after": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_Mp09",
+            "power_bonus": [],
+            "cost": [
+              {
+                "type": "MP",
+                "value": 3
+              }
+            ],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "USE_SKILL_AGAIN",
+                "max_reuses": 2
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "kind": "skill",
+      "entry_id": "Mp-14",
+      "reason": "使われない指定を消す。効果は同じ",
+      "fields": {
+        "特記処理": {
+          "before": {
+            "schema": "skill_json_rule_v2",
+            "target_scope": "opposing_team",
+            "cost": [
+              {
+                "type": "MP",
+                "value": 4
+              },
+              {
+                "type": "FP",
+                "value": 1
+              }
+            ],
+            "power_bonus": [
+              {
+                "operation": "FIXED_IF_EXISTS",
+                "source": "target",
+                "param": "亀裂",
+                "value": 1,
+                "threshold": 1
+              }
+            ],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "USE_SKILL_AGAIN",
+                "target": "self",
+                "consume_cost": false,
+                "max_reuses": 1,
+                "stack_reuse_cost": {
+                  "buff_name": "凝魔",
+                  "value": 8
+                }
+              }
+            ]
+          },
+          "after": {
+            "schema": "skill_json_rule_v2",
+            "target_scope": "opposing_team",
+            "cost": [
+              {
+                "type": "MP",
+                "value": 4
+              },
+              {
+                "type": "FP",
+                "value": 1
+              }
+            ],
+            "power_bonus": [
+              {
+                "operation": "FIXED_IF_EXISTS",
+                "source": "target",
+                "param": "亀裂",
+                "value": 1,
+                "threshold": 1
+              }
+            ],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "USE_SKILL_AGAIN",
+                "target": "self",
+                "max_reuses": 1,
+                "stack_reuse_cost": {
+                  "buff_name": "凝魔",
+                  "value": 8
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "kind": "skill",
+      "entry_id": "Ps-04",
+      "reason": "使われない指定を消す。効果は同じ",
+      "fields": {
+        "特記処理": {
+          "before": {
+            "cost": [
+              {
+                "type": "FP",
+                "value": 3
+              }
+            ],
+            "effects": [
+              {
+                "state_name": "出血",
+                "target": "target",
+                "timing": "HIT",
+                "type": "APPLY_STATE",
+                "value": 4
+              },
+              {
+                "condition": {
+                  "operator": "GTE",
+                  "param": "速度値",
+                  "source": "self",
+                  "value": 8
+                },
+                "consume_cost": false,
+                "max_reuses": 1,
+                "timing": "HIT",
+                "type": "USE_SKILL_AGAIN"
+              }
+            ],
+            "id": "SKILL_Ps04",
+            "power_bonus": [],
+            "schema": "skill_json_rule_v2"
+          },
+          "after": {
+            "cost": [
+              {
+                "type": "FP",
+                "value": 3
+              }
+            ],
+            "effects": [
+              {
+                "state_name": "出血",
+                "target": "target",
+                "timing": "HIT",
+                "type": "APPLY_STATE",
+                "value": 4
+              },
+              {
+                "condition": {
+                  "operator": "GTE",
+                  "param": "速度値",
+                  "source": "self",
+                  "value": 8
+                },
+                "max_reuses": 1,
+                "timing": "HIT",
+                "type": "USE_SKILL_AGAIN"
+              }
+            ],
+            "id": "SKILL_Ps04",
+            "power_bonus": [],
+            "schema": "skill_json_rule_v2"
+          }
+        }
+      }
+    },
+    {
+      "kind": "skill",
+      "entry_id": "E-23",
+      "reason": "強硬をダイスごとの指定にする",
+      "fields": {
+        "特記": {
+          "before": "([[W-65|強硬スキル]])",
+          "after": "([[W-65|強硬スキル]]:①)"
+        },
+        "特記処理": {
+          "before": {
+            "effects": [
+              {
+                "condition": {
+                  "operator": "GTE",
+                  "param": "破裂",
+                  "source": "target",
+                  "value": 6
+                },
+                "target": "target",
+                "timing": "WIN",
+                "type": "CUSTOM_EFFECT",
+                "value": "破裂爆発"
+              }
+            ],
+            "id": "SKILL_E23",
+            "power_bonus": [],
+            "schema": "skill_json_rule_v2",
+            "tags": [
+              "強硬スキル"
+            ],
+            "target_scope": "opposing_team"
+          },
+          "after": {
+            "effects": [
+              {
+                "condition": {
+                  "operator": "GTE",
+                  "param": "破裂",
+                  "source": "target",
+                  "value": 6
+                },
+                "target": "target",
+                "timing": "WIN",
+                "type": "CUSTOM_EFFECT",
+                "value": "破裂爆発"
+              }
+            ],
+            "id": "SKILL_E23",
+            "power_bonus": [],
+            "schema": "skill_json_rule_v2",
+            "target_scope": "opposing_team",
+            "hard_dice": [
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "kind": "skill",
+      "entry_id": "D-04",
+      "reason": "回避判定に使わない能力補正を式から外す。強さは同じ",
+      "fields": {
+        "チャットパレット": {
+          "before": "6+1d4+1d{魔法補正} 【D-04 見切ったよ！】",
+          "after": "6+1d4 【D-04 見切ったよ！】"
+        },
+        "ダイス威力": {
+          "before": "+1d4+1d{魔法補正}",
+          "after": "+1d4"
+        }
+      }
+    },
+    {
+      "kind": "buff",
+      "entry_id": "Bu-05",
+      "reason": "再回避は残ったダイスで決まるようになり、使わなくなった",
+      "fields": {
+        "effect": {
+          "before": {
+            "category": "debuff",
+            "name": "dodge_lock",
+            "type": "plugin"
+          },
+          "after": {}
+        }
+      },
+      "deprecated": {
+        "before": false,
+        "after": true
+      }
+    },
+    {
+      "kind": "buff",
+      "entry_id": "Bu-19",
+      "reason": "通常マッチの衝突だけに効く値にする",
+      "fields": {
+        "description": {
+          "before": "マッチ相手のスキル最終威力を-１。",
+          "after": "マッチ相手のスキルのマッチ威力を-1。"
+        }
+      }
+    },
+    {
+      "kind": "buff",
+      "entry_id": "Bu-24",
+      "reason": "最終威力を基礎威力にする。値は同じ",
+      "fields": {
+        "description": {
+          "before": "攻撃スキル的中時、対象に色彩を付与する。2ラウンド継続。自分と同陣営のキャラクターが色彩を持つ相手陣営キャラクターを対象に攻撃スキルを使用する時、スキルの最終威力+1。",
+          "after": "攻撃スキル的中時、対象に色彩を付与する。2ラウンド継続。自分と同陣営のキャラクターが色彩を持つ相手陣営キャラクターを対象に攻撃スキルを使用する時、スキルの基礎威力+1。"
+        }
+      }
+    },
+    {
+      "kind": "buff",
+      "entry_id": "Bu-28",
+      "reason": "最終威力を基礎威力にする。値は同じ",
+      "fields": {
+        "description": {
+          "before": "これを持つキャラクターを対象に攻撃スキルを使用する相手陣営キャラクターの、スキルの最終威力+1。",
+          "after": "これを持つキャラクターを対象に攻撃スキルを使用する相手陣営キャラクターの、スキルの基礎威力+1。"
+        }
+      }
+    },
+    {
+      "kind": "buff",
+      "entry_id": "Bu-51",
+      "reason": "最終威力を基礎威力にする。値は同じ",
+      "fields": {
+        "description": {
+          "before": "このラウンドの間スキルの最終威力を+2する。",
+          "after": "このラウンドの間スキルの基礎威力を+2する。"
+        },
+        "effect": {
+          "before": {
+            "power_bonus": [
+              {
+                "apply_to": "final",
+                "operation": "FIXED",
+                "value": 2
+              }
+            ]
+          },
+          "after": {
+            "power_bonus": [
+              {
+                "apply_to": "base",
+                "operation": "FIXED",
+                "value": 2
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "kind": "buff",
+      "entry_id": "Bu-52",
+      "reason": "最終威力を基礎威力にする。値は同じ",
+      "fields": {
+        "description": {
+          "before": "このラウンドの間スキルの最終威力を+1する。",
+          "after": "このラウンドの間スキルの基礎威力を+1する。"
+        },
+        "effect": {
+          "before": {
+            "power_bonus": [
+              {
+                "apply_to": "final",
+                "operation": "FIXED",
+                "value": 1
+              }
+            ]
+          },
+          "after": {
+            "power_bonus": [
+              {
+                "apply_to": "base",
+                "operation": "FIXED",
+                "value": 1
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -3,6 +3,8 @@
   python scripts/catalog_changes.py make edits.json -o changes.json
   python scripts/catalog_changes.py check changes.json --db _local/agent_db/copy.db
   python scripts/catalog_changes.py apply changes.json --db _local/agent_db/copy.db
+  python scripts/catalog_changes.py cache changes.json
+cache は、本番へ公開する前の変更を、開発中のブランチのキャッシュ（data/cache）に先に入れる。
 本番への公開は、アプリ管理者が管理画面の「変更を取り込む」で行う。
 """
 import argparse
@@ -53,6 +55,24 @@ def make(edits, catalogs):
     return {"format": FORMAT, "title": edits.get("title", ""), "note": edits.get("note", ""), "entries": entries}
 
 
+def patched(package, catalogs):
+    """変更を当てた公開データの行を、種類とIDごとに返す。形は公開APIの返事と同じ。"""
+    from types import SimpleNamespace
+
+    from manager.catalog.repository import _cache_payload, to_memory_entry
+
+    rows = {}
+    for entry in package["entries"]:
+        kind, entry_id = entry["kind"], entry["entry_id"]
+        record = catalogs[kind].get(entry_id, {})
+        payload = entry.get("payload") or _cache_payload(kind, record)
+        payload.update({key: change["after"] for key, change in entry.get("fields", {}).items()})
+        deprecated = entry["deprecated"]["after"] if "deprecated" in entry else record.get("deprecated", False)
+        row = to_memory_entry(kind, SimpleNamespace(entry_id=entry_id, payload=payload, deprecated=deprecated))
+        rows[kind, entry_id] = json.loads(json.dumps(row, ensure_ascii=False, sort_keys=True))
+    return rows
+
+
 def _print_report(report):
     for row in report["entries"]:
         label = "新規" if row["operation"] == "new" else "変更"
@@ -88,13 +108,28 @@ def main(argv=None):
         command = commands.add_parser(name, help=text)
         command.add_argument("source")
         command.add_argument("--db", required=True)
+    command = commands.add_parser("cache", help="開発中のブランチのキャッシュへ反映する")
+    command.add_argument("source")
     args = parser.parse_args(argv)
     data = json.loads(Path(args.source).read_text(encoding="utf-8"))
-    if args.command == "make":
+    if args.command in ("make", "cache"):
+        import extensions
         from manager.cache_paths import load_json_cache
         from manager.catalog.kinds import KINDS
+        catalogs = {kind: load_json_cache(row["cache_file"]) or {} for kind, row in KINDS.items()}
+        if args.command == "cache":
+            for kind in ("glossary", "buff"):  # スキルの自動タグが読む
+                getattr(extensions, KINDS[kind]["memory_name"]).update(catalogs[kind])
+            rows = patched(data, catalogs)
+            for (kind, entry_id), row in rows.items():
+                catalogs[kind][entry_id] = row
+            for kind in {kind for kind, _ in rows}:
+                KINDS[kind]["cache_file"].write_text(json.dumps(catalogs[kind], ensure_ascii=False, indent=2) + "\n",
+                                                     encoding="utf-8", newline="\n")
+            print(f"キャッシュの{len(rows)}件を書き換えました")
+            return 0
         try:
-            package = make(data, {kind: load_json_cache(row["cache_file"]) or {} for kind, row in KINDS.items()})
+            package = make(data, catalogs)
         except ValueError as exc:
             raise SystemExit(str(exc)) from exc
         Path(args.output).write_text(json.dumps(package, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")

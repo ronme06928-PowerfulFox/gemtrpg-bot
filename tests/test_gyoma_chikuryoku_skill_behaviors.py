@@ -101,7 +101,7 @@ def test_mb12_pre_match_consumes_gyoma_and_restores_mp():
     assert get_status_value(actor, "MP") == 15
 
 
-def test_mb13_pre_match_consumes_up_to_5_and_adds_final_power():
+def test_mb13_pre_match_consumes_up_to_5_and_adds_base_power():
     actor = _build_char("actor")
     target = _build_char("target", team="enemy")
     effects = _load_skill_effects("Mb-13")
@@ -112,9 +112,9 @@ def test_mb13_pre_match_consumes_up_to_5_and_adds_final_power():
     )
     _apply_changes(changes)
 
-    final_mods = [c for c in changes if c[1] == "MODIFY_FINAL_POWER"]
-    assert len(final_mods) == 1
-    assert int(final_mods[0][3]) == 5
+    base_mods = [c for c in changes if c[1] == "MODIFY_BASE_POWER"]
+    assert len(base_mods) == 1
+    assert int(base_mods[0][3]) == 5
     assert _find_buff_count_by_id(actor, "Bu-Gyoma") == 2
 
 

@@ -1,4 +1,7 @@
 (function () {
+  const {mark:dieMark} = window.CatalogSkillDice;
+  const dieNumber = text => text.charCodeAt(0) - 0x245f;
+  const validDie = die => Number.isInteger(die) && die >= 1 && die <= 20;
   // 補正なしの定型文は読み取りの前に除く。
   function createReader(references = {}) {
     const REF = references;
@@ -85,12 +88,31 @@
       const ng=_nlContainsForbiddenTimingWord(sentence);
       if(ng) return { error: '禁止語彙 ' + "'" + ng + "' を検出しました。'的中時' を使用してください。" };
       const src=String(sentence||"").trim();
-      const start=src.replace(/^\(+\s*/,"");
+      const start=src.replace(/^\(+\s*/,"").replace(/^[①-⑳]\s*/,"");
       const hit=[...NL_TIMING_ALIASES, ...NL_TIMING_MAP].find(row=>start.startsWith(row.key));
       if(!hit) return {};
       const body=_nlCleanLine(src.slice(src.indexOf(hit.key)+hit.key.length).replace(/^[\]\)\s:：-]+/,""));
       if(!body) return { error: "timing '" + hit.key + "' の後に効果本文がありません" };
-      return { timing: hit.timing, body };
+      const mark=src.match(/^\(+\s*([①-⑳])/);
+      if(mark && hit.timing!=="HIT") return { error: "打の番号は的中時だけに付けられます" };
+      return mark ? { timing: hit.timing, body, die: dieNumber(mark[1]) } : { timing: hit.timing, body };
+    }
+
+    // 1文を読み、見出しの打の番号と、文末の「(N回まで)」を効果に付ける。
+    function _nlParseTimed(line, errors, columnName, timing="HIT", die){
+      const limit=line.match(/\((\d+)回まで\)$/);
+      const parsed=_nlParseTriggerLine(limit ? line.slice(0,limit.index).trim() : line, errors, columnName, timing);
+      if(!parsed) return [];
+      if(limit && timing!=="HIT"){
+        _nlPushError(errors,columnName,line,"「(N回まで)」は的中時だけに付けられます。");
+        return [];
+      }
+      for(const effect of parsed){
+        if(die) effect.die=die;
+        if(limit) effect.limit=Number(limit[1]);
+        if(effect.type==="REUSE_DIE" && !(effect.die && effect.limit)) _nlPushError(errors,columnName,line,"ダイスの再使用は「(②的中時):このダイスを再使用(2回まで)」の形で書いてください。");
+      }
+      return parsed;
     }
 
     function _nlComparison(word){
@@ -309,7 +331,7 @@
         return out;
       }
 
-      m=body.match(/存在していた[「"]([^」"]+)[」"]が1体につき\s*(\d+)[、,，]?\s*このラウンドで(?:自分|自身)が使うスキルの最終威力をアップする/);
+      m=body.match(/存在していた[「"]([^」"]+)[」"]が1体につき\s*(\d+)[、,，]?\s*このラウンドで(?:自分|自身)が使うスキルの(基礎威力|マッチ威力)をアップする/);
       if(m){
         const summon=_nlResolveSummonTemplate(m[1],errors,columnName,rawLine);
         if(!summon) return null;
@@ -328,7 +350,7 @@
           lasting:1,
           delay:0,
           value_per_character:Number(m[2]),
-          apply_to:"final",
+          apply_to:m[3].includes("マッチ")?"match":"base",
           character_filter:{
             team:"same_team",
             required_tag_ids:tagIds,
@@ -675,11 +697,11 @@
       if(m){
         add({ timing:t.timing, type:"APPLY_BUFF", target:"target", buff_id:"Bu-47", data:{ value:Number(m[1]), display_name:"抉られた傷" } });
       }
-      m=body.match(/(蓄力|凝魔)\s*(\d+)\s*を消費し.*?(基礎威力|最終威力)\s*([+\-−]\s*\d+)/);
+      m=body.match(/(蓄力|凝魔)\s*(\d+)\s*を消費し.*?(基礎威力|マッチ威力)\s*([+\-−]\s*\d+)/);
       if(m){
         const buffName=m[1];
         const consumeN=Math.max(1, Number(m[2]));
-        const applyTo=m[3].includes("最終")?"final":"base";
+        const applyTo=m[3].includes("マッチ")?"match":"base";
         const delta=Number(String(m[4]).replace(/\s+/g,"").replace("−","-"));
         if(Number.isFinite(delta) && delta!==0){
           if(delta % consumeN === 0 && !/\(固定\)$/.test(body)){
@@ -696,7 +718,7 @@
           }else{
             add({
               timing:t.timing,
-              type:applyTo==="final"?"MODIFY_FINAL_POWER":"MODIFY_BASE_POWER",
+              type:applyTo==="match"?"MODIFY_MATCH_POWER":"MODIFY_BASE_POWER",
               target:"self",
               value:delta,
               condition:{ source:"self", param:`${buffName}_count`, operator:"GTE", value:consumeN }
@@ -712,17 +734,13 @@
           }
         }
       }
-      m=body.match(/使用する(攻撃|守備)スキルの最終威力\s*([+\-−]\s*\d+)/);
+      m=body.match(/(使用する)?(攻撃|守備)スキルの(基礎威力|マッチ威力|威力)\s*([+\-−]\s*\d+)/);
       if(m){
-        const val=Number(String(m[2]).replace(/\s+/g,"").replace("−","-"));
-        const buffId=(m[1]==="攻撃") ? (val>=0?"Bu-32":"Bu-34") : (val>=0?"Bu-33":"Bu-35");
-        add({ timing:t.timing, type:"APPLY_BUFF", target:"self", buff_id:buffId, data:{ value:Math.abs(val) }, lasting:1, delay:0 });
-      }
-      m=body.match(/(攻撃|守備)スキルの威力\s*([+\-−]\s*\d+)/);
-      if(m){
-        const val=Number(String(m[2]).replace(/\s+/g,"").replace("−","-"));
-        const buffId=(m[1]==="攻撃") ? (val>=0?"Bu-32":"Bu-34") : (val>=0?"Bu-33":"Bu-35");
-        add({ timing:t.timing, type:"APPLY_BUFF", target:body.includes("対象")?"target":"self", buff_id:buffId, data:{ value:Math.abs(val) }, lasting:1, delay:0 });
+        const val=Number(String(m[4]).replace(/\s+/g,"").replace("−","-"));
+        const buffId=(m[2]==="攻撃") ? (val>=0?"Bu-32":"Bu-34") : (val>=0?"Bu-33":"Bu-35");
+        const data={ value:Math.abs(val) };
+        if(m[3]==="マッチ威力") data.apply_to="match";
+        add({ timing:t.timing, type:"APPLY_BUFF", target:!m[1] && body.includes("対象")?"target":"self", buff_id:buffId, data, lasting:1, delay:0 });
       }
       m=body.match(/[「"]([^」"]+)[」"]\s*(\d+)?\s*体?を召喚する/);
       if(m){
@@ -755,9 +773,9 @@
       if(m){
         add({ timing:t.timing, type:"MULTIPLY_STATE", target:"target", state_name:m[2], value:2.0 });
       }
-      m=body.match(/自分の凝魔を可能な限り消費し\(最大で(\d+)\).*?最終威力を上昇/);
+      m=body.match(/自分の凝魔を可能な限り消費し\(最大で(\d+)\).*?(基礎威力|マッチ威力)を上昇/);
       if(m){
-        add({ timing:t.timing, type:"CONSUME_BUFF_COUNT_FOR_POWER", target:"self", buff_name:"凝魔", consume_max:Number(m[1]), value_per_stack:1, apply_to:"final", min_consume:1 });
+        add({ timing:t.timing, type:"CONSUME_BUFF_COUNT_FOR_POWER", target:"self", buff_name:"凝魔", consume_max:Number(m[1]), value_per_stack:1, apply_to:m[2].includes("マッチ")?"match":"base", min_consume:1 });
       }
       m=body.match(/このラウンドで自分が付与する亀裂の値に\+?(\d+)/);
       if(m){
@@ -826,12 +844,15 @@
           if(Number.isFinite(n)) add({ timing: t.timing, type: "DAMAGE_BONUS", target: "target", value: n });
         }
       }
-      if(body.includes("再使用")){
+      if(body==="このダイスを再使用") add({ timing:t.timing, type:"REUSE_DIE" });
+      else if(body.includes("再使用")){
+        if(/(?:FP|MP|HP)を\d+消費/.test(body)){
+          _nlPushError(errors,columnName,rawLine,"再使用にFP・MP・HPのコストは付けられません。");
+          return null;
+        }
         const max=(body.match(/(\d+)(?:回|度)まで/)||[])[1];
-        const fp=(body.match(/FPを(\d+)消費/)||[])[1];
         const stack=(body.match(/(凝魔|蓄力)(\d+)を消費/) || body.match(/(凝魔|蓄力)を(\d+)消費/));
-        const row={ timing: t.timing, type: "USE_SKILL_AGAIN", target:stack?"self":"target", consume_cost:false, max_reuses:Number(max || 1) };
-        if(fp) row.reuse_cost=[{ type:"FP", value:Number(fp) }];
+        const row={ timing: t.timing, type: "USE_SKILL_AGAIN", target:stack?"self":"target", max_reuses:Number(max || 1) };
         if(stack) row.stack_reuse_cost={ buff_name:stack[1], value:Number(stack[2]) };
         add(row);
       }
@@ -850,6 +871,7 @@
     }
     function _nlParseNotes(lines, errors){
       const pb=[];
+      const hardDice=[];
       const effects=[];
       const tags=new Set();
       lines.forEach((line)=>{
@@ -869,22 +891,30 @@
         if(/非ダメージ/.test(line)) tags.add(skillTagNames.manual.NO_DAMAGE);
         if(/対象を選択しない/.test(line)) tags.add(skillTagNames.manual.SELF_TARGET);
         if(/宝石の加護/.test(line)) tags.add(skillTagNames.manual.GEM_PROTECT);
-        if(/強硬スキル/.test(line)) tags.add(skillTagNames.manual.HARD);
+        const hard=line.match(/^\(?強硬スキル[:：]\s*([①-⑳]+)\)?$/);
+        if(hard){
+          hardDice.push(...[...hard[1]].map(dieNumber).sort((a,b)=>a-b));
+          return;
+        }
+        if(/強硬スキル/.test(line)){
+          _nlPushError(errors,"特記",line,"強硬にするダイスを「(強硬スキル:①)」の形で書いてください。");
+          return;
+        }
         if(/牽制スキル/.test(line)) tags.add(skillTagNames.manual.FEINT);
         if(/同陣営指定/.test(line)) tags.add(skillTagNames.manual.ALLY_TARGET);
         if(/このスキルは対象を選択しない/.test(line)){ tags.add(skillTagNames.manual.SELF_TARGET); return; }
         if(/非ダメージスキル/.test(line)){ tags.add(skillTagNames.manual.NO_DAMAGE); return; }
-        if(/^\(?(宝石の加護|マッチ不可|強硬スキル|牽制スキル)\)?$/.test(line)) return;
+        if(/^\(?(宝石の加護|マッチ不可|牽制スキル)\)?$/.test(line)) return;
         if(/^マッチ不可・非ダメージ$/.test(line)) return;
         if(/^同陣営指定スキル$/.test(line)) return;
-        if(_nlExtractTiming(line).timing){
-          const parsed=_nlParseTriggerLine(line, errors, "特記");
-          if(parsed && parsed.length) effects.push(...parsed);
+        const explicit=_nlExtractTiming(line);
+        if(explicit.timing){
+          effects.push(..._nlParseTimed(line, errors, "特記", explicit.timing, explicit.die));
           return;
         }
-        let m=line.match(/(対象|相手|メインターゲット)の([出血破裂亀裂戦慄荊棘・、，,\/\sと及び]+)の合計が?(\d+)以上(?:あるなら)?[、,，]?\s*(基礎威力|最終威力|ダイス威力)\s*([+＋\-−]\s*\d+)/);
+        let m=line.match(/(対象|相手|メインターゲット)の([出血破裂亀裂戦慄荊棘・、，,\/\sと及び]+)の合計が?(\d+)以上(?:あるなら)?[、,，]?\s*(基礎威力|マッチ威力|ダイス威力)\s*([+＋\-−]\s*\d+)/);
         if(m){
-          const applyTo=m[4].includes("ダイス")?"dice":(m[4].includes("最終")?"final":"base");
+          const applyTo=m[4].includes("ダイス")?"dice":(m[4].includes("マッチ")?"match":"base");
           const stackParam=_nlBuildStackSumParam(m[2]);
           if(stackParam){
             pb.push({
@@ -896,9 +926,9 @@
             return;
           }
         }
-        m=line.match(/(対象|相手|メインターゲット)の([出血破裂亀裂戦慄荊棘・、，,\/\sと及び]+)の合計が?(\d+)\s*あるごとに.*?(基礎威力|最終威力|ダイス威力)\s*([+＋\-−]\s*\d+)(?:.*?最大(?:で)?\s*(\d+))?/);
+        m=line.match(/(対象|相手|メインターゲット)の([出血破裂亀裂戦慄荊棘・、，,\/\sと及び]+)の合計が?(\d+)\s*あるごとに.*?(基礎威力|マッチ威力|ダイス威力)\s*([+＋\-−]\s*\d+)(?:.*?最大(?:で)?\s*(\d+))?/);
         if(m){
-          const applyTo=m[4].includes("ダイス")?"dice":(m[4].includes("最終")?"final":"base");
+          const applyTo=m[4].includes("ダイス")?"dice":(m[4].includes("マッチ")?"match":"base");
           const stackParam=_nlBuildStackSumParam(m[2]);
           if(stackParam){
             const row={
@@ -917,14 +947,14 @@
             return;
           }
         }
-        m=line.match(/(対象|相手|メインターゲット)に.*?(出血|破裂|亀裂|戦慄)があるなら.*?(基礎威力|最終威力)\s*([+＋\-−]\s*\d+)/);
+        m=line.match(/(対象|相手|メインターゲット)に.*?(出血|破裂|亀裂|戦慄)があるなら.*?(基礎威力|マッチ威力)\s*([+＋\-−]\s*\d+)/);
         if(m){
-          pb.push({ operation: "FIXED_IF_EXISTS", source: "target", param: m[2], threshold: 1, value: Number(String(m[4]).replace(/\s+/g,"").replace("−","-")), apply_to: m[3].includes("最終")?"final":"base" });
+          pb.push({ operation: "FIXED_IF_EXISTS", source: "target", param: m[2], threshold: 1, value: Number(String(m[4]).replace(/\s+/g,"").replace("−","-")), apply_to: m[3].includes("マッチ")?"match":"base" });
           return;
         }
-        m=line.match(/(対象|相手|メインターゲット)の(出血|破裂|亀裂|戦慄)\s*(\d+)\s*につき.*?(基礎威力|最終威力|ダイス威力)\s*([+＋\-−]\s*\d+)(?:.*?(最大|最小)(?:で)?\s*([+\-−]?\d+))?/);
+        m=line.match(/(対象|相手|メインターゲット)の(出血|破裂|亀裂|戦慄)\s*(\d+)\s*につき.*?(基礎威力|マッチ威力|ダイス威力)\s*([+＋\-−]\s*\d+)(?:.*?(最大|最小)(?:で)?\s*([+\-−]?\d+))?/);
         if(m){
-          const applyTo=m[4].includes("ダイス")?"dice":(m[4].includes("最終")?"final":"base");
+          const applyTo=m[4].includes("ダイス")?"dice":(m[4].includes("マッチ")?"match":"base");
           const row={ operation: "PER_N_BONUS", source: "target", param: m[2], per_N: Number(m[3]), value: Number(String(m[5]).replace(/\s+/g,"").replace("−","-")), apply_to: applyTo };
           if(m[7]){
             const limit=Number(m[7].replace("−","-"));
@@ -934,65 +964,65 @@
           pb.push(row);
           return;
         }
-        m=line.match(/(対象|相手)に(出血|破裂|亀裂|戦慄)がないなら.*?(基礎威力|最終威力)\s*([+＋\-−]\s*\d+)/);
+        m=line.match(/(対象|相手)に(出血|破裂|亀裂|戦慄)がないなら.*?(基礎威力|マッチ威力)\s*([+＋\-−]\s*\d+)/);
         if(m){
           pb.push({
             operation:"FIXED",
             value:Number(String(m[4]).replace(/\s+/g,"").replace("−","-")),
-            apply_to:m[3].includes("最終")?"final":"base",
+            apply_to:m[3].includes("マッチ")?"match":"base",
             condition:{ source:"target", param:m[2], operator:"EQUALS", value:0 }
           });
           return;
         }
-        m=line.match(/(対象|相手)(?:の|に)(出血|破裂|亀裂|戦慄)が(\d+)以上(?:あるなら)?.*?(基礎威力|最終威力|ダイス威力)\s*([+＋\-−]\s*\d+)/);
+        m=line.match(/(対象|相手)(?:の|に)(出血|破裂|亀裂|戦慄)が(\d+)以上(?:あるなら)?.*?(基礎威力|マッチ威力|ダイス威力)\s*([+＋\-−]\s*\d+)/);
         if(m){
           pb.push({
             operation:"FIXED",
             value:Number(String(m[5]).replace(/\s+/g,"").replace("−","-")),
-            apply_to:m[4].includes("ダイス")?"dice":(m[4].includes("最終")?"final":"base"),
+            apply_to:m[4].includes("ダイス")?"dice":(m[4].includes("マッチ")?"match":"base"),
             condition:{ source:"target", param:m[2], operator:"GTE", value:Number(m[3]) }
           });
           return;
         }
-        m=line.match(/(?:このラウンドの)?(自分|自身|対象|相手)の?(速度値|出血|破裂|亀裂|戦慄)が(\d+)(以上|以下|未満|より高い|より大きい|より低い|より小さい)?.*?(基礎威力|最終威力|ダイス威力)\s*([+＋\-−]\s*\d+)/);
+        m=line.match(/(?:このラウンドの)?(自分|自身|対象|相手)の?(速度値|出血|破裂|亀裂|戦慄)が(\d+)(以上|以下|未満|より高い|より大きい|より低い|より小さい)?.*?(基礎威力|マッチ威力|ダイス威力)\s*([+＋\-−]\s*\d+)/);
         if(m){
           const opWord=_nlComparison(m[4] || "");
           pb.push({
             operation:"FIXED",
             value:Number(String(m[6]).replace(/\s+/g,"").replace("−","-")),
-            apply_to:m[5].includes("ダイス")?"dice":(m[5].includes("最終")?"final":"base"),
+            apply_to:m[5].includes("ダイス")?"dice":(m[5].includes("マッチ")?"match":"base"),
             condition:{ source:(m[1]==="自分"||m[1]==="自身")?"self":"target", param:m[2], operator:opWord, value:Number(m[3]) }
           });
           return;
         }
-        m=line.match(/速度値が(\d+)以下.*?(基礎威力|最終威力|ダイス威力)\s*([+＋\-−]\s*\d+)/);
+        m=line.match(/速度値が(\d+)以下.*?(基礎威力|マッチ威力|ダイス威力)\s*([+＋\-−]\s*\d+)/);
         if(m){
           pb.push({
             operation:"FIXED",
             value:Number(String(m[3]).replace(/\s+/g,"").replace("−","-")),
-            apply_to:m[2].includes("ダイス")?"dice":(m[2].includes("最終")?"final":"base"),
+            apply_to:m[2].includes("ダイス")?"dice":(m[2].includes("マッチ")?"match":"base"),
             condition:{ source:"target", param:"速度値", operator:"LTE", value:Number(m[1]) }
           });
           return;
         }
-        m=line.match(/(自分|自身)に(出血|破裂|亀裂|戦慄)が(\d+)以上ないなら.*?(基礎威力|最終威力|ダイス威力)\s*([+＋\-−]\s*\d+)/);
+        m=line.match(/(自分|自身)に(出血|破裂|亀裂|戦慄)が(\d+)以上ないなら.*?(基礎威力|マッチ威力|ダイス威力)\s*([+＋\-−]\s*\d+)/);
         if(m){
           pb.push({
             operation:"FIXED",
             value:Number(String(m[5]).replace(/\s+/g,"").replace("−","-")),
-            apply_to:m[4].includes("ダイス")?"dice":(m[4].includes("最終")?"final":"base"),
+            apply_to:m[4].includes("ダイス")?"dice":(m[4].includes("マッチ")?"match":"base"),
             condition:{ source:"self", param:m[2], operator:"LT", value:Number(m[3]) }
           });
           return;
         }
-        m=line.match(/(自分|自身)に(出血|破裂|亀裂|戦慄)があるなら.*?(基礎威力|最終威力|ダイス威力)\s*([+＋\-−]\s*\d+)/);
+        m=line.match(/(自分|自身)に(出血|破裂|亀裂|戦慄)があるなら.*?(基礎威力|マッチ威力|ダイス威力)\s*([+＋\-−]\s*\d+)/);
         if(m){
-          pb.push({ operation:"FIXED_IF_EXISTS", source:"self", param:m[2], threshold:1, value:Number(String(m[4]).replace(/\s+/g,"").replace("−","-")), apply_to:m[3].includes("ダイス")?"dice":(m[3].includes("最終")?"final":"base") });
+          pb.push({ operation:"FIXED_IF_EXISTS", source:"self", param:m[2], threshold:1, value:Number(String(m[4]).replace(/\s+/g,"").replace("−","-")), apply_to:m[3].includes("ダイス")?"dice":(m[3].includes("マッチ")?"match":"base") });
           return;
         }
-        m=line.match(/(自分|自身)の(出血|破裂|亀裂|戦慄)\s*(\d+)\s*につき.*?(基礎威力|最終威力|ダイス威力)\s*([+＋\-−]\s*\d+)(?:.*?(最大|最小)(?:で)?\s*([+\-−]?\d+))?/);
+        m=line.match(/(自分|自身)の(出血|破裂|亀裂|戦慄)\s*(\d+)\s*につき.*?(基礎威力|マッチ威力|ダイス威力)\s*([+＋\-−]\s*\d+)(?:.*?(最大|最小)(?:で)?\s*([+\-−]?\d+))?/);
         if(m){
-          const applyTo=m[4].includes("ダイス")?"dice":(m[4].includes("最終")?"final":"base");
+          const applyTo=m[4].includes("ダイス")?"dice":(m[4].includes("マッチ")?"match":"base");
           const row={ operation: "PER_N_BONUS", source:"self", param:m[2], per_N:Number(m[3]), value:Number(String(m[5]).replace(/\s+/g,"").replace("−","-")), apply_to:applyTo };
           if(m[7]){
             const lim=Number(String(m[7]).replace("−","-"));
@@ -1002,9 +1032,9 @@
           pb.push(row);
           return;
         }
-        m=line.match(/(自分|自身)の(蓄力|凝魔)\s*(\d+)\s*につき.*?(基礎威力|最終威力|ダイス威力)\s*([+＋\-−]\s*\d+)(?:.*?(最大|最小)(?:で)?\s*([+\-−]?\d+))?/);
+        m=line.match(/(自分|自身)の(蓄力|凝魔)\s*(\d+)\s*につき.*?(基礎威力|マッチ威力|ダイス威力)\s*([+＋\-−]\s*\d+)(?:.*?(最大|最小)(?:で)?\s*([+\-−]?\d+))?/);
         if(m){
-          const applyTo=m[4].includes("ダイス")?"dice":(m[4].includes("最終")?"final":"base");
+          const applyTo=m[4].includes("ダイス")?"dice":(m[4].includes("マッチ")?"match":"base");
           const row={ operation: "PER_N_BONUS", source:"self", param:`${m[2]}_count`, per_N:Number(m[3]), value:Number(String(m[5]).replace(/\s+/g,"").replace("−","-")), apply_to:applyTo };
           if(m[7]){
             const lim=Number(String(m[7]).replace("−","-"));
@@ -1014,9 +1044,9 @@
           pb.push(row);
           return;
         }
-        m=line.match(/(自分|自身)に付与された(出血|破裂|亀裂|戦慄)\s*(\d+)\s*につき.*?(基礎威力|最終威力|ダイス威力)\s*([+＋\-−]\s*\d+)(?:.*?(最大|最小)(?:で)?\s*([+\-−]?\d+))?/);
+        m=line.match(/(自分|自身)に付与された(出血|破裂|亀裂|戦慄)\s*(\d+)\s*につき.*?(基礎威力|マッチ威力|ダイス威力)\s*([+＋\-−]\s*\d+)(?:.*?(最大|最小)(?:で)?\s*([+\-−]?\d+))?/);
         if(m){
-          const applyTo=m[4].includes("ダイス")?"dice":(m[4].includes("最終")?"final":"base");
+          const applyTo=m[4].includes("ダイス")?"dice":(m[4].includes("マッチ")?"match":"base");
           const row={ operation: "PER_N_BONUS", source:"self", param:m[2], per_N:Number(m[3]), value:Number(String(m[5]).replace(/\s+/g,"").replace("−","-")), apply_to:applyTo };
           if(m[7]){
             const lim=Number(String(m[7]).replace("−","-"));
@@ -1026,9 +1056,9 @@
           pb.push(row);
           return;
         }
-        m=line.match(/(対象|相手)の(出血|破裂|亀裂|戦慄).*?威力.*?値だけ.*?(基礎威力|最終威力|ダイス威力)/);
+        m=line.match(/(対象|相手)の(出血|破裂|亀裂|戦慄).*?威力.*?値だけ.*?(基礎威力|マッチ威力|ダイス威力)/);
         if(m){
-          const row={ operation:"PER_N_BONUS", source:"target", param:m[2], per_N:1, value:1, apply_to:m[3].includes("ダイス")?"dice":(m[3].includes("最終")?"final":"base") };
+          const row={ operation:"PER_N_BONUS", source:"target", param:m[2], per_N:1, value:1, apply_to:m[3].includes("ダイス")?"dice":(m[3].includes("マッチ")?"match":"base") };
           const max=line.match(/最大(?:で)?\s*(\d+)/);
           if(max) row.max_bonus=Number(max[1]);
           pb.push(row);
@@ -1048,7 +1078,7 @@
         if(!line.trim()) return;
         _nlPushError(errors,"特記",line,"特記を解釈できません。対応文型（条件付き固定加算 / Nごと加算 / timing付き効果）で記述してください。");
       });
-      return { power_bonus: pb, effects, tags: Array.from(tags) };
+      return { power_bonus: pb, effects, tags: Array.from(tags), hard_dice: hardDice };
     }
     function _nlEffectToSeed(effect){
       const known=["timing","type","target","state_name","source","source_param","per_N","value","buff_id","buff_name","skill_id","lasting","delay","summon_template_id","repeat_count","condition"];
@@ -1124,10 +1154,10 @@
       const costs=_nlParseCosts(splitCost.lines, allErrors);
       const triggerEffects=[];
       const triggerTags=[];
-      let timing="HIT";
+      let timing="HIT", die;
       for(const line of splitTrigger.lines){
         const explicit=_nlExtractTiming(line);
-        if(explicit.timing) timing=explicit.timing;
+        if(explicit.timing) ({timing,die}=explicit);
         const body=explicit.body ?? line;
         const last=triggerEffects.at(-1);
         const duration=body.match(/^(\d+)\s*ラウンド継続$/);
@@ -1154,8 +1184,7 @@
         }else if(/^(?:その後[、,，]\s*)?ラウンド終了$/.test(body)){
           triggerTags.push(skillTagNames.manual.ROUND_END);
         }else{
-          const parsed=_nlParseTriggerLine(line, allErrors, "発動時効果", timing);
-          if(parsed) triggerEffects.push(...parsed);
+          triggerEffects.push(..._nlParseTimed(line, allErrors, "発動時効果", timing, die));
         }
       }
       const noteParsed=_nlParseNotes(splitNote.lines, allErrors);
@@ -1173,6 +1202,7 @@
       if(mergedEffects.some(effect=>effect?.type==='DAMAGE_BONUS' && effect?.condition?.source==='target' && effect?.condition?.param==='tag_ids'))targetScope='any';
       if(targetScope)rule.target_scope=targetScope;
       if(costs.length)rule.cost=costs;
+      if(noteParsed.hard_dice.length)rule.hard_dice=noteParsed.hard_dice;
       rule.power_bonus=(noteParsed.power_bonus || []).map(powerRow);
       rule.effects=mergedEffects.map(effectRow);
       return {rule,errors:[]};
@@ -1211,11 +1241,13 @@
       if (row.type === 'USE_SKILL_AGAIN' && row.max_reuses === 1) delete row.max_reuses;
       if (row.delay === 0) delete row.delay;
       if (row.lasting === -1) delete row.lasting;
+      if (row.apply_to === 'base') delete row.apply_to;
       if (row.data && typeof row.data === 'object') {
         row.data = { ...row.data };
         if (row.data.count !== undefined && row.count === undefined) { row.count = row.data.count; delete row.data.count; }
         if (row.data.buff_id === row.buff_id) delete row.data.buff_id;
         delete row.data.display_name;
+        if (row.data.apply_to === 'base') delete row.data.apply_to;
       }
       return row;
     });
@@ -1256,7 +1288,7 @@
       END_ROUND:'ラウンド終了時', END_MATCH:'マッチ終了時', RESOLVE_START:'戦闘開始時', UNOPPOSED:'一方攻撃時'};
     const states = ['出血','破裂','亀裂','戦慄','荊棘'];
     const resources = ['FP','MP','HP'];
-    const places = {base:'基礎威力', dice:'ダイス威力', final:'最終威力'};
+    const places = {base:'基礎威力', dice:'ダイス威力', match:'マッチ威力'};
     const operators = {GTE:'以上', LTE:'以下', LT:'未満', GT:'より高い'};
     const corrections = {'Bu-36':['物理補正',1], 'Bu-37':['物理補正',-1], 'Bu-38':['魔法補正',1], 'Bu-39':['魔法補正',-1]};
     const glossary = new Map((references.glossary_refs || []).map(row=>[row.display_name || row.name, row.id || row.term_id]));
@@ -1266,7 +1298,7 @@
     const summonName = id => summons.find(row=>row.id === id)?.name;
     const filteredSummon = filter => summons.find(row=>row.tag_ids?.length && same(row.tag_ids,filter?.required_tag_ids));
     const link = name => glossary.get(name) ? `[[${glossary.get(name)}|${name}]]` : name;
-    const header = timing => `(${link(timingNames[timing])}):`;
+    const header = (timing, die) => `(${die ? dieMark(die) : ''}${link(timingNames[timing])}):`;
     const who = target => target === 'self' ? '自分' : '対象';
     const param = name => String(name || '').replace(/_count$/, '');
     const signed = value => Number(value) < 0 ? String(value) : `+${value}`;
@@ -1304,8 +1336,9 @@
         case 'Bu-32':
         case 'Bu-33': {
           const category = link(row.buff_id === 'Bu-32' ? '攻撃' : '守備');
-          return self ? `このラウンドで、自分の使用する${category}スキルの${link('最終威力')}${signed(value)}`
-            : `対象に、ラウンド終了時まで${category}スキルの${link('威力')}${signed(value)}の効果を与える`;
+          const match = row.data?.apply_to === 'match';
+          return self ? `このラウンドで、自分の使用する${category}スキルの${link(match ? 'マッチ威力' : '基礎威力')}${signed(value)}`
+            : `対象に、ラウンド終了時まで${category}スキルの${link(match ? 'マッチ威力' : '威力')}${signed(value)}の効果を与える`;
         }
         case 'Bu-40': return `このラウンドで自分が付与する${link('亀裂')}の値に${signed(value)}`;
         case 'Bu-41': return `次にこのキャラクターが付与する${link('亀裂')}の値${signed(value)}`;
@@ -1363,10 +1396,9 @@
             ? `対象が${link('守備')}スキルを使用しているとき、そのスキルの${link('基礎威力')}${signed(row.value)}` : null;
         case 'USE_SKILL_AGAIN': {
           const stack = row.stack_reuse_cost;
-          const costs = [...(stack ? [`自分の${link(stack.buff_name)}${stack.value}を消費し、`] : []),
-            ...(Array.isArray(row.reuse_cost) ? row.reuse_cost.map(item=>`${item.type}を${item.value}消費し、`) : [])];
-          return `${costs.join('')}このスキルを${link('再使用')}。(この効果による再使用は${row.max_reuses ?? 1}回まで)`;
+          return `${stack ? `自分の${link(stack.buff_name)}${stack.value}を消費し、` : ''}このスキルを${link('再使用')}。(この効果による再使用は${row.max_reuses ?? 1}回まで)`;
         }
+        case 'REUSE_DIE': return `このダイスを${link('再使用')}`;
         case 'CONSUME_BUFF_COUNT_FOR_GAIN': {
           const gain = row.gains?.length === 1 && row.gains[0];
           if (!gain) return null;
@@ -1377,7 +1409,7 @@
           return inner === null ? null : `自分の${resource}${row.consume_required}を消費し、${inner}`;
         }
         case 'CONSUME_BUFF_COUNT_FOR_POWER':
-          return `自分の${link(row.buff_name)}を可能な限り消費し${max(row.consume_max)}、消費した値だけこのスキルの${link(places[row.apply_to])}を上昇させる`;
+          return `自分の${link(row.buff_name)}を可能な限り消費し${max(row.consume_max)}、消費した値だけこのスキルの${link(places[row.apply_to ?? 'base'])}を上昇させる`;
         case 'APPLY_STATE_PER_N': {
           const cap = row.max_value == null ? '' : '。'+max(row.max_value);
           if (row.source === 'self' && row.rounds) return `自分の${link(row.source_param)}${row.per_N}につき${row.value}の${duration(row.rounds)}継続する${link(row.state_name)}を付与${cap}`;
@@ -1408,7 +1440,7 @@
         }
         case 'APPLY_BUFF_FROM_CHARACTER_COUNT': {
           const summon = filteredSummon(row.character_filter);
-          return summon ? `存在していた「${summon.name}」が1体につき${row.value_per_character}、このラウンドで自身が使うスキルの${link('最終威力')}をアップする` : null;
+          return summon ? `存在していた「${summon.name}」が1体につき${row.value_per_character}、このラウンドで自身が使うスキルの${link(places[row.apply_to ?? 'base'])}をアップする` : null;
         }
         default: return null;
       }
@@ -1438,7 +1470,7 @@
 
     function paired(power, consumption) {
       const condition = power.condition;
-      return ['MODIFY_BASE_POWER','MODIFY_FINAL_POWER'].includes(power.type) && power.target === 'self'
+      return ['MODIFY_BASE_POWER','MODIFY_MATCH_POWER'].includes(power.type) && power.target === 'self'
         && consumption?.type === 'CONSUME_BUFF_COUNT_FOR_GAIN' && consumption.target === 'self' && !consumption.gains?.length
         && condition?.source === 'self' && condition.operator === 'GTE' && condition.value === consumption.consume_required
         && condition.param === consumption.buff_name+'_count';
@@ -1466,11 +1498,12 @@
           if (pair) index++;
           const innerCondition = row?.condition?.param === 'tag_ids' || row?.condition?.source === 'target_skill';
           const prefix = innerCondition || pair ? '' : conditionText(row?.condition);
-          const body = pair ? `${link(next.buff_name)}${next.consume_required}を消費し、このスキルの${link(row.type === 'MODIFY_BASE_POWER' ? '基礎威力' : '最終威力')}${signed(row.value)}${row.value % next.consume_required === 0 ? '(固定)' : ''}`
+          const body = pair ? `${link(next.buff_name)}${next.consume_required}を消費し、このスキルの${link(row.type === 'MODIFY_BASE_POWER' ? '基礎威力' : 'マッチ威力')}${signed(row.value)}${row.value % next.consume_required === 0 ? '(固定)' : ''}`
             : row && sentence(row);
           const note = row?.type === 'APPLY_BUFF' && row.buff_id === 'Bu-06';
-          const text = timingNames[row?.timing] && body && prefix !== null ? prefix+body : null;
-          const parsed = text ? reader.parse(note ? {note:text} : {trigger:header(row.timing)+text}) : null;
+          const written = timingNames[row?.timing] && body && prefix !== null && (row.die === undefined || validDie(row.die)) ? prefix+body : null;
+          const text = written && row.limit ? written.replace(/(?=。)|$/, `(${row.limit}回まで)`) : written;
+          const parsed = text ? reader.parse(note ? {note:text} : {trigger:header(row.timing,row.die)+text}) : null;
           descriptions.push({row,members,note,text:parsed?.rule && sameMeaning({effects:members},{effects:parsed.rule.effects}) ? text : null});
         }
         return descriptions;
@@ -1487,6 +1520,11 @@
       // 設定にない未対応の原文も、置き換える前に手で補う箇所として知らせる。
       for (const error of parsedOriginal.errors) unknown.push({unreadable:error.line});
       if (window.CatalogSkillNotes.omitsCorrection(payload.分類,payload.特記)) notes.push(catalogNoCorrectionNotes[payload.分類].replace(/。$/,''));
+      if (rule.hard_dice !== undefined) {
+        const hard = rule.hard_dice;
+        if (Array.isArray(hard) && hard.length && hard.every(validDie)) notes.push(`(${link(skillTagNames.automatic.HARD)}:${hard.map(dieMark).join('')})`);
+        else unknown.push({unreadable:'強硬のダイス'});
+      }
       for (const bonus of Array.isArray(rule.power_bonus) ? rule.power_bonus : []) {
         const text = bonus && bonusSentence(bonus);
         const parsed = text && reader.parse({note:text});
@@ -1498,7 +1536,9 @@
         else if (item.note) notes.push(item.text);
         else {
           if (!group.has(item.row.timing)) group.set(item.row.timing, []);
-          group.get(item.row.timing).push(item.text);
+          const runs = group.get(item.row.timing);
+          if (!runs.length || runs.at(-1).die !== item.row.die) runs.push({die:item.row.die, lines:[]});
+          runs.at(-1).lines.push(item.text);
         }
       }
       const costs = [];
@@ -1508,13 +1548,14 @@
       }
       if (Array.isArray(rule.tags) && rule.tags.includes(skillTagNames.manual.ROUND_END)) {
         const timing = [...group.keys()].at(-1) || 'HIT';
-        group.set(timing, [...(group.get(timing) || []), 'その後、'+link(skillTagNames.manual.ROUND_END)]);
+        if (!group.get(timing)?.length) group.set(timing, [{lines:[]}]);
+        group.get(timing).at(-1).lines.push('その後、'+link(skillTagNames.manual.ROUND_END));
       }
       for (const key of ['effects','power_bonus','cost']) {
         if (rule[key] !== undefined && !Array.isArray(rule[key])) unknown.push({unreadable:key});
       }
       return {コスト:costs.length ? header('PRE_MATCH')+costs.join('。')+'。' : '',
-        発動時効果:[...group].map(([timing,lines])=>header(timing)+lines.join('。')+'。').join(''),
+        発動時効果:[...group].flatMap(([timing,runs])=>runs.map(({die,lines})=>header(timing,die)+lines.join('。')+'。')).join(''),
         特記:notes.length ? notes.join('。')+'。' : '', unknown};
     }
     return {write, describe, plain};

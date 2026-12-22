@@ -73,6 +73,7 @@ const CLASSIC_SCRIPTS = [
   'js/master_data/resources.js',
   'js/master_data/skill_text_help.js',
   'js/master_data/skill_notes.js',
+  'js/master_data/skill_dice.js',
   'js/master_data/skill_text.js',
   'js/master_data/skill_effects.js',
   'js/master_data/skill_inputs.js',

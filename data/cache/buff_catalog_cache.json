@@ -76,13 +76,10 @@
   "Bu-05": {
     "category": "能力の増減",
     "default_duration": 1,
+    "deprecated": true,
     "description": "再び回避できるが、特定のスキルしか使用できない。",
     "display_name": "再回避ロック",
-    "effect": {
-      "category": "debuff",
-      "name": "dodge_lock",
-      "type": "plugin"
-    },
+    "effect": {},
     "flavor": "見切るべし、見切られぬべし。",
     "id": "Bu-05",
     "name": "再回避ロック"
@@ -244,7 +241,7 @@
   "Bu-19": {
     "category": "出身の恩恵",
     "default_duration": -1,
-    "description": "マッチ相手のスキル最終威力を-１。",
+    "description": "マッチ相手のスキルのマッチ威力を-1。",
     "display_name": "畏怖の衣",
     "effect": {},
     "flavor": "血と涙で魂を濯ぎ、血肉に重ねた研鑽。重厚なる威圧となり、万敵の気勢を削がん。",
@@ -294,7 +291,7 @@
   "Bu-24": {
     "category": "出身の恩恵",
     "default_duration": -1,
-    "description": "攻撃スキル的中時、対象に色彩を付与する。2ラウンド継続。自分と同陣営のキャラクターが色彩を持つ相手陣営キャラクターを対象に攻撃スキルを使用する時、スキルの最終威力+1。",
+    "description": "攻撃スキル的中時、対象に色彩を付与する。2ラウンド継続。自分と同陣営のキャラクターが色彩を持つ相手陣営キャラクターを対象に攻撃スキルを使用する時、スキルの基礎威力+1。",
     "display_name": "いずれ彩られる純白",
     "effect": {},
     "flavor": "白紙に記し描くのは欠陥を埋めるためではない。完璧な美しさが持つ余白に、ひとひらの花弁を添えるため。",
@@ -334,7 +331,7 @@
   "Bu-28": {
     "category": "特殊スタック",
     "default_duration": 2,
-    "description": "これを持つキャラクターを対象に攻撃スキルを使用する相手陣営キャラクターの、スキルの最終威力+1。",
+    "description": "これを持つキャラクターを対象に攻撃スキルを使用する相手陣営キャラクターの、スキルの基礎威力+1。",
     "display_name": "色彩",
     "effect": {},
     "flavor": "命に書き加えたささやかな付記。",
@@ -573,12 +570,12 @@
   "Bu-51": {
     "category": "物語",
     "default_duration": 2,
-    "description": "このラウンドの間スキルの最終威力を+2する。",
+    "description": "このラウンドの間スキルの基礎威力を+2する。",
     "display_name": "鉄の恩恵",
     "effect": {
       "power_bonus": [
         {
-          "apply_to": "final",
+          "apply_to": "base",
           "operation": "FIXED",
           "value": 2
         }
@@ -591,12 +588,12 @@
   "Bu-52": {
     "category": "物語",
     "default_duration": 3,
-    "description": "このラウンドの間スキルの最終威力を+1する。",
+    "description": "このラウンドの間スキルの基礎威力を+1する。",
     "display_name": "鉄の剛力",
     "effect": {
       "power_bonus": [
         {
-          "apply_to": "final",
+          "apply_to": "base",
           "operation": "FIXED",
           "value": 1
         }

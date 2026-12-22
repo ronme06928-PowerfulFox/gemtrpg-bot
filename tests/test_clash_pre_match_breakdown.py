@@ -54,7 +54,6 @@ def test_clash_preview_breakdown_reflects_pre_match_consume_bonus(monkeypatch):
                     "buff_name": "凝魔",
                     "consume_max": 5,
                     "value_per_stack": 1,
-                    "apply_to": "final",
                     "min_consume": 1,
                 }
             ]
@@ -91,7 +90,7 @@ def test_clash_preview_breakdown_reflects_pre_match_consume_bonus(monkeypatch):
     pb_a = rolls.get("power_breakdown_a", {}) if isinstance(rolls.get("power_breakdown_a"), dict) else {}
     snap_a = rolls.get("power_snapshot_a", {}) if isinstance(rolls.get("power_snapshot_a"), dict) else {}
 
-    assert int(pb_a.get("final_power_mod", 0)) == 4
-    assert int(pb_a.get("total_flat_bonus", 0)) == 4
-    assert int(snap_a.get("flat_power_bonus", 0)) == 4
+    assert int(pb_a.get("base_power_mod", 0)) == 4
+    assert int(pb_a.get("match_power", 0)) == 0
+    assert int(snap_a.get("base_power_after_mod", 0)) == 9
     assert rolls["power_a"] == 10

@@ -232,7 +232,7 @@ def handle_apply_buff_from_character_count(effect, target_obj, sim_target, sessi
         dynamic_effect["count"] = data["count"] = value
     else:
         data["power_bonus"] = [{
-            "operation": "FIXED", "value": value, "apply_to": str(effect.get("apply_to") or "final"),
+            "operation": "FIXED", "value": value, "apply_to": effect.get("apply_to") or "base",
         }]
     data["character_count"] = count
     data["value_per_character"] = value_per_character
@@ -329,7 +329,9 @@ SCHEMAS = {
             "character_filter": {"type": "json", "required": False, "label": "キャラクターフィルター"},
             "value_per_character": {"type": "int", "required": False, "label": "1体あたりの威力", "description": "省略時1。0も1として扱う。"},
             "apply_to": {"type": "string", "required": False, "label": "人数で変わる値",
-                         "description": "省略時final。baseとfinalは威力、stackは付与スタック数。"},
+                         "description": "省略時base。base（基礎威力）とmatch（マッチ威力）は威力、stackは付与スタック数。",
+                         "options": ["base", "match", "stack"],
+                         "labels": {"base": "基礎威力", "match": "マッチ威力", "stack": "スタック数"}},
             "flavor": {"type": "string", "required": False, "label": "フレーバー文"},
             "count": {"type": "int", "required": False, "label": "付与スタック数"},
             "data.count": {"type": "int", "required": False, "label": "データ内スタック数"},

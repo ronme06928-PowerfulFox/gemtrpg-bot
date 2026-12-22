@@ -13,6 +13,7 @@ from manager.catalog.change_set import FORMAT
 from manager.catalog.kinds import KINDS, get_kind
 from models import CatalogChangeSet, CatalogDraft, CatalogEntry, CatalogHistory, User
 from scripts import catalog_changes
+from tests.test_catalog_skill import catalog  # noqa: F401
 
 SKILL = {"デフォルト名称": "乱斬", "分類": "物理", "距離": "近接", "属性": "斬撃",
          "基礎威力": "6", "ダイス威力": "+1d5", "チャットパレット": "6+1d5+1d{物理補正} 【Ps-60 乱斬】"}
@@ -228,3 +229,28 @@ def test_make_fills_before_values_and_the_standard_palette(app):
     assert set(fields) == {"基礎威力"}
     with pytest.raises(ValueError, match="Ps-99"):
         catalog_changes.make({"title": "x", "skill": {"Ps-99": {"fields": {"基礎威力": "1"}}}}, catalogs)
+
+
+def test_plan74_changes_are_in_the_cache_and_pass_every_check(catalog):
+    """計画74の変更ファイルは、ブランチのキャッシュと同じ中身。キャッシュの全件が承認の検査を通る。"""
+    from manager.cache_paths import load_json_cache
+    from manager.catalog.kinds import inspect_payload
+    package = json.loads((catalog_changes.ROOT / "data/changes/plan74.json").read_text(encoding="utf-8"))
+    catalogs = {kind: load_json_cache(KINDS[kind]["cache_file"]) for kind in ("skill", "buff")}
+    for entry in package["entries"]:
+        record = catalogs[entry["kind"]][entry["entry_id"]]
+        payload = repo._cache_payload(entry["kind"], record)
+        assert {key: payload[key] for key in entry["fields"]} == {key: row["after"] for key, row in entry["fields"].items()}
+        assert record.get("deprecated", False) == entry.get("deprecated", {}).get("after", False)
+    problems = [(entry_id, row["field"], row["message"]) for kind, records in catalogs.items() for entry_id, record in records.items()
+                for row in inspect_payload(kind, repo._cache_payload(kind, record), entry_id=entry_id, stage="approve")
+                if row["level"] == "error"]
+    assert problems == []
+
+
+def test_cache_patch_has_the_published_shape():
+    before = {**SKILL, "スキルID": "Ps-60", "tags": ["攻撃"], "特記処理": ""}
+    package = {"entries": [{"kind": "skill", "entry_id": "Ps-60",
+                            "fields": {"特記処理": {"before": {}, "after": {"hard_dice": [1]}}}}]}
+    row = catalog_changes.patched(package, {"skill": {"Ps-60": before}})["skill", "Ps-60"]
+    assert (row["tags"], row["特記処理"], row["スキルID"]) == (["攻撃", "強硬スキル"], '{"hard_dice": [1]}', "Ps-60")

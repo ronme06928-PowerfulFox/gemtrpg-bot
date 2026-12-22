@@ -1,4 +1,4 @@
-"""浮島の欠片の使用履歴と、Select/Resolve から見える最終威力。"""
+"""浮島の欠片の使用履歴と、Select/Resolve から見える基礎威力。"""
 from copy import deepcopy
 
 import pytest
@@ -13,7 +13,7 @@ from tests.test_hollow_run import dungeon  # noqa: F401
 from tests.test_select_resolve_smoke import _add_slot, _base_state, _make_actor, _patch_room_and_socket, _set_intent
 
 
-RULE = {"operation": "ATTRIBUTE_USAGE", "apply_to": "final", "value": 1, "min_bonus": 0, "max_bonus": 4}
+RULE = {"operation": "ATTRIBUTE_USAGE", "apply_to": "base", "value": 1, "min_bonus": 0, "max_bonus": 4}
 BUFF = {"name": "浮島の欠片", "data": {"power_bonus": [RULE]}}
 SKILLS = {key: _skill(key, 10) | {"属性": attr}
           for key, attr in (("slash", "斬撃"), ("strike", "打撃"), ("pierce", "貫通"), ("magic", "炎"))}
@@ -74,7 +74,7 @@ def _preview(monkeypatch, state, actor="A", skill="slash", *, details=False):
         "actor_id": actor, "target_id": "B", "skill_id": skill, "prefix": "declare_panel_a", "commit": False,
     }, "tester")
     result = emitted[0][1]
-    return result["correction_details"] if details else result["power_breakdown"]["final_power_mod"]
+    return result["correction_details"] if details else result["power_breakdown"]["buff_power_bonus"]
 
 
 def test_example_uses_current_preview_and_updates_only_after_each_real_roll(scene, monkeypatch):
@@ -83,18 +83,18 @@ def test_example_uses_current_preview_and_updates_only_after_each_real_roll(scen
     battle = _round_actions(state, 1, "slash", "strike")
     before = deepcopy(battle.get("attribute_usage"))
     assert _preview(monkeypatch, state) == _preview(monkeypatch, state, skill="strike") == 1
-    assert {"source": "属性使用の最終威力", "value": 1} in _preview(monkeypatch, state, details=True)
+    assert {"source": "属性使用の補正", "value": 1} in _preview(monkeypatch, state, details=True)
     assert battle["attribute_usage"] == before
     steps = _resolve(state)
-    assert [step["rolls"]["power_breakdown"]["final_power_mod"] for step in steps] == [1, 2]
+    assert [step["rolls"]["power_breakdown"]["buff_power_bonus"] for step in steps] == [1, 2]
     assert (_preview(monkeypatch, state), _preview(monkeypatch, state, actor="C")) == (3, 1)
     battle = _round_actions(state, 2, "slash", "slash")
-    assert [step["rolls"]["power_breakdown"]["final_power_mod"] for step in _resolve(state)] == [3, 2]
+    assert [step["rolls"]["power_breakdown"]["buff_power_bonus"] for step in _resolve(state)] == [3, 2]
     assert battle["attribute_usage"]["A"]["value"] == 1
     _round_actions(state, 3)
     _resolve(state)
     battle = _round_actions(state, 4, "slash")
-    assert [step["rolls"]["power_breakdown"]["final_power_mod"] for step in _resolve(state)] == [1]
+    assert [step["rolls"]["power_breakdown"]["buff_power_bonus"] for step in _resolve(state)] == [1]
     assert battle["attribute_usage"]["A"] == {
         "value": 1, "used": ["斬撃", "打撃"], "current": ["斬撃"], "previous": [], "round": 4, "slots": ["a0"]
     }
@@ -106,9 +106,9 @@ def test_three_first_uses_cap_and_multiple_previous_attributes_reduce_to_zero(sc
     _resolve(state)
     assert _preview(monkeypatch, state) == 4
     battle = _round_actions(state, 2, "slash", "strike", "pierce", "slash", "strike")
-    assert [step["rolls"]["power_breakdown"]["final_power_mod"] for step in _resolve(state)] == [4, 3, 2, 1, 0]
+    assert [step["rolls"]["power_breakdown"]["buff_power_bonus"] for step in _resolve(state)] == [4, 3, 2, 1, 0]
     assert battle["attribute_usage"]["A"]["value"] == 0
-    assert {"source": "属性使用の最終威力", "value": 0} in _preview(monkeypatch, state, details=True)
+    assert {"source": "属性使用の補正", "value": 0} in _preview(monkeypatch, state, details=True)
     _round_actions(state, 3)
     _round_actions(state, 4, "pierce", "strike")
     _resolve(state)
@@ -187,7 +187,7 @@ def test_existing_fixed_bonus_and_unbuffed_rolls_remain_independent(scene, monke
     state = scene
     actor = state["characters"][0]
     actor["special_buffs"] = [{"name": "既存の補正", "data": {
-        "power_bonus": [{"operation": "FIXED", "apply_to": "final", "value": 2}]}}]
+        "power_bonus": [{"operation": "FIXED", "apply_to": "base", "value": 2}]}}]
     _round_actions(state, 1, "slash", "strike")
     assert _preview(monkeypatch, state) == 2
     assert [step["rolls"]["power_snapshot"]["final_power"] for step in _resolve(state)] == [12, 12]
@@ -301,7 +301,7 @@ def test_durable_hollow_battle_equips_field_entrants_and_restores_history(dungeo
         _set_intent(candidate, slot, actor["id"], "slash", "single_slot", "target")
         core.run_select_resolve_auto(ROOM, "battle_test")
         step = current["resolve"]["trace"][-1]
-        return step["rolls"]["power_breakdown"]["final_power_mod"]
+        return step["rolls"]["power_breakdown"]["buff_power_bonus"]
 
     monkeypatch.setattr(core, "all_skill_data", deepcopy(SKILLS))
     assert fight(state, "a1") == 1

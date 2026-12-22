@@ -28,14 +28,11 @@ controller.destroy();
 """)
 
 
-def test_dice_grouped_types_and_compact_preview():
+def test_grouped_types_and_compact_preview():
     skill(r"""
 vm.runInContext(fs.readFileSync('static/js/master_data/editor.js','utf8'),context);
 vm.runInContext(fs.readFileSync('static/js/master_data/info.js','utf8'),context);
 assert.equal(model.defaults().ダイス威力,'+0');
-for(const value of ['+1d4','-1d6','+0'])assert.match(model.form({...model.defaults(),ダイス威力:value},{},{section:'body'}),/data-dice-part/);
-for(const value of ['+5','+1d4+1d{物理補正}'])assert.doesNotMatch(model.form({...model.defaults(),ダイス威力:value},{},{section:'body'}),/data-dice-part/);
-assert.equal(model.diceValue({none:true}),'+0');assert.equal(model.diceValue({sign:'-',count:'2',faces:'6'}),'-2d6');
 const grouped=effects.typeControl('APPLY_STATE',{effect_types:{APPLY_STATE:{label:'状態を付与',group:'状態異常'},APPLY_BUFF:{label:'バフを付与',group:'バフ'}}});
 assert.match(grouped,/<optgroup label="状態異常">/);assert.doesNotMatch(grouped,/状態を付与（APPLY_STATE）/);
 effects.setShowKeys(true);assert.match(effects.typeControl('APPLY_STATE',schemas),/APPLY_STATE）/);effects.setShowKeys(false);

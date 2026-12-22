@@ -3,7 +3,6 @@
     "WIDE": "広域",
     "UNMATCHABLE": "マッチ不可",
     "NO_DAMAGE": "非ダメージ",
-    "HARD": "強硬スキル",
     "FEINT": "牽制スキル",
     "SELF_DESTRUCT": "自滅",
     "SELF_TARGET": "自己対象",
@@ -16,7 +15,8 @@
     "GUARD": "守備",
     "DEFENSE": "防御",
     "EVADE": "回避",
-    "INSTANT": "即時発動"
+    "INSTANT": "即時発動",
+    "HARD": "強硬スキル"
   },
   "internal": {
     "FREE_COST": "free_cost"

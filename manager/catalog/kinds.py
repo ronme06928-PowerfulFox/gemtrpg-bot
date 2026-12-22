@@ -2,6 +2,7 @@
 from copy import deepcopy
 import re
 
+from manager.json_rule_v2 import POWER_DESTINATIONS
 from manager.cache_paths import GLOSSARY_CACHE_FILE, BUFF_CATALOG_CACHE_FILE
 from .skills import SKILL_DEFINITION
 from .resources import RESOURCE_DEFINITIONS, inspect_resource
@@ -114,6 +115,11 @@ def inspect_marks(payload, invalid, add):
             add("marks", "同じ印は重複して指定できません")
 
 
+def _power_rows(effect):
+    rows = effect.get("power_bonus")
+    return [row if isinstance(row, dict) else {} for row in rows] if isinstance(rows, list) else []
+
+
 def inspect_buff_effect(payload, entry_id, stage, add):
     duration = payload.get("default_duration", 1)
     if type(duration) is int and duration != -1 and duration < 1:
@@ -124,6 +130,9 @@ def inspect_buff_effect(payload, entry_id, stage, add):
         from manager.buffs.handlers.attribute_usage import inspect_usage_rules
 
         inspect_usage_rules(effect, add)
+        for index, row in enumerate(_power_rows(effect)):
+            if row.get("apply_to") not in (None, *POWER_DESTINATIONS):
+                add(f"effect.power_bonus[{index}].apply_to", "補正する威力は base・dice・match から選んでください")
     if isinstance(effect, dict) and "effects" in effect:
         from manager.json_rule_v2 import JsonRuleV2Error, normalize_timed_buff_effects
 

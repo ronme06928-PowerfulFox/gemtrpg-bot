@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 const window={};const context=vm.createContext({window,console,setTimeout,clearTimeout});
 context.skillTagNames=JSON.parse(fs.readFileSync('data/skill_tag_names.json','utf8'));
 context.catalogNoCorrectionNotes=JSON.parse(fs.readFileSync('data/skill_no_correction_notes.json','utf8'));
-for(const name of ['json','catalog_api','glossary','text_tools','buff','skill_text_help','skill_notes','skill_text']) vm.runInContext(fs.readFileSync(`static/js/master_data/${name}.js`,'utf8'),context);
+for(const name of ['json','catalog_api','glossary','text_tools','buff','skill_dice','skill_text_help','skill_notes','skill_text']) vm.runInContext(fs.readFileSync(`static/js/master_data/${name}.js`,'utf8'),context);
 const fixture=JSON.parse(fs.readFileSync('tests/fixtures/skill_text_legacy.json','utf8'));
 const reader=window.CatalogSkillText.createReader(fixture.references);
 """

@@ -3,6 +3,7 @@
 import extensions
 from manager.battle.condition_eval import _parse_state_stack_sum_param
 from manager.battle.effect_glossary_map import CONVERT_RESOURCE_TERMS, CUSTOM_EFFECT_TERMS, effect_term
+from manager.skill_tag_names import Tag
 
 
 STATE_CATEGORIES = {"状態異常", "バフ", "デバフ"}
@@ -39,9 +40,10 @@ def _state_terms(glossary):
 
 
 def effect_tag_names(glossary):
-    """現在のスキルが使っていない名前も含め、用語から作れる効果タグを返す。"""
+    """現在のスキルが使っていない名前も含め、効果から作れるタグを返す。"""
     tags = {row["display_name"] + suffix for row in _state_terms(glossary)
             for suffix in ("付与", "参照", "消費")}
+    tags.add(Tag.HARD)
     term_ids = {CUSTOM_EFFECT_TERMS[effect] for effect, rule in CUSTOM_EFFECT_TAG_RULES.items() if rule}
     term_ids.update(term_id for _, _, term_id in CONVERT_RESOURCE_TERMS.values())
     for term_id in term_ids:
@@ -159,7 +161,7 @@ EFFECT_TAG_RULES = {
     "DAMAGE_BONUS": None,
     "MODIFY_ROLL": None,
     "MODIFY_BASE_POWER": None,
-    "MODIFY_FINAL_POWER": None,
+    "MODIFY_MATCH_POWER": None,
     "FORCE_UNOPPOSED": None,
     "DRAIN_HP": None,
     "GRANT_SKILL": None,
@@ -188,4 +190,6 @@ def derive_skill_effect_tags(rule, *, glossary=None, buffs=None):
         derivation.condition(bonus)
     for cost in _objects(rule.get("cost")):
         derivation.state(cost.get("type"), "消費")
+    if rule.get("hard_dice"):
+        derivation.tags[Tag.HARD] = None
     return list(derivation.tags)

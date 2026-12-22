@@ -15,7 +15,6 @@ sys.path.append(str(Path(__file__).parent))
 # Import plugins
 try:
     from manager.buffs.handlers.confusion import ConfusionBuff
-    from manager.buffs.handlers.dodge_lock import DodgeLockBuff
     from manager.buffs.handlers.burst_no_consume import BurstNoConsumeBuff
     print("[OK] Plugins imported successfully")
 except ImportError as e:
@@ -57,31 +56,6 @@ class TestBuffPlugins(unittest.TestCase):
         can_act, reason = ConfusionBuff.can_act(char_delayed, {})
         self.assertTrue(can_act)
         print(f"[OK] Delayed confusion char can act")
-
-    def test_dodge_lock_check(self):
-        """DodgeLockBuff.has_re_evasionのテスト"""
-        print("\n--- Testing DodgeLockBuff.has_re_evasion ---")
-
-        # Case 1: Active
-        char_locked = {
-            'name': 'Locked',
-            'special_buffs': [
-                {'buff_id': 'Bu-05', 'name': '再回避ロック', 'delay': 0, 'lasting': 1, 'skill_id': 'Sk-01'}
-            ]
-        }
-        self.assertTrue(DodgeLockBuff.has_re_evasion(char_locked))
-        self.assertEqual(DodgeLockBuff.get_locked_skill_id(char_locked), 'Sk-01')
-        print(f"[OK] Active dodge lock detected")
-
-        # Case 2: Inactive (delay)
-        char_delayed = {
-            'name': 'Delayed',
-            'special_buffs': [
-                {'buff_id': 'Bu-05', 'name': '再回避ロック', 'delay': 1, 'lasting': 1}
-            ]
-        }
-        self.assertFalse(DodgeLockBuff.has_re_evasion(char_delayed))
-        print(f"[OK] Delayed dodge lock ignored")
 
     def test_burst_no_consume(self):
         """BurstNoConsumeBuff.has_burst_no_consumeのテスト"""

@@ -1,23 +1,20 @@
 """スキル管理画面の、ルームから独立した威力の見込み。"""
 import re
 
-from manager.catalog.skills import to_memory
+from manager.catalog.skills import palette_command, to_memory
 from manager.game_logic import calculate_skill_preview
 
 CORRECTIONS = ("物理補正", "魔法補正")
-PLACES = {"base": "基礎威力", "dice": "ダイスの面", "final": "最終威力"}
+PLACES = {"base": "基礎威力", "dice": "ダイスの面", "match": "マッチ威力"}
 SOURCES = {"self": "自分の", "target": "相手の"}
 OPERATORS = {"GT": "より大きい", "GTE": "以上", "LT": "未満", "LTE": "以下", "EQUALS": ""}
-PALETTE = re.compile(r"(-?\d+)((?:[+-](?:\d+d(?:-?\d+|\{[^{}]+\})|\d+))*)")
+PALETTE = re.compile(r"(-?\d+)((?:\+\d+d(?:-?\d+|\{[^{}]+\})|[+-]\d+)*)")
 
 
 def _check_palette(palette):
     if not isinstance(palette, str) or not palette.strip():
         raise ValueError("チャットパレットが空なので計算できません。")
-    command = re.sub(r"【.*?】|\[.*?\]", "", palette).strip()
-    command = re.sub(r"^/(?:sroll|sr|roll|r)\s*", "", command, flags=re.IGNORECASE)
-    command = re.sub(r"\s+", "", command.rsplit(":", 1)[-1])
-    if not PALETTE.fullmatch(command):
+    if not PALETTE.fullmatch(palette_command(palette)):
         raise ValueError("チャットパレットの式を読み取れません。")
 
 

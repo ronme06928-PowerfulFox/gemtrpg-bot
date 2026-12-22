@@ -14,11 +14,6 @@ window.BUFF_DATA = {
             description: "次のラウンド、行動できない。",
             type: "debuff"
         },
-        "再回避ロック": {
-            name: "再回避",
-            description: "このラウンド中、特定のスキルでしか回避できない。",
-            type: "debuff"
-        },
         "挑発中": {
             name: "挑発",
             description: "次のラウンド、攻撃対象を自分に固定する。",

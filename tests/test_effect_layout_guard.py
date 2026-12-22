@@ -43,7 +43,7 @@ def test_every_buff_has_a_known_source():
     buffs = json.loads((ROOT / "data/cache/buff_catalog_cache.json").read_text(encoding="utf-8"))
     owned = _registered_buff_ids() | VALUE_DRIVEN_BUFF_IDS | set(CODE_OWNED_BUFFS)
 
-    unknown = sorted(buff_id for buff_id, row in buffs.items() if not row.get("effect") and buff_id not in owned)
+    unknown = sorted(buff_id for buff_id, row in buffs.items() if not row.get("deprecated") and not row.get("effect") and buff_id not in owned)
 
     assert unknown == []
 

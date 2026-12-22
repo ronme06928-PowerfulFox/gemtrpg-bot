@@ -120,8 +120,8 @@ def test_base_power_never_goes_below_zero(masters,monkeypatch):
     assert result['power_distributions']['actor']==[{'value':0,'probability':1.0}]
 
 
-@pytest.mark.parametrize('power,expected', [(-3,0),(0,0),(1,0),(2,1)])
-def test_valwaire_lowers_the_base(masters,monkeypatch,power,expected):
+@pytest.mark.parametrize('power,expected', [(-3,0),(0,0),(1,1),(2,2)])
+def test_valwaire_does_not_change_one_sided_damage(masters,monkeypatch,power,expected):
     monkeypatch.setitem(all_skill_data,'TEST-A',skill(base=power,dice='0'))
     target=character(params=[{'label':'出身','value':13}])
     result=calculate_match(character(),target,'TEST-A')
@@ -131,7 +131,7 @@ def test_valwaire_lowers_the_base(masters,monkeypatch,power,expected):
 def test_snapshot_power_rules_buff_faces_and_fear(masters,monkeypatch):
     entry=skill(tags=['攻撃'],dice='1d6')
     entry['rule_data']['power_bonus']=[{'operation':'PER_N_BONUS','source':'target',
-        'param':'亀裂','per_N':2,'value':3,'apply_to':'final'}]
+        'param':'亀裂','per_N':2,'value':3,'apply_to':'base'}]
     monkeypatch.setitem(all_skill_data,'TEST-A',entry)
     actor=character(states=[{'name':'戦慄','value':2}],special_buffs=[{
         'name':'faces','data':{'power_bonus':[{'operation':'FIXED','value':2,'apply_to':'dice'}]}}])

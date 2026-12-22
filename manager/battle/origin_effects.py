@@ -307,7 +307,6 @@ def get_target_coloration_attack_bonus(actor_char, target_char, skill_data):
 def compute_origin_skill_modifiers(actor_char, target_char, skill_data, state=None, context=None):
     modifiers = {
         'base_power_bonus': 0,
-        'final_power_bonus': 0,
         'dice_power_bonus': 0,
     }
     if not isinstance(actor_char, dict):
@@ -318,7 +317,7 @@ def compute_origin_skill_modifiers(actor_char, target_char, skill_data, state=No
     target_team = _canonical_team((target_char or {}).get('type'))
     target_is_enemy = bool(actor_team and target_team and actor_team != target_team)
 
-    modifiers['final_power_bonus'] += get_target_coloration_attack_bonus(actor_char, target_char, skill_data)
+    modifiers['base_power_bonus'] += get_target_coloration_attack_bonus(actor_char, target_char, skill_data)
 
     # ワダツミ「誉れ高き刃」：斬撃スキルの基礎威力+1（卓上ルール本の出身国ボーナス）。
     if origin_id == ORIGIN_WADATSUMI and str((skill_data or {}).get('属性') or '') == '斬撃':

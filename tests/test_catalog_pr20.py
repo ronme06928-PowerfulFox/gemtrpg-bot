@@ -96,7 +96,7 @@ def test_no_correction_matches_server_browser_palette_and_reader(catalog):
             assert not any(row["field"] == "チャットパレット" for row in problems)
             cases.append([payload, expected])
     run_node("const cases = " + json.dumps(cases, ensure_ascii=False) + ";\n" + r"""
-for (const name of ['skill_effects','skill_inputs','editor','skill']) vm.runInContext(fs.readFileSync(`static/js/master_data/${name}.js`,'utf8'),context);
+for (const name of ['skill_effects','skill_inputs','skill_dice','editor','skill']) vm.runInContext(fs.readFileSync(`static/js/master_data/${name}.js`,'utf8'),context);
 for (const [payload, expected] of cases) {
   assert.equal(window.CatalogSkillNotes.omitsCorrection(payload.分類,payload.特記),expected);
   assert.equal(window.CatalogSkill.palette(payload,'E-26'),payload.チャットパレット);

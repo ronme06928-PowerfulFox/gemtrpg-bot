@@ -123,7 +123,6 @@ def test_use_skill_again_carries_stack_reuse_cost():
             "timing": "HIT",
             "type": "USE_SKILL_AGAIN",
             "max_reuses": 1,
-            "consume_cost": False,
             "stack_reuse_cost": {"buff_name": "凝魔", "value": 8},
         }
     ]
@@ -177,7 +176,7 @@ def test_consume_buff_count_for_gain_can_apply_timed_fissure_state():
     assert any("凝魔 8消費" in line for line in logs)
 
 
-def test_consume_buff_count_for_power_uses_up_to_max_and_adds_final_power():
+def test_consume_buff_count_for_power_uses_up_to_max_and_adds_match_power():
     char = _build_char()
     apply_buff(char, "凝魔", -1, 0, data={"buff_id": "Bu-Gyoma"}, count=7)
 
@@ -189,19 +188,19 @@ def test_consume_buff_count_for_power_uses_up_to_max_and_adds_final_power():
             "buff_name": "凝魔",
             "consume_max": 5,
             "value_per_stack": 1,
-            "apply_to": "final",
+            "apply_to": "match",
         }
     ]
     _, logs, changes = process_skill_effects(effects, "PRE_MATCH", char, None, context={"characters": [char]})
     _apply_changes(char, changes)
 
-    final_power_changes = [c for c in changes if c[1] == "MODIFY_FINAL_POWER"]
-    assert len(final_power_changes) == 1
-    assert int(final_power_changes[0][3]) == 5
+    match_power_changes = [c for c in changes if c[1] == "MODIFY_MATCH_POWER"]
+    assert len(match_power_changes) == 1
+    assert int(match_power_changes[0][3]) == 5
 
     gyoma = next(b for b in char["special_buffs"] if b.get("name") == "凝魔")
     assert gyoma.get("count") == 2
-    assert any("最終威力+5" in line for line in logs)
+    assert any("マッチ威力+5" in line for line in logs)
 
     effects_fail = [
         {
@@ -211,7 +210,7 @@ def test_consume_buff_count_for_power_uses_up_to_max_and_adds_final_power():
             "buff_name": "凝魔",
             "consume_max": 5,
             "value_per_stack": 1,
-            "apply_to": "final",
+            "apply_to": "match",
             "min_consume": 3,
         }
     ]
@@ -220,7 +219,7 @@ def test_consume_buff_count_for_power_uses_up_to_max_and_adds_final_power():
     )
     _apply_changes(char, changes_fail)
 
-    assert not [c for c in changes_fail if c[1] == "MODIFY_FINAL_POWER"]
+    assert not [c for c in changes_fail if c[1] == "MODIFY_MATCH_POWER"]
     gyoma_after = next(b for b in char["special_buffs"] if b.get("name") == "凝魔")
     assert gyoma_after.get("count") == 2
     assert any("凝魔不足" in line for line in logs_fail)

@@ -28,11 +28,11 @@ def handle_modify_base_power(effect, target_obj, sim_target, session):
         session.log_snippets.append(f"[基礎威力 {mod_value:+}]")
 
 
-def handle_modify_final_power(effect, target_obj, sim_target, session):
+def handle_modify_match_power(effect, target_obj, sim_target, session):
     mod_value = int(effect.get("value", 0))
     if mod_value != 0:
-        session.changes_to_apply.append((target_obj, "MODIFY_FINAL_POWER", None, mod_value))
-        session.log_snippets.append(f"[最終威力 {mod_value:+}]")
+        session.changes_to_apply.append((target_obj, "MODIFY_MATCH_POWER", None, mod_value))
+        session.log_snippets.append(f"[マッチ威力 {mod_value:+}]")
 
 
 def handle_drain_hp(effect, target_obj, sim_target, session):
@@ -60,7 +60,7 @@ HANDLERS = {
     "MODIFY_ROLL": handle_modify_roll,
     "FORCE_UNOPPOSED": handle_force_unopposed,
     "MODIFY_BASE_POWER": handle_modify_base_power,
-    "MODIFY_FINAL_POWER": handle_modify_final_power,
+    "MODIFY_MATCH_POWER": handle_modify_match_power,
     "DRAIN_HP": handle_drain_hp,
 }
 
@@ -114,18 +114,18 @@ SCHEMAS = {
             "value": 2,
         },
     },
-    "MODIFY_FINAL_POWER": {
+    "MODIFY_MATCH_POWER": {
         "group": "威力・ロール",
-        "label": "最終威力補正",
-        "description": "最終威力にvalueを加減する要求を作る。",
+        "label": "マッチ威力補正",
+        "description": "通常マッチの衝突だけに使う値へvalueを加減する。打のダメージと一方攻撃には使わない。",
         "internal": False,
         "fields": {
             "value": {"type": "int", "required": True, "label": "補正量", "description": "省略時0。"},
         },
-        "summary": "{target}に最終威力補正{value}",
+        "summary": "{target}にマッチ威力補正{value}",
         "example": {
             "timing": "PRE_MATCH",
-            "type": "MODIFY_FINAL_POWER",
+            "type": "MODIFY_MATCH_POWER",
             "target": "target",
             "value": 2,
         },

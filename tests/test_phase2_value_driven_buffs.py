@@ -29,7 +29,7 @@ def test_bu32_power_bonus_uses_data_value():
         {"name": "攻撃威力アップ", "buff_id": "Bu-32", "data": {"value": 7}, "delay": 0}
     ])
     parts = calculate_buff_power_bonus_parts(actor, {}, {"tags": ["攻撃"]})
-    assert parts["final"] == 7
+    assert parts["base"] == 7
 
 
 def test_bu41_state_bonus_consumes_once():

@@ -53,7 +53,7 @@ def resolve_runtime_buff_effect(buff_entry):
     if value is None:
         raise ValueError(f"{buff_id} requires integer data.value")
 
-    fixed_effect = build_value_driven_effect(buff_id, value)
+    fixed_effect = build_value_driven_effect(buff_id, value, effect_data.get("apply_to"))
     return _merge_effect_dict(effect_data, fixed_effect)
 
 

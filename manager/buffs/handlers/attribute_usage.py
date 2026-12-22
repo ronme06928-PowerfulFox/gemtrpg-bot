@@ -22,8 +22,8 @@ def inspect_usage_rules(effect, add):
         if row.keys() - {"operation", "apply_to", "min_bonus", "value", "max_bonus"}:
             add(path, "属性使用の補正に未定義の項目があります")
         minimum, initial, maximum = (row.get(key) for key in ("min_bonus", "value", "max_bonus"))
-        if row.get("apply_to") != "final":
-            add(f"{path}.apply_to", "属性使用の補正は final を指定してください")
+        if row.get("apply_to") not in ("base", "match"):
+            add(f"{path}.apply_to", "属性使用の補正は base か match を指定してください")
         if (any(type(value) is not int for value in (minimum, initial, maximum))
                 or not minimum <= initial <= maximum):
             add(path, "属性使用の補正は下限・開始値・上限の順に整数を指定してください")

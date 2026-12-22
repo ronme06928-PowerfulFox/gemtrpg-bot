@@ -60,7 +60,7 @@ def test_process_skill_effects_hit_adds_coloration_even_without_skill_effects():
     assert buff_changes[0][3]["data"]["buff_id"] == origin_effects.COLORATION_BUFF_ID
 
 
-def test_calculate_skill_preview_grants_final_power_against_coloration_target():
+def test_calculate_skill_preview_grants_base_power_against_coloration_target():
     actor = _make_char("A", origin_effects.ORIGIN_GRAND_LITTERAL_BLANC, "ally")
     target = _make_char("T", 0, "enemy")
     target["special_buffs"].append({"name": origin_effects.COLORATION_BUFF_NAME})
@@ -73,11 +73,11 @@ def test_calculate_skill_preview_grants_final_power_against_coloration_target():
         actor, target, skill, context={"characters": [actor, target]}
     )
 
-    assert int(preview["skill_details"]["final_power_total_mod"]) == 1
+    assert int(preview["skill_details"]["base_power_mod"]) == 1
     assert preview["dice_spec"]["base"] == 1
 
 
-def test_calculate_skill_preview_grants_final_power_to_any_ally_against_coloration_target():
+def test_calculate_skill_preview_grants_base_power_to_any_ally_against_coloration_target():
     actor = _make_char("A", 0, "ally")
     target = _make_char("T", 0, "enemy")
     target["special_buffs"].append({"name": origin_effects.COLORATION_BUFF_NAME})
@@ -90,7 +90,7 @@ def test_calculate_skill_preview_grants_final_power_to_any_ally_against_colorati
         actor, target, skill, context={"characters": [actor, target]}
     )
 
-    assert int(preview["skill_details"]["final_power_total_mod"]) == 1
+    assert int(preview["skill_details"]["base_power_mod"]) == 1
     assert preview["dice_spec"]["base"] == 1
 
 
@@ -213,12 +213,11 @@ def test_wadatsumi_adds_base_power_only_to_slash_skills():
 
     slash = origin_effects.compute_origin_skill_modifiers(wadatsumi, target, SLASH_SKILL)
     assert slash["base_power_bonus"] == 1
-    assert slash["final_power_bonus"] == 0
     assert origin_effects.compute_origin_skill_modifiers(wadatsumi, target, BLUNT_SKILL)["base_power_bonus"] == 0
     assert origin_effects.compute_origin_skill_modifiers(other, target, SLASH_SKILL)["base_power_bonus"] == 0
 
 
-def test_wadatsumi_slash_preview_raises_base_power_without_final_bonus():
+def test_wadatsumi_slash_preview_raises_base_power_without_match_power():
     wadatsumi = _make_char("W", 9)
     other = _make_char("O", 0)
     target = _make_char("T", 0, "enemy")
@@ -228,7 +227,7 @@ def test_wadatsumi_slash_preview_raises_base_power_without_final_bonus():
     blunt = game_logic.calculate_skill_preview(wadatsumi, target, BLUNT_SKILL)
 
     assert preview["power_breakdown"]["final_base_power"] == baseline["power_breakdown"]["final_base_power"] + 1
-    assert preview["power_breakdown"]["final_power_mod"] == baseline["power_breakdown"]["final_power_mod"]
+    assert preview["power_breakdown"]["match_power"] == baseline["power_breakdown"]["match_power"]
     assert preview["min_damage"] == baseline["min_damage"] + 1
     assert blunt["min_damage"] == baseline["min_damage"]
 

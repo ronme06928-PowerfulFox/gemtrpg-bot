@@ -212,7 +212,7 @@ def _sanitize_power_breakdown(breakdown):
     return {
         'base_power_mod': _to_int(breakdown.get('base_power_mod', 0)),
         'dice_bonus_power': _to_int(breakdown.get('dice_bonus_power', 0)),
-        'final_power_mod': _to_int(breakdown.get('final_power_mod', 0)),
+        'match_power': _to_int(breakdown.get('match_power', 0)),
         'total_flat_bonus': _to_int(breakdown.get('total_flat_bonus', breakdown.get('additional_power', 0))),
         'additional_power': _to_int(breakdown.get('additional_power', breakdown.get('total_flat_bonus', 0))),
     }

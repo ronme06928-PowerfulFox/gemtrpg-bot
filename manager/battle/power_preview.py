@@ -58,7 +58,6 @@ def _resolve_power_stat_choice(skill_data, rule_data, actor_char, get_status_val
     if not isinstance(params, list) or not params:
         return None
     tie_breaker = str(choice.get("tie_breaker", "") or "").strip()
-    apply_as = str(choice.get("apply_as", "final_power") or "final_power").strip().lower()
 
     rows = []
     for idx, param_name in enumerate(params):
@@ -89,7 +88,6 @@ def _resolve_power_stat_choice(skill_data, rule_data, actor_char, get_status_val
         "mode": mode,
         "params": [row["param"] for row in rows],
         "tie_breaker": tie_breaker,
-        "apply_as": apply_as,
         "selected_param": selected["param"],
         "selected_value": int(selected["value"]),
     }
@@ -133,7 +131,6 @@ def calculate_skill_preview(
 
     origin_modifiers = compute_origin_skill_modifiers(actor_char, target_char, skill_data, context=context)
     origin_base_power_mod = _to_int(origin_modifiers.get('base_power_bonus', 0))
-    origin_final_power_mod = _to_int(origin_modifiers.get('final_power_bonus', 0))
     origin_dice_power_mod = _to_int(origin_modifiers.get('dice_power_bonus', 0))
 
     key_base_power = "基礎威力"
@@ -145,7 +142,7 @@ def calculate_skill_preview(
     raw_base_power = _to_int(_pick_first(skill_data, [key_base_power, "base_power", "power"], 0))
     base_power_buff_mod = _to_int(get_buff_stat_mod(actor_char, key_base_power))
     temp_base_power_mod = _to_int(actor_char.get('_base_power_bonus', 0))
-    temp_final_power_mod = _to_int(actor_char.get('_final_power_bonus', 0))
+    temp_match_power_mod = _to_int(actor_char.get('_match_power_bonus', 0))
 
     final_base_power = (
         raw_base_power
@@ -159,10 +156,8 @@ def calculate_skill_preview(
         'base_power_buff_mod': base_power_buff_mod,
         'temp_base_power_mod': temp_base_power_mod,
         'origin_base_power_mod': origin_base_power_mod,
-        'origin_final_power_mod': origin_final_power_mod,
         'origin_dice_power_mod': origin_dice_power_mod,
         'final_base_power': final_base_power,
-        'final_power_mod': temp_final_power_mod + origin_final_power_mod,
         'timing': _pick_first(skill_data, ['タイミング', 'timing'], ''),
         'range': _pick_first(skill_data, ['距離', '射程', 'range'], ''),
         'category': _pick_first(skill_data, ['分類', '種別', 'category'], ''),
@@ -179,11 +174,11 @@ def calculate_skill_preview(
             rule_data = {}
 
     bonus_power = 0
-    final_power_bonus = temp_final_power_mod + origin_final_power_mod
+    match_power = temp_match_power_mod
     dice_bonus_power = origin_dice_power_mod
 
     rule_base_bonus = 0
-    rule_final_bonus = 0
+    rule_match_bonus = 0
     rule_dice_bonus = 0
 
     if rule_data:
@@ -196,13 +191,13 @@ def calculate_skill_preview(
         rule_dice_bonus = _buff_power._calculate_bonus_from_rules(
             buckets["dice"], actor_char, target_char, actor_skill_data=skill_data, context=context, get_status_value_fn=get_status_value
         )
-        rule_final_bonus = _buff_power._calculate_bonus_from_rules(
-            buckets["final"], actor_char, target_char, actor_skill_data=skill_data, context=context, get_status_value_fn=get_status_value
+        rule_match_bonus = _buff_power._calculate_bonus_from_rules(
+            buckets["match"], actor_char, target_char, actor_skill_data=skill_data, context=context, get_status_value_fn=get_status_value
         )
 
         bonus_power += rule_base_bonus
         dice_bonus_power += rule_dice_bonus
-        final_power_bonus += rule_final_bonus
+        match_power += rule_match_bonus
 
     power_stat_choice = _resolve_power_stat_choice(skill_data, rule_data, actor_char, get_status_value_fn=get_status_value)
     selected_power_value = 0
@@ -216,7 +211,7 @@ def calculate_skill_preview(
     )
     bonus_power += _to_int(buff_bonus_parts.get("base", 0))
     dice_bonus_power += _to_int(buff_bonus_parts.get("dice", 0))
-    final_power_bonus += _to_int(buff_bonus_parts.get("final", 0))
+    match_power += _to_int(buff_bonus_parts.get("match", 0))
 
     valvile_correction = 0
     try:
@@ -225,15 +220,12 @@ def calculate_skill_preview(
     except Exception:
         valvile_correction = 0
 
-    final_power_bonus += valvile_correction
+    match_power += valvile_correction
 
-    total_flat_bonus = bonus_power + final_power_bonus
-    if selected_power_value and isinstance(power_stat_choice, dict):
-        if power_stat_choice.get("apply_as") == "final_power":
-            total_flat_bonus += selected_power_value
+    total_flat_bonus = bonus_power + selected_power_value
     skill_details['additional_power'] = total_flat_bonus
     skill_details['base_power_mod'] = base_power_buff_mod + temp_base_power_mod + origin_base_power_mod
-    skill_details['final_power_total_mod'] = final_power_bonus
+    skill_details['match_power'] = match_power
 
     palette = _pick_first(skill_data, [key_palette, 'palette'], '')
     cmd_part = re.sub(r'【.*?】|\[.*?\]', '', palette).strip()
@@ -254,7 +246,7 @@ def calculate_skill_preview(
 
     correction_details = []
     if "attribute_usage" in buff_bonus_parts:
-        correction_details.append({"source": "属性使用の最終威力", "value": buff_bonus_parts["attribute_usage"]})
+        correction_details.append({"source": "属性使用の補正", "value": buff_bonus_parts["attribute_usage"]})
     total_base_mod = base_power_buff_mod + temp_base_power_mod + origin_base_power_mod
     if total_base_mod != 0:
         correction_details.append({'source': key_base_power, 'value': total_base_mod})
@@ -288,9 +280,9 @@ def calculate_skill_preview(
     if bonus_power != 0:
         correction_details.append({'source': '基礎威力補正', 'value': bonus_power})
 
-    final_power_display = final_power_bonus - valvile_correction
-    if final_power_display != 0:
-        correction_details.append({'source': '最終威力補正', 'value': final_power_display})
+    match_power_display = match_power - valvile_correction
+    if match_power_display != 0:
+        correction_details.append({'source': 'マッチ威力補正', 'value': match_power_display})
 
     if valvile_correction != 0:
         correction_details.append({'source': 'ヴァルヴァイル補正', 'value': valvile_correction})
@@ -300,11 +292,13 @@ def calculate_skill_preview(
 
     dice_spec = _dice_spec(final_base_power + total_flat_bonus, str(dice_part or ""), dice_bonus_power,
                            actor_char, get_status_value, resolve_placeholders)
+    dice_spec["match_power"] = match_power
     evades = is_evade_skill(skill_data)
     skill = prepare(actor_char.get("id"), "evade" if evades else "attack", **dice_spec,
                     fear=_to_int(get_status_value(actor_char, '戦慄')))
     faces = [value for value in (*skill.dice, 0 if evades else skill.stat_faces) if value]  # 回避判定に能力補正は使わない
-    range_min, range_max = skill.base + len(faces), skill.base + sum(faces)
+    fixed = skill.base + (0 if evades else match_power)
+    range_min, range_max = fixed + len(faces), fixed + sum(faces)
 
     dice_term_sources = []
     try:
@@ -329,11 +323,11 @@ def calculate_skill_preview(
         "final_base_power": final_base_power,
         "rule_power_bonus": rule_base_bonus,
         "buff_power_bonus": _to_int(buff_bonus_parts.get("base", 0)),
-        "rule_final_power_bonus": rule_final_bonus,
-        "buff_final_power_bonus": _to_int(buff_bonus_parts.get("final", 0)),
-        "temp_final_power_mod": temp_final_power_mod,
+        "rule_match_power_bonus": rule_match_bonus,
+        "buff_match_power_bonus": _to_int(buff_bonus_parts.get("match", 0)),
+        "temp_match_power_mod": temp_match_power_mod,
         "valvile_correction": valvile_correction,
-        "final_power_mod": final_power_bonus,
+        "match_power": match_power,
         "rule_dice_bonus_power": rule_dice_bonus,
         "buff_dice_bonus_power": _to_int(buff_bonus_parts.get("dice", 0)),
         "dice_bonus_power": dice_bonus_power,
@@ -349,7 +343,7 @@ def calculate_skill_preview(
     }
 
     return {
-        "final_command": _command(skill, evades),
+        "final_command": _command(skill, 0 if evades else match_power, evades),
         "dice_spec": dice_spec,
         "min_damage": range_min,
         "max_damage": range_max,
@@ -360,29 +354,26 @@ def calculate_skill_preview(
     }
 
 
-def _command(skill, evades):
-    """基礎＋技ダイス＋能力補正の式。戦慄を反映し、続く同じ面数はまとめる。"""
+def _command(skill, match_power, evades):
+    """基礎＋技ダイス＋能力補正＋マッチ威力の式。戦慄を反映し、続く同じ面数はまとめる。"""
     terms = [f"{len(list(group))}d{faces}" for faces, group in groupby(skill.dice) if faces]
     if skill.stat_faces and not evades:
         terms.append(f"1d{skill.stat_faces}")
-    return "+".join([str(skill.base), *terms])
+    return "+".join([str(skill.base), *terms]) + (f"{match_power:+}" if match_power else "")
 
 
 def _dice_spec(base, dice_part, dice_power, actor, get_status_value, resolve_placeholders):
-    """複数ダイスの計算に渡す形（基礎・技ダイスの面数・能力補正の面数）。戦慄は含めない。
-
-    引くダイスは、データを直すまで平均の切り捨てを基礎から引く。
-    """
+    """複数ダイスの計算に渡す形（基礎・技ダイスの面数・能力補正の面数）。戦慄は含めない。"""
     dice, stat_faces = [], 0
     pattern = r"([+-]?)\s*(\d+)d(?:\{([^}]+)\}|(-?\d+))"
     terms = [(sign, int(count), param, max(0, int(get_status_value(actor, param) or 0) if param else int(faces)))
              for sign, count, param, faces in re.findall(pattern, dice_part)]
     if sum(count for _, count, _, _ in terms) > MAX_DICE:
         raise ValueError(f"ダイスは合わせて{MAX_DICE}個までです。")
-    for sign, count, param, faces in terms:
-        if sign == "-":
-            base -= count * (faces + 1) // 2
-        elif param in ("物理補正", "魔法補正"):
+    if any(sign == "-" for sign, *_ in terms):
+        raise ValueError("引くダイスは使えません。")
+    for _, count, param, faces in terms:
+        if param in ("物理補正", "魔法補正"):
             stat_faces += count * faces
         else:
             dice += [max(0, faces + dice_power)] * count

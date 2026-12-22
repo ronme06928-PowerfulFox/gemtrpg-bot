@@ -15,7 +15,7 @@
     "属性": "",
     "特記": "([[W-33|宝石の加護]])",
     "特記処理": "{\"cost\": [{\"type\": \"MP\", \"value\": 5}], \"effects\": [{\"buff_id\": \"Bu-32\", \"data\": {\"display_name\": \"猛攻の輝き\", \"value\": 5}, \"delay\": 0, \"lasting\": 1, \"target\": \"self\", \"timing\": \"PRE_MATCH\", \"type\": \"APPLY_BUFF\"}], \"id\": \"SKILL_B00\", \"power_bonus\": [], \"schema\": \"skill_json_rule_v2\", \"tags\": [\"即時発動\", \"宝石の加護\"]}",
-    "発動時効果": "[即時発動]:このラウンドで、自分の使用する[[W-38|攻撃]]スキルの[[W-52|最終威力]]+5",
+    "発動時効果": "[即時発動]:このラウンドで、自分の使用する[[W-38|攻撃]]スキルの[[W-50|基礎威力]]+5",
     "距離": ""
   },
   "B-02": {
@@ -34,7 +34,7 @@
     "属性": "",
     "特記": "([[W-33|宝石の加護]])",
     "特記処理": "{\"cost\": [{\"type\": \"MP\", \"value\": 5}], \"effects\": [{\"buff_id\": \"Bu-33\", \"data\": {\"display_name\": \"守護の輝き\", \"value\": 5}, \"delay\": 0, \"lasting\": 1, \"target\": \"self\", \"timing\": \"PRE_MATCH\", \"type\": \"APPLY_BUFF\"}], \"id\": \"SKILL_B01\", \"power_bonus\": [], \"schema\": \"skill_json_rule_v2\", \"tags\": [\"即時発動\", \"宝石の加護\"]}",
-    "発動時効果": "[即時発動]:このラウンドで、自分の使用する[[W-39|守備]]スキルの[[W-52|最終威力]]+5",
+    "発動時効果": "[即時発動]:このラウンドで、自分の使用する[[W-39|守備]]スキルの[[W-50|基礎威力]]+5",
     "距離": ""
   },
   "B-03": {
@@ -178,8 +178,8 @@
     ],
     "コスト": "",
     "スキルID": "D-04",
-    "ダイス威力": "+1d4+1d{魔法補正}",
-    "チャットパレット": "6+1d4+1d{魔法補正} 【D-04 見切ったよ！】",
+    "ダイス威力": "+1d4",
+    "チャットパレット": "6+1d4 【D-04 見切ったよ！】",
     "デフォルト名称": "見切ったよ！",
     "分類": "回避",
     "取得コスト": "1",
@@ -667,9 +667,9 @@
   "E-23": {
     "tags": [
       "攻撃",
-      "強硬スキル",
       "破裂爆発",
-      "破裂参照"
+      "破裂参照",
+      "強硬スキル"
     ],
     "コスト": "",
     "スキルID": "E-23",
@@ -680,8 +680,8 @@
     "取得コスト": "0",
     "基礎威力": "2",
     "属性": "打撃",
-    "特記": "([[W-65|強硬スキル]])",
-    "特記処理": "{\"effects\": [{\"condition\": {\"operator\": \"GTE\", \"param\": \"破裂\", \"source\": \"target\", \"value\": 6}, \"target\": \"target\", \"timing\": \"WIN\", \"type\": \"CUSTOM_EFFECT\", \"value\": \"破裂爆発\"}], \"id\": \"SKILL_E23\", \"power_bonus\": [], \"schema\": \"skill_json_rule_v2\", \"tags\": [\"強硬スキル\"], \"target_scope\": \"opposing_team\"}",
+    "特記": "([[W-65|強硬スキル]]:①)",
+    "特記処理": "{\"effects\": [{\"condition\": {\"operator\": \"GTE\", \"param\": \"破裂\", \"source\": \"target\", \"value\": 6}, \"target\": \"target\", \"timing\": \"WIN\", \"type\": \"CUSTOM_EFFECT\", \"value\": \"破裂爆発\"}], \"id\": \"SKILL_E23\", \"power_bonus\": [], \"schema\": \"skill_json_rule_v2\", \"target_scope\": \"opposing_team\", \"hard_dice\": [1]}",
     "発動時効果": "([[W-21|マッチ勝利時]]):対象の[[W-02|破裂]]が6以上なら[[W-03|破裂爆発]]。",
     "距離": "近接"
   },
@@ -870,8 +870,8 @@
     "取得コスト": "0",
     "基礎威力": "4",
     "属性": "貫通",
-    "特記": "([[W-27|戦闘開始時]]):フィールドに存在する全ての「鉄交じりの瓦礫」のHPを0にする。その後、存在していた「鉄交じりの瓦礫」が1体につき1、このラウンドで自身が使うスキルの[[W-52|最終威力]]をアップする。",
-    "特記処理": "{\"schema\": \"skill_json_rule_v2\", \"id\": \"SKILL_E33\", \"target_scope\": \"opposing_team\", \"power_bonus\": [], \"cost\": [], \"effects\": [{\"timing\": \"RESOLVE_START\", \"type\": \"APPLY_BUFF_FROM_CHARACTER_COUNT\", \"target\": \"self\", \"buff_name\": \"瓦礫吸収\", \"lasting\": 1, \"delay\": 0, \"value_per_character\": 1, \"apply_to\": \"final\", \"character_filter\": {\"team\": \"same_team\", \"required_tag_ids\": [\"瓦礫\"], \"alive\": true, \"placed\": true}}, {\"timing\": \"RESOLVE_START\", \"type\": \"CUSTOM_EFFECT\", \"target\": \"FILTERED_CHARACTERS\", \"value\": \"DEAL_TARGET_MAX_HP_DAMAGE\", \"character_filter\": {\"team\": \"same_team\", \"required_tag_ids\": [\"瓦礫\"], \"alive\": true, \"placed\": true}}, {\"timing\": \"HIT\", \"type\": \"APPLY_STATE\", \"target\": \"target\", \"state_name\": \"破裂\", \"value\": 10}, {\"timing\": \"HIT\", \"type\": \"APPLY_STATE\", \"target\": \"target\", \"state_name\": \"亀裂\", \"value\": 3, \"rounds\": 3}]}",
+    "特記": "([[W-27|戦闘開始時]]):フィールドに存在する全ての「鉄交じりの瓦礫」のHPを0にする。その後、存在していた「鉄交じりの瓦礫」が1体につき1、このラウンドで自身が使うスキルの[[W-50|基礎威力]]をアップする。",
+    "特記処理": "{\"schema\": \"skill_json_rule_v2\", \"id\": \"SKILL_E33\", \"target_scope\": \"opposing_team\", \"power_bonus\": [], \"cost\": [], \"effects\": [{\"timing\": \"RESOLVE_START\", \"type\": \"APPLY_BUFF_FROM_CHARACTER_COUNT\", \"target\": \"self\", \"buff_name\": \"瓦礫吸収\", \"lasting\": 1, \"delay\": 0, \"value_per_character\": 1, \"apply_to\": \"base\", \"character_filter\": {\"team\": \"same_team\", \"required_tag_ids\": [\"瓦礫\"], \"alive\": true, \"placed\": true}}, {\"timing\": \"RESOLVE_START\", \"type\": \"CUSTOM_EFFECT\", \"target\": \"FILTERED_CHARACTERS\", \"value\": \"DEAL_TARGET_MAX_HP_DAMAGE\", \"character_filter\": {\"team\": \"same_team\", \"required_tag_ids\": [\"瓦礫\"], \"alive\": true, \"placed\": true}}, {\"timing\": \"HIT\", \"type\": \"APPLY_STATE\", \"target\": \"target\", \"state_name\": \"破裂\", \"value\": 10}, {\"timing\": \"HIT\", \"type\": \"APPLY_STATE\", \"target\": \"target\", \"state_name\": \"亀裂\", \"value\": 3, \"rounds\": 3}]}",
     "発動時効果": "([[W-20|的中時]]):[[W-02|破裂]]10を付与。3[[W-16|ラウンド]]の[[W-04|亀裂]]3を付与。",
     "距離": "広域-個別"
   },
@@ -1178,8 +1178,8 @@
     "基礎威力": "5",
     "属性": "打撃",
     "特記": "対象の[[W-02|破裂]]4につき、このスキルの[[W-50|基礎威力]]+1(最大で3)",
-    "特記処理": "{\"cost\": [{\"type\": \"FP\", \"value\": 2}], \"effects\": [{\"apply_to\": \"final\", \"buff_name\": \"凝魔\", \"consume_max\": 5, \"min_consume\": 1, \"target\": \"self\", \"timing\": \"PRE_MATCH\", \"type\": \"CONSUME_BUFF_COUNT_FOR_POWER\", \"value_per_stack\": 1}, {\"state_name\": \"破裂\", \"target\": \"target\", \"timing\": \"HIT\", \"type\": \"APPLY_STATE\", \"value\": 6}], \"id\": \"SKILL_Mb13\", \"power_bonus\": [{\"apply_to\": \"base\", \"max_bonus\": 3, \"operation\": \"PER_N_BONUS\", \"param\": \"破裂\", \"per_N\": 4, \"source\": \"target\", \"value\": 1}], \"schema\": \"skill_json_rule_v2\"}",
-    "発動時効果": "([[W-19|使用時]]):自分の[[W-75|凝魔]]を可能な限り消費し(最大で5)、消費した値だけこのスキルの最終威力を上昇させる。([[W-20|的中時]]):[[W-02|破裂]]6を付与。",
+    "特記処理": "{\"cost\": [{\"type\": \"FP\", \"value\": 2}], \"effects\": [{\"apply_to\": \"base\", \"buff_name\": \"凝魔\", \"consume_max\": 5, \"min_consume\": 1, \"target\": \"self\", \"timing\": \"PRE_MATCH\", \"type\": \"CONSUME_BUFF_COUNT_FOR_POWER\", \"value_per_stack\": 1}, {\"state_name\": \"破裂\", \"target\": \"target\", \"timing\": \"HIT\", \"type\": \"APPLY_STATE\", \"value\": 6}], \"id\": \"SKILL_Mb13\", \"power_bonus\": [{\"apply_to\": \"base\", \"max_bonus\": 3, \"operation\": \"PER_N_BONUS\", \"param\": \"破裂\", \"per_N\": 4, \"source\": \"target\", \"value\": 1}], \"schema\": \"skill_json_rule_v2\"}",
+    "発動時効果": "([[W-19|使用時]]):自分の[[W-75|凝魔]]を可能な限り消費し(最大で5)、消費した値だけこのスキルの[[W-50|基礎威力]]を上昇させる。([[W-20|的中時]]):[[W-02|破裂]]6を付与。",
     "距離": "遠隔"
   },
   "Mp-00": {
@@ -1305,15 +1305,15 @@
     ],
     "コスト": "([[W-19|使用時]]):MPを1消費。FPを1消費。",
     "スキルID": "Mp-06",
-    "ダイス威力": "-1d4",
-    "チャットパレット": "12-1d4+1d{魔法補正} 【Mp-06 恐れはしない】",
+    "ダイス威力": "+1d4",
+    "チャットパレット": "7+1d4+1d{魔法補正} 【Mp-06 恐れはしない】",
     "デフォルト名称": "恐れはしない",
     "分類": "魔法",
     "取得コスト": "2",
-    "基礎威力": "12",
+    "基礎威力": "7",
     "属性": "貫通",
-    "特記": "",
-    "特記処理": "{\"schema\": \"skill_json_rule_v2\", \"id\": \"SKILL_Mp06\", \"power_bonus\": [], \"cost\": [{\"type\": \"MP\", \"value\": 1}, {\"type\": \"FP\", \"value\": 1}], \"effects\": [{\"timing\": \"HIT\", \"type\": \"APPLY_STATE_PER_N\", \"source\": \"self\", \"source_param\": \"戦慄\", \"per_N\": 2, \"target\": \"target\", \"state_name\": \"亀裂\", \"value\": 1, \"max_value\": 2, \"rounds\": 3}]}",
+    "特記": "自分の[[W-06|戦慄]]1につき、このスキルの[[W-50|基礎威力]]+1(最大で3)。",
+    "特記処理": "{\"schema\": \"skill_json_rule_v2\", \"id\": \"SKILL_Mp06\", \"power_bonus\": [{\"operation\": \"PER_N_BONUS\", \"source\": \"self\", \"param\": \"戦慄\", \"per_N\": 1, \"value\": 1, \"max_bonus\": 3, \"apply_to\": \"base\"}], \"cost\": [{\"type\": \"MP\", \"value\": 1}, {\"type\": \"FP\", \"value\": 1}], \"effects\": [{\"timing\": \"HIT\", \"type\": \"APPLY_STATE_PER_N\", \"source\": \"self\", \"source_param\": \"戦慄\", \"per_N\": 2, \"target\": \"target\", \"state_name\": \"亀裂\", \"value\": 1, \"max_value\": 2, \"rounds\": 3}]}",
     "発動時効果": "([[W-20|的中時]]):自分の[[W-06|戦慄]]2につき1の3ラウンド継続する[[W-04|亀裂]]を付与。(最大で2)",
     "距離": "遠隔"
   },
@@ -1370,8 +1370,8 @@
     "基礎威力": "2",
     "属性": "貫通",
     "特記": "",
-    "特記処理": "{\"schema\": \"skill_json_rule_v2\", \"id\": \"SKILL_Mp09\", \"power_bonus\": [], \"cost\": [{\"type\": \"MP\", \"value\": 3}], \"effects\": [{\"timing\": \"HIT\", \"type\": \"USE_SKILL_AGAIN\", \"max_reuses\": 2, \"consume_cost\": false, \"reuse_cost\": [{\"type\": \"FP\", \"value\": 1}]}]}",
-    "発動時効果": "([[W-20|的中時]]):FPを1消費し、このスキルを[[W-58|再使用]]。(この効果による[[W-58|再使用]]は2回まで)",
+    "特記処理": "{\"schema\": \"skill_json_rule_v2\", \"id\": \"SKILL_Mp09\", \"power_bonus\": [], \"cost\": [{\"type\": \"MP\", \"value\": 3}], \"effects\": [{\"timing\": \"HIT\", \"type\": \"USE_SKILL_AGAIN\", \"max_reuses\": 2}]}",
+    "発動時効果": "([[W-20|的中時]]):このスキルを[[W-58|再使用]]。(この効果による[[W-58|再使用]]は2回まで)",
     "距離": "近接"
   },
   "Mp-10": {
@@ -1469,7 +1469,7 @@
     "基礎威力": "9",
     "属性": "貫通",
     "特記": "対象に[[W-04|亀裂]]があるなら、このスキルの[[W-50|基礎威力]]+1。",
-    "特記処理": "{\"schema\": \"skill_json_rule_v2\", \"target_scope\": \"opposing_team\", \"cost\": [{\"type\": \"MP\", \"value\": 4}, {\"type\": \"FP\", \"value\": 1}], \"power_bonus\": [{\"operation\": \"FIXED_IF_EXISTS\", \"source\": \"target\", \"param\": \"亀裂\", \"value\": 1, \"threshold\": 1}], \"effects\": [{\"timing\": \"HIT\", \"type\": \"USE_SKILL_AGAIN\", \"target\": \"self\", \"consume_cost\": false, \"max_reuses\": 1, \"stack_reuse_cost\": {\"buff_name\": \"凝魔\", \"value\": 8}}]}",
+    "特記処理": "{\"schema\": \"skill_json_rule_v2\", \"target_scope\": \"opposing_team\", \"cost\": [{\"type\": \"MP\", \"value\": 4}, {\"type\": \"FP\", \"value\": 1}], \"power_bonus\": [{\"operation\": \"FIXED_IF_EXISTS\", \"source\": \"target\", \"param\": \"亀裂\", \"value\": 1, \"threshold\": 1}], \"effects\": [{\"timing\": \"HIT\", \"type\": \"USE_SKILL_AGAIN\", \"target\": \"self\", \"max_reuses\": 1, \"stack_reuse_cost\": {\"buff_name\": \"凝魔\", \"value\": 8}}]}",
     "発動時効果": "([[W-20|的中時]]):自分の[[W-75|凝魔]]8を消費し、このスキルを[[W-58|再使用]](この効果による[[W-58|再使用]]は1回まで)。[[W-75|凝魔]]が不足している場合、この効果は発生しない。",
     "距離": "近接"
   },
@@ -1658,15 +1658,15 @@
     ],
     "コスト": "([[W-19|使用時]]):MPを2消費。HPを6消費。FPを2消費。",
     "スキルID": "Ms-09",
-    "ダイス威力": "-1d6",
-    "チャットパレット": "22-1d6+1d{魔法補正} 【Ms-09 瀉血】",
+    "ダイス威力": "+1d6",
+    "チャットパレット": "15+1d6+1d{魔法補正} 【Ms-09 瀉血】",
     "デフォルト名称": "瀉血",
     "分類": "魔法",
     "取得コスト": "1",
-    "基礎威力": "22",
+    "基礎威力": "15",
     "属性": "斬撃",
-    "特記": "自分の[[W-00|出血]]2につきダイス威力-1(最小で-5)。自分に[[W-00|出血]]が2以上ないなら[[W-50|基礎威力]]-7。",
-    "特記処理": "{\"schema\": \"skill_json_rule_v2\", \"id\": \"SKILL_Ms09\", \"power_bonus\": [{\"operation\": \"PER_N_BONUS\", \"per_N\": 2, \"value\": -1, \"source\": \"self\", \"param\": \"出血\", \"min_bonus\": -5, \"apply_to\": \"dice\"}, {\"value\": -7, \"condition\": {\"source\": \"self\", \"param\": \"出血\", \"operator\": \"LT\", \"value\": 2}}], \"cost\": [{\"type\": \"MP\", \"value\": 2}, {\"type\": \"HP\", \"value\": 6}, {\"type\": \"FP\", \"value\": 2}], \"effects\": [{\"timing\": \"HIT\", \"type\": \"CUSTOM_EFFECT\", \"target\": \"self\", \"value\": \"出血氾濫\"}, {\"timing\": \"WIN\", \"type\": \"APPLY_STATE_PER_N\", \"target\": \"target\", \"source\": \"self\", \"source_param\": \"出血\", \"state_name\": \"出血\", \"per_N\": 1, \"value\": 2}]}",
+    "特記": "自分の[[W-00|出血]]2につきダイス威力-1(最小で-5)。自分の[[W-00|出血]]2につき[[W-50|基礎威力]]+1(最大で5)。自分に[[W-00|出血]]が2以上ないなら[[W-50|基礎威力]]-7。",
+    "特記処理": "{\"schema\": \"skill_json_rule_v2\", \"id\": \"SKILL_Ms09\", \"power_bonus\": [{\"operation\": \"PER_N_BONUS\", \"per_N\": 2, \"value\": -1, \"source\": \"self\", \"param\": \"出血\", \"min_bonus\": -5, \"apply_to\": \"dice\"}, {\"operation\": \"PER_N_BONUS\", \"source\": \"self\", \"param\": \"出血\", \"per_N\": 2, \"value\": 1, \"max_bonus\": 5, \"apply_to\": \"base\"}, {\"value\": -7, \"condition\": {\"source\": \"self\", \"param\": \"出血\", \"operator\": \"LT\", \"value\": 2}}], \"cost\": [{\"type\": \"MP\", \"value\": 2}, {\"type\": \"HP\", \"value\": 6}, {\"type\": \"FP\", \"value\": 2}], \"effects\": [{\"timing\": \"HIT\", \"type\": \"CUSTOM_EFFECT\", \"target\": \"self\", \"value\": \"出血氾濫\"}, {\"timing\": \"WIN\", \"type\": \"APPLY_STATE_PER_N\", \"target\": \"target\", \"source\": \"self\", \"source_param\": \"出血\", \"state_name\": \"出血\", \"per_N\": 1, \"value\": 2}]}",
     "発動時効果": "([[W-20|的中時]]):自分に[[W-01|出血氾濫]]。([[W-21|マッチ勝利時]]):自分の[[W-00|出血]]の二倍の値の[[W-00|出血]]を対象に付与。",
     "距離": "近接"
   },
@@ -2065,8 +2065,8 @@
     "取得コスト": "2",
     "基礎威力": "5",
     "属性": "打撃",
-    "特記": "自分の[[W-74|蓄力]]3につきこのスキルの最終威力+1。(最大で7)",
-    "特記処理": "{\"schema\": \"skill_json_rule_v2\", \"id\": \"SKILL_Pb14\", \"target_scope\": \"opposing_team\", \"cost\": [{\"type\": \"FP\", \"value\": 2}], \"power_bonus\": [{\"operation\": \"PER_N_BONUS\", \"source\": \"self\", \"param\": \"蓄力_count\", \"apply_to\": \"final\", \"value\": 1, \"per_N\": 3, \"max_bonus\": 7}], \"effects\": [{\"timing\": \"HIT\", \"type\": \"APPLY_BUFF_PER_N\", \"target\": \"self\", \"source\": \"target\", \"source_param\": \"状態異常スタック合計:破裂,出血\", \"buff_id\": \"Bu-30\", \"value\": 1, \"per_N\": 3, \"max_count\": 7}]}",
+    "特記": "自分の[[W-74|蓄力]]3につきこのスキルの[[W-50|基礎威力]]+1。(最大で7)",
+    "特記処理": "{\"schema\": \"skill_json_rule_v2\", \"id\": \"SKILL_Pb14\", \"target_scope\": \"opposing_team\", \"cost\": [{\"type\": \"FP\", \"value\": 2}], \"power_bonus\": [{\"operation\": \"PER_N_BONUS\", \"source\": \"self\", \"param\": \"蓄力_count\", \"apply_to\": \"base\", \"value\": 1, \"per_N\": 3, \"max_bonus\": 7}], \"effects\": [{\"timing\": \"HIT\", \"type\": \"APPLY_BUFF_PER_N\", \"target\": \"self\", \"source\": \"target\", \"source_param\": \"状態異常スタック合計:破裂,出血\", \"buff_id\": \"Bu-30\", \"value\": 1, \"per_N\": 3, \"max_count\": 7}]}",
     "発動時効果": "([[W-20|的中時]]):対象の[[W-02|破裂]]と[[W-00|出血]]の合計値3につき1、[[W-74|蓄力]]を得る。（最大で7）",
     "距離": "近接"
   },
@@ -2471,7 +2471,7 @@
     "基礎威力": "7",
     "属性": "斬撃",
     "特記": "",
-    "特記処理": "{\"cost\": [{\"type\": \"FP\", \"value\": 3}], \"effects\": [{\"state_name\": \"出血\", \"target\": \"target\", \"timing\": \"HIT\", \"type\": \"APPLY_STATE\", \"value\": 4}, {\"condition\": {\"operator\": \"GTE\", \"param\": \"速度値\", \"source\": \"self\", \"value\": 8}, \"consume_cost\": false, \"max_reuses\": 1, \"timing\": \"HIT\", \"type\": \"USE_SKILL_AGAIN\"}], \"id\": \"SKILL_Ps04\", \"power_bonus\": [], \"schema\": \"skill_json_rule_v2\"}",
+    "特記処理": "{\"cost\": [{\"type\": \"FP\", \"value\": 3}], \"effects\": [{\"state_name\": \"出血\", \"target\": \"target\", \"timing\": \"HIT\", \"type\": \"APPLY_STATE\", \"value\": 4}, {\"condition\": {\"operator\": \"GTE\", \"param\": \"速度値\", \"source\": \"self\", \"value\": 8}, \"max_reuses\": 1, \"timing\": \"HIT\", \"type\": \"USE_SKILL_AGAIN\"}], \"id\": \"SKILL_Ps04\", \"power_bonus\": [], \"schema\": \"skill_json_rule_v2\"}",
     "発動時効果": "([[W-20|的中時]]):[[W-00|出血]]4を付与。自分の速度値が8以上なら、このスキルを[[W-58|再使用]]。(この効果による[[W-58|再使用]]は1回まで)",
     "距離": "近接"
   },

@@ -5,6 +5,7 @@ import json
 import re
 
 from flask import has_app_context
+from manager.battle.power_preview import MAX_DICE
 from manager.skill_tag_names import Tag
 from manager.cache_paths import SKILLS_CACHE_FILE
 from .skill_effect_tags import derive_skill_effect_tags
@@ -34,6 +35,49 @@ def standard_palette(payload, entry_id):
         correction = ""
     name, base, dice = (payload.get(key, "") for key in ("デフォルト名称", "基礎威力", "ダイス威力"))
     return f"{base}{dice}{correction} 【{entry_id or ''} {name}】"
+
+
+_DICE_TERM = re.compile(r"\+(?:(\d+)d(?:(\d+)|\{(?:物理補正|魔法補正)\})|\d+)")
+
+
+def read_dice(text):
+    """ダイス威力の面数を左から返す。能力補正と固定の値は数えない。読めなければ None。"""
+    if not isinstance(text, str) or _DICE_TERM.sub("", text):
+        return None
+    terms = [(int(match[1]), int(match[2])) for match in _DICE_TERM.finditer(text) if match[2]]
+    if sum(count for count, _ in terms) > MAX_DICE:
+        return None
+    return [faces for count, faces in terms for _ in range(count)]
+
+
+def palette_command(palette):
+    """チャットパレットから、名前と先頭のコマンドを除いた式を返す。"""
+    command = re.sub(r"【.*?】|\[.*?\]", "", palette).strip()
+    command = re.sub(r"^/(?:sroll|sr|roll|r)\s*", "", command, flags=re.IGNORECASE)
+    return re.sub(r"\s+", "", command.rsplit(":", 1)[-1])
+
+
+def _inspect_dice(payload, rule, add):
+    """技のダイスと、打の指定・強硬・チャットパレットを照らす。"""
+    dice = read_dice(payload.get("ダイス威力", ""))
+    if dice is None:
+        add("ダイス威力", f"「+1d3+2d4」の形で、合わせて{MAX_DICE}個までにしてください。引くダイスは使えません")
+        return
+    palette = payload.get("チャットパレット", "")
+    if palette and read_dice(re.sub(r"^\d+", "", palette_command(palette))) != dice:
+        add("チャットパレット", "技のダイスがダイス威力の項目と違います")
+    effects = rule.get("effects")
+    for index, row in enumerate(effects if isinstance(effects, list) else []):
+        die = row.get("die") if isinstance(row, dict) else None
+        if type(die) is int and die > len(dice):
+            add(f"特記処理.effects[{index}].die", f"{die}番目のダイスがありません（この技は{len(dice)}個）")
+    if "hard_dice" in rule:
+        hard = rule["hard_dice"]
+        if payload.get("分類") not in ("物理", "魔法"):
+            add("特記処理.hard_dice", "強硬は攻撃の技だけに指定できます")
+        elif (not isinstance(hard, list) or any(type(value) is not int or not 1 <= value <= len(dice) for value in hard)
+              or len(set(hard)) != len(hard)):
+            add("特記処理.hard_dice", f"強硬のダイスは、1〜{len(dice)}の番号を重複なく並べてください")
 
 
 PREFIXES = ("Ps", "Pb", "Pp", "Ms", "Mb", "Mp", "D", "B", "C", "E")
@@ -115,6 +159,7 @@ def inspect_skill(payload, entry_id, stage, add):
         passive_ids = {row.entry_id for row in CatalogEntry.query.filter_by(kind="passive", deprecated=False)}
     if "tags" in rule and (not isinstance(rule["tags"], list) or any(not isinstance(tag, str) for tag in rule["tags"])):
         add("特記処理.tags", "文字列の配列が必要です")
+    _inspect_dice(payload, rule, add)
     inspect_tag_conditions(rule, "特記処理", add, edited_skill=payload)
     for path, row in rule_objects:
         if str(row.get("type", "")).upper() == "REVEAL_PASSIVE":

@@ -15,7 +15,7 @@ def effect(*rows):
 
 
 def power(operation, value, **fields):
-    return {"power_bonus": [{"operation": operation, "apply_to": "final", "value": value, **fields}]}
+    return {"power_bonus": [{"operation": operation, "value": value, **fields}]}
 
 
 def attack():
@@ -78,15 +78,15 @@ def seed_relics(save, categories, prefix):
 
     descriptions = (
         "出血を付与するとき、付与量＋1。", "ラウンド開始時、自分の出血を2減らす。",
-        "出血5以上の相手への攻撃スキルの最終威力＋1。", "斬撃スキルの的中時、相手に出血1。",
+        "出血5以上の相手への攻撃スキルの基礎威力＋1。", "斬撃スキルの的中時、相手に出血1。",
         "一方攻撃時、相手に出血2。", "的中時、相手の出血が10以上なら自分のHPを2回復。",
         "マッチ勝利時、相手に出血3。", "出血10以上の相手への与ダメージ＋10%。",
         "戦闘突入時、相手全員に出血2。", "ラウンド終了時、出血している相手がいればFP＋1。",
         "マッチ敗北時、自分の出血と同じ量を相手に付与。", "的中時、相手に出血氾濫。1ラウンドに1回。",
-        "自分が出血しているとき、攻撃スキルの最終威力＋2。", "ラウンド終了時、出血している相手1人につき蓄力2。",
+        "自分が出血しているとき、攻撃スキルの基礎威力＋2。", "ラウンド終了時、出血している相手1人につき蓄力2。",
         "的中時、相手の出血が15以上なら出血遷延を付与。", "ラウンド開始時、相手全員に出血2。",
         "出血している相手を戦闘不能にしたとき、出血している残りの敵に出血3、味方のHPを5回復。",
-        "相手の出血5ごとに攻撃スキルの最終威力＋1（最大＋4）。的中すると相手の出血を半分にする。",
+        "相手の出血5ごとに攻撃スキルの基礎威力＋1（最大＋4）。的中すると相手の出血を半分にする。",
         "ラウンド終了時、相手全員に出血氾濫。自分に出血3。",
         "出血している相手からの被ダメージ−20%。ラウンド開始時、自分の出血を取り除く。",
     )
@@ -98,7 +98,7 @@ def seed_relics(save, categories, prefix):
         if category != "出血":
             for rank in range(1, 6):
                 relic(f"{category}の欠片 {rank}", category, rank, power("FIXED", rank, condition=attack()),
-                      f"攻撃スキルの最終威力＋{rank}。")
+                      f"攻撃スキルの基礎威力＋{rank}。")
     for threshold, name, multiplier in ((3, "発熱", 1.05), (8, "獣性の異常発達", 1.10), (14, "錯乱", 1.15)):
         save("hollow_load_stage", name=f"{prefix} {name}", threshold=threshold,
              buff_id=buff(name, {"incoming_damage_multiplier": multiplier},

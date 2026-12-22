@@ -25,11 +25,9 @@ def _spec(palette, *, actor=None, target=None, **skill):
     ("4+1d6", 4, [6], 0),
     ("7+0", 7, [], 0),
     ("5+2+1d{物理補正}", 7, [], 5),
-    ("9-1d4+1d{魔法補正}", 7, [], 3),
-    ("9-1d6+1d{魔法補正}", 6, [], 3),
 ])
 def test_palette_is_split(palette, base, dice, stat):
-    assert _spec(palette) == {"base": base, "dice": dice, "stat_faces": stat}
+    assert _spec(palette) == {"base": base, "dice": dice, "stat_faces": stat, "match_power": 0}
 
 
 def test_dice_power_changes_every_skill_die_but_not_the_stat_die():
@@ -45,19 +43,37 @@ def test_fear_is_left_to_the_clash_engine():
     assert _spec("3+2d4+1d{物理補正}", actor=actor)["dice"] == [4, 4]
 
 
-def test_final_power_goes_to_the_base():
+def test_subtracted_dice_are_refused():
+    with pytest.raises(ValueError, match="引く"):
+        _spec("9-1d4+1d{魔法補正}")
+
+
+def test_match_power_is_apart_from_the_base():
+    actor = _char(buffs=[{"name": "x", "delay": 0, "lasting": 1, "data": {"power_bonus": [
+        {"operation": "FIXED", "value": 4, "apply_to": "match"}]}}])
+    actor["_base_power_bonus"], actor["_match_power_bonus"] = 2, 3
+    spec = _spec("3+2d4", actor=actor)
+    assert (spec["base"], spec["match_power"]) == (5, 7)
+
+
+def test_valwaire_lowers_the_match_power():
+    spec = _spec("3+2d4", target=_char(origin=13))
+    assert (spec["base"], spec["match_power"]) == (3, -1)
+
+
+@pytest.mark.parametrize("fields, command, low, high", [
+    ({}, "3+1d4+2", 6, 9), ({"分類": "回避"}, "3+1d4", 4, 7),  # 回避判定にマッチ威力は使わない
+])
+def test_match_power_is_shown_in_the_first_clash(fields, command, low, high):
     actor = _char()
-    actor["_base_power_bonus"], actor["_final_power_bonus"] = 2, 3
-    assert _spec("3+2d4", actor=actor)["base"] == 8
-
-
-def test_valwaire_lowers_the_base():
-    assert _spec("3+2d4", target=_char(origin=13))["base"] == 2
+    actor["_match_power_bonus"] = 2
+    preview = calculate_skill_preview(actor, _char(), {"id": "t", "チャットパレット": "3+1d4", "基礎威力": "3", **fields})
+    assert (preview["final_command"], preview["min_damage"], preview["max_damage"]) == (command, low, high)
 
 
 def test_struggle_uses_the_chosen_stat_as_base():
     spec = calculate_skill_preview(_char(), _char(), get_system_skill("SYS-STRUGGLE"))["dice_spec"]
-    assert spec == {"base": 5, "dice": [], "stat_faces": 0}
+    assert spec == {"base": 5, "dice": [], "stat_faces": 0, "match_power": 0}
 
 
 @pytest.mark.parametrize("palette, fields, fear, command, low, high", [

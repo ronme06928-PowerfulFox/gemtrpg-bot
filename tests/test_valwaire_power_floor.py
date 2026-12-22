@@ -14,9 +14,9 @@ def _skill(skill_id, power):
 
 
 
-def _lowered(power):
-    # 基礎から1を引き、0で止める。
-    return max(0, power - 1)
+def _dealt(power):
+    # 衝突の値だけが1下がる。相手の威力は0なので、2以上なら勝って元の威力で当たる。
+    return power if power >= 2 else 0
 
 
 @pytest.mark.parametrize("power", [5, 2, 1, 0])
@@ -31,17 +31,17 @@ def test_valwaire_clash_and_preview_apply_once_with_floor(monkeypatch, power, or
     monkeypatch.setattr(duel, "all_skill_data", {"ATT": attack, "DEF": defense})
     monkeypatch.setattr(room_manager, "active_room_states", {"room_t": state})
     monkeypatch.setattr(duel, "get_room_state", lambda _: state)
-    expected = _lowered(power) if origin == 13 else power
+    expected = power - 1 if origin == 13 else power
     preview = calculate_skill_preview(attacker, defender, attack)
     assert preview["min_damage"] == preview["max_damage"] == expected
     result = core._resolve_clash_by_existing_logic("room_t", state, attacker, defender, attack, defense)
     assert result["ok"]
-    assert result["summary"]["rolls"]["power_snapshot_a"]["final_power"] == (_lowered(power) if origin == 13 else power)
+    assert result["summary"]["rolls"]["power_snapshot_a"]["final_power"] == expected
 
 
 @pytest.mark.parametrize("power", [5, 2, 1, 0])
 @pytest.mark.parametrize("origin", [0, 13])
-def test_valwaire_one_sided_power_has_same_floor(monkeypatch, power, origin):
+def test_valwaire_does_not_change_one_sided_damage(monkeypatch, power, origin):
     attacker, defender = _make_char("A1", "ally"), _make_char("B1", "enemy")
     defender["params"].append({"label": "出身", "value": str(origin)})
     _patch_deterministic_one_sided(monkeypatch)
@@ -51,18 +51,19 @@ def test_valwaire_one_sided_power_has_same_floor(monkeypatch, power, origin):
     monkeypatch.setattr(room_manager, "active_room_states", {"room_t": state})
     result = core._resolve_one_sided_by_existing_logic("room_t", state, attacker, defender, _skill("ATT", power), None)
     assert result["ok"]
-    assert defender["hp"] == 100 - (_lowered(power) if origin == 13 else power)
+    assert defender["hp"] == 100 - power
 
 
-def test_other_final_power_debuff_also_stops_at_zero():
+def test_match_power_debuff_leaves_the_base():
     actor, target = _make_char("A1", "ally"), _make_char("B1", "enemy")
-    actor["_final_power_bonus"] = -5
+    actor["_match_power_bonus"] = -5
     preview = calculate_skill_preview(actor, target, _skill("ATT", 2))
-    assert preview["min_damage"] == 0
+    assert preview["dice_spec"]["base"] == 2
+    assert preview["dice_spec"]["match_power"] == -5
 
 
 @pytest.mark.parametrize("power", [5, 2, 1, 0])
-def test_select_resolve_clash_damage_uses_corrected_power_once(monkeypatch, power):
+def test_valwaire_lowers_only_the_clash_value(monkeypatch, power):
     attacker, defender = _make_char("A1", "ally"), _make_char("B1", "enemy")
     defender["params"].append({"label": "出身", "value": "13"})
     _patch_deterministic_clash(monkeypatch)
@@ -75,13 +76,13 @@ def test_select_resolve_clash_damage_uses_corrected_power_once(monkeypatch, powe
     )
 
     assert result["ok"]
-    assert result["summary"]["rolls"]["power_a"] == _lowered(power)
-    assert defender["hp"] == 100 - _lowered(power)
+    assert result["summary"]["rolls"]["power_a"] == power - 1
+    assert defender["hp"] == 100 - _dealt(power)
 
 
 @pytest.mark.parametrize("mass_type", ["mass_individual", "mass_summation"])
 @pytest.mark.parametrize("power", [5, 2, 1, 0])
-def test_select_resolve_mass_keeps_valwaire_floor(monkeypatch, mass_type, power):
+def test_valwaire_lowers_only_the_clash_value_in_mass(monkeypatch, mass_type, power):
     state, routes = _setup(monkeypatch)
     attacker, defender, observer = state["characters"]
     defender["params"].append({"label": "出身", "value": "13"})
@@ -97,6 +98,6 @@ def test_select_resolve_mass_keeps_valwaire_floor(monkeypatch, mass_type, power)
     core.run_select_resolve_auto("room_t", "battle_test")
 
     trace, = [trace for trace in battle_state["resolve"]["trace"] if trace["kind"] == mass_type]
-    expected = _lowered(power)
-    assert trace["outcome"] == ("attacker_win" if expected else "draw")
+    expected = _dealt(power)
+    assert trace["outcome"] == ("attacker_win" if expected else "draw" if power == 1 else "defender_win")
     assert defender["hp"] == 100 - expected

@@ -47,7 +47,7 @@ def _side(actor, target, skill):
     if skill is None:
         return Side(None, {}), '0'
     # 前の行動で付いた一時補正は数えない。
-    actor['_base_power_bonus'] = actor['_final_power_bonus'] = 0
+    actor['_base_power_bonus'] = actor['_match_power_bonus'] = 0
     context = {'actor_skill_data': skill, 'characters': [actor, target]}
     preview = calculate_skill_preview(actor, target, skill, rule_data=_extract_rule_data_from_skill(skill), context=context)
     rates = compute_damage_multipliers(actor, target, context=context)

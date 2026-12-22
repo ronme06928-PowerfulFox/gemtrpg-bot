@@ -21,6 +21,7 @@
     for (const key of keys.slice(0, -1)) { if (!object(row[key])) row[key] = {}; row = row[key]; }
     window.CatalogJson.forget(row,keys.at(-1));
     if (raw === '') delete row[keys.at(-1)]; else row[keys.at(-1)] = value;
+    if (path === 'timing' && raw !== 'HIT') { delete result.die; delete result.limit; }
     if (path.startsWith('condition.') && !Object.keys(result.condition).length) delete result.condition;
     return result;
   }
@@ -30,6 +31,7 @@
     const oldFields = {...schemas.effect_types[effect.type]?.fields,
       ...(effect.type === 'CUSTOM_EFFECT' ? schemas.custom_effects[effect.value]?.fields : {})};
     for (const path of Object.keys(oldFields)) {
+      if (path in schemas.common_fields) continue;
       const keys = path.split('.');
       const remove = (row, depth) => {
         if (!object(row)) return;
@@ -82,7 +84,7 @@
     let input;
     if (options) {
       if (value != null && !options.some(([key]) => key === String(value))) options.push([String(value), `${value}（現在の値）`]);
-      input = `<select ${attrs}><option value="">未指定</option>${options.map(([key, name]) => `<option value="${h(key)}" ${String(value) === key ? 'selected' : ''}>${h(name)}</option>`).join('')}</select>`;
+      input = `<select ${attrs}><option value="">${h(spec.blank || '未指定')}</option>${options.map(([key, name]) => `<option value="${h(key)}" ${String(value) === key ? 'selected' : ''}>${h(name)}</option>`).join('')}</select>`;
     } else if (type === 'json') input = '<button type="button" class="cat-button" data-section="json">JSONで編集</button>';
     else if (type === 'json_scalar') input = `<input ${attrs} type="text" value="${h(value === undefined ? '' : JSON.stringify(value))}">`;
     else input = `<input ${attrs} type="${['int', 'number'].includes(type) ? 'number' : 'text'}" ${type === 'int' ? 'step="1"' : type === 'number' ? 'step="any"' : ''} value="${h(value ?? '')}">`;
@@ -93,7 +95,7 @@
       && ['source', 'param', 'operator'].every(key => value[key] === undefined || typeof value[key] === 'string'));
   }
   const groups = ['状態異常','バフ','スタック','威力・ロール','ダメージ・回復','行動・進行','特殊'];
-  const typeOrder = ['APPLY_STATE','APPLY_STATE_PER_N','APPLY_FISSURE_BUFFED','MULTIPLY_STATE','APPLY_BUFF','APPLY_BUFF_PER_N','APPLY_BUFF_FROM_CHARACTER_COUNT','REMOVE_BUFF','CONSUME_BUFF_COUNT_FOR_GAIN','CONSUME_BUFF_COUNT_FOR_POWER','CONVERT_STACK_RESOURCE_VARIANT','MODIFY_BASE_POWER','MODIFY_FINAL_POWER','MODIFY_ROLL','DAMAGE_BONUS','DRAIN_HP','USE_SKILL_AGAIN','FORCE_UNOPPOSED','SCHEDULE_EFFECT','GRANT_SKILL','REVEAL_PASSIVE','SUMMON_CHARACTER','CUSTOM_EFFECT'];
+  const typeOrder = ['APPLY_STATE','APPLY_STATE_PER_N','APPLY_FISSURE_BUFFED','MULTIPLY_STATE','APPLY_BUFF','APPLY_BUFF_PER_N','APPLY_BUFF_FROM_CHARACTER_COUNT','REMOVE_BUFF','CONSUME_BUFF_COUNT_FOR_GAIN','CONSUME_BUFF_COUNT_FOR_POWER','CONVERT_STACK_RESOURCE_VARIANT','MODIFY_BASE_POWER','MODIFY_MATCH_POWER','MODIFY_ROLL','DAMAGE_BONUS','DRAIN_HP','USE_SKILL_AGAIN','REUSE_DIE','FORCE_UNOPPOSED','SCHEDULE_EFFECT','GRANT_SKILL','REVEAL_PASSIVE','SUMMON_CHARACTER','CUSTOM_EFFECT'];
   let showKeys = false;
   try { showKeys = window.localStorage?.getItem('catalog-effect-keys') === '1'; } catch (_) {}
   function setShowKeys(value) {
@@ -110,19 +112,26 @@
     }).join('')}</select></label>`;
   }
   const keyToggle = () => `<label class="cat-key-toggle"><input type="checkbox" id="cat-effect-keys" ${showKeys ? 'checked' : ''}>効果タイプの英字のキーも出す</label>`;
-  function form(effect, index, schemas, references) {
+  function form(effect, index, schemas, references, diceCount = 0) {
     const schema = schemas.effect_types?.[effect?.type];
     const custom = effect?.type === 'CUSTOM_EFFECT' ? schemas.custom_effects?.[effect.value] : null;
     const specs = { ...schema?.fields, ...custom?.fields };
-    const keys = new Set(['type', 'timing', 'target', 'condition', ...Object.keys(specs).map(key => key.split('.')[0])]);
+    for (const key of ['die', 'limit']) delete specs[key];
+    const keys = new Set(['type', 'timing', 'target', 'condition', 'die', 'limit', ...Object.keys(specs).map(key => key.split('.')[0])]);
     const fallback = !object(effect) || !schema || !conditionEditable(effect.condition);
     const action = (label, action, disabled = false) => `<button type="button" class="cat-button" data-effect-action="${action}" data-index="${index}" ${disabled ? 'disabled' : ''}>${label}</button>`;
-    const heading = `<div class="cat-effect-heading"><strong><span class="cat-effect-when">${h(timingLabels[effect?.timing] || 'タイミング未指定')}</span>｜${h(summary(effect,schemas))}${effect?.condition ? `<small>${h(conditionText(effect.condition))}</small>` : ''}</strong><div>${action('↑', 'up', index === 0)}${action('↓', 'down')}${action('削除', 'remove')}</div></div>`;
+    const heading = `<div class="cat-effect-heading"><strong><span class="cat-effect-when">${h(timingLabels[effect?.timing] || 'タイミング未指定')}${Number.isInteger(effect?.die) ? h(window.CatalogSkillDice.mark(effect.die)) : ''}</span>｜${h(summary(effect,schemas))}${effect?.condition ? `<small>${h(conditionText(effect.condition))}</small>` : ''}</strong><div>${action('↑', 'up', index === 0)}${action('↓', 'down')}${action('削除', 'remove')}</div></div>`;
     if (fallback) return `<section class="bo-workspace__card cat-effect-card" data-effect-index="${index}">${heading}<p class="cat-callout">JSON で編集 · この札にはフォームで扱えない項目があります。</p>${action('JSON で編集', 'json')}</section>`;
     const extra = Object.keys(effect).some(key => !keys.has(key)) ? '<p class="cat-callout">追加の項目は JSON で編集できます。値は保持されます。</p>' : '';
     const attrs = (path, type = 'string') => `data-effect-index="${index}" data-effect-path="${h(path)}" data-value-type="${type}"`;
     let inputs = typeControl(effect.type,schemas,attrs('type'));
     for (const key of ['timing', 'target']) inputs += control(schemas.common_fields[key].label, effect[key], {...schemas.common_fields[key],labels:key === 'target' ? schemas.target_labels : timingLabels}, attrs(key));
+    if (effect.timing === 'HIT' || effect.die !== undefined || effect.limit !== undefined) {
+      const dice = Array.from({length:diceCount}, (_, index) => String(index + 1));
+      const { die, limit } = schemas.common_fields;
+      inputs += control(die.label, effect.die, {...die,options:dice,labels:Object.fromEntries(dice.map(key=>[key,window.CatalogSkillDice.mark(Number(key))])),blank:'各打'}, attrs('die','int'));
+      inputs += control(limit.label, effect.limit, limit, `min="1" placeholder="制限なし" ${attrs('limit','int')}`);
+    }
     for (const [path, spec] of Object.entries(specs)) {
       if (spec.visible_when && !Object.entries(spec.visible_when).every(([key,value]) => get(effect,key) === value)) continue;
       const definition = path === 'value' && effect.type === 'CUSTOM_EFFECT' ? { ...spec, options: Object.keys(schemas.custom_effects), labels:Object.fromEntries(Object.entries(schemas.custom_effects).map(([key,value])=>[key,value.label])) } : spec;

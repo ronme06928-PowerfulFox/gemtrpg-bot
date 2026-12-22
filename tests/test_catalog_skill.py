@@ -106,13 +106,13 @@ def test_management_api_derives_effect_tags_for_each_version(catalog):
 
     draft = author.post("/api/catalog/skill/drafts", json={"target_id": "Mp-03"}).json
     data = draft["payload"]
-    data["特記処理"] = {"schema": "skill_json_rule_v2", "tags": ["強硬スキル"]}
+    data["特記処理"] = {"schema": "skill_json_rule_v2", "tags": ["マッチ不可"]}
     inspection = author.post("/api/catalog/skill/inspect", json={"payload": data, "entry_id": "Mp-03"}).json
     assert inspection["effect_tags"] == []
     url = f'/api/catalog/drafts/{draft["id"]}'
     saved = author.put(url, json={"payload": data}).json
     assert saved["effect_tags"] == []
-    assert saved["payload"]["特記処理"]["tags"] == ["強硬スキル"]
+    assert saved["payload"]["特記処理"]["tags"] == ["マッチ不可"]
     pending = author.post(url + "/submit").json
     assert pending["status"] == "pending"
     listing = author.get("/api/catalog/skill").json
@@ -269,7 +269,7 @@ def test_effect_common_schema_has_shared_choices(catalog):
 
 def test_new_skill_own_palette_id_is_replaced_but_other_drafts_still_block(catalog):
     draft = repo.create_draft("skill", "author", id_prefix="Ps")
-    repo.update_draft(draft.id, payload(チャットパレット=f"8+1d6+1d{{物理補正}} 【{draft.target_id} 新規スキル】",
+    repo.update_draft(draft.id, payload(基礎威力="8", ダイス威力="+1d6", チャットパレット=f"8+1d6+1d{{物理補正}} 【{draft.target_id} 新規スキル】",
                                       特記="参照 X-abcdef12"))
     repo.submit_draft(draft.id)
     with pytest.raises(CatalogValidationError):

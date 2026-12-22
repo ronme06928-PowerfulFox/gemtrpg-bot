@@ -28,7 +28,7 @@
       BEFORE_POWER_ROLL: "威力ロール直前。対抗結果に関わる補正向け。",
       WIN: "マッチ勝利時のみ発動。",
       LOSE: "マッチ敗北時のみ発動。",
-      HIT: "命中成立時に発動。",
+      HIT: "打が当たるたびに発動。",
       UNOPPOSED: "一方攻撃時（無対抗）に発動。",
       AFTER_DAMAGE_APPLY: "ダメージ適用後に発動。",
       RESOLVE_START: "戦闘開始時。選択フェーズを終えて解決フェーズを始めるときに発動。",
@@ -40,7 +40,7 @@
       BATTLE_START: "戦闘突入時。戦闘に入ったときのバフ効果で使います。"
     };
     const SCHEDULE_HELP = "外側の効果が発動したタイミングで予約し、round_offset ラウンド後の開始時に実行。内側の effect.type は SUMMON_CHARACTER または APPLY_BUFF。";
-    const HELP_ROWS = [["schema","現行は skill_json_rule_v2 固定で必須"],["id","任意だが推奨。未入力でも実行可能"],["target_scope: same_team","同陣営単体を対象にする"],["tag: 同陣営指定","同陣営単体を対象にするタグ"],["tag: 非ダメージ","非ダメージ扱い"],["timing: PRE_MATCH","マッチ前処理"],["timing: HIT/WIN/LOSE","的中時/勝利時/敗北時"],["condition.source: target_skill","対象側が宣言したスキル情報（主に tags）を参照。相手スキル情報が無い場面では条件false"],["condition.source: relation","actor-targetの関係を参照。paramは same_team / target_is_ally / target_is_enemy（0/1判定）"],["condition.param: 蓄力_count","対象の特殊バフcountを参照"],["condition.param: buff_count:凝魔","buff_count接頭辞でも特殊バフcountを参照"],["type: APPLY_BUFF","現行は buff_id 指定で付与"],["type: REMOVE_BUFF","現行は buff_id 指定で解除"],["APPLY_BUFF(Bu-11/Bu-12)","加速/減速は lasting=1, delay=1（次ラウンド有効）を推奨"],["APPLY_BUFF.count","スタック系バフの付与回数（凝魔/蓄力など）"],["type: CONSUME_BUFF_COUNT_FOR_GAIN","指定スタックを消費し、FP/MP/HPやバフ付与を行う"],["type: CONSUME_BUFF_COUNT_FOR_POWER","指定スタックを消費し、基礎/最終威力を増減"],["state_receive_bonus","受け手側の状態付与補正（例: 震盪で受ける破裂付与量+N）"],["type: SUMMON_CHARACTER","summon_template_idを使って召喚"],["power_bonus: FIXED","固定加算（value）"],["power_bonus: FIXED_IF_EXISTS","paramが閾値以上で固定加算"],["power_bonus: PER_N_BONUS","Nごとに加算"],["power_bonus: MULTIPLY","param × value_per_param"],["buff_name: *_AtkN / *_DaInN","旧式の動的バフ命名（新規は非推奨）"]];
+    const HELP_ROWS = [["schema","現行は skill_json_rule_v2 固定で必須"],["id","任意だが推奨。未入力でも実行可能"],["target_scope: same_team","同陣営単体を対象にする"],["tag: 同陣営指定","同陣営単体を対象にするタグ"],["tag: 非ダメージ","非ダメージ扱い"],["timing: PRE_MATCH","マッチ前処理"],["timing: HIT/WIN/LOSE","的中時（打が当たるたび）/勝利時/敗北時"],["effects[].die","的中時の効果を、その番号の打だけで発動（省略=各打）。文章では (②的中時)"],["effects[].limit","的中時の効果の回数の上限（省略=制限なし）。文章では文末に (1回まで)"],["hard_dice","強硬にする打の番号の並び。例: [2,3]。文章では特記に (強硬スキル:②③)"],["apply_to","威力の行き先。base=基礎威力（省略時）、dice=ダイス威力、match=マッチ威力（通常マッチの衝突だけに足す）"],["type: REUSE_DIE","当たった打のダイスをその場でもう一度使う。die と limit が必須"],["condition.source: target_skill","対象側が宣言したスキル情報（主に tags）を参照。相手スキル情報が無い場面では条件false"],["condition.source: relation","actor-targetの関係を参照。paramは same_team / target_is_ally / target_is_enemy（0/1判定）"],["condition.param: 蓄力_count","対象の特殊バフcountを参照"],["condition.param: buff_count:凝魔","buff_count接頭辞でも特殊バフcountを参照"],["type: APPLY_BUFF","現行は buff_id 指定で付与"],["type: REMOVE_BUFF","現行は buff_id 指定で解除"],["APPLY_BUFF(Bu-11/Bu-12)","加速/減速は lasting=1, delay=1（次ラウンド有効）を推奨"],["APPLY_BUFF.count","スタック系バフの付与回数（凝魔/蓄力など）"],["type: CONSUME_BUFF_COUNT_FOR_GAIN","指定スタックを消費し、FP/MP/HPやバフ付与を行う"],["type: CONSUME_BUFF_COUNT_FOR_POWER","指定スタックを消費し、基礎/マッチ威力を増減"],["state_receive_bonus","受け手側の状態付与補正（例: 震盪で受ける破裂付与量+N）"],["type: SUMMON_CHARACTER","summon_template_idを使って召喚"],["power_bonus: FIXED","固定加算（value）"],["power_bonus: FIXED_IF_EXISTS","paramが閾値以上で固定加算"],["power_bonus: PER_N_BONUS","Nごとに加算"],["power_bonus: MULTIPLY","param × value_per_param"],["buff_name: *_AtkN / *_DaInN","旧式の動的バフ命名（新規は非推奨）"]];
     HELP_ROWS.push(["condition.param: 状態異常スタック合計:出血,破裂,...","状態異常スタック合算。省略形（状態名なし）は不可。"]);
     HELP_ROWS.push(["condition.source: battle, param: round","現在のラウンド数を参照。例: source=battle, param=round, operator=GTE, value=3 → 3ラウンド以降のみ発動"]);
     HELP_ROWS.push(["condition.param: name / baseName / tag_ids","名前はEQUALS/CONTAINS、tag_idsはCONTAINSで要素完全一致。disabled_tag_idsは判定から除外"]);
@@ -50,7 +50,7 @@
     HELP_ROWS.push(["condition.param: 出撃全員の宣言属性","バフの RESOLVE_START で使います。source は battle、operator は CONTAINS。出撃中で行動可能な同陣営の非召喚キャラ全員に指定属性の確定宣言が1件以上あれば成立します。候補者が0人なら不成立です。"]);
     HELP_ROWS.push(["APPLY_STATE.min_hp","HPを減らすときに残す下限（0以上の整数）。現在HPが下限以下なら変化しません。"]);
     HELP_ROWS.push(["type: SCHEDULE_EFFECT",SCHEDULE_HELP]);
-    HELP_ROWS.push(["type: APPLY_BUFF_FROM_CHARACTER_COUNT","character_filterに一致するフィールド上の人数×value_per_characterを最終威力バフへ変換"]);
+    HELP_ROWS.push(["type: APPLY_BUFF_FROM_CHARACTER_COUNT","character_filterに一致するフィールド上の人数×value_per_characterを威力バフへ変換（行き先は apply_to）"]);
     HELP_ROWS.push(["effects[].repeat_count","同じエフェクトをN回繰り返す（省略=1）。例: repeat_count=3 で出血+2を3回 → 合計+6相当。ランダム抽選がある場合は毎回抽選される"]);
     HELP_ROWS.push(["target.type: random_single（インテント）","バトルインテントレベルの設定。スキルJSON外（NPC行動定義等）でランダムターゲット指定。random_target_scope: enemy/ally/any"]);
     HELP_ROWS.push(["effects[].target_select: RANDOM","エフェクトレベルのランダム対象選択（既存機能）。target_filter: ENEMY/ALLY/ALL, target_count: N"]);
@@ -176,10 +176,18 @@
       USE_SKILL_AGAIN: {
         meaning: "同スキルの再使用を許可します。",
         value_kind: "none",
-        value_help: "通常未使用。回数制御や再使用コストは extra_json",
+        value_help: "通常未使用。回数とスタックの消費は extra_json",
         required: [],
-        optional: ["target", "condition", "extra_json(max_reuses,consume_cost,reuse_cost,stack_reuse_cost)"],
+        optional: ["target", "condition", "extra_json(max_reuses,stack_reuse_cost)"],
         unused: ["source", "source_param", "per_N", "state_name", "buff_id", "buff_name", "skill_id", "lasting", "delay", "summon_template_id", "value"]
+      },
+      REUSE_DIE: {
+        meaning: "当たった打のダイスをその場でもう一度使います。",
+        value_kind: "none",
+        value_help: "未使用",
+        required: ["die", "limit"],
+        optional: ["condition"],
+        unused: ["target", "source", "source_param", "per_N", "state_name", "buff_id", "buff_name", "skill_id", "lasting", "delay", "summon_template_id", "value"]
       },
       CUSTOM_EFFECT: {
         meaning: "独自処理を呼び出します。詳細は value/extra_json を実装側仕様に合わせます。",
@@ -197,8 +205,8 @@
         optional: ["target", "condition"],
         unused: ["source", "source_param", "per_N", "state_name", "buff_id", "buff_name", "skill_id", "lasting", "delay", "summon_template_id"]
       },
-      MODIFY_FINAL_POWER: {
-        meaning: "最終威力に value を加算/減算します。",
+      MODIFY_MATCH_POWER: {
+        meaning: "マッチ威力（通常マッチの衝突だけに足す値）に value を加算/減算します。",
         value_kind: "flat",
         value_help: "実数値。例: +4 / -4",
         required: ["value"],
@@ -230,7 +238,7 @@
         unused: ["source", "source_param", "per_N", "state_name", "buff_id", "buff_name", "skill_id", "lasting", "delay", "summon_template_id", "value"]
       },
       APPLY_BUFF_FROM_CHARACTER_COUNT: {
-        meaning: "character_filterに一致する人数から可変値の最終威力バフを生成します。",
+        meaning: "character_filterに一致する人数から可変値の威力バフを生成します。",
         value_kind: "none",
         value_help: "通常未使用。character_filter / value_per_characterはextra_jsonで指定",
         required: ["buff_name"],
@@ -245,7 +253,7 @@
   function render(refs={}, {jsonOnly=false}={}) {
     const title = jsonOnly ? 'スキルJSONの早見表' : '書ける言い回し・項目の早見表';
     const textHelp = '<p class="cat-caption">決まった言い回しだけを読み取ります。区切りは「。」と改行です。読めない行は欄名・原文・理由を表示します。</p>'
-      +section('文章の例',table(['欄','例'],[['コスト','（使用時）FPを2消費。'],['発動時効果','（的中時）3ラウンドの亀裂1を付与。'],['特記','対象に亀裂があるなら基礎威力+1。']]));
+      +section('文章の例',table(['欄','例'],[['コスト','（使用時）FPを2消費。'],['発動時効果','（的中時）3ラウンドの亀裂1を付与。'],['発動時効果','（②的中時）出血4を付与（1回まで）。'],['発動時効果','（②的中時）このダイスを再使用（2回まで）。'],['特記','（強硬スキル：②③）'],['特記','対象に亀裂があるなら基礎威力+1。']]));
     return `<details class="cat-text-help"><summary>${title}</summary>${jsonOnly ? '' : textHelp}`
       +section('項目',table(['key','意味'],HELP_ROWS))
       +section('timing · タイミング',table(['値','意味'],Object.entries(TIMING_MEANINGS)))

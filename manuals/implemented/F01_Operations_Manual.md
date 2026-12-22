@@ -273,6 +273,7 @@ python app.py --pull                                   # 変更前の値を本�
 python scripts/catalog_changes.py make edits.json -o changes.json
 python scripts/catalog_changes.py check changes.json --db _local/agent_db/copy.db
 python scripts/catalog_changes.py apply changes.json --db _local/agent_db/copy.db   # 写しで試遊するとき
+python scripts/catalog_changes.py cache changes.json   # 公開前の変更を、開発中のブランチの data/cache へ先に入れる
 ```
 
 `make` に渡す `edits.json` は `{"title", "note", "skill": {"Mp-09": {"reason", "fields": {"基礎威力": "1"}}}, "buff": {"Bu-70": {"payload": {...}}}}` の形で、変更後の値だけを書く。変更前の値は `data/cache/` から補う。スキルのチャットパレットが定型どおりなら、威力や名前に合わせて自動で作り直す。`check` は写しのDBを変えず、問題があれば終了コード1で終わる。

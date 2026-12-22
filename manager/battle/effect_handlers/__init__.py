@@ -46,6 +46,8 @@ COMMON_EFFECT_FIELDS = {
     "condition": {"type": "json", "label": "条件", "required": False, "fields": {
         key: {"type": "json" if key == "value" else "string", "label": label, "required": False}
         for key, label in (("source", "参照元"), ("param", "項目"), ("operator", "比較"), ("value", "値"))}},
+    "die": {"type": "int", "label": "打", "required": False, "description": "的中時だけ。省略時は各打。"},
+    "limit": {"type": "int", "label": "回数の上限", "required": False, "description": "的中時だけ。1回のスキル使用で発動する回数の上限。"},
 }
 
 TARGET_LABELS = {

@@ -874,7 +874,7 @@
       const helpers = window.CatalogSkillEffects;
       const index = Number(control.dataset.effectIndex ?? control.dataset.index ?? control.dataset.conditionMode);
       const key = control.dataset.costField ? `cost:${control.dataset.costIndex}:${control.dataset.costField}` : control.dataset.ruleField || (control.dataset.effectPath ? `${index}:${control.dataset.effectPath}` : 'action');
-      const structural = action || control.dataset.conditionMode !== undefined || control.tagName === 'SELECT' && ['type','value','state_name'].includes(control.dataset.effectPath);
+      const structural = action || control.dataset.conditionMode !== undefined || control.tagName === 'SELECT' && ['type','timing','value','state_name'].includes(control.dataset.effectPath);
       if (structural && Object.keys(state.errors).some(key=>key.startsWith('input:'))) {
         if (control.dataset.conditionMode !== undefined) control.value = state.payload.特記処理?.effects?.[index]?.condition === undefined ? 'none' : 'simple';
         else if (control.dataset.effectPath) control.value = helpers.get(state.payload.特記処理?.effects?.[index],control.dataset.effectPath) ?? '';
@@ -909,11 +909,33 @@
         delete state.errors[`input:skill:${key}`]; notice();
         const error = panel.querySelector('[data-skill-error]'); if (error) error.textContent = '';
         state.dirty = true; state.jsonText = pretty(state.payload); renderPreview();
-        if (action || control.dataset.conditionMode !== undefined || ['type','value','state_name'].includes(control.dataset.effectPath) && control.tagName === 'SELECT') { state.rawValues = {}; renderInput(); }
+        if (action || control.dataset.conditionMode !== undefined || ['type','timing','value','state_name'].includes(control.dataset.effectPath) && control.tagName === 'SELECT') { state.rawValues = {}; renderInput(); }
       } catch (error) {
         if (!action) { state.errors[`input:skill:${key}`] = error.message; state.dirty = true; syncDirtyStatus(); }
         markSections();notice(error.message,true);
       }
+    }
+    function changeDice(control, action, value) {
+      const die = Number(control.dataset.die || control.dataset.diceFaces || control.dataset.diceHard);
+      const typing = action === 'faces', errorNode = panel.querySelector('#cat-error-ダイス威力');
+      const key = `input:ダイス威力.${die}`, raw = `[data-dice-faces="${die}"]`;
+      try {
+        if (!typing && Object.keys(state.errors).some(key=>key.startsWith('input:'))) throw new Error('入力欄のエラーを直してください。');
+        state.payload = model.changeDice(state.payload,state.edit.target_id,action,die,value);
+        delete state.errors[key];delete state.errors.ダイス威力;delete state.rawValues[raw];
+      } catch (error) {
+        if (typing) { state.errors[key] = error.message;state.rawValues[raw] = value;state.dirty = true;syncDirtyStatus();markSections(); }
+        if (action === 'hard') control.checked = !value;
+        if (errorNode) errorNode.textContent = error.message;
+        notice(error.message,true);return;
+      }
+      notice();if (errorNode) errorNode.textContent = '';
+      state.dirty = true;state.jsonText = pretty(state.payload);renderPreview();markSections();
+      if (action === 'effect') { selectSection('effects').catch(showErrors); return; }
+      if (!typing) { state.rawValues = {};renderInput(); return; }
+      const output = panel.querySelector('[data-dice] output'), palette = panel.querySelector('#cat-field-チャットパレット');
+      if (output) output.textContent = state.payload.ダイス威力;
+      if (palette) palette.value = state.payload.チャットパレット ?? '';
     }
     function rememberRaw(control) {
       let selector;
@@ -963,6 +985,7 @@
       if (state.busy) return;
       if (control.hasAttribute('data-cost-add') || control.dataset.costRemove !== undefined) { changeSkill(control,control.hasAttribute('data-cost-add') ? 'cost-add' : 'cost-remove'); return; }
       if (control.dataset.effectAction || control.dataset.skillAction) { changeSkill(control,control.dataset.effectAction || control.dataset.skillAction); return; }
+      if (control.dataset.diceAction) { changeDice(control,control.dataset.diceAction); return; }
       if (control.dataset.pendingId) {
         run(async()=>{
           state.scene = 'browse';
@@ -1035,17 +1058,9 @@
         return;
       }
       if (control.id === 'cat-effect-keys') { window.CatalogSkillEffects.setShowKeys(control.checked);renderInput();panel.querySelector('#cat-effect-keys')?.focus();return; }
-      if (control.dataset.dicePart) {
-        const box = control.closest('[data-dice]'), part = key=>box.querySelector(`[data-dice-part="${key}"]`);
-        const none = part('none').checked;
-        for (const key of ['sign','count','faces']) part(key).disabled = none;
-        try {
-          state.payload.ダイス威力 = model.diceValue({none,sign:part('sign').value,count:part('count').value,faces:part('faces').value});
-          for (const key of ['sign','count','faces']) delete state.rawValues[`[data-dice-part="${key}"]`];delete state.errors['input:ダイス威力'];box.querySelector('.cat-field-error').textContent = '';
-          box.querySelector('output').textContent = state.payload.ダイス威力;
-        } catch (error) { for (const key of ['sign','count','faces']) state.rawValues[`[data-dice-part="${key}"]`] = part(key).value; state.errors['input:ダイス威力'] = error.message;box.querySelector('.cat-field-error').textContent = error.message; }
-        state.dirty = true;state.jsonText = pretty(state.payload);syncDirtyStatus();renderPreview();return;
-      }
+      if (control.dataset.diceFaces) { changeDice(control,'faces',control.value); return; }
+      if (control.dataset.diceHard) { changeDice(control,'hard',control.checked); return; }
+      if (control.dataset.diceStat !== undefined) { changeDice(control,'stat',control.value); return; }
       rememberRaw(control);
       if (control.id === 'cat-skill-tag-input') { state.skillTagInput = control.value; return; }
       if (control.id === 'cat-bonus-operation') { state.bonusOperation = control.value; return; }

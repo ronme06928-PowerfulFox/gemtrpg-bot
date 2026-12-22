@@ -26,7 +26,7 @@
       if (!operations[op] || !effects.conditionEditable(row.condition)) return `<section class="bo-workspace__card"><h4>補正 ${index+1}</h4>${jsonLink()}</section>`;
       const input = (key,label,spec) => `<div>${effects.control(label,key === 'operation' ? op : effects.get(row,key),spec,`data-bonus-index="${index}" data-bonus-field="${key}" data-value-type="${spec.type || 'string'}"`,references)}<span class="cat-field-error" data-bonus-error="${index}:${key}">${h(errors[`input:skill:bonus:${index}:${key}`])}</span></div>`;
       let body = input('operation','方式',{options:Object.keys(operations),labels:operations});
-      body += input('apply_to','補正する威力',{options:['base','dice','final'],labels:{base:'基礎威力',dice:'ダイス威力',final:'最終威力'}});
+      body += input('apply_to','補正する威力',{options:['base','dice','match'],labels:{base:'基礎威力',dice:'ダイス威力',match:'マッチ威力'},blank:'基礎威力（省略時）'});
       if (op !== 'FIXED') body += input('source','参照元',{options:['self','target'],labels:{self:'自分',target:'対象'}}) + input('param','参照する値',{type:'string'});
       body += op === 'MULTIPLY' ? input('value_per_param','参照値あたりの補正',{type:'number'}) : input('value','補正量',{type:'number'});
       if (op === 'FIXED_IF_EXISTS') body += input('threshold','閾値',{type:'int'});

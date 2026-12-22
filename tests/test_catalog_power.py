@@ -32,20 +32,20 @@ def test_ranges_follow_the_battle_base_power_and_palette_dice(catalog):
     assert numbers(preview(catalog, skill)) == (100, 102.5, 105, "99+1d6")
     skill["チャットパレット"] = "9+2d6+1d{物理補正} 【試験】"
     assert numbers(preview(catalog, skill)) == (101, 106, 111, "99+2d6")
-    skill["チャットパレット"] = "9-1d-2+1d0"
+    skill["チャットパレット"] = "9+1d0"
     assert numbers(preview(catalog, skill)) == (99, 99, 99, "99")
     skill["チャットパレット"] = "9"
     assert numbers(preview(catalog, skill)) == (101, 106, 111, "99+2d6")
 
 
 def test_bonus_text_and_baseline_without_target(catalog):
-    ms = preview(catalog, "Ms-09")  # 引くダイスは、データを直すまで平均の3を基礎から引く
-    assert numbers(ms) == (12, 12, 12, "12")
-    assert [rule["in_baseline"] for rule in ms["rules"]] == [False, True]
+    ms = preview(catalog, "Ms-09")
+    assert numbers(ms) == (9, 11.5, 14, "8+1d6")
+    assert [rule["in_baseline"] for rule in ms["rules"]] == [False, False, True]
     assert not preview(catalog, "E-30")["rules"][0]["in_baseline"]
     expected = {
         "Mb-13": "相手の破裂4につき基礎威力+1（+3まで）",
-        "Pb-14": "自分の蓄力3につき最終威力+1（+7まで）",
+        "Pb-14": "自分の蓄力3につき基礎威力+1（+7まで）",
         "Pp-10": "相手の亀裂2につきダイスの面-1（-4まで）",
         "Pb-08": "相手の破裂が0なら基礎威力+2",
     }

@@ -263,7 +263,6 @@ def on_debug_apply_buff(data):
         buff_name_map = {
             'Bu-02': '混乱',
             'Bu-03': '混乱(戦慄殺到)',
-            'Bu-05': '再回避ロック',
             'Bu-06': '破裂威力減少無効'
         }
         buff_name = buff_name_map.get(buff_id, buff_id)

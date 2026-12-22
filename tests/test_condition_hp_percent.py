@@ -46,10 +46,10 @@ def test_lost_hp_still_uses_max_hp():
 
 
 def test_passive_style_power_bonus_with_hp_percent():
-    rule = {"operation": "FIXED", "value": 1, "apply_to": "final", "condition": _below_20()}
+    rule = {"operation": "FIXED", "value": 1, "apply_to": "base", "condition": _below_20()}
     buff = {"name": "test", "source": "passive", "passive_id": "Pa-T", "delay": 0, "lasting": -1,
             "data": {"power_bonus": [rule]}}
     low = _char(10, special_buffs=[dict(buff)])
     high = _char(30, special_buffs=[dict(buff)])
-    assert calculate_buff_power_bonus_parts(low, None, {})["final"] == 1
-    assert calculate_buff_power_bonus_parts(high, None, {})["final"] == 0
+    assert calculate_buff_power_bonus_parts(low, None, {})["base"] == 1
+    assert calculate_buff_power_bonus_parts(high, None, {})["base"] == 0

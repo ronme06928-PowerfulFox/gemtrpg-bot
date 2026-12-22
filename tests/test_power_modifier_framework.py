@@ -8,10 +8,10 @@ from manager.game_logic import (
 )
 
 
-def test_modify_final_power_effect_generates_change(sample_actor, sample_target):
+def test_modify_match_power_effect_generates_change(sample_actor, sample_target):
     effects = [{
         "timing": "PRE_MATCH",
-        "type": "MODIFY_FINAL_POWER",
+        "type": "MODIFY_MATCH_POWER",
         "target": "target",
         "value": -2,
     }]
@@ -21,17 +21,17 @@ def test_modify_final_power_effect_generates_change(sample_actor, sample_target)
     )
 
     assert bonus_dmg == 0
-    final_changes = [c for c in changes if c[1] == "MODIFY_FINAL_POWER"]
-    assert len(final_changes) == 1
-    assert int(final_changes[0][3]) == -2
-    assert any("最終威力 -2" in str(log) for log in logs)
+    match_changes = [c for c in changes if c[1] == "MODIFY_MATCH_POWER"]
+    assert len(match_changes) == 1
+    assert int(match_changes[0][3]) == -2
+    assert any("マッチ威力 -2" in str(log) for log in logs)
 
 
-def test_preview_supports_base_and_final_power_lanes(sample_actor, sample_target):
+def test_preview_supports_base_and_match_power_lanes(sample_actor, sample_target):
     actor = dict(sample_actor)
     actor["special_buffs"] = [{"name": "攻撃威力アップ", "delay": 0, "data": {"buff_id": "Bu-32", "value": 5}}]
     actor["_base_power_bonus"] = 4
-    actor["_final_power_bonus"] = -2
+    actor["_match_power_bonus"] = -2
 
     skill_data = {
         "基礎威力": "10",
@@ -44,7 +44,7 @@ def test_preview_supports_base_and_final_power_lanes(sample_actor, sample_target
     rule_data = {
         "power_bonus": [
             {"operation": "FIXED", "value": 2},
-            {"operation": "FIXED", "value": 3, "apply_to": "final"},
+            {"operation": "FIXED", "value": 3, "apply_to": "match"},
         ]
     }
 
@@ -55,17 +55,17 @@ def test_preview_supports_base_and_final_power_lanes(sample_actor, sample_target
         rule_data=rule_data,
     )
 
-    assert preview["final_command"] == "22+1d6"
+    assert preview["final_command"] == "21+1d6+1"
     assert int(preview["min_damage"]) == 23
     assert int(preview["max_damage"]) == 28
 
     pb = preview["power_breakdown"]
     assert int(pb["final_base_power"]) == 14
     assert int(pb["rule_power_bonus"]) == 2
-    assert int(pb["rule_final_power_bonus"]) == 3
-    assert int(pb["buff_final_power_bonus"]) == 5
-    assert int(pb["temp_final_power_mod"]) == -2
-    assert int(pb["total_flat_bonus"]) == 8
+    assert int(pb["rule_match_power_bonus"]) == 3
+    assert int(pb["buff_power_bonus"]) == 5
+    assert int(pb["temp_match_power_mod"]) == -2
+    assert int(pb["total_flat_bonus"]) == 7
 
 
 def test_roll_breakdown_and_snapshot(monkeypatch):

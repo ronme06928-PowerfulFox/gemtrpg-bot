@@ -8,7 +8,7 @@ def _power(tag, sign):
                 "condition": {"source": "skill", "param": "tags", "operator": "CONTAINS", "value": tag},
                 "operation": "FIXED",
                 "value": sign * value,
-                "apply_to": "final",
+                "apply_to": "base",
             }]
         }
     return build
@@ -73,6 +73,11 @@ def read_value(buff_entry):
     return None
 
 
-def build_value_driven_effect(buff_id, value):
+def build_value_driven_effect(buff_id, value, apply_to=None):
+    """`apply_to` は威力のバフ（Bu-32〜35）の行き先。省略時は基礎威力。"""
     build = VALUE_DRIVEN_EFFECTS.get(buff_id)
-    return build(value) if build else {}
+    effect = build(value) if build else {}
+    if apply_to == "match":
+        for row in effect.get("power_bonus", []):
+            row["apply_to"] = apply_to
+    return effect

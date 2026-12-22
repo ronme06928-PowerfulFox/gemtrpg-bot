@@ -14,7 +14,7 @@
   function sectionFor(kind,key) {
     key = key.replace(/^input:/,'');
     if (kind === 'skill' && key.startsWith('skill:')) return key.startsWith('skill:cost:') ? 'cost' : key.startsWith('skill:tags') ? 'body' : key.startsWith('skill:bonus:') ? 'bonus' : 'effects';
-    if (kind === 'skill' && key.startsWith('特記処理')) return key.includes('tags') ? 'body' : key.includes('power_bonus') ? 'bonus' : key.includes('cost') ? 'cost' : 'effects';
+    if (kind === 'skill' && key.startsWith('特記処理')) return /tags|hard_dice/.test(key) ? 'body' : key.includes('power_bonus') ? 'bonus' : key.includes('cost') ? 'cost' : 'effects';
     return Object.entries(fields[kind] || generic).find(([,names])=>names.some(name=>key === name || key.startsWith(name+'.') || key.startsWith(name+'[')))?.[0] || 'json';
   }
   function keys(kind,section) { return (fields[kind] || generic)[section] || []; }

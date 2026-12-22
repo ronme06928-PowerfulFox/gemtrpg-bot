@@ -58,19 +58,15 @@ def _calculate_bonus_from_rules(rules, actor, target, actor_skill_data=None, con
 
 def _split_power_bonus_rules(rules):
     """Split power_bonus rules by apply target. If apply_to is missing, treat it as base."""
-    buckets = {"base": [], "dice": [], "final": [], "attribute_usage": []}
+    buckets = {"base": [], "dice": [], "match": [], "attribute_usage": []}
     for rule in (rules or []):
         if not isinstance(rule, dict):
             continue
         apply_to = str(rule.get("apply_to", "base") or "base").lower()
         if attribute_usage.is_usage_rule(rule):
             buckets["attribute_usage"].append(rule)
-        elif apply_to == "dice":
-            buckets["dice"].append(rule)
-        elif apply_to == "final":
-            buckets["final"].append(rule)
         else:
-            buckets["base"].append(rule)
+            buckets[apply_to if apply_to in ("dice", "match") else "base"].append(rule)
     return buckets
 
 
@@ -86,8 +82,8 @@ def _resolve_runtime_buff_effect_data(buff_row):
 
 
 def calculate_buff_power_bonus_parts(actor, target, actor_skill_data, context=None, get_status_value_fn=None):
-    """Return base, dice, and final bonuses, with an attribute usage detail when active."""
-    parts = {"base": 0, "dice": 0, "final": 0}
+    """Return base, dice, and match bonuses, with an attribute usage detail when active."""
+    parts = {"base": 0, "dice": 0, "match": 0}
     if not actor or 'special_buffs' not in actor:
         return parts
 
@@ -101,17 +97,18 @@ def calculate_buff_power_bonus_parts(actor, target, actor_skill_data, context=No
 
         buckets = _split_power_bonus_rules(effect_data.get('power_bonus', []))
         if buckets["attribute_usage"] and "attribute_usage" not in parts:
-            bonus = attribute_usage.power_bonus(actor, buckets["attribute_usage"][0], context)
+            rule = buckets["attribute_usage"][0]
+            bonus = attribute_usage.power_bonus(actor, rule, context)
             parts["attribute_usage"] = bonus
-            parts["final"] += bonus
+            parts["match" if rule.get("apply_to") == "match" else "base"] += bonus
         parts["base"] += _calculate_bonus_from_rules(
             buckets["base"], actor, target, actor_skill_data, context=context, get_status_value_fn=get_status_value_fn
         )
         parts["dice"] += _calculate_bonus_from_rules(
             buckets["dice"], actor, target, actor_skill_data, context=context, get_status_value_fn=get_status_value_fn
         )
-        parts["final"] += _calculate_bonus_from_rules(
-            buckets["final"], actor, target, actor_skill_data, context=context, get_status_value_fn=get_status_value_fn
+        parts["match"] += _calculate_bonus_from_rules(
+            buckets["match"], actor, target, actor_skill_data, context=context, get_status_value_fn=get_status_value_fn
         )
 
     return parts
@@ -119,7 +116,7 @@ def calculate_buff_power_bonus_parts(actor, target, actor_skill_data, context=No
 
 def calculate_buff_power_bonus(actor, target, actor_skill_data, context=None, get_status_value_fn=None):
     parts = calculate_buff_power_bonus_parts(actor, target, actor_skill_data, context=context, get_status_value_fn=get_status_value_fn)
-    return int(parts.get("base", 0)) + int(parts.get("final", 0))
+    return int(parts.get("base", 0)) + int(parts.get("match", 0))
 
 def calculate_state_apply_bonus(actor, target, stat_name, context=None, get_status_value_fn=None):
     total_bonus = 0

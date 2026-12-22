@@ -3,7 +3,7 @@ import re
 from manager.json_rule_v2 import JsonRuleV2Error, extract_and_normalize_skill_rule_data
 
 _PREFIX_RE = re.compile(r"^([A-Za-z]+)")
-_DICE_AVG_RE = re.compile(r"\+1d(\d+)")
+_DICE_RE = re.compile(r"\+(\d+)d(\d+)")
 
 # ---------------------------------------------------------------------------
 # 相場逸脱 WARN（計画書31 Phase 3）
@@ -233,11 +233,7 @@ def _skill_prefix(skill_id):
 
 
 def _dice_avg(dice_text):
-    m = _DICE_AVG_RE.match(str(dice_text or ""))
-    if not m:
-        return 0.0
-    faces = int(m.group(1))
-    return (faces + 1) / 2
+    return sum(int(count) * (int(faces) + 1) / 2 for count, faces in _DICE_RE.findall(str(dice_text or "")))
 
 
 def _safe_int(value, default=0):

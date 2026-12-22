@@ -301,9 +301,7 @@ def handle_consume_buff_count_for_power(effect, target_obj, sim_target, session)
     if min_consume < 1:
         min_consume = 1
 
-    apply_to = str(effect.get("apply_to", "final") or "final").strip().lower()
-    if apply_to not in {"base", "final"}:
-        apply_to = "final"
+    to_match = effect.get("apply_to") == "match"
 
     sim_bucket = helpers.find_sim_buff(sim_target, buff_name)
     current_count = helpers.resolve_buff_count(sim_bucket, default=0)
@@ -332,9 +330,9 @@ def handle_consume_buff_count_for_power(effect, target_obj, sim_target, session)
 
     power_delta = consume_amount * value_per_stack
     if power_delta != 0:
-        change_type = "MODIFY_BASE_POWER" if apply_to == "base" else "MODIFY_FINAL_POWER"
+        change_type = "MODIFY_MATCH_POWER" if to_match else "MODIFY_BASE_POWER"
         changes_to_apply.append((target_obj, change_type, None, power_delta))
-        bonus_label = "基礎威力" if apply_to == "base" else "最終威力"
+        bonus_label = "マッチ威力" if to_match else "基礎威力"
         log_snippets.append(f"[{buff_name} 消費]")
         log_snippets.append(f"[{buff_name} {consume_amount}消費 ({current_count}->{remaining})]")
         log_snippets.append(f"[{bonus_label}{power_delta:+}]")
@@ -404,7 +402,8 @@ SCHEMAS = {
             "consume_max": {"type": "int", "required": True, "label": "最大消費数", "description": "正数。"},
             "value_per_stack": {"type": "int", "required": False, "label": "1スタックあたりの威力", "description": "省略時1。0なら不発。"},
             "min_consume": {"type": "int", "required": False, "label": "最小消費数", "description": "省略時1、最小1。"},
-            "apply_to": {"type": "string", "required": False, "label": "適用先", "description": "baseまたはfinal。省略・未知値はfinal。"},
+            "apply_to": {"type": "string", "required": False, "label": "適用先", "description": "base（基礎威力）またはmatch（マッチ威力）。省略時base。", "options": ["base", "match"],
+                         "labels": {"base": "基礎威力", "match": "マッチ威力"}},
         },
         "summary": "{target}の{buff_name}を最大{consume_max}消費して威力を変更",
         "example": {

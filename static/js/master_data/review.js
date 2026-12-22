@@ -80,7 +80,7 @@
             if (!count) add('effects','効果',a?.effects,b?.effects);
             for (let index=0;index<count;index++) add(`effect:${index}`,`効果${index+1}`,a?.effects?.[index],b?.effects?.[index],value=>effectText(value,options.schemas));
           } else {
-            const label = {cost:'コスト',power_bonus:'威力補正',tags:'タグ',effects:'効果',target_scope:'対象範囲',schema:'定義形式',id:'処理の識別子'}[rootKey] || rootKey;
+            const label = {cost:'コスト',power_bonus:'威力補正',tags:'タグ',effects:'効果',target_scope:'対象範囲',schema:'定義形式',id:'処理の識別子',hard_dice:'強硬のダイス'}[rootKey] || rootKey;
             add(rootKey,label,a?.[rootKey],b?.[rootKey]);
           }
         }

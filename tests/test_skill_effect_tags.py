@@ -39,7 +39,7 @@ def test_buff_dice_power_reads_derived_skill_tag(catalogs, sample_actor, sample_
     for skill_id, dice_bonus in (("Mp-03", 2), ("Pp-03", 0), ("Pp-01", 0), ("Pp-06", 0)):
         skill = to_memory(catalogs[skill_id], skill_id)
         assert calculate_buff_power_bonus_parts(sample_actor, sample_target, skill) == {
-            "base": 0, "dice": dice_bonus, "final": 0,
+            "base": 0, "dice": dice_bonus, "match": 0,
         }, skill_id
 
 
