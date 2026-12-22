@@ -8,17 +8,9 @@ def preview_dependencies(monkeypatch):
     def get_status_value(character, status_name):
         return character.get("status", {}).get(status_name, 0)
 
-    def resolve_placeholders(text, character):
-        for status_name in ("物理補正", "魔法補正"):
-            text = text.replace(
-                f"{{{status_name}}}", str(get_status_value(character, status_name))
-            )
-        return text
-
     monkeypatch.setattr(game_logic, "get_status_value", get_status_value)
     monkeypatch.setattr(game_logic, "get_buff_stat_mod", lambda *_args: 0)
     monkeypatch.setattr(game_logic, "get_buff_stat_mod_details", lambda *_args: [])
-    monkeypatch.setattr(game_logic, "resolve_placeholders", resolve_placeholders)
 
 
 @pytest.fixture
@@ -36,15 +28,16 @@ def skill_data():
     return {
         "基礎威力": "5",
         "ダイス威力": "2d6",
-        "チャットパレット": "【TestSkill】 5+2d6+{物理補正}",
+        "チャットパレット": "【TestSkill】 5+2d6",
+        "分類": "物理",
     }
 
 
 def test_basic_calc(preview_dependencies, actor, skill_data):
     preview = game_logic.calculate_skill_preview(actor, {"id": "Target1"}, skill_data)
-    assert preview["min_damage"] == 9
+    assert preview["min_damage"] == 7
     assert preview["max_damage"] == 19
-    assert preview["final_command"] == "7+2d6"
+    assert preview["final_command"] == "5+1d8+1d6"
 
 
 def test_senritsu(preview_dependencies, actor, skill_data):
@@ -54,7 +47,7 @@ def test_senritsu(preview_dependencies, actor, skill_data):
     )
     assert preview["senritsu_dice_reduction"] == 2
     assert preview["max_damage"] == 17
-    assert preview["final_command"] == "7+2d5"  # 後ろのダイスから1面ずつ
+    assert preview["final_command"] == "5+1d7+1d5"  # 補正で増えた後の面数から、後ろのダイスから1面ずつ
 
 
 def test_correction_delta_calculation(preview_dependencies, monkeypatch):
@@ -79,8 +72,9 @@ def test_correction_delta_calculation(preview_dependencies, monkeypatch):
         {},
         {
             "基礎威力": 0,
-            "ダイス威力": "2d6+{物理補正}",
-            "チャットパレット": "TestSkill:2d6+{物理補正}",
+            "ダイス威力": "+2d6",
+            "分類": "物理",
+            "チャットパレット": "2d6 【T-01 TestSkill】",
         },
     )
 

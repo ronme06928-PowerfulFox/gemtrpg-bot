@@ -5,6 +5,7 @@ from itertools import groupby
 from manager.battle import buff_power as _buff_power
 from manager.battle.clash_engine import prepare
 from manager.battle.skill_rules import is_evade_skill
+from manager.battle.stat_correction import correction_stat
 
 MAX_DICE = 64  # 1つの技のダイスの数の上限
 
@@ -109,7 +110,6 @@ def calculate_skill_preview(
     get_status_value = deps.get('get_status_value')
     calculate_buff_power_bonus_parts = deps.get('calculate_buff_power_bonus_parts')
     get_effective_origin_id = deps.get('get_effective_origin_id')
-    resolve_placeholders = deps.get('resolve_placeholders')
 
     def _to_int(v, default=0):
         try:
@@ -136,8 +136,6 @@ def calculate_skill_preview(
     key_base_power = "基礎威力"
     key_dice_power = "ダイス威力"
     key_palette = "チャットパレット"
-    key_physical = "物理補正"
-    key_magical = "魔法補正"
 
     raw_base_power = _to_int(_pick_first(skill_data, [key_base_power, "base_power", "power"], 0))
     base_power_buff_mod = _to_int(get_buff_stat_mod(actor_char, key_base_power))
@@ -251,31 +249,14 @@ def calculate_skill_preview(
     if total_base_mod != 0:
         correction_details.append({'source': key_base_power, 'value': total_base_mod})
 
-    phys_mod = _to_int(get_status_value(actor_char, key_physical))
-    mag_mod = _to_int(get_status_value(actor_char, key_magical))
-    dice_pow_mod = _to_int(get_status_value(actor_char, key_dice_power))
-
-    delta_phys = 0
-    delta_mag = 0
-    delta_dice_pow = 0
-
-    if f'{{{key_physical}}}' in dice_part and phys_mod != 0:
-        base_phys = _to_int((actor_char.get('initial_data') or {}).get(key_physical, 0))
-        delta_phys = phys_mod - base_phys
-        if delta_phys != 0:
-            correction_details.append({'source': key_physical, 'value': delta_phys})
-
-    if f'{{{key_magical}}}' in dice_part and mag_mod != 0:
-        base_mag = _to_int((actor_char.get('initial_data') or {}).get(key_magical, 0))
-        delta_mag = mag_mod - base_mag
-        if delta_mag != 0:
-            correction_details.append({'source': key_magical, 'value': delta_mag})
-
-    if f'{{{key_dice_power}}}' in dice_part and dice_pow_mod != 0:
-        base_dice_pow = _to_int((actor_char.get('initial_data') or {}).get(key_dice_power, 0))
-        delta_dice_pow = dice_pow_mod - base_dice_pow
-        if delta_dice_pow != 0:
-            correction_details.append({'source': key_dice_power, 'value': delta_dice_pow})
+    stat = correction_stat(_pick_first(skill_data, ['分類', '種別', 'category']), _pick_first(skill_data, ['特記', 'notes']))
+    correction = 0
+    if stat:
+        stat_name, divisor = stat
+        correction = max(0, _to_int(get_status_value(actor_char, stat_name))) // divisor
+        changed = correction - _to_int((actor_char.get('initial_data') or {}).get(stat_name, 0)) // divisor
+        if changed:
+            correction_details.append({'source': stat_name, 'value': changed})
 
     if bonus_power != 0:
         correction_details.append({'source': '基礎威力補正', 'value': bonus_power})
@@ -290,30 +271,14 @@ def calculate_skill_preview(
     if dice_bonus_power != 0:
         correction_details.append({'source': key_dice_power, 'value': dice_bonus_power})
 
-    dice_spec = _dice_spec(final_base_power + total_flat_bonus, str(dice_part or ""), dice_bonus_power,
-                           actor_char, get_status_value, resolve_placeholders)
+    dice_spec = _dice_spec(final_base_power + total_flat_bonus, str(dice_part or ""), dice_bonus_power, correction)
     dice_spec["match_power"] = match_power
     evades = is_evade_skill(skill_data)
     skill = prepare(actor_char.get("id"), "evade" if evades else "attack", **dice_spec,
                     fear=_to_int(get_status_value(actor_char, '戦慄')))
-    faces = [value for value in (*skill.dice, 0 if evades else skill.stat_faces) if value]  # 回避判定に能力補正は使わない
+    faces = [value for value in skill.dice if value]
     fixed = skill.base + (0 if evades else match_power)
     range_min, range_max = fixed + len(faces), fixed + sum(faces)
-
-    dice_term_sources = []
-    try:
-        for m in re.finditer(r'([+-]?)(\d+)d(?:\{([^}]+)\}|(\d+))', str(dice_part or '')):
-            key = str((m.group(3) or '')).strip()
-            if key == key_physical:
-                dice_term_sources.append('physical')
-            elif key == key_magical:
-                dice_term_sources.append('magical')
-            elif key == key_dice_power:
-                dice_term_sources.append('dice_stat')
-            else:
-                dice_term_sources.append('dice')
-    except Exception:
-        dice_term_sources = []
 
     power_breakdown = {
         "base_power": raw_base_power,
@@ -332,18 +297,14 @@ def calculate_skill_preview(
         "buff_dice_bonus_power": _to_int(buff_bonus_parts.get("dice", 0)),
         "dice_bonus_power": dice_bonus_power,
         "senritsu_dice_reduction": skill.fear,
-        "physical_correction": delta_phys,
-        "magical_correction": delta_mag,
-        "dice_stat_correction": delta_dice_pow,
         "additional_power": total_flat_bonus,
         "total_flat_bonus": total_flat_bonus,
-        "dice_term_sources": dice_term_sources,
         "selected_power_param": selected_power_param,
         "selected_power_value": selected_power_value,
     }
 
     return {
-        "final_command": _command(skill, 0 if evades else match_power, evades),
+        "final_command": _command(skill, 0 if evades else match_power),
         "dice_spec": dice_spec,
         "min_damage": range_min,
         "max_damage": range_max,
@@ -354,32 +315,26 @@ def calculate_skill_preview(
     }
 
 
-def _command(skill, match_power, evades):
-    """基礎＋技ダイス＋能力補正＋マッチ威力の式。戦慄を反映し、続く同じ面数はまとめる。"""
+def _command(skill, match_power):
+    """基礎＋技ダイス＋マッチ威力の式。戦慄を反映し、続く同じ面数はまとめる。"""
     terms = [f"{len(list(group))}d{faces}" for faces, group in groupby(skill.dice) if faces]
-    if skill.stat_faces and not evades:
-        terms.append(f"1d{skill.stat_faces}")
     return "+".join([str(skill.base), *terms]) + (f"{match_power:+}" if match_power else "")
 
 
-def _dice_spec(base, dice_part, dice_power, actor, get_status_value, resolve_placeholders):
-    """複数ダイスの計算に渡す形（基礎・技ダイスの面数・能力補正の面数）。戦慄は含めない。"""
-    dice, stat_faces = [], 0
-    pattern = r"([+-]?)\s*(\d+)d(?:\{([^}]+)\}|(-?\d+))"
-    terms = [(sign, int(count), param, max(0, int(get_status_value(actor, param) or 0) if param else int(faces)))
-             for sign, count, param, faces in re.findall(pattern, dice_part)]
-    if sum(count for _, count, _, _ in terms) > MAX_DICE:
+def _dice_spec(base, dice_part, dice_power, correction):
+    """複数ダイスの計算に渡す形（基礎・技ダイスの面数）。①に能力補正を足す。戦慄は含めない。"""
+    if "{" in dice_part:
+        raise ValueError("技の式に能力補正は書けません。分類から自動で決まります。")
+    pattern = r"([+-]?)\s*(\d+)d(-?\d+)"
+    terms = [(sign, int(count), int(faces)) for sign, count, faces in re.findall(pattern, dice_part)]
+    if sum(count for _, count, _ in terms) > MAX_DICE:
         raise ValueError(f"ダイスは合わせて{MAX_DICE}個までです。")
     if any(sign == "-" for sign, *_ in terms):
         raise ValueError("引くダイスは使えません。")
-    for _, count, param, faces in terms:
-        if param in ("物理補正", "魔法補正"):
-            stat_faces += count * faces
-        else:
-            dice += [max(0, faces + dice_power)] * count
-    rest = resolve_placeholders(re.sub(pattern, "", dice_part), actor)
-    base += sum(int(value) for value in re.findall(r"[+-]?\d+", rest))
-    return {"base": base, "dice": dice, "stat_faces": stat_faces}
+    dice = [faces + dice_power for _, count, faces in terms for _ in range(count)]
+    dice = [dice[0] + correction, *dice[1:]] if dice else [correction] if correction else []
+    base += sum(int(value) for value in re.findall(r"[+-]?\d+", re.sub(pattern, "", dice_part)))
+    return {"base": base, "dice": [max(0, faces) for faces in dice]}
 
 
 def build_power_result_snapshot(preview_data, roll_result):
@@ -403,41 +358,9 @@ def build_power_result_snapshot(preview_data, roll_result):
     if dice_power == 0 and final_power != 0 and constant_power != 0:
         dice_power = final_power - constant_power
 
-    dice_terms = roll_breakdown.get("dice_terms", []) if isinstance(roll_breakdown.get("dice_terms"), list) else []
-    dice_term_sources = power_breakdown.get("dice_term_sources", []) if isinstance(power_breakdown.get("dice_term_sources"), list) else []
-    physical_dice_power = 0
-    magical_dice_power = 0
-    dice_stat_dice_power = 0
-    generic_dice_power = 0
-    if dice_terms:
-        for idx, term in enumerate(dice_terms):
-            if not isinstance(term, dict):
-                continue
-            sign = _to_int(term.get("sign", 1), 1)
-            term_sum = _to_int(term.get("sum", 0))
-            signed_sum = sign * term_sum
-            source = str(dice_term_sources[idx]).strip().lower() if idx < len(dice_term_sources) else 'dice'
-            if source == 'physical':
-                physical_dice_power += signed_sum
-            elif source == 'magical':
-                magical_dice_power += signed_sum
-            elif source == 'dice_stat':
-                dice_stat_dice_power += signed_sum
-            else:
-                generic_dice_power += signed_sum
-        # If roll breakdown had extra dice terms (or source parse failed), keep consistency.
-        classified_total = physical_dice_power + magical_dice_power + dice_stat_dice_power + generic_dice_power
-        if classified_total != dice_power:
-            generic_dice_power += (dice_power - classified_total)
-    else:
-        generic_dice_power = dice_power
-
     snapshot = {
         "base_power_after_mod": final_base_power,
-        "dice_power_after_roll": generic_dice_power + dice_stat_dice_power,
-        "physical_power": physical_dice_power if dice_terms else _to_int(power_breakdown.get("physical_correction", 0)),
-        "magical_power": magical_dice_power if dice_terms else _to_int(power_breakdown.get("magical_correction", 0)),
-        "dice_stat_power": _to_int(power_breakdown.get("dice_stat_correction", 0)),
+        "dice_power_after_roll": dice_power,
         "flat_power_bonus": _to_int(power_breakdown.get("total_flat_bonus", power_breakdown.get("additional_power", 0))),
         "final_power": final_power,
         "constant_power_after_roll": constant_power,

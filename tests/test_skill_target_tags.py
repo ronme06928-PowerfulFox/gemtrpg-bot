@@ -342,7 +342,7 @@ def test_clash_captures_core_broadcast_log_lines(monkeypatch):
         battle_core,
         "calculate_skill_preview",
         lambda *_args, **_kwargs: {"final_command": "1d6", "min_damage": 1, "max_damage": 6, "power_breakdown": {},
-                                  "dice_spec": {"base": 4 if _args[0] is attacker else 1, "dice": [], "stat_faces": 0}},
+                                  "dice_spec": {"base": 4 if _args[0] is attacker else 1, "dice": []}},
     )
 
     monkeypatch.setattr(room_manager, "active_room_states", {"room_t": state})

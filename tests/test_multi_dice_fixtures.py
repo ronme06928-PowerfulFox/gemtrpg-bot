@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "multi_dice"
 SAMPLES = json.loads((ROOT / "samples.json").read_text(encoding="utf-8"))
 CASES = json.loads((ROOT / "cases.json").read_text(encoding="utf-8"))
 SIDES = ("attacker", "defender")
-SOURCES = {"normal", "stat", "fissure", "thorns", "rupture", "extra"}
+SOURCES = {"normal", "fissure", "thorns", "rupture", "extra"}
 
 
 def total(rolls):
@@ -59,13 +59,12 @@ class Viewer:
                 self.lost_hard[side].append(die)
 
     def clash(self, event):
-        assert [len(event[key]) for key in ("rolls", "stat", "power", "lost")] == [2] * 4
+        assert [len(event[key]) for key in ("rolls", "power", "lost")] == [2] * 3
         powers = []
-        for side, rolls, stat, power in zip(SIDES, event["rolls"], event["stat"], event["power"]):
+        for side, rolls, power in zip(SIDES, event["rolls"], event["power"]):
             skill = self.skills[side]
             self.check_rolls(side, rolls)
-            assert stat == 0 if skill["stat_faces"] == 0 else 1 <= stat <= skill["stat_faces"]
-            assert power == skill["base"] + total(rolls) + stat + skill["match_power"]
+            assert power == skill["base"] + total(rolls) + skill["match_power"]
             powers.append(power)
         winner = None if powers[0] == powers[1] else SIDES[powers[1] > powers[0]]
         assert event["winner"] == winner
@@ -79,7 +78,7 @@ class Viewer:
         skill = self.skills["defender"]
         clash = self.last_clash
         assert skill["role"] == "guard"
-        assert event["amount"] == skill["base"] + total(clash["rolls"][side]) + clash["stat"][side]
+        assert event["amount"] == skill["base"] + total(clash["rolls"][side])
         actor = self.state[event["target"]]
         assert event["barrier_after"] == actor["barrier"] + event["amount"]
         actor["barrier"] = event["barrier_after"]
@@ -109,9 +108,7 @@ class Viewer:
         if self.last_clash and not event["hard"]:
             seen = self.last_clash["rolls"][SIDES.index(side)]
             assert event["rolls"] == [0 if die in restored else seen[die - 1] for die in event["dice"]]
-        if self.last_clash:
-            assert event["stat"] == self.last_clash["stat"][SIDES.index(side)]
-        self.strike = {"side": side, "stat": event["stat"], "skill": skill, "queue": list(event["dice"]), "restored": restored,
+        self.strike = {"side": side, "skill": skill, "queue": list(event["dice"]), "restored": restored,
                        "rolls": dict(zip(event["dice"], event["rolls"])), "power": skill["base"]}
 
     def blow(self, event):
@@ -141,8 +138,6 @@ class Viewer:
 
     def damage(self, event):
         assert event["source"] in SOURCES
-        if event["source"] == "stat":
-            assert event["amount"] == self.strike["stat"]
         actor = self.state[event["target"]]
         assert event["absorbed"] == min(actor["barrier"], event["amount"])
         assert event["barrier_after"] == actor["barrier"] - event["absorbed"]
@@ -194,10 +189,10 @@ def test_rolls_are_used_exactly_once_in_order(case):
                 skills[event["side"]] = event["skill"]
             if event["type"] == "clash":
                 clashed = True
-                for side, rolls, stat in zip(SIDES, event["rolls"], event["stat"]):
-                    seen += [roll for roll in rolls if roll] + ([stat] if skills[side]["stat_faces"] else [])
+                for rolls in event["rolls"]:
+                    seen += [roll for roll in rolls if roll]
             elif event["type"] == "strike" and not clashed:
-                seen += [roll for roll in event["rolls"] if roll] + ([event["stat"]] if skills[event["side"]]["stat_faces"] else [])
+                seen += [roll for roll in event["rolls"] if roll]
             elif event["type"] == "evade":
                 seen += [roll for roll in event["rolls"] if roll]
             elif event["type"] == "blow" and event["reused"] and event["roll"]:

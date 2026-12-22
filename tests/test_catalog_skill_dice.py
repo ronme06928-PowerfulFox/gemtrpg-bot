@@ -6,11 +6,11 @@ from tests.test_catalog_skill_text import run_node as text
 def test_dice_text_and_rows_convert_both_ways():
     skill(r"""
 const dice=window.CatalogSkillDice, plain=value=>JSON.parse(JSON.stringify(value));
-for(const [value,faces,stat] of [['+0',[],''],['+1d3+2d4',[3,4,4],''],['+1d6+1d{物理補正}',[6],'物理補正'],['+1d{魔法補正}',[],'魔法補正'],['+2d0',[0,0],'']]){
- assert.deepEqual(plain(dice.parse(value)),{faces,stat});assert.equal(dice.compose(dice.parse(value)),value);
+for(const [value,faces] of [['+0',[]],['+1d3+2d4',[3,4,4]],['+2d0',[0,0]]]){
+ assert.deepEqual(plain(dice.parse(value)),faces);assert.equal(dice.compose(dice.parse(value)),value);
 }
-assert.equal(dice.compose({faces:[4,4,3],stat:''}),'+2d4+1d3');
-for(const value of ['+5','-1d6','+1d{物理補正}+1d4','+65d4'])assert.equal(dice.parse(value),null,value);
+assert.equal(dice.compose([4,4,3]),'+2d4+1d3');
+for(const value of ['+5','-1d6','+1d4+1d{物理補正}','+65d4'])assert.equal(dice.parse(value),null,value);
 assert.deepEqual([1,2,20,21].map(dice.mark),['①','②','⑳','21番目']);
 """)
 
@@ -52,10 +52,10 @@ const payload={...model.defaults(),分類:'物理',ダイス威力:'+1d3+1d4',�
 const html=model.form(payload,{},{section:'body'});
 assert.equal((html.match(/data-dice-faces=/g)||[]).length,2);assert.equal((html.match(/data-dice-hard=/g)||[]).length,2);
 assert.match(html,/data-dice-hard="2" checked/);assert.match(html,/②<\/strong>/);assert.match(html,/出血/);
-assert.doesNotMatch(html,/data-dice-stat/);
-const guard=model.form({...payload,分類:'防御',特記処理:{},ダイス威力:'+1d6+1d{物理補正}'},{},{section:'body'});
-assert.doesNotMatch(guard,/data-dice-hard|この打に効果を追加/);assert.match(guard,/value="物理補正" selected/);
-assert.match(model.form({...payload,ダイス威力:'+0'},{},{section:'body'}),/基礎威力だけで1打/);
+const guard=model.form({...payload,分類:'防御',特記処理:{},ダイス威力:'+1d6'},{},{section:'body'});
+assert.doesNotMatch(guard,/data-dice-hard|この打に効果を追加/);
+assert.match(model.form({...payload,ダイス威力:'+0'},{},{section:'body'}),/ダイスなし（1打）/);
+assert.match(html,/①の面数に物理補正を加算/);assert.match(guard,/①の面数に生命力÷4を加算/);
 assert.match(model.form({...payload,ダイス威力:'+5'},{},{section:'body'}),/data-field="ダイス威力"/);
 """)
 

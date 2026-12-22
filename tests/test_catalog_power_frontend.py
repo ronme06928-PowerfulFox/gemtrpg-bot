@@ -41,6 +41,8 @@ const changed={...payload,ダイス威力:'+2d6'};
 assert.match(controller.render(changed,model.palette(changed,'Ps-04'),null,schemas),/チャットパレットが項目と違います/);
 changed.チャットパレット=model.palette(changed,'Ps-04');
 assert.doesNotMatch(controller.render(changed,model.palette(changed,'Ps-04'),null,schemas),/チャットパレットが項目と違います/);
+const evade={...cache['D-01'],'特記処理':{}};
+assert.match(controller.render(evade,model.palette(evade,'D-01'),null,schemas),/敏捷<input[^>]*data-power-param="敏捷" value="15"/);
 const noCorrection={...cache['E-26'],'特記処理':{}};
 assert.doesNotMatch(controller.render(noCorrection,model.palette(noCorrection,'E-26'),null,schemas),/補正を適用<\/label>/);
 controller.destroy();

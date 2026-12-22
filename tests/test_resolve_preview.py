@@ -317,9 +317,9 @@ function run(reduced) {
       // ダイスの列は、振る前は面数、割れたダイスは✕。
       if(option.value==='clash-basic') {
         const texts=()=>canvas().querySelector('.dice-row').children.map(n=>n.textContent);
-        input(0);assert.deepStrictEqual(texts(),['d4','d4']);
+        input(0);assert.deepStrictEqual(texts(),['d8','d4']);
         input(1.6);assert.deepStrictEqual(texts(),['1','3']);
-        input(3);assert.deepStrictEqual(texts(),['4','✕']);
+        input(3);assert.deepStrictEqual(texts(),['6','✕']);
       }
       // 狭い画面のスキルの文章は、攻撃側・防御側をタブで切り替える。
       const descriptions=canvas().querySelector('.skill-descriptions');

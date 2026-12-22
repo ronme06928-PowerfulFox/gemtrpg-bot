@@ -8,15 +8,15 @@ from manager.battle import common_manager, core, duel_solver, resolve_queue_help
 ROOM = "room_t"
 
 
-def skill(skill_id, base=0, dice=(), stat=0, *, kind="物理", tags=(), effects=(), cost=(), hard=(), **fields):
-    """`stat` は能力補正の面数。キャラの物理補正（全員共通）の値と合わせて使う。"""
-    parts = "".join(f"+1d{faces}" for faces in dice) + ("+1d{物理補正}" if stat else "")
+def skill(skill_id, base=0, dice=(), *, stat=False, kind="物理", tags=(), effects=(), cost=(), hard=(), **fields):
+    """`stat` なら①の面数に物理補正（全員3）が足される。検査を読みやすくするため、ふだんは足さない技にする。"""
+    parts = "".join(f"+1d{faces}" for faces in dice)
     rule = {"effects": list(effects), "cost": [{"type": name, "value": value} for name, value in cost]}
     if hard:
         rule["hard_dice"] = list(hard)
     role = {"防御": ["防御"], "回避": ["回避"]}.get(kind, ["攻撃"])
     return {"id": skill_id, "name": skill_id, "分類": kind, "tags": [*role, *tags], "基礎威力": str(base),
-            "チャットパレット": f"{base}{parts} 【{skill_id}】", "rule_data": rule,
+            "チャットパレット": f"{base}{parts} 【{skill_id}】", "特記": "" if stat else "このスキルには物理補正を適用しない。", "rule_data": rule,
             "特記処理": json.dumps(rule, ensure_ascii=False), **fields}
 
 

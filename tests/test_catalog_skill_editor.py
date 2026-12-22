@@ -100,7 +100,7 @@ const partial={'デフォルト名称':'未完','特記処理':{custom:7,effects
 assert.match(model.form(partial,{}),/JSON で編集/);
 assert.equal(model.parseJSON(JSON.stringify(partial))['特記処理'].custom,7);
 const payload={'分類':'物理','基礎威力':'8','ダイス威力':'+1d6','デフォルト名称':'新規'};
-assert.equal(model.palette(payload,'Ps-15'),'8+1d6+1d{物理補正} 【Ps-15 新規】');
+assert.equal(model.palette(payload,'Ps-15'),'8+1d6 【Ps-15 新規】');
 payload['分類']='補助';assert.equal(model.palette(payload,'C-01'),'8+1d6 【C-01 新規】');
 """)
 

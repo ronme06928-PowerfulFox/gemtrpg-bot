@@ -20,11 +20,12 @@ def _duel(table, attack, answer, speeds=(9, 5)):
 
 
 # ---- 一方攻撃と対決 ----
-def test_unopposed_blows_accumulate_and_stat_comes_last(table):
-    table.slot("a", "A", skill("atk", 3, [4, 6], 3), "b").slot("b", "B", skill("idle"), "a").battle["intents"].pop("b")
-    table.run(2, 5, 3)
-    assert table.damage() == [("B", "normal", 5), ("B", "normal", 10), ("B", "stat", 3)]
-    assert table.hp() == [100, 82]
+def test_unopposed_blows_accumulate_with_the_stat_in_the_first_die(table):
+    table.slot("a", "A", skill("atk", 3, [4, 6], stat=True), "b").slot("b", "B", skill("idle"), "a").battle["intents"].pop("b")
+    table.run(7, 5)
+    assert table.asked == [7, 6]
+    assert table.damage() == [("B", "normal", 10), ("B", "normal", 15)]
+    assert table.hp() == [100, 75]
     assert table.steps[0]["kind"] == "one_sided" and table.value("A", "FP") == 5
 
 
@@ -227,7 +228,7 @@ def test_die_reuse_rolls_the_same_die_and_keeps_power(table):
 # ---- 記録と、既存の反撃 ----
 def test_record_matches_the_board_and_survives_json(table):
     rupture = {"timing": "WIN", "type": "CUSTOM_EFFECT", "value": "破裂爆発", "target": "target"}
-    _duel(table, skill("atk", 5, [4], 3, effects=[rupture, _state("破裂", 2)]), skill("def", 2, [4], kind="防御"))
+    _duel(table, skill("atk", 5, [4], stat=True, effects=[rupture, _state("破裂", 2)]), skill("def", 2, [4], kind="防御"))
     table.chars["B"]["states"].append({"name": "破裂", "value": 4})
     table.run()
     record = table.steps[0]["exchange"]
@@ -340,11 +341,10 @@ def test_each_blow_triggers_the_existing_counter(monkeypatch):
     spikes = {"name": "棘の鎧", "delay": 0, "lasting": 1, "data": {
         "on_damage_reaction": {"target": "attacker", "damage": 2}}}
     table = Table(monkeypatch, char("A", "ally"), char("B", "enemy", buffs=[spikes]))
-    table.slot("a", "A", skill("atk", 3, [2, 2], 3), "b").slot("b", "B", skill("idle"), "a")
+    table.slot("a", "A", skill("atk", 3, [2, 2], stat=True), "b").slot("b", "B", skill("idle"), "a")
     table.battle["intents"].pop("b")
     table.run()
-    assert table.damage() == [("B", "normal", 5), ("A", "extra", 2), ("B", "normal", 7), ("A", "extra", 2),
-                              ("B", "stat", 3)]
+    assert table.damage() == [("B", "normal", 8), ("A", "extra", 2), ("B", "normal", 10), ("A", "extra", 2)]
 
 
 def test_summoning_skill_still_summons_once(monkeypatch):
@@ -369,7 +369,7 @@ def test_nobody_strikes_when_use_effects_already_killed(monkeypatch):
 def test_events_survive_saving_and_reconnecting(table):
     from manager.battle.common_manager import build_select_resolve_state_payload
 
-    _duel(table, skill("atk", 5, [4], 3), skill("def", 2, [4], kind="防御")).run()
+    _duel(table, skill("atk", 5, [4], stat=True), skill("def", 2, [4], kind="防御")).run()
     record = table.steps[0]["exchange"]
     saved = json.loads(json.dumps(table.state, ensure_ascii=False))
     assert saved["battle_state"]["resolve"]["trace"][0]["exchange"] == record

@@ -443,11 +443,6 @@ class _Host:
                                         context=on_damage_context(char, use.data, self.context(skill_use_counts=use.fired)))
         self.sync()
 
-    def stat_damage(self, log, skill, target_id, amount):
-        use = self.uses[skill]
-        if use.deals_damage:
-            self.hurt(self.chars[target_id], "stat", amount, "[能力補正]", DamageSource.SKILL_EFFECT, use)
-
     def recoil(self, log, actor_id):
         self.log = log
         use = self.attacks.get(actor_id)
@@ -533,36 +528,31 @@ class _Host:
         attacker, opponent = self.pair
         if opponent is None:
             power = blow["power"] if blow else 0
-            draw = (strike["rolls"], strike["stat"]) if strike else ([], 0)
-            view = self.power_view(attacker, draw, power)
+            view = self.power_view(attacker, strike["rolls"] if strike else [], power)
             total = sum(row["hp"] for row in damage if row["target_id"] == self.defender["id"])
             return {**view, "base_damage": power, "final_damage": self.normal_total, "total_damage": total,
                     "deals_damage": attacker.deals_damage}
         if clash is None:
-            powers, draws = [0, 0], [([], 0), ([], 0)]
+            powers, draws = [0, 0], [[], []]
         elif clash["type"] == "clash":
-            powers, draws = clash["power"], list(zip(clash["rolls"], clash["stat"]))
+            powers, draws = clash["power"], clash["rolls"]
         else:
             powers = [blow["power"], clash["power"]]
-            draws = [(strike["rolls"], strike["stat"]), (clash["rolls"], 0)]
-        views = [self.power_view(use, draw, power) for use, draw, power in zip(self.pair, draws, powers)]
+            draws = [strike["rolls"], clash["rolls"]]
+        views = [self.power_view(use, rolls, power) for use, rolls, power in zip(self.pair, draws, powers)]
         return {"power_a": powers[0], "power_b": powers[1], "tie_break": "draw" if outcome == "draw" else None,
                 "command": views[0]["command"], "command_b": views[1]["command"],
                 **{f"{key}_{side}": view[key] for side, view in zip("ab", views) for key in view if key != "command"}}
 
     @staticmethod
-    def power_view(use, draw, power):
-        rolls, stat = draw
+    def power_view(use, rolls, power):
         dice = sum(value for value in rolls if value is not None)
         breakdown = use.preview.get("power_breakdown") or {}
-        stat_kind = next((kind for kind in breakdown.get("dice_term_sources") or [] if kind != "dice"), "dice")
         roll = {"total": power, "breakdown": {
-            "dice_total": dice + stat, "constant_total": power - dice - stat, "final_total": power,
-            "dice_terms": [{"sign": 1, "sum": dice}, {"sign": 1, "sum": stat}]}}
-        preview = {**use.preview, "power_breakdown": {**breakdown, "dice_term_sources": ["dice", stat_kind]}}
+            "dice_total": dice, "constant_total": power - dice, "final_total": power}}
         return {"command": use.preview.get("final_command") or "0", "min_damage": use.preview.get("min_damage"),
                 "max_damage": use.preview.get("max_damage"), "power_breakdown": breakdown,
-                "power_snapshot": build_power_result_snapshot(preview, roll), "roll_breakdown": roll["breakdown"]}
+                "power_snapshot": build_power_result_snapshot(use.preview, roll), "roll_breakdown": roll["breakdown"]}
 
 
 def _reads_fissure(row):

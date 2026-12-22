@@ -1,8 +1,8 @@
 (function () {
   const h = window.CatalogGlossary.escape;
   const storageKey = 'catalog-power-params';
-  const names = ['物理補正', '魔法補正'];
-  const defaults = {on: false, 物理補正: 5, 魔法補正: 5};
+  const names = ['物理補正', '魔法補正', '敏捷', '生命力'];
+  const defaults = {on: false, 物理補正: 5, 魔法補正: 5, 敏捷: 15, 生命力: 15};
   const command = text => String(text ?? '').split('【')[0].trim();
 
   function renderResult(result, payload, schemas) {
@@ -70,12 +70,12 @@
       const hasPalette = typeof palette === 'string' && !!palette.trim();
       current = {payload, key, schemas, hasPalette};
       schedule(key ? 0 : 300);
-      const used = names.filter(name => hasPalette && palette.includes(`{${name}}`));
-      const inputs = used.map(name => `<label class="cat-field">${name}<input type="number" min="0" step="1" data-power-param="${name}" value="${preferences[name]}"></label>`).join('');
-      const controls = used.length ? `<label class="cat-power-toggle"><input type="checkbox" data-power-toggle ${preferences.on ? 'checked' : ''}>補正を適用</label><div class="cat-power-params"${preferences.on ? '' : ' hidden'}>${inputs}</div>` : '';
+      const correction = hasPalette && window.CatalogSkillNotes.correctionOf(payload)?.param;
+      const inputs = `<label class="cat-field">${correction}<input type="number" min="0" step="1" data-power-param="${correction}" value="${preferences[correction]}"></label>`;
+      const controls = correction ? `<label class="cat-power-toggle"><input type="checkbox" data-power-toggle ${preferences.on ? 'checked' : ''}>補正を適用</label><div class="cat-power-params"${preferences.on ? '' : ' hidden'}>${inputs}</div>` : '';
       const differs = hasPalette && command(palette) !== command(generatedPalette);
       const note = differs ? `<p class="cat-callout cat-power-differs">チャットパレットが項目と違います（項目からは <code>${h(command(generatedPalette))}</code>）。見込みはゲームと同じく、基礎威力を項目から、ダイスをチャットパレットから読んでいます。「項目から作る」でそろえてください。</p>` : '';
-      return `<section class="bo-workspace__card cat-power"><h4 class="cat-heading-info">威力の見込み${window.CatalogInfo.render('威力の見込み', '補正なしで、自分のほかの値はすべて0、相手はいないとして計算します。「補正を適用」で補正の値を入れられます。')}</h4>${controls}${note}<div class="cat-power-body"><p class="cat-caption">${hasPalette ? '計算しています…' : 'チャットパレットが空なので計算できません。'}</p></div></section>`;
+      return `<section class="bo-workspace__card cat-power"><h4 class="cat-heading-info">威力の見込み${window.CatalogInfo.render('威力の見込み', '補正なしで、自分のほかの値はすべて0、相手はいないとして計算します。「補正を適用」で、補正に使う能力値を入れられます。補正は①の面数に加算し、敏捷と生命力は÷4で計算します。')}</h4>${controls}${note}<div class="cat-power-body"><p class="cat-caption">${hasPalette ? '計算しています…' : 'チャットパレットが空なので計算できません。'}</p></div></section>`;
     }
 
     function input(control) {

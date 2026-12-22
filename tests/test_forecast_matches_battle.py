@@ -8,14 +8,14 @@ from extensions import all_skill_data
 from manager.drill.match import calculate_match
 from tests.battle_table import Table, char, skill
 
-A = skill("ATK", 2, [2, 2], 1)
+A = skill("ATK", 2, [2, 2], stat=True)
 PAIRS = {
-    "二連と単発": (A, skill("DEF", 3, [2], 1)),
-    "強硬": (A, skill("DEF", 1, [2], 1, hard=[1])),
+    "二連と単発": (A, skill("DEF", 3, [2], stat=True)),
+    "強硬": (A, skill("DEF", 1, [2], stat=True, hard=[1])),
     "牽制": (skill("ATK", 2, [2, 3], tags=["牽制スキル"]), skill("DEF", 2, [2])),
-    "防御": (A, skill("DEF", 2, [2], 1, kind="防御")),
+    "防御": (A, skill("DEF", 2, [2], stat=True, kind="防御")),
     "回避": (A, skill("DEF", 3, [2], kind="回避")),
-    "広域合算": (skill("ATK", 2, [2, 3], 1, tags=["広域"], 距離="広域-合算"), skill("DEF", 2, [2, 2])),
+    "広域合算": (skill("ATK", 2, [2, 3], stat=True, tags=["広域"], 距離="広域-合算"), skill("DEF", 2, [2, 2])),
 }
 WEAK = [{"name": "weak", "delay": 0, "lasting": 2, "data": {"incoming_damage_multiplier": 1.5}}]
 

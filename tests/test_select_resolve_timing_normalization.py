@@ -41,7 +41,7 @@ def _patch_deterministic_one_sided(monkeypatch, roll_total=10):
             "min_damage": roll_total,
             "max_damage": roll_total,
             "power_breakdown": {},
-            "dice_spec": {"base": roll_total, "dice": [], "stat_faces": 0},
+            "dice_spec": {"base": roll_total, "dice": []},
         },
     )
     monkeypatch.setattr(
@@ -105,7 +105,7 @@ def _patch_deterministic_clash(monkeypatch, attacker_total=10, defender_total=5)
             "min_damage": total,
             "max_damage": total,
             "power_breakdown": {},
-            "dice_spec": {"base": total, "dice": [], "stat_faces": 0},
+            "dice_spec": {"base": total, "dice": []},
         }
 
     monkeypatch.setattr(battle_core, "calculate_skill_preview", _preview)

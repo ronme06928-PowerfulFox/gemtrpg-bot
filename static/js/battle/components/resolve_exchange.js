@@ -36,9 +36,8 @@ function openSide(skill, state = {}) {
       hard: skill.hard.includes(i + 1), active: false })) };
 }
 
-function bounds(skill, rolls, { stat = false, match = false, zero = [] } = {}) {
+function bounds(skill, rolls, { match = false, zero = [] } = {}) {
   const faces = rolls.map((roll, i) => roll === null || zero.includes(i + 1) ? 0 : skill.dice[i]);
-  if (stat) faces.push(skill.stat_faces);
   const base = skill.base + (match ? skill.match_power : 0);
   return { min: base + faces.filter(Boolean).length, max: base + sum(faces) };
 }
@@ -60,7 +59,7 @@ function apply(view, ids, event, rolling = false) {
     SIDES.forEach((side, i) => {
       showRolls(view[side], event.rolls[i], rolling);
       Object.assign(view[side], { power: event.power[i], note: '',
-        range: bounds(view[side].skill, event.rolls[i], { stat: true, match: true }) });
+        range: bounds(view[side].skill, event.rolls[i], { match: true }) });
       if (!rolling) breakDice(view[side], event.lost[i]);
     });
   } else if (event.type === 'strike') {
@@ -70,8 +69,8 @@ function apply(view, ids, event, rolling = false) {
     showRolls(side, rolls, rolling);
     for (const n of restored) side.dice[n - 1].state = 'restored';
     view.strike = event;
-    if (!view.clashed) Object.assign(side, { power: skill.base + sum(event.rolls) + event.stat, note: '',
-      range: bounds(skill, rolls, { stat: true, zero: restored }) });
+    if (!view.clashed) Object.assign(side, { power: skill.base + sum(event.rolls), note: '',
+      range: bounds(skill, rolls, { zero: restored }) });
   } else if (event.type === 'blow') {
     const side = view[view.strike.side];
     side.dice.forEach((die, i) => { die.active = i + 1 === event.die; });
@@ -192,23 +191,22 @@ export function outcomeDamage(step) {
 }
 
 export function damageSummary(step) {
-  const total = { total: 0, dice: 0, stat: 0, effect: 0, absorbed: sum(eventsOf(step).map(event => event.absorbed)) };
+  const total = { total: 0, dice: 0, effect: 0, absorbed: sum(eventsOf(step).map(event => event.absorbed)) };
   for (const row of allDamage(step)) {
     total.total += row.amount;
-    total[row.source === 'normal' ? 'dice' : row.source === 'stat' ? 'stat' : 'effect'] += row.amount;
+    total[row.source === 'normal' ? 'dice' : 'effect'] += row.amount;
   }
   return total;
 }
 
 // 結果の帯の文。補足はバリアと、相手が倒れて出なかった打。
 export function resultText(step, names) {
-  const { total, dice, stat, effect, absorbed } = damageSummary(step);
+  const { total, dice, effect, absorbed } = damageSummary(step);
   const ids = { attacker: step.attackerActorId, defender: step.defenderActorId };
-  const parts = [`ダイス ${dice}`, stat && `能力補正 ${stat}`, `効果 ${effect}`].filter(Boolean).join(' ／ ');
   const notes = eventsOf(step).flatMap(event => {
     if (event.type === 'stop') return [`${names[event.side]}の${diceNames(event.unused)}は不発`];
     const side = event.type === 'barrier' && SIDES.find(name => String(ids[name]) === String(event.target));
     return side ? [`${names[side]} バリア+${event.amount}`] : [];
   });
-  return { damage: `総ダメージ ${total}（${parts}）`, notes: [absorbed && `バリアで ${absorbed} 軽減`, ...notes].filter(Boolean).join('　') };
+  return { damage: `総ダメージ ${total}（ダイス ${dice} ／ 効果 ${effect}）`, notes: [absorbed && `バリアで ${absorbed} 軽減`, ...notes].filter(Boolean).join('　') };
 }

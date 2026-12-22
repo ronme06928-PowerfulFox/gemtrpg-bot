@@ -30,9 +30,9 @@ def exchange_odds(attacker, defender, *, summation=False):
 
 
 def power_counts(skill):
-    """最初の衝突の威力ごとの出目の数。回避判定には能力補正を使わない。"""
+    """最初の衝突の威力ごとの出目の数。"""
     odds = _Odds(None, None, False)
-    return odds.sums(skill, len(skill.dice), stat=skill.role != "evade")
+    return odds.sums(skill, len(skill.dice))
 
 
 class _Odds:
@@ -65,9 +65,9 @@ class _Odds:
                 result[step(row, value)] += ways
         return result
 
-    def sums(self, skill, count, stat):
+    def sums(self, skill, count):
         rows = Counter({skill.base: 1})
-        for faces in (*skill.dice[:count], *([skill.stat_faces] if stat else [])):
+        for faces in skill.dice[:count]:
             rows = self.add_die(rows, faces, lambda power, value: power + value)
         return rows
 
@@ -80,7 +80,7 @@ class _Odds:
         """残りの個数の組を、多い方から順にたどる。"""
         skills = [side.skill for side in self.sides]
         start = tuple(len(skill.dice) for skill in skills)
-        sums = [[None] + [self.sums(skill, count, True) for count in range(1, len(skill.dice) + 1)] for skill in skills]
+        sums = [[None] + [self.sums(skill, count) for count in range(1, len(skill.dice) + 1)] for skill in skills]
         reach = defaultdict(Fraction, {start: Fraction(1)})
         for state in sorted(((a, d) for a in range(1, start[0] + 1) for d in range(1, start[1] + 1)), reverse=True):
             if not reach[state]:
@@ -118,7 +118,7 @@ class _Odds:
         standing = [side for side in (0, 1) if after[side]]
         if not standing:
             ways = sum(first * second for _, first, second in self.paired([
-                self.sums(side.skill, count, True) for side, count in zip(self.sides, state)], None))
+                self.sums(side.skill, count) for side, count in zip(self.sides, state)], None))
             if ways:
                 self.result["draw", 0, 0] += chance * ways
             return
@@ -161,7 +161,7 @@ class _Odds:
         side, other = self.sides[index], self.sides[1 - index].skill
         skill = side.skill
         if skill.role == "guard":
-            return Counter({(power, power): ways for power, ways in self.sums(skill, before, True).items()})
+            return Counter({(power, power): ways for power, ways in self.sums(skill, before).items()})
         may_strike = not (self.summation and index == 1)
         halved = index == winner and skill.curb and other.role == "attack" and not other.hard
         outgoing = CURB_OUTGOING if halved else 0
@@ -180,16 +180,14 @@ class _Odds:
                             for (power, damage), ways in rows.items()})
         for faces in skill.dice[after:before]:
             rows = self.add_die(rows, faces, lambda row, value: (row[0] + value, row[1]))
-        adds_stat = bool(blows) and side.deals_damage
-        return self.add_die(rows, skill.stat_faces,
-                            lambda row, value: (row[0] + value, row[1] + (value if adds_stat else 0)))
+        return rows
 
     def unopposed(self):
         """一方攻撃。相手が回避なら、1打ごとに判定する。"""
         attacker, defender = self.sides
         skill, evader = attacker.skill, defender.skill
         count = len(evader.dice) if evader else 0
-        checks = [None] + [self.sums(evader, left, False) for left in range(1, count + 1)]
+        checks = [None] + [self.sums(evader, left) for left in range(1, count + 1)]
         rows = {(skill.base, count, 0): Fraction(1)}
         for faces in skill.dice:
             self.spend(len(rows) * max(1, faces))
@@ -204,15 +202,8 @@ class _Odds:
                     if missed != 1:
                         landed[now, max(0, left - 1), damage + self.hit(attacker, now)] += share * (1 - missed)
             rows = landed
-        ends = defaultdict(Fraction)
         for (_, left, damage), chance in rows.items():
-            ends[left, damage] += chance
-        self.spend(len(ends) * max(1, skill.stat_faces))
-        for (left, damage), chance in ends.items():
-            outcome = "lose" if left else "win"
-            faces = skill.stat_faces if attacker.deals_damage and (not evader or left < count) else 0
-            for value in range(1, faces + 1) if faces else (0,):
-                self.result[outcome, 0, max(0, damage + value - attacker.barrier)] += chance / max(1, faces)
+            self.result["lose" if left else "win", 0, max(0, damage - attacker.barrier)] += chance
 
     def evaded(self, check, power):
         self.spend(len(check))

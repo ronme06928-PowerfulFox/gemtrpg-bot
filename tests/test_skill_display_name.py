@@ -77,7 +77,7 @@ process.stdout.write(JSON.stringify([
 
 
 def test_declare_panel_label_and_tooltip_use_actor_command_name():
-    actor = {"commands": "2+1d10+1d{物理補正} 【E-23 何がなんでも】"}
+    actor = {"commands": "2+1d10 【E-23 何がなんでも】"}
     assert _declare_panel_names(actor, "E-23") == ["E-23 何がなんでも", "何がなんでも"]
 
 

@@ -22,12 +22,12 @@ const BattleSim = (() => {
   }
   // 状態異常と付与効果の名前。値はキャラクター側の項目。
   const states={亀裂:'fissure',破裂:'rupture',荊棘:'thorn',重絡:'tangle',戦慄:'fear'}
-  const labels={normal:'通常',bonus:'能力補正',crack:'亀裂',prick:'荊棘',extra:'追加'}
+  const labels={normal:'通常',crack:'亀裂',prick:'荊棘',extra:'追加'}
   function side(id,s) {
     const status=Object.fromEntries(Object.values(states).map(k=>[k,s[k]??0]))
     return {id,hp:s.hp??120,barrier:s.barrier??0,...status,inc:s.inc??[],r:s.r??0,
       win:0,loss:0,reward:0,uses:0,spent:0,gain:0,absorbed:0,breaks:0,real:0,over:0,raw:0,
-      normal:0,bonus:0,crack:0,prick:0,extra:0,
+      normal:0,crack:0,prick:0,extra:0,
       expired:0,skipped:0,stopped:0,eligible:0,hits:[],avoids:0,kept:0}
   }
   function play(c,roll,effects,trace=true) {
@@ -39,16 +39,17 @@ const BattleSim = (() => {
       if(trace) result.log.push({type,...fields})
     }
     function prepare(owner,s,role) {
-      const {faces,spent}=fear(s.faces.map(x=>pos(x+(s.dice??0))),owner.fear)
+      // 能力補正 cap は①の面数に足す。
+      const {faces,spent}=fear(s.faces.map((x,i)=>pos(x+(s.dice??0)+(i?0:s.cap??0))),owner.fear)
       const on=(s.on??[]).map(x=>({...x,used:0}))
       if(on.some(x=>x.type==='再使用'&&!x.limit)) throw Error('再使用には回数の上限を指定してください')
       if(on.some(x=>x.type==='再使用'&&!x.die)) throw Error('再使用には対象の打を指定してください')
       // live は残存、back は攻撃時に復帰する強硬。どちらも元の位置（0始まり）。
       const skill={owner,role,faces,spent,on,had:owner.fear,before:owner.spent,live:faces.map((_,i)=>i),back:[],
         hard:(s.hard??[]).map(x=>x-1),curb:!!s.curb,
-        base:pos(s.base),cap:pos(s.cap??0),m:s.m??0,flat:s.flat??0,out:s.out??[]}
+        base:pos(s.base),m:s.m??0,flat:s.flat??0,out:s.out??[]}
       owner.uses++
-      emit('使用',{側:owner.id,役割:role,基礎:skill.base,面数:faces.slice(),補正面:skill.cap,マッチ威力:skill.m,
+      emit('使用',{側:owner.id,役割:role,基礎:skill.base,面数:faces.slice(),マッチ威力:skill.m,
         強硬:skill.hard.map(i=>i+1),牽制:skill.curb,戦慄:spent})
       return skill
     }
@@ -60,9 +61,9 @@ const BattleSim = (() => {
       if(s.role!=='attack') wither(s.owner)
       emit('精算',{側:s.owner.id,消費:spent,戦慄残:s.owner.fear})
     }
-    function draw(s,capped=true) {
-      const x=s.faces.map((f,i)=>s.live.includes(i)?die(f):0), cap=capped?die(s.cap):0
-      return {x,cap,p:s.base+sum(x)+cap}
+    function draw(s) {
+      const x=s.faces.map((f,i)=>s.live.includes(i)?die(f):0)
+      return {x,p:s.base+sum(x)}
     }
     function lose(s,enemy) {
       const i=s.live.pop()
@@ -132,9 +133,9 @@ const BattleSim = (() => {
     function strike(s,t,d,e,out=s.out) {
       const actor=s.owner
       const queue=order(s)
-      let p=s.base, landed=false
+      let p=s.base
       if(e) e.owner.avoids++
-      emit('攻撃',{側:actor.id,打:queue.map(i=>i+1),出目:queue.map(i=>s.live.includes(i)?d.x[i]:0),能力:d.cap})
+      emit('攻撃',{側:actor.id,打:queue.map(i=>i+1),出目:queue.map(i=>s.live.includes(i)?d.x[i]:0)})
       for(let k=0,again=false;k<queue.length;k++) {
         const i=queue[k], live=s.live.includes(i)
         const x=!live?0:again?die(s.faces[i]):d.x[i]
@@ -144,7 +145,7 @@ const BattleSim = (() => {
         again=false
         actor.hits.push(h)
         if(e?.live.length) {
-          const ev=draw(e,false)
+          const ev=draw(e)
           result.clashes++
           h.hit=ev.p<p
           if(h.hit) lose(e,s)
@@ -154,7 +155,6 @@ const BattleSim = (() => {
           if(!e.live.length) decide(s,e)
         }
         if(h.hit) {
-          landed=true
           const fissure=t.fissure
           emit('的中',{打:i+1,P:p,A:s.flat,与:sum(out),被:sum(t.inc),軽減:t.r})
           h.real=apply(t,damage(p,s.flat,out,t.inc,t.r),'normal')
@@ -174,7 +174,6 @@ const BattleSim = (() => {
         }
         if(again) queue.splice(k+1,0,i)
       }
-      if(landed && d.cap && !down()) apply(t,d.cap,'bonus')
       if(e?.live.length) {
         e.owner.kept++
         decide(e,s)
@@ -190,7 +189,7 @@ const BattleSim = (() => {
         result.clashes++
         if(diff<=0) beaten(s,t)
         if(diff>=0) beaten(t,s)
-        emit('衝突結果',{左:l.x,右:r.x,能力:[l.cap,r.cap],威力:[l.p+s.m,r.p+t.m],
+        emit('衝突結果',{左:l.x,右:r.x,威力:[l.p+s.m,r.p+t.m],
           勝者:diff===0?'同値':diff>0?'A':'B',残:[s.live.length,t.live.length]})
         if(diff) effects?.clash?.({winner:diff>0?a:b,loser:diff>0?b:a,emit})
         for(const x of [s,t]) if(x.role==='attack') prick(x.owner)

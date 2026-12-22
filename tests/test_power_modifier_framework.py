@@ -55,9 +55,9 @@ def test_preview_supports_base_and_match_power_lanes(sample_actor, sample_target
         rule_data=rule_data,
     )
 
-    assert preview["final_command"] == "21+1d6+1"
+    assert preview["final_command"] == "21+1d16+1"
     assert int(preview["min_damage"]) == 23
-    assert int(preview["max_damage"]) == 28
+    assert int(preview["max_damage"]) == 38
 
     pb = preview["power_breakdown"]
     assert int(pb["final_base_power"]) == 14

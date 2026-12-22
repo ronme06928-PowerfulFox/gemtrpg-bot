@@ -16,7 +16,7 @@ from scripts import catalog_changes
 from tests.test_catalog_skill import catalog  # noqa: F401
 
 SKILL = {"デフォルト名称": "乱斬", "分類": "物理", "距離": "近接", "属性": "斬撃",
-         "基礎威力": "6", "ダイス威力": "+1d5", "チャットパレット": "6+1d5+1d{物理補正} 【Ps-60 乱斬】"}
+         "基礎威力": "6", "ダイス威力": "+1d5", "チャットパレット": "6+1d5 【Ps-60 乱斬】"}
 
 
 def put(kind, entry_id, payload, **fields):
@@ -218,7 +218,7 @@ def test_make_fills_before_values_and_the_standard_palette(app):
     made = catalog_changes.make(edits, catalogs)
     by_id = {entry["entry_id"]: entry for entry in made["entries"]}
     assert by_id["Ps-60"]["fields"]["基礎威力"] == {"before": "6", "after": "1"}
-    assert by_id["Ps-60"]["fields"]["チャットパレット"]["after"] == "1+1d5+1d{物理補正} 【Ps-60 乱斬】"
+    assert by_id["Ps-60"]["fields"]["チャットパレット"]["after"] == "1+1d5 【Ps-60 乱斬】"
     assert by_id["Bu-61"]["deprecated"] == {"before": False, "after": True}
     preview = post(app, "/preview", {"package": json.loads(json.dumps(made))}).json
     assert all(not entry["errors"] for entry in preview["entries"])
@@ -235,13 +235,14 @@ def test_plan74_changes_are_in_the_cache_and_pass_every_check(catalog):
     """計画74の変更ファイルは、ブランチのキャッシュと同じ中身。キャッシュの全件が承認の検査を通る。"""
     from manager.cache_paths import load_json_cache
     from manager.catalog.kinds import inspect_payload
-    catalogs = {kind: load_json_cache(KINDS[kind]["cache_file"]) for kind in ("skill", "buff")}
+    catalogs = {kind: load_json_cache(KINDS[kind]["cache_file"]) for kind in ("skill", "buff", "glossary")}
     latest = {}
-    for name in ("plan74", "plan74_combo"):  # 公開する順。後のファイルは、前のファイルの値から書き換える
+    for name in ("plan74", "plan74_combo", "plan74_glossary"):  # 公開する順。後のファイルは、前のファイルの値から書き換える
         package = json.loads((catalog_changes.ROOT / f"data/changes/{name}.json").read_text(encoding="utf-8"))
         for entry in package["entries"]:
             fields = latest.setdefault((entry["kind"], entry["entry_id"]), {})
-            for key, row in entry["fields"].items():
+            fields.update(entry.get("payload", {}))
+            for key, row in entry.get("fields", {}).items():
                 assert fields.get(key, row["before"]) == row["before"]
                 fields[key] = row["after"]
             if "deprecated" in entry:

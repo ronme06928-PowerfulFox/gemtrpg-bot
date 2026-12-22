@@ -230,7 +230,7 @@ def test_palette_unknown_buff_name_and_market_warnings(catalog):
     assert any(p["field"] == "チャットパレット" and p["level"] == "warning" for p in problems)
     assert any(p["field"].endswith("buff_name") and p["level"] == "warning" for p in problems)
     assert any("期待威力" in p["message"] and p["level"] == "warning" for p in problems)
-    normal = payload(基礎威力="8", ダイス威力="+1d6", チャットパレット="8+1d6+1d{物理補正} 【Ps-99 新規スキル】")
+    normal = payload(基礎威力="8", ダイス威力="+1d6", チャットパレット="8+1d6 【Ps-99 新規スキル】")
     assert not any(p["field"] == "チャットパレット" for p in inspect_payload("skill", normal, entry_id="Ps-99", stage="submit"))
 
 
@@ -269,7 +269,7 @@ def test_effect_common_schema_has_shared_choices(catalog):
 
 def test_new_skill_own_palette_id_is_replaced_but_other_drafts_still_block(catalog):
     draft = repo.create_draft("skill", "author", id_prefix="Ps")
-    repo.update_draft(draft.id, payload(基礎威力="8", ダイス威力="+1d6", チャットパレット=f"8+1d6+1d{{物理補正}} 【{draft.target_id} 新規スキル】",
+    repo.update_draft(draft.id, payload(基礎威力="8", ダイス威力="+1d6", チャットパレット=f"8+1d6 【{draft.target_id} 新規スキル】",
                                       特記="参照 X-abcdef12"))
     repo.submit_draft(draft.id)
     with pytest.raises(CatalogValidationError):

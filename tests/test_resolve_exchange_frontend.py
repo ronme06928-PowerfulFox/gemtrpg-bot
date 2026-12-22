@@ -58,10 +58,10 @@ def test_zero_faces_and_lost_dice_are_told_apart():
 const zero=view(step('fear_zero'),0).attacker.dice[2];
 assert.deepStrictEqual([zero.text,zero.state],['0','live']);
 const s=step('clash_basic');
-assert.deepStrictEqual(view(s,-1).attacker.dice.map(d=>d.text),['d4','d4']);
-assert.deepStrictEqual(view(s,0,0.5).attacker.dice.map(d=>d.text),['d4','d4']);  // 振っている間は目を見せない
+assert.deepStrictEqual(view(s,-1).attacker.dice.map(d=>d.text),['d8','d4']);  // ①は能力補正の分だけ大きい
+assert.deepStrictEqual(view(s,0,0.5).attacker.dice.map(d=>d.text),['d8','d4']);  // 振っている間は目を見せない
 assert.deepStrictEqual(view(s,0).attacker.dice.map(d=>[d.text,d.state]),[['1','live'],['3','breaking']]);
-assert.deepStrictEqual(view(s,1).attacker.dice.map(d=>[d.text,d.state]),[['4','live'],['✕','lost']]);
+assert.deepStrictEqual(view(s,1).attacker.dice.map(d=>[d.text,d.state]),[['6','live'],['✕','lost']]);
 // 強硬で戻ったダイスは出目0で打つ。
 const hard=step('hard_restored'),blows=x.exchangeBeats(hard).map((b,i)=>[b.stage,i]).filter(b=>b[0]==='attack');
 const back=view(hard,blows.at(-1)[1]).attacker.dice[2];
@@ -71,7 +71,7 @@ assert.deepStrictEqual([back.text,back.state,back.hard,back.active],['0','restor
 
 def test_powers_stay_inside_the_range_shown_next_to_them():
     _check(r"""
-const free=view(step('triple_free'),0).attacker;       // 5・9・12と能力補正5
+const free=view(step('triple_free'),0).attacker;
 assert.deepStrictEqual([free.power,free.range],[17,x.exchangeAt(step('triple_free'),0,1,names).attacker.range]);
 for(const [id,sample] of Object.entries(samples)) sample.steps.forEach((_,n)=>{
   const s=step(id,n);
@@ -94,9 +94,9 @@ for(const [id,sample] of Object.entries(samples)) sample.steps.forEach((_,n)=>{
   assert.strictEqual(sum(shown),x.damageSummary(s).total,id);
 });
 const free=x.damageSummary(step('triple_free'));
-assert.deepStrictEqual([free.dice,free.stat,free.effect],[26,5,0]);
-assert.strictEqual(x.landedDamage(step('triple_free'),2)[0].amount,9);          // 最後以外の打
-assert.deepStrictEqual(x.outcomeDamage(step('triple_free')).map(r=>r.amount),[12,5]);
+assert.deepStrictEqual([free.dice,free.effect],[41,0]);
+assert.strictEqual(x.landedDamage(step('triple_free'),2)[0].amount,14);         // 最後以外の打
+assert.deepStrictEqual(x.outcomeDamage(step('triple_free')).map(r=>r.amount),[17]);
 assert.strictEqual(x.damageSummary(step('barrier_absorb')).absorbed>0,true);
 assert.ok(x.outcomeDamage(step('rupture')).some(r=>r.status==='破裂'));
 """)
@@ -107,7 +107,7 @@ def test_captions_and_result_notes_say_what_happened():
 const s=step('clash_basic');
 assert.strictEqual(view(s,0,0.3).caption,'衝突1');
 assert.strictEqual(view(s,0).caption,'衝突1　乙の勝ち　甲の②が消滅');
-assert.strictEqual(view(s,2).caption,'甲の①　威力7');
+assert.strictEqual(view(s,2).caption,'甲の①　威力9');
 assert.strictEqual(view(step('draw'),0).caption,'衝突1　相殺　甲の①・乙の①が消滅');
 assert.match(view(step('evade_break'),1).caption,/^甲の①　威力\d+　→ 回避$/);
 assert.match(view(step('evade_break'),2).caption,/回避失敗/);
@@ -116,7 +116,7 @@ assert.strictEqual(view(step('evade_again',1),-1).caption,'再回避が反応');
 const hard=step('hard_loser'),beats=x.exchangeBeats(hard);
 assert.ok(view(hard,beats.length-1).caption.startsWith('強硬攻撃　'));
 assert.match(x.resultText(step('guard_win'),names).notes,/乙 バリア\+\d+/);
-assert.strictEqual(x.resultText(step('triple_free'),names).damage,'総ダメージ 31（ダイス 26 ／ 能力補正 5 ／ 効果 0）');
+assert.strictEqual(x.resultText(step('triple_free'),names).damage,'総ダメージ 41（ダイス 41 ／ 効果 0）');
 assert.match(x.resultText(step('barrier_absorb'),names).notes,/バリアで \d+ 軽減/);
 assert.match(x.resultText(step('defeat_midway'),names).notes,/甲の③は不発/);
 """)
@@ -180,7 +180,7 @@ assert.strictEqual(count(longest,n=>n==='power-roll'),10);
 assert.strictEqual(count(longest,n=>n.startsWith('attack-')),1);
 const free=play('triple_free');
 assert.strictEqual(count(free,n=>n.startsWith('attack-')),3);
-assert.deepStrictEqual(free.map(row=>row.filter(c=>c[0]==='resolve-damage').map(c=>c[1].amount)),[[],[],[],[5],[9],[12,5]]);
+assert.deepStrictEqual(free.map(row=>row.filter(c=>c[0]==='resolve-damage').map(c=>c[1].amount)),[[],[],[],[10],[14],[17]]);
 assert.ok(count(play('evade_win','defender_win'),(n,p)=>n.startsWith('attack-')&&p.mode==='draw')===3);
 assert.strictEqual(count(play('evade_win','defender_win'),n=>n==='hit-react'),0);
 })().catch(e=>{console.error(e);process.exitCode=1;});""")

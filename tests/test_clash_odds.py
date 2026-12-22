@@ -41,10 +41,6 @@ class _Totals:
             self.hurt(target_id, blow_damage(blow.power, side.rates, blow.outgoing))
             self.hurt(target_id, side.fissure)
 
-    def stat_damage(self, log, skill, target_id, amount):
-        if self.sides[skill.actor_id].deals_damage:
-            self.hurt(target_id, amount)
-
     def guard(self, log, actor_id, amount):
         self.shield[actor_id] += amount
 
@@ -99,26 +95,26 @@ def _case(attacker, defender=None):
 
 
 CASES = {
-    "単発どうし": ({"base": 1, "dice": [3], "stat_faces": 2}, {"base": 1, "dice": [2], "stat_faces": 3}),
-    "二連と単発": ({"base": 0, "dice": [2, 2], "stat_faces": 2}, {"base": 1, "dice": [3], "stat_faces": 0}),
+    "単発どうし": ({"base": 1, "dice": [3]}, {"base": 1, "dice": [2]}),
+    "二連と単発": ({"base": 0, "dice": [2, 2]}, {"base": 1, "dice": [3]}),
     "二連どうし": ({"base": 0, "dice": [2, 2]}, {"base": 0, "dice": [2, 3]}),
     "マッチ威力": ({"base": 0, "dice": [2, 2], "match_power": 1}, {"base": 1, "dice": [2, 2], "match_power": -1}),
-    "一方攻撃": ({"base": 1, "dice": [3, 2], "stat_faces": 2, "fissure": 2}, None),
-    "面数0の技": ({"base": 4, "dice": []}, {"base": 3, "dice": [2], "stat_faces": 1}),
-    "防御": ({"base": 2, "dice": [3, 2], "stat_faces": 2}, {"role": "guard", "base": 1, "dice": [3], "stat_faces": 2}),
+    "一方攻撃": ({"base": 1, "dice": [3, 2], "fissure": 2}, None),
+    "面数0の技": ({"base": 4, "dice": []}, {"base": 3, "dice": [2]}),
+    "防御": ({"base": 2, "dice": [3, 2]}, {"role": "guard", "base": 1, "dice": [3]}),
     "防御2個": ({"base": 2, "dice": [2, 2]}, {"role": "guard", "base": 1, "dice": [2, 2], "barrier": 0}),
-    "回避": ({"base": 1, "dice": [2, 2], "stat_faces": 2}, {"role": "evade", "base": 2, "dice": [3]}),
-    "回避2個": ({"base": 1, "dice": [2, 3, 2], "stat_faces": 2}, {"role": "evade", "base": 1, "dice": [2, 2]}),
-    "強硬の敗者": ({"base": 2, "dice": [2, 2], "hard": [2], "stat_faces": 2}, {"base": 2, "dice": [3], "stat_faces": 2}),
+    "回避": ({"base": 1, "dice": [2, 2]}, {"role": "evade", "base": 2, "dice": [3]}),
+    "回避2個": ({"base": 1, "dice": [2, 3, 2]}, {"role": "evade", "base": 1, "dice": [2, 2]}),
+    "強硬の敗者": ({"base": 2, "dice": [2, 2], "hard": [2]}, {"base": 2, "dice": [3]}),
     "強硬の勝者": ({"base": 2, "dice": [2, 2], "hard": [1, 2]}, {"base": 1, "dice": [2, 2], "hard": [1]}),
-    "強硬と防御": ({"base": 1, "dice": [2, 2], "hard": [1], "stat_faces": 2}, {"role": "guard", "base": 1, "dice": [3]}),
+    "強硬と防御": ({"base": 1, "dice": [2, 2], "hard": [1]}, {"role": "guard", "base": 1, "dice": [3]}),
     "牽制": ({"base": 1, "dice": [2, 2], "curb": True}, {"base": 1, "dice": [2, 2]}),
     "牽制と強硬": ({"base": 1, "dice": [2, 2], "curb": True}, {"base": 1, "dice": [2, 2], "hard": [2]}),
-    "倍率と軽減": ({"base": 3, "dice": [2, 2], "stat_faces": 2, "rates": {"outgoing": 1.5, "incoming": 0.75}},
+    "倍率と軽減": ({"base": 3, "dice": [2, 2], "rates": {"outgoing": 1.5, "incoming": 0.75}},
               {"base": 2, "dice": [2], "rates": {"outgoing": 0.5, "incoming": 1.25}, "fissure": 1}),
-    "既存のバリア": ({"base": 3, "dice": [2, 2], "stat_faces": 2, "barrier": 5}, {"base": 2, "dice": [2], "barrier": 3}),
+    "既存のバリア": ({"base": 3, "dice": [2, 2], "barrier": 5}, {"base": 2, "dice": [2], "barrier": 3}),
     "戦慄": ({"base": 1, "dice": [3, 4], "fear": 4}, {"base": 1, "dice": [2], "fear": 1}),
-    "ダメージなし": ({"base": 1, "dice": [2], "deals_damage": False, "stat_faces": 2, "fissure": 2}, None),
+    "ダメージなし": ({"base": 1, "dice": [2], "deals_damage": False, "fissure": 2}, None),
 }
 
 
@@ -132,10 +128,10 @@ def test_equals_every_roll_of_the_real_clash(name, summation):
 
 
 @pytest.mark.parametrize("name,attacker,defender", [
-    ("三連どうし", {"base": 1, "dice": [3, 4, 4], "stat_faces": 4}, {"base": 1, "dice": [3, 3, 4], "stat_faces": 3}),
-    ("三連と回避", {"base": 1, "dice": [3, 4, 4], "stat_faces": 4}, {"role": "evade", "base": 3, "dice": [4, 4]}),
-    ("強硬と防御", {"base": 2, "dice": [5, 5, 5], "hard": [3], "stat_faces": 4},
-     {"role": "guard", "base": 4, "dice": [6, 4], "stat_faces": 3}),
+    ("三連どうし", {"base": 1, "dice": [3, 4, 4]}, {"base": 1, "dice": [3, 3, 4]}),
+    ("三連と回避", {"base": 1, "dice": [3, 4, 4]}, {"role": "evade", "base": 3, "dice": [4, 4]}),
+    ("強硬と防御", {"base": 2, "dice": [5, 5, 5], "hard": [3]},
+     {"role": "guard", "base": 4, "dice": [6, 4]}),
 ])
 def test_bigger_dice_agree_with_many_random_clashes(name, attacker, defender):
     make, dice, runs = _case(attacker, defender), random.Random(74), 8000

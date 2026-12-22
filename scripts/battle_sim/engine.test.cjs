@@ -14,7 +14,7 @@ test('1 同値は敗北ではない。0面でも打数が残る',()=>{
   assert.equal(run(skill(0,[0,0]),zero).a.hits[0].hit,true)
 })
 test('2 防御同値で消える直前の値',()=>{
-  const r = run(skill(14),skill(5,[4],{cap:2,m:3}),'guard',[4,2])
+  const r = run(skill(14),skill(5,[4],{cap:2,m:3}),'guard',[6])
   assert.equal(r.draw,1)
   assert.equal(r.b.gain,11)
 })
@@ -29,14 +29,14 @@ test('4 回避は累積を消さず同値成功、最後の的中より先に勝
   assert.equal(r.b.loss,1)
   assert.deepEqual(r.log.map(e=>e.type).filter(t=>['衝突結果','決着','的中'].includes(t)),['衝突結果','衝突結果','衝突結果','決着','的中'])
 })
-test('5 0面と消滅、能力補正は最後に別枠で一度',()=>{
+test('5 0面と消滅、能力補正は①の面数を増やす',()=>{
   const a=skill(1,[2,3,0],{cap:4,on:[{die:3,type:'追加',value:3}]})
-  const f=run(a,zero,'free',[2,3,4])
-  assert.deepEqual(f.a.hits.map(h=>h.p),[3,6,6])
-  assert.equal(f.b.real,22)
-  const r=run(a,skill(10),'attack',[2,3,4])
-  assert.deepEqual(r.a.hits.map(h=>h.p),[3,6])
-  assert.equal(r.b.real,13)
+  const f=run(a,zero,'free',[6,3])
+  assert.deepEqual(f.a.hits.map(h=>h.p),[7,10,10])
+  assert.equal(f.b.real,30)
+  const r=run(a,skill(10),'attack',[6,3])
+  assert.deepEqual(r.a.hits.map(h=>h.p),[7,10])
+  assert.equal(r.b.real,17)
 })
 test('6 倍率、7 固定軽減、8 固定値と別途追加、9 零点で的中',()=>{
   assert.equal(damage(20,0,[30,20],[30,-20],0),33)
@@ -60,13 +60,13 @@ test('戦慄配分と平均',()=>{
     assert.deepEqual(fear(f,n).faces,e)
     assert.equal(fear(f,n).spent,f.reduce((s,x,i)=>s+x-e[i],0))
   }
-  for(const [i,x] of [11.5,10.5,8.5,5.5].entries()){
+  for(const [i,x] of [15,14,12,10.5].entries()){
     assert.equal(exact({a:skill(1,[3,3,3],{fear:i+6,cap:4}),b:zero,mode:'free'}).b.real,x)
   }
 })
 test('撃破、過剰、復活と攻撃者戦闘不能',()=>{
-  const c={a:skill(5,[0,0,0],{cap:6,on:[{die:1,type:'追加',value:2}]}),b:{...zero,hp:3},mode:'free'}
-  const r=fixed(c,[6])
+  const c={a:skill(5,[0,0,0],{on:[{die:1,type:'追加',value:2}]}),b:{...zero,hp:3},mode:'free'}
+  const r=fixed(c,[])
   assert.equal(r.b.over,4)
   assert.equal(r.a.skipped,2)
   assert.equal(r.a.hits[0].p,5)

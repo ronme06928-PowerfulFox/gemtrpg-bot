@@ -22,7 +22,6 @@ from manager.logs import setup_logger
 from manager import status as _status
 from manager.buffs.apply import apply_buff
 from manager.buffs.stats import remove_buff, get_buff_stat_mod, get_buff_stat_mod_details
-from manager.dice_roller import resolve_placeholders
 from manager.battle.origin_effects import get_effective_origin_id, compute_origin_skill_modifiers, build_origin_hit_changes
 
 logger = setup_logger(__name__)
@@ -584,7 +583,6 @@ def calculate_skill_preview(
             'get_status_value': get_status_value,
             'calculate_buff_power_bonus_parts': calculate_buff_power_bonus_parts,
             'get_effective_origin_id': get_effective_origin_id,
-            'resolve_placeholders': resolve_placeholders,
         },
     )
 

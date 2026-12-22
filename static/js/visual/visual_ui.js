@@ -88,9 +88,6 @@ const _resolveSidePowerLines = (side) => {
 
     const base = _toResolveNum(snapshot.base_power_after_mod, 0);
     const dice = _toResolveNum(snapshot.dice_power_after_roll, 0);
-    const physical = _toResolveNum(snapshot.physical_power, 0);
-    const magical = _toResolveNum(snapshot.magical_power, 0);
-    const attr = physical + magical;
     const flatBonus = _toResolveNum(snapshot.flat_power_bonus, 0);
     const final = _toResolveNum(snapshot.final_power, 0);
     const ruleBase = _toResolveNum(breakdown.rule_power_bonus, 0);
@@ -102,7 +99,7 @@ const _resolveSidePowerLines = (side) => {
     const matchPower = _toResolveNum(breakdown.match_power, 0);
 
     return {
-        line1: `基礎${baseShown} + ダイス${dice} + 属性${_signedResolveNum(attr)} + 定数${_signedResolveNum(flatShown)} = 合計${final}`,
+        line1: `基礎${baseShown} + ダイス${dice} + 定数${_signedResolveNum(flatShown)} = 合計${final}`,
         line2: `補正: 基礎威力${_signedResolveNum(baseMod)} / ダイス威力${_signedResolveNum(diceMod)} / マッチ威力${_signedResolveNum(matchPower)}`
     };
 };
@@ -645,9 +642,6 @@ window.openVisualLogHistoryModal = function () {
         const breakdown = (side && typeof side.power_breakdown === 'object') ? side.power_breakdown : {};
         const base = _toResolveNum(snapshot.base_power_after_mod, 0);
         const dice = _toResolveNum(snapshot.dice_power_after_roll, 0);
-        const physical = _toResolveNum(snapshot.physical_power, 0);
-        const magical = _toResolveNum(snapshot.magical_power, 0);
-        const attr = physical + magical;
         const flatBonus = _toResolveNum(snapshot.flat_power_bonus, 0);
         const final = _toResolveNum(snapshot.final_power, 0);
         const ruleBase = _toResolveNum(breakdown.rule_power_bonus, 0);
@@ -658,7 +652,7 @@ window.openVisualLogHistoryModal = function () {
         const matchPower = _toResolveNum(breakdown.match_power, 0);
         return {
             final,
-            line1: `基礎${baseShown} + ダイス${dice} + 属性${_signedResolveNum(attr)} + 定数${_signedResolveNum(flatShown)} = 合計${final}`,
+            line1: `基礎${baseShown} + ダイス${dice} + 定数${_signedResolveNum(flatShown)} = 合計${final}`,
             line2: `補正: 基礎威力${_signedResolveNum(baseMod)} / ダイス威力${_signedResolveNum(diceMod)} / マッチ威力${_signedResolveNum(matchPower)}`
         };
     };

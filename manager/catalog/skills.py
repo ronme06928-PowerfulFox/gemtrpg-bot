@@ -1,6 +1,5 @@
 """スキルの保存形式と既存の配信形式の変換・管理用の検査。"""
 from copy import deepcopy
-from pathlib import Path
 import json
 import re
 
@@ -11,37 +10,17 @@ from manager.cache_paths import SKILLS_CACHE_FILE
 from .skill_effect_tags import derive_skill_effect_tags
 from .skill_tag_validation import inspect_tag_conditions, walk_objects
 
-_NO_CORRECTION_NOTES = json.loads(
-    (Path(__file__).resolve().parents[2] / "data" / "skill_no_correction_notes.json").read_text(encoding="utf-8")
-)
-
-
-def omits_correction(category, notes):
-    expected = _NO_CORRECTION_NOTES.get(category) if isinstance(category, str) else None
-    if not expected or not isinstance(notes, str):
-        return False
-    for sentence in re.findall(r"(?:\[\[[^\]\n]+\]\]|[^。\n])+。?", notes):
-        plain = re.sub(r"\[\[[^|\]\n]+\|([^\]\n]+)\]\]", r"\1", sentence)
-        if plain.strip().removesuffix("。") == expected.removesuffix("。"):
-            return True
-    return False
-
-
 def standard_palette(payload, entry_id):
-    """威力・補正・名前から決まる、チャットパレットの定型。"""
-    category = payload.get("分類")
-    correction = {"物理": "+1d{物理補正}", "魔法": "+1d{魔法補正}"}.get(category, "")
-    if omits_correction(category, payload.get("特記")):
-        correction = ""
+    """威力と名前から決まる、チャットパレットの定型。能力補正は書かない。"""
     name, base, dice = (payload.get(key, "") for key in ("デフォルト名称", "基礎威力", "ダイス威力"))
-    return f"{base}{dice}{correction} 【{entry_id or ''} {name}】"
+    return f"{base}{dice} 【{entry_id or ''} {name}】"
 
 
-_DICE_TERM = re.compile(r"\+(?:(\d+)d(?:(\d+)|\{(?:物理補正|魔法補正)\})|\d+)")
+_DICE_TERM = re.compile(r"\+(?:(\d+)d(\d+)|\d+)")
 
 
 def read_dice(text):
-    """ダイス威力の面数を左から返す。能力補正と固定の値は数えない。読めなければ None。"""
+    """ダイス威力の面数を左から返す。固定の値は数えない。読めなければ None。"""
     if not isinstance(text, str) or _DICE_TERM.sub("", text):
         return None
     terms = [(int(match[1]), int(match[2])) for match in _DICE_TERM.finditer(text) if match[2]]
@@ -61,7 +40,7 @@ def _inspect_dice(payload, rule, add):
     """技のダイスと、打の指定・強硬・チャットパレットを照らす。"""
     dice = read_dice(payload.get("ダイス威力", ""))
     if dice is None:
-        add("ダイス威力", f"「+1d3+2d4」の形で、合わせて{MAX_DICE}個までにしてください。引くダイスは使えません")
+        add("ダイス威力", f"「+1d3+2d4」の形で、合わせて{MAX_DICE}個までにしてください。引くダイスは使えません。能力補正は分類から決まるので書きません")
         return
     palette = payload.get("チャットパレット", "")
     if palette and read_dice(re.sub(r"^\d+", "", palette_command(palette))) != dice:

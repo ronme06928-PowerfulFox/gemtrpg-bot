@@ -67,7 +67,7 @@ assert.deepEqual(clean(tools.timings([{...rows[2],deprecated:true}])),[]);
 
 def test_prose_fields_only_and_no_json_fields_marked():
     run_node(r"""
-for(const name of ['buff','skill_text_help','skill_dice','skill_text','skill_effects','skill_inputs','editor','skill'])vm.runInContext(fs.readFileSync(`static/js/master_data/${name}.js`,'utf8'),context);
+for(const name of ['buff','skill_text_help','skill_notes','skill_dice','skill_text','skill_effects','skill_inputs','editor','skill'])vm.runInContext(fs.readFileSync(`static/js/master_data/${name}.js`,'utf8'),context);
 const glossary=window.CatalogGlossary.form(window.CatalogGlossary.defaults());
 const buff=window.CatalogBuff.form(window.CatalogBuff.defaults());
 window.CatalogSkill.configure({effect_types:{},custom_effects:{},common_fields:{}},{});

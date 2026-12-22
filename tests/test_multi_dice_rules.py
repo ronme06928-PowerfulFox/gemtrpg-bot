@@ -73,13 +73,13 @@ def test_guard_has_no_hard_dice():
     assert "特記処理.hard_dice" in _problems({"hard_dice": [1]}, 分類="防御")
 
 
-@pytest.mark.parametrize("dice", ["-1d4", "2d4", "+1d4+?", "+65d4", "+1d{速度値}"])
+@pytest.mark.parametrize("dice", ["-1d4", "2d4", "+1d4+?", "+65d4", "+1d{速度値}", "+1d4+1d{物理補正}"])
 def test_unreadable_dice_are_refused(dice):
     assert "ダイス威力" in _problems(ダイス威力=dice)
 
 
 def test_palette_with_other_dice_is_refused():
-    assert "チャットパレット" in _problems(チャットパレット="3+1d3+1d4+1d{物理補正} 【Ps-99 試し】")
+    assert "チャットパレット" in _problems(チャットパレット="3+1d3+1d4 【Ps-99 試し】")
 
 
 def test_hard_tag_comes_from_the_dice():

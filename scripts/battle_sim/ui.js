@@ -12,7 +12,7 @@ for(const id of ['a','b']){
     <div class="name"><strong>${id==='a'?'A　仕掛ける側':'B　受ける側'}</strong>
     <select id="${id}Preset" aria-label="技の例"><option value="">技の例を選択</option><option value="0">単発 6＋1d5</option><option value="1">双撃 3＋2d4</option><option value="2">三連 1＋3d3</option><option value="3">砕晶三連（③破裂爆発）</option></select></div>
     <div class="grid">
-      ${field(id+'Base','基礎威力',base,-999)}${list(id+'Faces','各面',faces)}${field(id+'Cap','能力面数',4)}
+      ${field(id+'Base','基礎威力',base,-999)}${list(id+'Faces','各面',faces)}${field(id+'Cap','能力補正',4)}
       ${field(id+'Hp','HP',120,1,99999)}${field(id+'Barrier','バリア',0)}${field(id+'Fear','戦慄',0)}
     </div>
     <details><summary>威力・ダメージの補正</summary><div class="grid">
@@ -85,7 +85,7 @@ function stats(){
       sideRows.push([id+' 第'+(i+1)+'打',...[z.reach,z.hit,z.hp,z.all].map(v=>pct(ratio(v,s.uses))),fmt(ratio(z.again,s.uses)??0)])
     })
   }
-  const rows=[['算出','raw'],['通常','normal'],['能力補正','bonus'],['亀裂','crack'],['荊棘の自傷','prick'],['追加・起爆・終了時','extra'],['バリア吸収','absorbed'],['実HP減少','real'],['過剰','over'],['バリア獲得','gain'],['破壊回数','breaks'],['自然消滅','expired'],['残量','barrier'],['戦慄消費','spent'],['使用数','uses'],['撃破で未実行（攻撃側）','skipped']]
+  const rows=[['算出','raw'],['通常','normal'],['亀裂','crack'],['荊棘の自傷','prick'],['追加・起爆・終了時','extra'],['バリア吸収','absorbed'],['実HP減少','real'],['過剰','over'],['バリア獲得','gain'],['破壊回数','breaks'],['自然消滅','expired'],['残量','barrier'],['戦慄消費','spent'],['使用数','uses'],['撃破で未実行（攻撃側）','skipped']]
   const win=ratio(a.win,m), loss=ratio(b.win,m)
   const err=!exact&&!c.follow&&m && n*Math.min(win,1-win)>=10?('　A勝率の概算誤差 ±'+(196*Math.sqrt(win*(1-win)/n)).toFixed(2)+'pt（95%・正規近似）'):''
   $('stats').innerHTML=(m?`<div class="totals"><b>A　${rate(a.win)}</b>引分 ${rate(draw)}<b>${rate(b.win)}　B</b></div>

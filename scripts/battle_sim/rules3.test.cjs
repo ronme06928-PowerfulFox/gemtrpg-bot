@@ -8,24 +8,23 @@ const run=(a,b,mode='attack',rolls=[],rest={})=>fixed({a,b,mode,...rest},rolls)
 const zero=skill(0)
 const ps=s=>s.hits.map(h=>h.p)
 
-test('10〜12 能力補正は倍率・軽減・回避判定の外で、的中時だけ',()=>{
-  assert.equal(run(skill(10,[0],{cap:5,out:[100]}),zero,'free',[5]).b.real,25)
-  const r=run(skill(3,[0],{cap:5}),skill(0,[0],{r:6}),'free',[5])
-  assert.deepEqual([r.b.normal,r.b.bonus,r.b.real],[0,5,5])
-  // 回避側の能力補正は振らない（出目の指定はAの補正だけ）。
-  const e=run(skill(10,[0],{cap:5}),skill(12,[0],{cap:4}),'evade',[5])
-  assert.deepEqual([e.a.hits[0].hit,e.b.real],[false,0])
+test('10〜12 能力補正は①の面数になり、倍率・軽減・回避判定の中に入る',()=>{
+  assert.equal(run(skill(10,[0],{cap:5,out:[100]}),zero,'free',[5]).b.real,30)
+  assert.equal(run(skill(3,[0],{cap:5}),skill(0,[0],{r:6}),'free',[5]).b.real,2)
+  assert.deepEqual(ps(run(skill(3,[2,4],{cap:5}),zero,'free',[7,4]).a),[10,14])
+  const e=run(skill(10,[0],{cap:5}),skill(12),'evade',[5])
+  assert.deepEqual([e.a.hits[0].hit,e.b.real],[true,15])
 })
 test('13 強硬ダイスは面数0で元の位置に復帰する',()=>{
   const a=skill(3,[4,4,4],{cap:6,hard:[3]})
-  const cases=[[zero,'free',[2,4,3,5],31],[skill(17),'attack',[2,4,3,5],28],
-    [skill(9),'attack',[1,1,1,1,1,1,1,2,5],15],[skill(18),'attack',[2,4,3,5,2,4,5,2,5],8]]
+  const cases=[[zero,'free',[2,4,3],26],[skill(12),'attack',[2,4,3],23],
+    [skill(9),'attack',[1,1,1,1,1,7],20],[skill(18),'attack',[2,4,3,2,4,5],3]]
   for(const [b,mode,rolls,total] of cases) assert.equal(run(a,b,mode,rolls).b.real,total)
 })
-test('14 ダイス再使用は累積し、能力補正は最後に一度',()=>{
-  const r=run(skill(3,[4,4],{cap:5,on:[{die:2,type:'再使用',limit:2}]}),zero,'free',[2,4,5,3,1])
+test('14 ダイス再使用は累積する',()=>{
+  const r=run(skill(3,[4,4],{cap:5,on:[{die:2,type:'再使用',limit:2}]}),zero,'free',[2,4,3,1])
   assert.deepEqual(ps(r.a),[5,9,12,13])
-  assert.equal(r.b.real,44)
+  assert.equal(r.b.real,39)
   assert.throws(()=>run(skill(3,[4],{on:[{die:1,type:'再使用'}]}),zero,'free',[1]),/上限/)
   assert.throws(()=>run(skill(3,[4],{on:[{type:'再使用',limit:1}]}),zero,'free',[1]),/打/)
 })
@@ -64,7 +63,7 @@ test('18 破裂は同じ技の後の打で起爆し、起爆の打が消える�
 test('19 牽制の半減は与増減に加算し、強硬を持つ相手には働かない',()=>{
   const a=skill(10,[0],{cap:5,curb:true,out:[50]})
   assert.equal(run(a,zero,'attack',[5]).b.real,15)
-  assert.equal(run(a,skill(0,[0],{hard:[1]}),'attack',[5]).b.real,20)
+  assert.equal(run(a,skill(0,[0],{hard:[1]}),'attack',[5]).b.real,22)
 })
 test('牽制との衝突で消えた強硬は同値でも復帰しない。マッチの勝ちは不要',()=>{
   const b=skill(5,[0,0],{hard:[2]})
@@ -77,13 +76,13 @@ test('20 自傷で倒れたら相手の勝ち。同時なら引き分け。強�
   const r=run(a,skill(0,[0,0]))
   assert.deepEqual([r.clashes,r.b.win,r.a.hits.length,r.b.hits.length],[1,1,0,0])
   assert.equal(run(a,skill(0,[0,0],{hp:1,thorn:1})).draw,1)
-  // 連撃の途中なら残りと能力補正を失う。
-  const f=run(skill(1,[0,0],{cap:4,hp:5,thorn:5}),zero,'free',[4])
+  // 連撃の途中なら残りの打を失う。
+  const f=run(skill(1,[0,0],{hp:5,thorn:5}),zero,'free')
   assert.deepEqual([f.b.real,f.a.skipped],[1,1])
 })
 test('21 防御に敗れても強硬は出る',()=>{
   const r=run(skill(3,[0,0,0],{cap:5,hard:[3]}),skill(11),'guard',[5,5,5])
-  assert.deepEqual([r.b.win,r.b.gain,r.b.real,r.b.barrier],[1,11,0,3])
+  assert.deepEqual([r.b.win,r.b.gain,r.b.real,r.b.barrier],[1,11,0,8])
 })
 test('敗者の強硬は勝者の攻撃の後。引き分けでは出ず、守備は回避だけが反応する',()=>{
   const a=skill(1,[0],{hard:[1]}), b=skill(7)
@@ -119,7 +118,7 @@ test('回避の残存率と再使用の平均は手計算と一致する',()=>{
   const near=(x,y)=>assert.ok(Math.abs(x-y)<1e-9,x+' '+y)
   for(const [base,faces,rate] of [[6,[5],.6],[3,[4,4],.75],[1,[3,3,3],8/9]])
     near(exact({a:skill(base,faces),b:skill(6,[5]),mode:'evade'}).b.kept,rate)
-  for(const [limit,mean] of [[1,26.5],[2,39.5],[3,55]])
+  for(const [limit,mean] of [[1,30],[2,45],[3,62.5]])
     near(exact({a:skill(3,[4,4],{cap:4,on:[{die:2,type:'再使用',limit}]}),b:zero,mode:'free'}).b.real,mean)
 })
 test('全規則を混ぜても内訳と確率が合う',()=>{
@@ -130,7 +129,7 @@ test('全規則を混ぜても内訳と確率が合う',()=>{
     const r=sample({a:s,b:{...s,curb},mode,follow:[{skill:s}],wait:[{role:'guard',skill:s,speed:1,slot:1,from:0}]},2000,5)
     for(const t of [r.a,r.b]) {
       assert.ok(Math.abs(t.raw-t.real-t.absorbed-t.over)<1e-8)
-      assert.ok(Math.abs(t.raw-t.normal-t.bonus-t.crack-t.prick-t.extra)<1e-8)
+      assert.ok(Math.abs(t.raw-t.normal-t.crack-t.prick-t.extra)<1e-8)
     }
     assert.ok(r.a.hits.every(h=>h.reach>=h.hit&&h.hit>=h.hp))
   }

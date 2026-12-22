@@ -56,7 +56,6 @@ const CLASSIC_SCRIPTS = [
   'js/visual/visual_socket.js',
   'js/visual/visual_main.js',
   'js/tab_visual_battle.js',
-  'js/tab_skill_search.js',
   'js/modals.js',
   'js/modals/behavior_flow_editor_modal.js',
   'js/modals/encounter_placement.js',

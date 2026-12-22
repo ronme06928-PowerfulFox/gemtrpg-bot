@@ -9,8 +9,7 @@
   const defaults = () => ({...Object.fromEntries(fields.slice(0,-1).map(([key])=>[key,''])),分類:'物理',ダイス威力:'+0',特記処理:{},marks:[]});
   function configure(value, refs) { schemas = value; references = refs; }
   function palette(payload, id) {
-    const correction = window.CatalogSkillNotes.omitsCorrection(payload.分類, payload.特記) ? '' : {物理:'+1d{物理補正}',魔法:'+1d{魔法補正}'}[payload.分類] || '';
-    return `${payload.基礎威力 || ''}${payload.ダイス威力 || ''}${correction} 【${id || ''} ${payload.デフォルト名称 || ''}】`;
+    return `${payload.基礎威力 || ''}${payload.ダイス威力 || ''} 【${id || ''} ${payload.デフォルト名称 || ''}】`;
   }
   // ダイスを変えた後の中身。パレットが項目どおりだったときは、一緒に作り直す。
   function changeDice(payload, id, action, die, value) {
@@ -43,7 +42,7 @@
     const rootInput = effects.control('対象範囲',root.target_scope,{options:['opposing_team','same_team','any','self'],labels:{opposing_team:'敵陣営',same_team:'同陣営',any:'全陣営',self:'自分'}},'data-rule-field="target_scope" data-value-type="string"');
     const list = root.effects;
     const extra = Object.keys(root).some(key=>!['schema','id','target_scope','cost','power_bonus','tags','effects','hard_dice'].includes(key)) ? fallback() : '';
-    const effectForm = `<h3>効果</h3>${effects.keyToggle()}${rootInput}${extra}${Array.isArray(list) ? list.map((effect,index)=>effects.form(effect,index,schemas,references,window.CatalogSkillDice.parse(payload.ダイス威力)?.faces.length)).join('') : list === undefined ? '' : fallback()}<button type="button" class="cat-button" data-effect-action="add">効果を追加</button>`;
+    const effectForm = `<h3>効果</h3>${effects.keyToggle()}${rootInput}${extra}${Array.isArray(list) ? list.map((effect,index)=>effects.form(effect,index,schemas,references,window.CatalogSkillDice.parse(payload.ダイス威力)?.length)).join('') : list === undefined ? '' : fallback()}<button type="button" class="cat-button" data-effect-action="add">効果を追加</button>`;
     return input + `<section class="cat-field-wide cat-rule-editor">${!section ? '<h3>特記処理</h3>'+tags()+costForm+bonus() : ''}${effectForm}<span class="cat-field-error" id="cat-error-特記処理">${h(errors['特記処理'])}</span><span class="cat-field-error" data-skill-error></span></section>`;
   }
   function effectTagChips(tags) {

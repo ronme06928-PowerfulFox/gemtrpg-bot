@@ -74,7 +74,7 @@ def test_cost_sources_use_only_new_key():
 
 
 def test_no_correction_matches_server_browser_palette_and_reader(catalog):
-    from manager.catalog.skills import omits_correction
+    from manager.battle.stat_correction import correction_stat, omits_correction
     notes = json.loads((ROOT / "data/skill_no_correction_notes.json").read_text(encoding="utf-8"))
     cases = []
     for category, word_id, note in [("物理", "W-53", notes["物理"]), ("魔法", "W-54", notes["魔法"])]:
@@ -88,16 +88,18 @@ def test_no_correction_matches_server_browser_palette_and_reader(catalog):
             ("補助", note, False), (category, "", False),
         ]:
             assert omits_correction(classification, value) == expected
-            correction = "" if expected or classification == "補助" else f"+1d{{{classification}補正}}"
+            correction = "" if expected or classification == "補助" else f"{classification}補正"
+            assert correction_stat(classification, value) == ((correction, 1) if correction else None)
             payload = {"分類": classification, "特記": value, "基礎威力": "8", "ダイス威力": "+1d6",
                        "コスト": "FPを2消費", "デフォルト名称": "試験",
-                       "チャットパレット": f"8+1d6{correction} 【E-26 試験】"}
+                       "チャットパレット": "8+1d6 【E-26 試験】"}
             problems = inspect_payload("skill", payload, stage="draft", entry_id="E-26")
             assert not any(row["field"] == "チャットパレット" for row in problems)
-            cases.append([payload, expected])
+            cases.append([payload, expected, correction])
     run_node("const cases = " + json.dumps(cases, ensure_ascii=False) + ";\n" + r"""
 for (const name of ['skill_effects','skill_inputs','skill_dice','editor','skill']) vm.runInContext(fs.readFileSync(`static/js/master_data/${name}.js`,'utf8'),context);
-for (const [payload, expected] of cases) {
+for (const [payload, expected, correction] of cases) {
+  assert.equal(window.CatalogSkillNotes.correctionOf(payload)?.param||'',correction);
   assert.equal(window.CatalogSkillNotes.omitsCorrection(payload.分類,payload.特記),expected);
   assert.equal(window.CatalogSkill.palette(payload,'E-26'),payload.チャットパレット);
   if (expected) {

@@ -19,7 +19,6 @@ class Skill:
     role: str
     base: int
     dice: list
-    stat_faces: int
     match_power: int
     hard: list
     curb: bool
@@ -37,7 +36,7 @@ class Skill:
     def heading(self):
         return {"actor_id": self.actor_id, "role": self.role, "base": self.base,
                 "dice": [faces if die in self.live else None for die, faces in enumerate(self.dice, 1)],
-                "stat_faces": self.stat_faces, "match_power": self.match_power,
+                "match_power": self.match_power,
                 "hard": list(self.hard), "curb": self.curb, "fear": self.fear}
 
 
@@ -60,7 +59,6 @@ class Reaction(NamedTuple):
 
 class Draw(NamedTuple):
     rolls: list  # 位置ごとの出目。割れたダイスは None
-    stat: int
     power: int
 
 
@@ -97,10 +95,10 @@ def fear_faces(faces, fear):
     return result, spent
 
 
-def prepare(actor_id, role, *, base, dice, stat_faces=0, match_power=0, hard=(), curb=False, fear=0):
+def prepare(actor_id, role, *, base, dice, match_power=0, hard=(), curb=False, fear=0):
     """技を1回の使用の形にする。`fear` は使う人の戦慄。技ダイスがなければ面数0の1個とする。"""
     faces, spent = fear_faces([max(0, value) for value in dice] or [0], fear)
-    return Skill(actor_id, role, max(0, base), faces, max(0, stat_faces), match_power, list(hard), curb, spent)
+    return Skill(actor_id, role, max(0, base), faces, match_power, list(hard), curb, spent)
 
 
 def resolve(attacker, target_id, defender=None, *, roll, host, summation=False):
@@ -144,10 +142,9 @@ class _Exchange:
     def die(self, faces):
         return self.roll(faces) if faces else 0
 
-    def draw(self, skill, with_stat=True):
+    def draw(self, skill):
         rolls = [self.die(faces) if die in skill.live else None for die, faces in enumerate(skill.dice, 1)]
-        stat = self.die(skill.stat_faces) if with_stat else 0
-        return Draw(rolls, stat, skill.base + sum(value for value in rolls if value is not None) + stat)
+        return Draw(rolls, skill.base + sum(value for value in rolls if value is not None))
 
     def lose(self, skill, enemy, all_dice=False):
         """末尾のダイスを割り、割れた番号を返す。牽制を受けた強硬は戻らない。"""
@@ -190,8 +187,7 @@ class _Exchange:
             lost = [self.lose(skill, enemy, self.summation) if mine <= theirs else []
                     for skill, enemy, mine, theirs in zip(skills, reversed(skills), power, reversed(power))]
             winner = None if power[0] == power[1] else SIDES[power[1] > power[0]]
-            self.log.add("clash", rolls=[draw.rolls for draw in draws], stat=[draw.stat for draw in draws],
-                         power=power, winner=winner, lost=lost)
+            self.log.add("clash", rolls=[draw.rolls for draw in draws], power=power, winner=winner, lost=lost)
             if winner:
                 self.host.clashed(self.log, self.skills[winner], self.skills[_other(winner)])
             for skill in skills:
@@ -228,8 +224,8 @@ class _Exchange:
     def strike(self, side, draw, *, evader=None, outgoing=0, hard=False):
         skill, target_id = self.skills[side], self.actors[_other(side)]
         queue, rolls = skill.blows, {die: draw.rolls[die - 1] if die in skill.live else 0 for die in skill.blows}
-        self.log.add("strike", side=side, dice=list(queue), rolls=list(rolls.values()), stat=draw.stat, hard=hard)
-        power, landed, reused = skill.base, False, False
+        self.log.add("strike", side=side, dice=list(queue), rolls=list(rolls.values()), hard=hard)
+        power, reused = skill.base, False
         while queue:
             die = queue.pop(0)
             restored = die in skill.restored
@@ -239,7 +235,6 @@ class _Exchange:
             self.log.add("blow", die=die, roll=value, power=power, restored=restored, reused=reused)
             reused = False
             if not self.evades(side, power, evader):
-                landed = True
                 reused = bool(self.host.hit(self.log, skill, target_id, blow))
             self.host.recoil(self.log, skill.actor_id)
             if self.is_down():
@@ -248,17 +243,15 @@ class _Exchange:
                 break
             if reused:
                 queue.insert(0, die)
-        if landed and draw.stat and not self.is_down():
-            self.host.stat_damage(self.log, skill, target_id, draw.stat)
         if evader and evader.live:
             self.decide(_other(side))
 
     def evades(self, side, power, evader):
-        """回避判定。能力補正とマッチ威力は含めず、同値は回避の成功。"""
+        """回避判定。マッチ威力は含めず、同値は回避の成功。"""
         if not evader or not evader.live:
             return False
         skill = self.skills[side]
-        draw = self.draw(evader, with_stat=False)
+        draw = self.draw(evader)
         evaded = draw.power >= power
         lost = [] if evaded else self.lose(evader, skill)
         self.log.add("evade", rolls=draw.rolls, power=draw.power, evaded=evaded, lost=lost)

@@ -18,7 +18,7 @@ THORNS, TANGLE, FEAR, FISSURE, RUPTURE = "荊棘", "重絡", "戦慄", "亀裂",
 
 
 def skill_input(base, dice, **rest):
-    return {"role": "attack", "base": base, "dice": dice, "stat_faces": 0, "match_power": 0, "hard": [], "curb": False,
+    return {"role": "attack", "base": base, "dice": dice, "match_power": 0, "hard": [], "curb": False,
             "flat": 0, "outgoing": [], "effects": [], **rest}
 
 
@@ -40,7 +40,7 @@ class Table:
         self.calls = []
 
     def use(self, actor_id, skill):
-        keys = ("base", "dice", "stat_faces", "match_power", "hard", "curb")
+        keys = ("base", "dice", "match_power", "hard", "curb")
         used = prepare(actor_id, skill["role"], fear=self.get(actor_id, FEAR), **{key: skill[key] for key in keys})
         self.effects[id(used)] = (skill, [0] * len(skill["effects"]))
         self.fear[id(used)] = (self.get(actor_id, FEAR), self.spent.get(actor_id, 0))
@@ -118,9 +118,6 @@ class Table:
                 self.put(log, target_id, RUPTURE, 0)
                 self.hurt(log, target_id, "rupture", amount)
         return again
-
-    def stat_damage(self, log, skill, target_id, amount):
-        self.hurt(log, target_id, "stat", amount)
 
     def wither(self, log, actor_id):
         if self.get(actor_id, THORNS):
@@ -204,8 +201,8 @@ def test_a_skill_without_dice_has_one_blow_of_zero():
 
 
 def test_negative_base_and_faces_stop_at_zero():
-    used = prepare("a", "attack", base=-2, dice=[-1, 2], stat_faces=-1)
-    assert (used.base, used.dice, used.stat_faces) == (0, [0, 2], 0)
+    used = prepare("a", "attack", base=-2, dice=[-1, 2])
+    assert (used.base, used.dice) == (0, [0, 2])
 
 
 def table_for(*skills, table=None, **actors):

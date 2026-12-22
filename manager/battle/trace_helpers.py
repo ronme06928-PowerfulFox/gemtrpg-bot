@@ -81,15 +81,11 @@ def _format_power_snapshot_line(actor_name, snapshot):
     base_power = _to_int(snapshot.get('base_power_after_mod'))
     dice_power = _to_int(snapshot.get('dice_power_after_roll'))
     const_power = _to_int(snapshot.get('constant_power_after_roll'))
-    physical = _to_int(snapshot.get('physical_power'))
-    magical = _to_int(snapshot.get('magical_power'))
-    dice_stat = _to_int(snapshot.get('dice_stat_power'))
     flat = _to_int(snapshot.get('flat_power_bonus'))
     final_power = _to_int(snapshot.get('final_power'))
 
     return (
         f"{actor_name}: 基礎{base_power} / ダイス{dice_power} / 固定{const_power} / "
-        f"物理{physical:+} / 魔法{magical:+} / ダイス補正{dice_stat:+} / "
         f"フラット{flat:+} / 最終{final_power}"
     )
 
@@ -190,9 +186,6 @@ def _sanitize_power_snapshot(snapshot):
         'base_power_after_mod': _to_int(snapshot.get('base_power_after_mod')),
         'dice_power_after_roll': _to_int(snapshot.get('dice_power_after_roll')),
         'constant_power_after_roll': _to_int(snapshot.get('constant_power_after_roll')),
-        'physical_power': _to_int(snapshot.get('physical_power')),
-        'magical_power': _to_int(snapshot.get('magical_power')),
-        'dice_stat_power': _to_int(snapshot.get('dice_stat_power')),
         'flat_power_bonus': _to_int(snapshot.get('flat_power_bonus')),
         'final_power': _to_int(snapshot.get('final_power')),
     }

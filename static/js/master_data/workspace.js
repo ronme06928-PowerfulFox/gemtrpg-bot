@@ -1060,7 +1060,6 @@
       if (control.id === 'cat-effect-keys') { window.CatalogSkillEffects.setShowKeys(control.checked);renderInput();panel.querySelector('#cat-effect-keys')?.focus();return; }
       if (control.dataset.diceFaces) { changeDice(control,'faces',control.value); return; }
       if (control.dataset.diceHard) { changeDice(control,'hard',control.checked); return; }
-      if (control.dataset.diceStat !== undefined) { changeDice(control,'stat',control.value); return; }
       rememberRaw(control);
       if (control.id === 'cat-skill-tag-input') { state.skillTagInput = control.value; return; }
       if (control.id === 'cat-bonus-operation') { state.bonusOperation = control.value; return; }

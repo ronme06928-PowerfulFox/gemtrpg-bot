@@ -19,7 +19,7 @@
           <option value="evade">攻撃 vs 回避</option><option value="free">一方攻撃</option>
         </select></label>
         <div id="actors"></div>
-        <p>各面は先頭からカンマ区切り。0 は残存する0固定。能力は物理・魔法の該当する補正後面数。</p>
+        <p>各面は先頭からカンマ区切り。0 は残存する0固定。能力補正は①の面数に加算。</p>
         <details><summary>同一ラウンドの後続攻撃</summary>
           <p>A が同じ技で B に続けて一方攻撃。再回避を優先し、待機は2回目以降に使用。待機の性能は B の設定値。</p>
           <div class="grid">
@@ -46,7 +46,7 @@
       </section>
       <section><small>03　/　REPLAY</small><h2>一戦を追う</h2>
         <label>固定出目<input id="values" placeholder="例　2,3,1,4,5,3"></label>
-        <p>通常は各衝突で A の技→能力→ B の技→能力。一方攻撃と対回避は最初に A の技→能力を振ります。回避する B は各打で技だけを振り、再使用の目はその打の後に入ります。0面は入力不要、1面は1を指定。抽選した出目を編集して再現できます。</p>
+        <p>通常は各衝突で A → B の順。一方攻撃と対回避は最初に A を振ります。回避する B は各打で振り、再使用の目はその打の後に入ります。0面は入力不要、1面は1を指定。抽選した出目を編集して再現できます。</p>
         <div class="row"><button id="random">新しく振る</button><button id="replay">指定した目で再現</button></div>
         <div id="events"></div>
       </section>

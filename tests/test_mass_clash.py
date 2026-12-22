@@ -100,13 +100,12 @@ def test_fear_shrinks_every_match_but_is_spent_once_at_the_end(monkeypatch):
     assert [event["value_after"] for event in table.events("status", 1) if event["name"] == "戦慄"] == [7, 4]
 
 
-def test_thorns_and_stat_damage_apply_per_target(monkeypatch):
+def test_thorns_and_the_stat_apply_per_target(monkeypatch):
     table = Table(monkeypatch, char("A", "enemy", states={"荊棘": 2, "荊棘重絡": 2}), char("B", "ally"),
                   char("C", "ally"), char("D", "ally"), char("E", "ally"))
-    table.mass("a", "A", skill("wide", 1, [2], 3)).run()
+    table.mass("a", "A", skill("wide", 1, [2], stat=True)).run()
     assert [table.damage(step) for step in range(4)] == [
-        [(who, "normal", 3), ("A", "thorns", 2), (who, "stat", 3)] if who != "E" else
-        [("E", "normal", 3), ("E", "stat", 3)] for who in "BCDE"]
+        [(who, "normal", 6), ("A", "thorns", 2)] if who != "E" else [("E", "normal", 6)] for who in "BCDE"]
 
 
 @pytest.mark.parametrize("speeds,answered", [((3, 7), "b2"), ((7, 3), "b1"), ((5, 5), "b1")])
@@ -183,8 +182,8 @@ def test_self_destruct_waits_for_the_last_target(table):
 
 @pytest.mark.parametrize("kind", ["individual", "summation"])
 def test_records_replay_to_the_next_step(table, kind):
-    table.mass("a", "A", skill("wide", 5, [4, 4], 3, effects=[_state("破裂", 2)]), kind)
-    table.slot("b", "B", skill("atk", 4, [6, 2], 3), "a").slot("c", "C", skill("def", 4, [4], kind="防御"), "a").run()
+    table.mass("a", "A", skill("wide", 5, [4, 4], stat=True, effects=[_state("破裂", 2)]), kind)
+    table.slot("b", "B", skill("atk", 4, [6, 2], stat=True), "a").slot("c", "C", skill("def", 4, [4], kind="防御"), "a").run()
     for before, after in zip(table.steps, table.steps[1:]):
         assert _replay(before["exchange"])["A"] == after["exchange"]["start"]["A"]
     assert "exchange" not in table.steps[0]["outcome_payload"]["delegate_summary"]
