@@ -152,6 +152,7 @@ class Viewer:
     def status(self, event):
         states = self.state[event["target"]]["states"]
         assert states.get(event["name"], 0) != event["value_after"], "変わらない値は出さない"
+        assert event["value_after"] >= 0
         states.pop(event["name"], None)
         if event["value_after"]:
             states[event["name"]] = event["value_after"]

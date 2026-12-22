@@ -153,6 +153,8 @@ const samples=[
   sample('thorns','荊棘と重絡','攻撃する側が1打ごとに自分で傷つく。重絡の回数だけ荊棘が残る。',use(3,[4,4,4],{stat_faces:4}),b(null),[2,1,3,4],{actor:{states:{荊棘:5,重絡:2}}}),
   sample('thorns_defeat','荊棘で倒れて負ける','衝突の自傷で倒れ、相手の勝ちになる。相手の打は出ない。',use(9,[4,4]),b(use(1,[4,4])),[3,3,1,2],{actor:{hp:5,states:{荊棘:5}}}),
   sample('fear_zero','戦慄で0になったダイス','③は面数0でも残り、出目0で攻撃する。',use(3,[4,5,2],{stat_faces:4}),b(null),[2,3,1],{actor:{states:{戦慄:5}}}),
+  sample('fear_twice','1段で2つの技を使ったときの戦慄','自分の技と待機の回避の両方が弱まるが、戦慄3は1回分しか減らない。',
+    use(3,[4],{hard:[1]}),{...b(use(9,[5])),states:{戦慄:3}},[1,2,1],{reserve:[{slot:2,speed:6,from:0,skill:evade(6,[5])}]}),
   sample('defeat_midway','連撃の途中で倒す','②で倒れ、③と能力補正は出ない。',use(3,[4,4,4],{stat_faces:4}),b(null,{hp:12}),[2,3,4,4]),
   sample('barrier_absorb','バリアが吸いきる','HPが減らなくても的中し、効果は入る。',use(3,[4,4],{stat_faces:4,effects:[on(1,'破裂',2)]}),b(null,{barrier:30}),[2,3,4]),
   sample('mass_individual','広域個別を3人へ','対決・防御・一方攻撃の3段。相手ごとに最初のダイスから振り直す。',use(4,[4,4],{stat_faces:4}),
@@ -192,7 +194,8 @@ function generate(seed) {
     follow:!summation&&chance(35)?Array.from({length:roll(2)},()=>skillOf('attack')):[]}
   return build('case_'+String(seed).padStart(3,'0'),input,roll)
 }
-const cases=Array.from({length:240},(_,i)=>generate(i+1))
+// 1374 は打つダイスのない勝者、4671 は1段で2回使う戦慄。1万件の比較で見つかった食い違いを残す。
+const cases=[...Array.from({length:240},(_,i)=>i+1),1374,4671].map(generate)
 
 module.exports={samples,cases,write,file}
 if(require.main===module) {

@@ -44,7 +44,7 @@ const BattleSim = (() => {
       if(on.some(x=>x.type==='再使用'&&!x.limit)) throw Error('再使用には回数の上限を指定してください')
       if(on.some(x=>x.type==='再使用'&&!x.die)) throw Error('再使用には対象の打を指定してください')
       // live は残存、back は攻撃時に復帰する強硬。どちらも元の位置（0始まり）。
-      const skill={owner,role,faces,spent,on,live:faces.map((_,i)=>i),back:[],
+      const skill={owner,role,faces,spent,on,had:owner.fear,before:owner.spent,live:faces.map((_,i)=>i),back:[],
         hard:(s.hard??[]).map(x=>x-1),curb:!!s.curb,
         base:pos(s.base),cap:pos(s.cap??0),m:s.m??0,flat:s.flat??0,out:s.out??[]}
       owner.uses++
@@ -53,10 +53,12 @@ const BattleSim = (() => {
       return skill
     }
     function settle(s) {
-      s.owner.fear-=s.spent
-      s.owner.spent+=s.spent
+      // 使い始めの戦慄のうち、ほかの技がまだ消費していない分だけを減らす。新しく付いた分は残す。
+      const spent=Math.min(s.spent,pos(s.had-(s.owner.spent-s.before)))
+      s.owner.fear-=spent
+      s.owner.spent+=spent
       if(s.role!=='attack') wither(s.owner)
-      emit('精算',{側:s.owner.id,消費:s.spent,戦慄残:s.owner.fear})
+      emit('精算',{側:s.owner.id,消費:spent,戦慄残:s.owner.fear})
     }
     function draw(s,capped=true) {
       const x=s.faces.map((f,i)=>s.live.includes(i)?die(f):0), cap=capped?die(s.cap):0
