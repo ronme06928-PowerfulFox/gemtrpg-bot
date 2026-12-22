@@ -85,6 +85,17 @@ class Use:
         self.deals_damage = _skill_deals_damage(self.data)
 
 
+def prepare_skill(actor_id, data, spec, fear):
+    """スキルのデータと `dice_spec` から、計算に渡す技を作る。見込みも同じものを使う。"""
+    return prepare(actor_id, ENGINE_ROLES[_resolve_skill_role(data)], **spec,
+                   hard=_extract_rule_data_from_skill(data).get("hard_dice") or (), curb=_is_feint_skill(data), fear=fear)
+
+
+def blow_damage(power, rates, outgoing=0):
+    """本体の1打のダメージ。`outgoing` は、この打にだけ加える与ダメージ増減（％）。"""
+    return int(max(0, power) * max(0, rates["outgoing"] + outgoing / 100) * rates["incoming"] + 1e-9)
+
+
 def _aims_at_target(effect):
     return (effect.get("target") or "target") == "target" and effect.get("target_select") != "RANDOM"
 
@@ -197,8 +208,7 @@ class _Host:
         fear, before = (use.mass and use.mass.fear) or (self.get(use.char, FEAR), self.spent.get(use.id, 0))
         if use.mass:
             use.mass.fear = fear, before
-        use.skill = prepare(use.id, use.role, **use.preview["dice_spec"], hard=use.rule.get("hard_dice") or (),
-                            curb=_is_feint_skill(use.data), fear=fear)
+        use.skill = prepare_skill(use.id, use.data, use.preview["dice_spec"], fear)
         self.fear[use.skill] = fear, before
         self.register(use)
         if is_auto_defense_skill_data(use.data):
@@ -399,9 +409,7 @@ class _Host:
     def strike_damage(self, use, target, blow, fissure):
         """本体のダメージ。続けて、バフの追加ダメージと亀裂を別々に与える。"""
         rates = compute_damage_multipliers(use.char, target, context=self.context(actor_skill_data=use.data))
-        outgoing = max(0, rates["outgoing"] + blow.outgoing / 100)
-        power = max(0, blow.power + get_stage_damage_dealt_mod(self.game, use.char))
-        normal = int(power * outgoing * rates["incoming"] + 1e-9)
+        normal = blow_damage(blow.power + get_stage_damage_dealt_mod(self.game, use.char), rates, blow.outgoing)
         won, lost = self.losses.get(target["id"], (None, None))
         if won is use:
             normal = reduce_match_loss_damage(lost.char, use.char, lost.data, normal, check_condition)

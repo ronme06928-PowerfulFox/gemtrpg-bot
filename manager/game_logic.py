@@ -559,10 +559,6 @@ def calculate_skill_preview(
     target_char,
     skill_data,
     rule_data=None,
-    custom_skill_name=None,
-    senritsu_max_apply=0,
-    external_base_power_mod=0,
-    external_final_power_mod=0,
     context=None
 ):
     return _power_preview.calculate_skill_preview(
@@ -570,10 +566,6 @@ def calculate_skill_preview(
         target_char,
         skill_data,
         rule_data=rule_data,
-        custom_skill_name=custom_skill_name,
-        senritsu_max_apply=senritsu_max_apply,
-        external_base_power_mod=external_base_power_mod,
-        external_final_power_mod=external_final_power_mod,
         context=context,
         deps={
             'compute_origin_skill_modifiers': compute_origin_skill_modifiers,

@@ -62,7 +62,7 @@ def test_automatic_tags_do_not_collide_with_manual_tags(catalogs):
 
 def test_cache_battle_tag_decisions_match_before_cleanup(catalogs, monkeypatch, sample_actor):
     from events.battle import intent_targets
-    from manager.battle import evade_slot_selector, match_rules, pve_intent_planner, skill_access, skill_rules
+    from manager.battle import pve_intent_planner, skill_access, skill_rules
     from manager.battle.skill_rules import is_attack_skill, is_evade_skill
 
     defense = {"D-00", "D-02", "D-05", "E-06"}
@@ -73,16 +73,16 @@ def test_cache_battle_tag_decisions_match_before_cleanup(catalogs, monkeypatch, 
     unmatchable = {"C-00", "E-12"}
     # 判定結果は改修前のキャッシュ全件から採取した。
     runtime = {skill_id: to_memory(payload, skill_id) for skill_id, payload in catalogs.items()}
-    for module in (intent_targets, pve_intent_planner, evade_slot_selector, skill_access):
+    for module in (intent_targets, pve_intent_planner, skill_access):
         monkeypatch.setattr(module, "all_skill_data", runtime)
 
     for skill_id, skill in runtime.items():
         role = "evade" if skill_id in evade else "defense" if skill_id in defense else "attack"
         assert skill_rules._resolve_skill_role(skill) == role, skill_id
         assert is_attack_skill(skill) == (skill_id not in defense | evade | gem | {"C-00", "E-25"}), skill_id
-        assert is_evade_skill(skill) == evade_slot_selector._is_evade_skill(skill_id) == (skill_id in evade), skill_id
-        assert match_rules.is_defense_or_evasion_skill(skill) == (skill_id in defense | evade), skill_id
-        assert match_rules.is_unmatchable_skill(skill) == (skill_id in unmatchable), skill_id
+        assert is_evade_skill(skill) == (skill_id in evade), skill_id
+        assert skill_rules.is_defense_or_evasion_skill(skill) == (skill_id in defense | evade), skill_id
+        assert skill_rules.is_unmatchable_skill(skill) == (skill_id in unmatchable), skill_id
         for tags in (intent_targets._build_tags(skill_id, None), pve_intent_planner._build_pve_intent_tags(skill_id)):
             assert tags["mass_type"] == mass.get(skill_id), skill_id
             assert tags["instant"] == (skill_id in gem), skill_id

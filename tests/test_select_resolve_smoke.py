@@ -1499,26 +1499,6 @@ def test_case30ab_target_unplaced_after_resolve_start_keeps_resolve_start_only(m
     assert "RESOLVE_END" not in seen_timings
 
 
-def test_case30ac_cancelled_slot_is_ignored_by_evade_insert_selection(monkeypatch):
-    battle_common, _ = _mods()
-    attacker = _make_actor("A1", "ally")
-    defender = _make_actor("B1", "enemy")
-    state = _base_state([attacker, defender])
-    _add_slot(state, "A_slot", "A1", "ally", 10, 0)
-    _add_slot(state, "B_slot", "B1", "enemy", 9, 0)
-    _set_intent(state, "B_slot", "B1", "ev_b", "single_slot", "A_slot")
-    state["battle_state"]["slots"]["B_slot"]["cancelled_without_use"] = True
-
-    monkeypatch.setattr(battle_common, "is_dodge_lock_active", lambda *_args, **_kwargs: True)
-    monkeypatch.setattr(battle_common, "get_dodge_lock_skill_id", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(battle_common, "_is_evade_skill", lambda *_args, **_kwargs: True)
-
-    picked, reason = battle_common.select_evade_insert_slot(state, state["battle_state"], "B1", "A_slot")
-
-    assert picked is None
-    assert reason is None
-
-
 def test_case30c_ally_target_pair_does_not_form_clash(monkeypatch):
     _, battle_core = _mods()
     a1 = _make_actor("A1", "ally")

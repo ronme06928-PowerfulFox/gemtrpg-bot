@@ -14,13 +14,8 @@ def _skill(skill_id, power):
 
 
 
-def _corrected(power):
-    # 威力の見込みと広域合算：補正前2以上は−1して最低1、補正前1以下は変えない。
-    return power - 1 if power > 1 else power
-
-
 def _lowered(power):
-    # 複数ダイスの計算：基礎から1を引き、0で止める。
+    # 基礎から1を引き、0で止める。
     return max(0, power - 1)
 
 
@@ -36,7 +31,7 @@ def test_valwaire_clash_and_preview_apply_once_with_floor(monkeypatch, power, or
     monkeypatch.setattr(duel, "all_skill_data", {"ATT": attack, "DEF": defense})
     monkeypatch.setattr(room_manager, "active_room_states", {"room_t": state})
     monkeypatch.setattr(duel, "get_room_state", lambda _: state)
-    expected = _corrected(power) if origin == 13 else power
+    expected = _lowered(power) if origin == 13 else power
     preview = calculate_skill_preview(attacker, defender, attack)
     assert preview["min_damage"] == preview["max_damage"] == expected
     result = core._resolve_clash_by_existing_logic("room_t", state, attacker, defender, attack, defense)
@@ -59,11 +54,11 @@ def test_valwaire_one_sided_power_has_same_floor(monkeypatch, power, origin):
     assert defender["hp"] == 100 - (_lowered(power) if origin == 13 else power)
 
 
-def test_other_final_power_debuff_is_not_given_a_floor():
+def test_other_final_power_debuff_also_stops_at_zero():
     actor, target = _make_char("A1", "ally"), _make_char("B1", "enemy")
     actor["_final_power_bonus"] = -5
     preview = calculate_skill_preview(actor, target, _skill("ATT", 2))
-    assert preview["min_damage"] == -3
+    assert preview["min_damage"] == 0
 
 
 @pytest.mark.parametrize("power", [5, 2, 1, 0])

@@ -8,43 +8,17 @@ CORRECTIONS = ("物理補正", "魔法補正")
 PLACES = {"base": "基礎威力", "dice": "ダイスの面", "final": "最終威力"}
 SOURCES = {"self": "自分の", "target": "相手の"}
 OPERATORS = {"GT": "より大きい", "GTE": "以上", "LT": "未満", "LTE": "以下", "EQUALS": ""}
-TERM = r"(?:\d+d-?\d+|\d+)"
-FORMULA = re.compile(rf"-?{TERM}(?:[+-]{TERM})*")
 PALETTE = re.compile(r"(-?\d+)((?:[+-](?:\d+d(?:-?\d+|\{[^{}]+\})|\d+))*)")
 
 
-def _palette_formula(palette):
+def _check_palette(palette):
     if not isinstance(palette, str) or not palette.strip():
         raise ValueError("チャットパレットが空なので計算できません。")
     command = re.sub(r"【.*?】|\[.*?\]", "", palette).strip()
     command = re.sub(r"^/(?:sroll|sr|roll|r)\s*", "", command, flags=re.IGNORECASE)
     command = re.sub(r"\s+", "", command.rsplit(":", 1)[-1])
-    match = PALETTE.fullmatch(command)
-    if not match:
+    if not PALETTE.fullmatch(command):
         raise ValueError("チャットパレットの式を読み取れません。")
-    return match.groups()
-
-
-def _range(command):
-    command = command.replace("+-", "-")
-    if not FORMULA.fullmatch(command):
-        raise ValueError("計算後の式を読み取れません。")
-    low = high = twice_avg = 0
-    terms = []
-    for sign, term in re.findall(rf"([+-]?)({TERM})", command):
-        factor = -1 if sign == "-" else 1
-        if "d" in term:
-            count, faces = map(int, term.split("d"))
-            if faces <= 0:
-                continue
-            first, last = count, count * faces
-        else:
-            first = last = int(term)
-        low += first if factor == 1 else -last
-        high += last if factor == 1 else -first
-        twice_avg += factor * (first + last)
-        terms.append((sign or ("+" if terms else "")) + term)
-    return low, twice_avg / 2, high, "".join(terms) or "0"
 
 
 def _place(rule):
@@ -121,7 +95,7 @@ def _without_target(rule):
 def preview_skill_power(payload, params):
     if not isinstance(payload, dict) or not isinstance(params, dict):
         raise ValueError("スキルと補正はJSONオブジェクトで指定してください。")
-    _palette_formula(payload.get("チャットパレット"))
+    _check_palette(payload.get("チャットパレット"))
     values = {name: params.get(name, 0) for name in CORRECTIONS}
     if any(type(value) is not int or value < 0 for value in values.values()):
         raise ValueError("補正は0以上の整数で指定してください。")
@@ -141,7 +115,8 @@ def preview_skill_power(payload, params):
 
     def calculate(rules):
         result = calculate_skill_preview(actor, {}, skill, rule_data={**rule, "power_bonus": rules})
-        return _range(result["final_command"])
+        low, high = result["min_damage"], result["max_damage"]
+        return low, (low + high) / 2, high, result["final_command"]
 
     try:
         low, avg, high, dice = calculate([row for _, row in active])

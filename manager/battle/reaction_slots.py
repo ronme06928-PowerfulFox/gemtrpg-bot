@@ -5,8 +5,10 @@
 from extensions import all_skill_data
 from manager.battle.action_slot_mode import get_action_unavailable_reason
 from manager.battle.clash_host import Choice
-from manager.battle.match_rules import is_defense_or_evasion_skill, is_unmatchable_skill
-from manager.battle.skill_rules import _is_non_clashable_ally_support_pair, _is_same_team_slot_pair, is_evade_skill
+from manager.battle.skill_rules import (
+    _is_non_clashable_ally_support_pair, _is_same_team_slot_pair, is_defense_or_evasion_skill, is_evade_skill,
+    is_unmatchable_skill,
+)
 from manager.battle.system_skills import consume_auto_defense_charge, get_system_skill
 from manager.battle.timeline_helpers import _is_actor_placed
 

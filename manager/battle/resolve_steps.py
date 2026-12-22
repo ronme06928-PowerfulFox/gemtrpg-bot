@@ -1,8 +1,8 @@
 """1段の処理と記録。単体と広域が共有する（計画74 §6「広域の接続」）。"""
-from manager.battle.match_rules import is_defense_or_evasion_skill, is_unmatchable_skill
 from manager.battle.reaction_slots import declared_skill, select_reaction
 from manager.battle.resolve_queue_helpers import prepare_normal_slot_usage
 from manager.battle.skill_reuse import reuse_label, schedule_reuse
+from manager.battle.skill_rules import is_defense_or_evasion_skill, is_unmatchable_skill
 
 
 def mirror_core(names):

@@ -73,15 +73,29 @@ def test_only_real_match_candidates(scene,mode,monkeypatch):
     assert call(skill_ids=['atk'])=={'odds':{}}
 
 
-def test_contention_and_evade_use_existing_selectors(scene,monkeypatch):
+def test_waiting_guard_is_forecast_only_while_its_match_is_broken(scene,monkeypatch):
+    """相手の守備が別の人を狙っていても、その対決が成立しないなら、待機としてこちらの攻撃に応じる。"""
     battle=scene['battle_state']
+    monkeypatch.setitem(all_skill_data,'def',{'id':'def','分類':'防御','tags':['防御'],'target_scope':'enemy'})
+    scene['characters'].append({**copy.deepcopy(scene['characters'][0]),'id':'c'})
+    battle['slots']['third']={'actor_id':'c','team':'ally'}
     battle['intents']['b1']['target']['slot_id']='third'
-    battle['slots']['third']={'actor_id':'third','team':'ally'}
-    battle['intents']['third']={'skill_id':'atk','committed':True,'target':{'type':'single_slot','slot_id':'b1'}}
-    assert call(skill_ids=['atk'])=={'odds':{}}
-    monkeypatch.setattr(room_odds,'select_evade_insert_slot',lambda *args:('b1','evade_slot_reuse'))
+    battle['intents']['b1'].setdefault('tags',{})['no_redirect']=True
     assert 'atk' in call(skill_ids=['atk'])['odds']
-    monkeypatch.setattr(room_odds,'select_evade_insert_slot',lambda *args:('another_slot','evade_slot_reuse'))
+    battle['intents']['third']={'skill_id':'atk','target':{'type':'single_slot','slot_id':'b1'}}
+    assert call(skill_ids=['atk'])=={'odds':{}}
+
+
+@pytest.mark.parametrize('kind',['mass_individual','mass_summation'])
+def test_answer_to_a_wide_attack_is_forecast_for_the_fastest_slot(scene,monkeypatch,kind):
+    battle=scene['battle_state']
+    monkeypatch.setitem(all_skill_data,'def',{'id':'def','tags':['広域'],'target_scope':'enemy','mass_type':kind})
+    battle['intents']['b1'].update(target={'type':kind,'slot_id':None},tags={'mass_type':kind})
+    battle['slots']['a1']['initiative']=3
+    assert 'atk' in call(skill_ids=['atk'])['odds']
+    battle['slots']['a2']={'actor_id':'a','team':'ally','initiative':8}
+    assert 'atk' in call(skill_ids=['atk'])['odds']
+    battle['intents']['a2']={'skill_id':'atk','target':{'type':'single_slot','slot_id':'b1'}}
     assert call(skill_ids=['atk'])=={'odds':{}}
 
 

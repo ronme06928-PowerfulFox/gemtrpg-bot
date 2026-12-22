@@ -1,8 +1,12 @@
 import json
 import re
+from itertools import groupby
 
 from manager.battle import buff_power as _buff_power
-from manager.battle.origin_power import valwaire_floor_after_correction
+from manager.battle.clash_engine import prepare
+from manager.battle.skill_rules import is_evade_skill
+
+MAX_DICE = 64  # 1つの技のダイスの数の上限
 
 
 def calculate_power_bonus(actor, target, power_bonus_data, context=None, get_value_for_condition_fn=None):
@@ -97,10 +101,6 @@ def calculate_skill_preview(
     target_char,
     skill_data,
     rule_data=None,
-    custom_skill_name=None,
-    senritsu_max_apply=0,
-    external_base_power_mod=0,
-    external_final_power_mod=0,
     context=None,
     deps=None,
 ):
@@ -150,7 +150,6 @@ def calculate_skill_preview(
     final_base_power = (
         raw_base_power
         + base_power_buff_mod
-        + _to_int(external_base_power_mod)
         + temp_base_power_mod
         + origin_base_power_mod
     )
@@ -159,12 +158,11 @@ def calculate_skill_preview(
         'base_power': raw_base_power,
         'base_power_buff_mod': base_power_buff_mod,
         'temp_base_power_mod': temp_base_power_mod,
-        'external_mod': _to_int(external_base_power_mod),
         'origin_base_power_mod': origin_base_power_mod,
         'origin_final_power_mod': origin_final_power_mod,
         'origin_dice_power_mod': origin_dice_power_mod,
         'final_base_power': final_base_power,
-        'final_power_mod': _to_int(external_final_power_mod) + temp_final_power_mod + origin_final_power_mod,
+        'final_power_mod': temp_final_power_mod + origin_final_power_mod,
         'timing': _pick_first(skill_data, ['タイミング', 'timing'], ''),
         'range': _pick_first(skill_data, ['距離', '射程', 'range'], ''),
         'category': _pick_first(skill_data, ['分類', '種別', 'category'], ''),
@@ -181,7 +179,7 @@ def calculate_skill_preview(
             rule_data = {}
 
     bonus_power = 0
-    final_power_bonus = _to_int(external_final_power_mod) + temp_final_power_mod + origin_final_power_mod
+    final_power_bonus = temp_final_power_mod + origin_final_power_mod
     dice_bonus_power = origin_dice_power_mod
 
     rule_base_bonus = 0
@@ -206,25 +204,12 @@ def calculate_skill_preview(
         dice_bonus_power += rule_dice_bonus
         final_power_bonus += rule_final_bonus
 
-        if senritsu_max_apply == 0:
-            senritsu_max_apply = rule_data.get('senritsu_max', 0)
-
     power_stat_choice = _resolve_power_stat_choice(skill_data, rule_data, actor_char, get_status_value_fn=get_status_value)
     selected_power_value = 0
     selected_power_param = None
     if isinstance(power_stat_choice, dict):
         selected_power_value = _to_int(power_stat_choice.get("selected_value", 0), 0)
         selected_power_param = str(power_stat_choice.get("selected_param", "") or "").strip() or None
-
-    # 戦慄はカテゴリ依存だけにせず、スタック保持時は基本上限(3)で適用する。
-    # （カテゴリ判定は後方互換として残す）
-    if senritsu_max_apply == 0:
-        category = _pick_first(skill_data, ['分類', '種別', 'category'], '')
-        current_senritsu_for_cap = _to_int(get_status_value(actor_char, '戦慄'))
-        if current_senritsu_for_cap > 0:
-            senritsu_max_apply = 3
-        elif category and ('戦慄' in category or '荊棘' in category):
-            senritsu_max_apply = 3
 
     buff_bonus_parts = calculate_buff_power_bonus_parts(
         actor_char, target_char, skill_data, context=context
@@ -246,9 +231,8 @@ def calculate_skill_preview(
     if selected_power_value and isinstance(power_stat_choice, dict):
         if power_stat_choice.get("apply_as") == "final_power":
             total_flat_bonus += selected_power_value
-    skill_details['senritsu_max_apply'] = senritsu_max_apply
     skill_details['additional_power'] = total_flat_bonus
-    skill_details['base_power_mod'] = base_power_buff_mod + _to_int(external_base_power_mod) + temp_base_power_mod + origin_base_power_mod
+    skill_details['base_power_mod'] = base_power_buff_mod + temp_base_power_mod + origin_base_power_mod
     skill_details['final_power_total_mod'] = final_power_bonus
 
     palette = _pick_first(skill_data, [key_palette, 'palette'], '')
@@ -268,12 +252,10 @@ def calculate_skill_preview(
         else:
             dice_part = _pick_first(skill_data, [key_dice_power, 'dice_power'], '2d6')
 
-    resolved_dice = resolve_placeholders(dice_part, actor_char)
-
     correction_details = []
     if "attribute_usage" in buff_bonus_parts:
         correction_details.append({"source": "属性使用の最終威力", "value": buff_bonus_parts["attribute_usage"]})
-    total_base_mod = base_power_buff_mod + _to_int(external_base_power_mod) + temp_base_power_mod + origin_base_power_mod
+    total_base_mod = base_power_buff_mod + temp_base_power_mod + origin_base_power_mod
     if total_base_mod != 0:
         correction_details.append({'source': key_base_power, 'value': total_base_mod})
 
@@ -313,95 +295,16 @@ def calculate_skill_preview(
     if valvile_correction != 0:
         correction_details.append({'source': 'ヴァルヴァイル補正', 'value': valvile_correction})
 
-    processed_dice = resolved_dice
     if dice_bonus_power != 0:
-        def modify_dice_faces(m):
-            sign = m.group(1) or ''
-            num = m.group(2)
-            faces = int(m.group(3))
-            new_faces = max(1, faces + dice_bonus_power)
-            return f"{sign}{num}d{new_faces}"
-
-        processed_dice = re.sub(r'([+-]?)(\d+)d(\d+)', modify_dice_faces, processed_dice, count=1)
         correction_details.append({'source': key_dice_power, 'value': dice_bonus_power})
 
-    senritsu_dice_reduction = 0
-    if senritsu_max_apply > 0:
-        current_senritsu = _to_int(get_status_value(actor_char, '戦慄'))
-        apply_val = min(current_senritsu, senritsu_max_apply) if current_senritsu > 0 else 0
-
-        # Use already-resolved dice expression so 戦慄 also applies when faces come from chat palette.
-        dice_m = re.search(r'([+-]?)(\d+)d(\d+)', processed_dice)
-        if dice_m and apply_val > 0:
-            orig_faces = int(dice_m.group(3))
-            if orig_faces > 1:
-                max_red = orig_faces - 1
-                senritsu_dice_reduction = min(apply_val, max_red)
-
-                def reduce_dice_faces(m):
-                    sign = m.group(1) or ''
-                    num = m.group(2)
-                    faces = int(m.group(3))
-                    new_faces = max(1, faces - senritsu_dice_reduction)
-                    return f"{sign}{num}d{new_faces}"
-
-                processed_dice = re.sub(r'([+-]?)(\d+)d(\d+)', reduce_dice_faces, processed_dice, count=1)
-                skill_details['senritsu_dice_reduction'] = senritsu_dice_reduction
-
-    final_dice_part = processed_dice
-    if total_flat_bonus != 0:
-        if str(processed_dice).strip() in ['', '0']:
-            final_dice_part = f"{total_flat_bonus}"
-        else:
-            final_dice_part += f"{'+' if total_flat_bonus > 0 else ''}{total_flat_bonus}"
-
-    if final_dice_part.startswith('+') or final_dice_part.startswith('-'):
-        final_command = f"{final_base_power}{final_dice_part}"
-    else:
-        final_command = f"{final_base_power}+{final_dice_part}"
-
-    tokens = re.split(r'([+-])', final_command)
-    range_min = 0
-    range_max = 0
-    current_sign = 1
-
-    for token in tokens:
-        token = token.strip()
-        if not token:
-            continue
-        if token == '+':
-            current_sign = 1
-            continue
-        if token == '-':
-            current_sign = -1
-            continue
-
-        dice_match = re.match(r'^(\d+)d(\d+)$', token)
-        if dice_match:
-            num = int(dice_match.group(1))
-            sides = int(dice_match.group(2))
-            d_min = num
-            d_max = num * sides
-            if current_sign == 1:
-                range_min += d_min
-                range_max += d_max
-            else:
-                range_min -= d_max
-                range_max -= d_min
-            continue
-
-        try:
-            val = int(token)
-            range_min += current_sign * val
-            range_max += current_sign * val
-        except ValueError:
-            pass
-
-    if valvile_correction:
-        range_min = valwaire_floor_after_correction(range_min)
-        range_max = valwaire_floor_after_correction(range_max)
-    skill_details['range_min'] = range_min
-    skill_details['range_max'] = range_max
+    dice_spec = _dice_spec(final_base_power + total_flat_bonus, str(dice_part or ""), dice_bonus_power,
+                           actor_char, get_status_value, resolve_placeholders)
+    evades = is_evade_skill(skill_data)
+    skill = prepare(actor_char.get("id"), "evade" if evades else "attack", **dice_spec,
+                    fear=_to_int(get_status_value(actor_char, '戦慄')))
+    faces = [value for value in (*skill.dice, 0 if evades else skill.stat_faces) if value]  # 回避判定に能力補正は使わない
+    range_min, range_max = skill.base + len(faces), skill.base + sum(faces)
 
     dice_term_sources = []
     try:
@@ -422,21 +325,19 @@ def calculate_skill_preview(
         "base_power": raw_base_power,
         "base_power_mod": total_base_mod,
         "base_power_buff_mod": base_power_buff_mod,
-        "external_base_power_mod": _to_int(external_base_power_mod),
         "temp_base_power_mod": temp_base_power_mod,
         "final_base_power": final_base_power,
         "rule_power_bonus": rule_base_bonus,
         "buff_power_bonus": _to_int(buff_bonus_parts.get("base", 0)),
         "rule_final_power_bonus": rule_final_bonus,
         "buff_final_power_bonus": _to_int(buff_bonus_parts.get("final", 0)),
-        "external_final_power_mod": _to_int(external_final_power_mod),
         "temp_final_power_mod": temp_final_power_mod,
         "valvile_correction": valvile_correction,
         "final_power_mod": final_power_bonus,
         "rule_dice_bonus_power": rule_dice_bonus,
         "buff_dice_bonus_power": _to_int(buff_bonus_parts.get("dice", 0)),
         "dice_bonus_power": dice_bonus_power,
-        "senritsu_dice_reduction": senritsu_dice_reduction,
+        "senritsu_dice_reduction": skill.fear,
         "physical_correction": delta_phys,
         "magical_correction": delta_mag,
         "dice_stat_correction": delta_dice_pow,
@@ -448,35 +349,45 @@ def calculate_skill_preview(
     }
 
     return {
-        "final_command": final_command,
-        "dice_spec": _dice_spec(final_base_power + total_flat_bonus, str(dice_part or ""), dice_bonus_power,
-                                actor_char, get_status_value),
+        "final_command": _command(skill, evades),
+        "dice_spec": dice_spec,
         "min_damage": range_min,
         "max_damage": range_max,
-        "damage_range_text": f"{range_min} ~ {range_max}",
         "correction_details": correction_details,
-        "senritsu_dice_reduction": senritsu_dice_reduction,
+        "senritsu_dice_reduction": skill.fear,
         "skill_details": skill_details,
         "power_breakdown": power_breakdown,
     }
 
 
-def _dice_spec(base, dice_part, dice_power, actor, get_status_value):
+def _command(skill, evades):
+    """基礎＋技ダイス＋能力補正の式。戦慄を反映し、続く同じ面数はまとめる。"""
+    terms = [f"{len(list(group))}d{faces}" for faces, group in groupby(skill.dice) if faces]
+    if skill.stat_faces and not evades:
+        terms.append(f"1d{skill.stat_faces}")
+    return "+".join([str(skill.base), *terms])
+
+
+def _dice_spec(base, dice_part, dice_power, actor, get_status_value, resolve_placeholders):
     """複数ダイスの計算に渡す形（基礎・技ダイスの面数・能力補正の面数）。戦慄は含めない。
 
     引くダイスは、データを直すまで平均の切り捨てを基礎から引く。
     """
     dice, stat_faces = [], 0
-    pattern = r"([+-]?)\s*(\d+)d(?:\{([^}]+)\}|(\d+))"
-    for sign, count, param, faces in re.findall(pattern, dice_part):
-        count, faces = int(count), int(get_status_value(actor, param) or 0) if param else int(faces)
+    pattern = r"([+-]?)\s*(\d+)d(?:\{([^}]+)\}|(-?\d+))"
+    terms = [(sign, int(count), param, max(0, int(get_status_value(actor, param) or 0) if param else int(faces)))
+             for sign, count, param, faces in re.findall(pattern, dice_part)]
+    if sum(count for _, count, _, _ in terms) > MAX_DICE:
+        raise ValueError(f"ダイスは合わせて{MAX_DICE}個までです。")
+    for sign, count, param, faces in terms:
         if sign == "-":
             base -= count * (faces + 1) // 2
         elif param in ("物理補正", "魔法補正"):
-            stat_faces += count * max(0, faces)
+            stat_faces += count * faces
         else:
             dice += [max(0, faces + dice_power)] * count
-    base += sum(int(value) for value in re.findall(r"[+-]?\d+", re.sub(pattern, "", dice_part)))
+    rest = resolve_placeholders(re.sub(pattern, "", dice_part), actor)
+    base += sum(int(value) for value in re.findall(r"[+-]?\d+", rest))
     return {"base": base, "dice": dice, "stat_faces": stat_faces}
 
 

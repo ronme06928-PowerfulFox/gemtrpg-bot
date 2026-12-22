@@ -74,7 +74,7 @@ def test_calculate_skill_preview_grants_final_power_against_coloration_target():
     )
 
     assert int(preview["skill_details"]["final_power_total_mod"]) == 1
-    assert "+1" in str(preview.get("final_command", ""))
+    assert preview["dice_spec"]["base"] == 1
 
 
 def test_calculate_skill_preview_grants_final_power_to_any_ally_against_coloration_target():
@@ -91,7 +91,7 @@ def test_calculate_skill_preview_grants_final_power_to_any_ally_against_colorati
     )
 
     assert int(preview["skill_details"]["final_power_total_mod"]) == 1
-    assert "+1" in str(preview.get("final_command", ""))
+    assert preview["dice_spec"]["base"] == 1
 
 
 def test_compute_origin_skill_modifiers_for_flodias_reads_enemy_team_origin():

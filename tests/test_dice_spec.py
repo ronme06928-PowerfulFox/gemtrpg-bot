@@ -58,3 +58,23 @@ def test_valwaire_lowers_the_base():
 def test_struggle_uses_the_chosen_stat_as_base():
     spec = calculate_skill_preview(_char(), _char(), get_system_skill("SYS-STRUGGLE"))["dice_spec"]
     assert spec == {"base": 5, "dice": [], "stat_faces": 0}
+
+
+@pytest.mark.parametrize("palette, fields, fear, command, low, high", [
+    ("3+2d4+1d6+1d{物理補正}", {}, 0, "3+2d4+1d6+1d5", 7, 22),
+    ("3+2d4+1d{物理補正}", {}, 3, "3+1d3+1d2+1d5", 6, 13),  # 面数は後ろのダイスから減る。能力補正は減らない
+    ("3+2d4+1d{物理補正}", {"分類": "回避"}, 0, "3+2d4", 5, 11),  # 回避判定に能力補正は使わない
+    ("7+0", {}, 9, "7", 7, 7),
+    ("4+1d1+1d2", {}, 3, "4", 4, 4),
+])
+def test_command_and_range_are_the_first_clash(palette, fields, fear, command, low, high):
+    actor = _char()
+    actor["states"] = [{"name": "戦慄", "value": fear}]
+    skill = {"id": "t", "チャットパレット": palette, "基礎威力": palette[0], **fields}
+    preview = calculate_skill_preview(actor, _char(), skill)
+    assert (preview["final_command"], preview["min_damage"], preview["max_damage"]) == (command, low, high)
+
+
+def test_absurd_number_of_dice_is_refused():
+    with pytest.raises(ValueError, match="64個"):
+        _spec("3+999999999d6")

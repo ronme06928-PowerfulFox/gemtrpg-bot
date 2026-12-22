@@ -4,7 +4,6 @@ from collections import Counter
 import json
 import logging
 import os
-import re
 from pathlib import Path
 import subprocess
 import sys
@@ -19,9 +18,6 @@ logging.disable(logging.CRITICAL)
 from extensions import all_skill_data, all_buff_data  # noqa: E402
 from manager.cache_paths import load_json_cache, SKILLS_CACHE_FILE, BUFF_CATALOG_CACHE_FILE  # noqa: E402
 from manager.drill.match import calculate_match  # noqa: E402
-from manager.drill.distribution import dice_distribution  # noqa: E402
-from manager.game_logic import calculate_skill_preview  # noqa: E402
-from manager.battle.skill_rules import _extract_rule_data_from_skill  # noqa: E402
 
 
 def character(key, team, correction):
@@ -33,34 +29,20 @@ def character(key, team, correction):
 
 
 def benchmark(actor, target):
-    candidates=[]
-    for key, skill in all_skill_data.items():
+    """登録済みの全スキルを同じ技どうしで計算し、かかった時間を測る。"""
+    elapsed = {}
+    for key in list(all_skill_data):
+        start = perf_counter()
         try:
-            preview=calculate_skill_preview(actor,target,skill,rule_data=_extract_rule_data_from_skill(skill))
-            counts,_=dice_distribution(preview['final_command'])
-            if len(counts)**2 <= 65536:
-                candidates.append((sum(int(n) for n in re.findall(r'(\d+)d',preview['final_command'])),len(counts),key,preview['final_command']))
-        except (ValueError,TypeError,AttributeError,ArithmeticError):
+            calculate_match(actor, target, key, key)
+        except ValueError as error:
+            elapsed.setdefault('failed', []).append(f'{key}: {error}')
             continue
-    dice_count,width,key,command=max(candidates)
-    elapsed=[]
-    for _ in range(5):
-        start=perf_counter()
-        calculate_match(actor,target,key,key)
-        elapsed.append((perf_counter()-start)*1000)
-    # Stress the supported limit too, rather than measuring only today's small cache.
-    all_skill_data['DRILL-BENCH']={'id':'DRILL-BENCH','分類':'物理','tags':['攻撃'],
-        '基礎威力':0,'ダイス威力':'16d16','チャットパレット':'0+16d16',
-        '特記処理':'{"schema":"skill_json_rule_v2","effects":[]}'}
-    try:
-        start=perf_counter()
-        calculate_match(actor,target,'DRILL-BENCH','DRILL-BENCH')
-        stress_ms=(perf_counter()-start)*1000
-    finally:
-        del all_skill_data['DRILL-BENCH']
-    return {'cache_skill':key,'command':command,'dice_count':dice_count,'width':width,
-            'median_ms':sorted(elapsed)[2],'max_ms':max(elapsed),
-            'stress':'16d16 vs 16d16 (58081 power pairs)','stress_ms':stress_ms}
+        elapsed[key] = (perf_counter() - start) * 1000
+    failed = elapsed.pop('failed', [])
+    slowest = max(elapsed, key=elapsed.get)
+    return {'skills': len(elapsed), 'median_ms': sorted(elapsed.values())[len(elapsed) // 2],
+            'slowest_skill': slowest, 'max_ms': elapsed[slowest], 'failed': failed}
 
 
 def main():

@@ -1,5 +1,4 @@
-"""Explain effects deliberately not executed by the first-clash estimate."""
-from manager.battle.match_rules import is_hard_skill, is_unmatchable_skill
+"""勝率の見込みで動かさない効果と、その理由。"""
 from manager.battle.skill_rules import _extract_rule_data_from_skill
 from manager.buffs.catalog import resolve_runtime_buff_effect
 from manager.battle.origin_effects import get_effective_origin_id, ORIGIN_FLODIAS, ORIGIN_EMRIDA, ORIGIN_GRAND_LITTERAL_BLANC
@@ -8,7 +7,6 @@ from manager.buffs.handlers.registry import buff_registry
 
 def excluded_effects(actor, target, skill_a, skill_d):
     result = []
-    mutual = is_unmatchable_skill(skill_a) or is_unmatchable_skill(skill_d)
 
     def note(side, code, reason):
         row = {'side':side, 'code':code, 'reason':reason}
@@ -23,23 +21,22 @@ def excluded_effects(actor, target, skill_a, skill_d):
                     continue
                 timing, effect_type = effect.get('timing', '?'), effect.get('type', '?')
                 note(side, 'skill_effect', f"{skill.get('id', '')}: {timing}/{effect_type}の発動・状態変化・追加ダメージは含みません。")
-            if is_hard_skill(skill):
-                note(side, 'hard_followup', '強硬の敗北後の追撃と回避の再ロールは含みません。')
             if rule.get('cost'):
                 note(side, 'cost_state', 'コストの支払いによる参照値の変化は含みません。入力の現在値で計算します。')
             if _needs_room(rule.get('power_bonus', [])):
                 note(side, 'room_context', '相手スキル・ラウンド・他のキャラクター・行動順など、プレビューに渡らない条件は含みません。')
         for buff in char.get('special_buffs', []):
             effect = resolve_runtime_buff_effect(buff) or {}
-            for key in ('on_damage_state', 'on_damage_reaction', 'effects', 'on_hit'):
+            for key in ('on_damage_state', 'on_damage_reaction', 'effects', 'on_hit',
+                        'match_loss_damage_reduction'):
                 if effect.get(key):
                     note(side, 'buff_reaction', f"{buff.get('name') or buff.get('buff_id')}: {key}の発動は含みません。")
             handler = buff_registry.get_handler(buff.get('buff_id'))
             if handler and hasattr(handler, 'on_hit_damage_calculation'):
                 note(side, 'buff_on_hit', f"{buff.get('name') or buff.get('buff_id')}: 的中時の追加ダメージ・消費は含みません。")
             condition = buff.get('condition') or effect.get('condition')
-            if mutual and isinstance(condition,dict) and condition.get('param') in ('HP','MP','FP'):
-                note(side, 'mutual_state', '相互一方攻撃の途中のHP等の変化による倍率条件の再判定は含みません。')
+            if isinstance(condition, dict) and condition.get('param') in ('HP', 'MP', 'FP'):
+                note(side, 'state_during_match', '途中のHPなどの変化による、倍率の条件の再判定は含みません。')
             if _needs_room(effect.get('power_bonus', [])) or _needs_room(condition):
                 note(side, 'room_context', 'バフのルーム・行動順の条件はルームなしの現在値で評価します。')
         if char.get('SPassive'):

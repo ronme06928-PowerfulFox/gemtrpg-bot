@@ -42,7 +42,7 @@ def test_sys_struggle_preview_uses_higher_power_stat_and_physical_tiebreak():
         },
     }
     preview = calculate_skill_preview(actor, None, skill_data, rule_data={})
-    assert preview["final_command"] == "0+7"
+    assert preview["final_command"] == "7"
     assert preview["power_breakdown"]["selected_power_param"] == "魔法補正"
     assert preview["power_breakdown"]["selected_power_value"] == 7
 

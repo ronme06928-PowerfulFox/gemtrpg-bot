@@ -132,15 +132,6 @@ from manager.battle.select_resolve_state import (
     build_select_resolve_state_payload as _build_select_resolve_state_payload_impl,
     process_select_resolve_round_start as _process_select_resolve_round_start_impl,
 )
-import manager.battle.evade_slot_selector as _evade_slot_selector_mod
-from manager.battle.evade_slot_selector import (
-    _get_character_by_id as _get_character_by_id_impl,
-    is_dodge_lock_active as _is_dodge_lock_active_impl,
-    get_dodge_lock_skill_id as _get_dodge_lock_skill_id_impl,
-    _is_evade_skill as _is_evade_skill_impl,
-    _choose_highest_initiative_slot as _choose_highest_initiative_slot_impl,
-    select_evade_insert_slot as _select_evade_insert_slot_impl,
-)
 
 
 def _sync_pve_planner_refs():
@@ -210,42 +201,6 @@ def build_select_resolve_state_payload(room, battle_id=None):
 def process_select_resolve_round_start(room, battle_id, round_value):
     _sync_select_resolve_state_refs()
     return _process_select_resolve_round_start_impl(room, battle_id, round_value)
-
-
-def _sync_evade_selector_refs():
-    _evade_slot_selector_mod.all_skill_data = all_skill_data
-
-
-def _get_character_by_id(state, actor_id):
-    _sync_evade_selector_refs()
-    return _get_character_by_id_impl(state, actor_id)
-
-
-def is_dodge_lock_active(state, actor_id):
-    _sync_evade_selector_refs()
-    return _is_dodge_lock_active_impl(state, actor_id)
-
-
-def get_dodge_lock_skill_id(state, actor_id):
-    _sync_evade_selector_refs()
-    return _get_dodge_lock_skill_id_impl(state, actor_id)
-
-
-def _is_evade_skill(skill_id):
-    _sync_evade_selector_refs()
-    return _is_evade_skill_impl(skill_id)
-
-
-def _choose_highest_initiative_slot(slot_ids, slots):
-    _sync_evade_selector_refs()
-    return _choose_highest_initiative_slot_impl(slot_ids, slots)
-
-
-def select_evade_insert_slot(state, battle_state, defender_actor_id, attacker_slot):
-    _sync_evade_selector_refs()
-    _evade_slot_selector_mod.is_dodge_lock_active = is_dodge_lock_active
-    _evade_slot_selector_mod.get_dodge_lock_skill_id = get_dodge_lock_skill_id
-    return _select_evade_insert_slot_impl(state, battle_state, defender_actor_id, attacker_slot)
 
 
 def process_full_round_end(room, username):

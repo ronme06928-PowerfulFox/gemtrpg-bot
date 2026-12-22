@@ -37,9 +37,9 @@ def test_senritsu_dice_reduction_uses_palette_dice_expression():
         "分類": "戦慄",
     }
 
-    out = calculate_skill_preview(actor, target, skill_data, senritsu_max_apply=3)
-    assert int(out.get("senritsu_dice_reduction", 0)) == 3
-    assert "2d3" in str(out.get("final_command", ""))
+    out = calculate_skill_preview(actor, target, skill_data)
+    assert out["senritsu_dice_reduction"] == 4
+    assert out["final_command"] == "0+2d4"
 
 
 def test_consume_buff_count_for_gain_falls_back_to_status_value():

@@ -39,8 +39,8 @@ def test_ranges_follow_the_battle_base_power_and_palette_dice(catalog):
 
 
 def test_bonus_text_and_baseline_without_target(catalog):
-    ms = preview(catalog, "Ms-09")
-    assert numbers(ms) == (9, 11.5, 14, "22-1d6-7")
+    ms = preview(catalog, "Ms-09")  # 引くダイスは、データを直すまで平均の3を基礎から引く
+    assert numbers(ms) == (12, 12, 12, "12")
     assert [rule["in_baseline"] for rule in ms["rules"]] == [False, True]
     assert not preview(catalog, "E-30")["rules"][0]["in_baseline"]
     expected = {

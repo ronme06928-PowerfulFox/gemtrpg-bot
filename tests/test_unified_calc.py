@@ -44,26 +44,17 @@ def test_basic_calc(preview_dependencies, actor, skill_data):
     preview = game_logic.calculate_skill_preview(actor, {"id": "Target1"}, skill_data)
     assert preview["min_damage"] == 9
     assert preview["max_damage"] == 19
-    assert preview["final_command"] == "5+2d6+2"
-
-
-def test_external_mod(preview_dependencies, actor, skill_data):
-    preview = game_logic.calculate_skill_preview(
-        actor, {"id": "Target1"}, skill_data, external_base_power_mod=-2
-    )
-    assert preview["min_damage"] == 7
-    assert preview["max_damage"] == 17
-    assert preview["final_command"].startswith("3+")
+    assert preview["final_command"] == "7+2d6"
 
 
 def test_senritsu(preview_dependencies, actor, skill_data):
     actor["status"]["戦慄"] = 2
     preview = game_logic.calculate_skill_preview(
-        actor, {"id": "Target1"}, skill_data, senritsu_max_apply=3
+        actor, {"id": "Target1"}, skill_data
     )
     assert preview["senritsu_dice_reduction"] == 2
-    assert preview["max_damage"] == 15
-    assert "2d4" in preview["final_command"]
+    assert preview["max_damage"] == 17
+    assert preview["final_command"] == "7+2d5"  # 後ろのダイスから1面ずつ
 
 
 def test_correction_delta_calculation(preview_dependencies, monkeypatch):

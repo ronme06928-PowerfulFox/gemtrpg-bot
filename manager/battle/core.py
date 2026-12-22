@@ -47,7 +47,6 @@ from manager.battle.duel_log_utils import (
 from manager.battle.skill_rules import (
     _extract_skill_cost_entries,
     _has_skill_tag,
-    _is_hard_skill,
     _is_feint_skill,
     _collect_skill_tags,
     _resolve_skill_category,

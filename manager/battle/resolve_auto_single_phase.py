@@ -1,5 +1,5 @@
 """単体の処理。枠を速度の順に取り出し、1段ずつ解決する。"""
-from manager.battle.match_rules import is_defense_or_evasion_skill
+from manager.battle.skill_rules import is_defense_or_evasion_skill
 from manager.battle.reaction_slots import is_waiting, match_partner
 from manager.battle.resolve_steps import ResolveSteps, mirror_core
 from manager.battle.system_skills import grant_auto_defense_charge, is_auto_defense_skill_data

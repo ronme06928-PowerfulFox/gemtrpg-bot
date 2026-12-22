@@ -1,14 +1,14 @@
-"""Read-only odds for the currently declared single-slot pairing."""
+"""宣言中の相手と対決した場合の見込み。ルームの状態は変えない。"""
 from copy import deepcopy
 import logging
 
 from extensions import all_skill_data
 from manager.drill.match import calculate_match
-from manager.battle.skill_rules import (is_reciprocal_clash, _is_same_team_slot_pair,
-    _infer_target_scope_from_skill_data, _get_inherent_skill_cancel_reason)
-from manager.battle.match_rules import is_unmatchable_skill
-from manager.battle.resolve_queue_helpers import _build_resolve_queues, _compute_single_contention
-from manager.battle.evade_slot_selector import select_evade_insert_slot
+from manager.battle.reaction_slots import mass_partner, match_partner, select_reaction
+from manager.battle.skill_rules import (
+    _get_inherent_skill_cancel_reason, _infer_target_scope_from_skill_data, _is_same_team_slot_pair,
+    is_defense_or_evasion_skill, is_unmatchable_skill,
+)
 from manager.battle.timeline_helpers import _is_actor_placed
 
 logger=logging.getLogger(__name__)
@@ -33,7 +33,7 @@ def calculate_room_odds(room, source, target, candidates, yield_work=lambda: Non
     opponent=intents.get(target,{})
     opponent_id=opponent.get('skill_id')
     opponent_skill=all_skill_data.get(opponent_id)
-    if (not opponent_skill or _infer_mass_type_from_skill(opponent_id) or is_unmatchable_skill(opponent_skill)
+    if (not opponent_skill or is_unmatchable_skill(opponent_skill)
             or _infer_target_scope_from_skill_data(opponent_skill)=='self'):
         return {}
     characters={char['id']:char for char in snapshot.get('characters',[])}
@@ -61,16 +61,7 @@ def calculate_room_odds(room, source, target, candidates, yield_work=lambda: Non
                          'intent_rev':latest,'committed_at':latest}
         intents[target],slots[target]=deepcopy(unredirected)
         _try_apply_redirect(None,None,battle,source)
-        opponent=intents[target]
-        _build_resolve_queues(battle,intents)
-        queue=battle['resolve']['single_queue']
-        if source not in queue or target not in queue:
-            continue
-        losers=_compute_single_contention(intents,queue)['contested_losers']
-        paired=is_reciprocal_clash(slots,source,target,opponent,skill,opponent_skill,contested=source in losers)
-        if not paired and not _is_same_team_slot_pair(slots,source,target):
-            inserted,_=select_evade_insert_slot(snapshot,battle,slots[target]['actor_id'],source)
-            paired=inserted==target
+        paired=_answers(snapshot,battle,intents,source,target,skill)
         if not paired:
             continue
         try:
@@ -83,3 +74,16 @@ def calculate_room_odds(room, source, target, candidates, yield_work=lambda: Non
     if failed:
         logger.warning('Forecast skipped %d of %d skills (%s)',len(failed),len(candidates),'; '.join(failed[:3]))
     return result
+
+
+def _answers(snapshot, battle, intents, source, target, skill):
+    """この宣言のとき、`source` と `target` の枠が対決するか。広域と、待機した防御・回避も含む。"""
+    slots = battle['slots']
+    if (intents[target].get('tags') or {}).get('mass_type'):
+        return mass_partner(snapshot, slots, intents, target, slots[source].get('actor_id')) == source
+    if match_partner(snapshot, slots, intents, source) == target:
+        return True
+    if is_defense_or_evasion_skill(skill) or _is_same_team_slot_pair(slots, source, target):
+        return False
+    reaction = select_reaction(snapshot, battle, intents, slots[target].get('actor_id'))
+    return bool(reaction) and reaction.slot == target

@@ -4,36 +4,29 @@ import subprocess
 import pytest
 
 from events.battle import intent_targets
-from manager.battle import skill_rules
-from manager.battle import effect_presentation, evade_slot_selector, match_rules, pve_intent_planner, skill_access, skill_rules
+from manager.battle import effect_presentation, pve_intent_planner, skill_access, skill_rules
 from manager.battle.condition_eval import check_condition
 
 
 @pytest.mark.parametrize("tag", ["回避付与", "防御参照", "守備消費", "attack", "EVADE", "defense", "ガード", " 回避"])
-def test_role_ignores_similar_tags_and_names(monkeypatch, tag):
+def test_role_ignores_similar_tags_and_names(tag):
     skill = {"tags": [tag], "name": "回避防御", "id": "evade-guard"}
-    monkeypatch.setitem(evade_slot_selector.all_skill_data, skill["id"], skill)
     assert skill_rules._resolve_skill_role(skill) == "attack"
     assert not skill_rules.is_evade_skill(skill)
     assert not skill_rules.is_attack_skill(skill)
-    assert not evade_slot_selector._is_evade_skill(skill["id"])
-    assert not match_rules.is_defense_or_evasion_skill(skill)
+    assert not skill_rules.is_defense_or_evasion_skill(skill)
 
 
-def test_rule_tag_can_provide_role_when_classification_is_absent(monkeypatch):
+def test_rule_tag_can_provide_role_when_classification_is_absent():
     skill = {"rule_data": {"tags": ["回避"]}}
-    monkeypatch.setitem(evade_slot_selector.all_skill_data, "granted", skill)
     assert skill_rules._resolve_skill_role(skill) == "evade"
     assert skill_rules.is_evade_skill(skill)
-    assert evade_slot_selector._is_evade_skill("granted")
-    assert match_rules.is_defense_or_evasion_skill(skill)
+    assert skill_rules.is_defense_or_evasion_skill(skill)
 
 
 @pytest.mark.parametrize(("reader", "tag", "alias"), [
-    (skill_rules._is_hard_skill, "強硬スキル", "強硬"),
-    (match_rules.is_hard_skill, "強硬スキル", "hard_skill"),
     (skill_rules._is_feint_skill, "牽制スキル", "牽制"),
-    (match_rules.is_unmatchable_skill, "マッチ不可", "unmatchable"),
+    (skill_rules.is_unmatchable_skill, "マッチ不可", "unmatchable"),
     (skill_access.is_gem_protect_skill, "宝石の加護", "宝石の加護スキル"),
 ])
 def test_combat_flags_require_exact_tags(reader, tag, alias):
