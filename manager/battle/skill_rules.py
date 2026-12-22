@@ -62,10 +62,6 @@ def _is_feint_skill(skill_data):
     return _has_skill_tag(skill_data, Tag.FEINT)
 
 
-def _is_normal_skill(skill_data):
-    return (not _is_hard_skill(skill_data)) and (not _is_feint_skill(skill_data))
-
-
 def _collect_skill_tags(skill_data, rule_data=None):
     if not isinstance(skill_data, dict):
         return []
@@ -225,17 +221,6 @@ def _resolve_skill_role(skill_data):
     return 'attack'
 
 
-def _get_forced_clash_no_effect_reason(attacker_skill_data, defender_skill_data):
-    attacker_role = _resolve_skill_role(attacker_skill_data)
-    defender_role = _resolve_skill_role(defender_skill_data)
-    roles = {attacker_role, defender_role}
-    if roles == {'defense', 'evade'}:
-        return 'defense_evade_no_match'
-    if attacker_role == 'evade' and defender_role == 'evade':
-        return 'evade_evade_no_match'
-    return None
-
-
 def _get_inherent_skill_cancel_reason(attacker_skill_data, defender_skill_data):
     attacker_role = _resolve_skill_role(attacker_skill_data)
     defender_role = _resolve_skill_role(defender_skill_data)
@@ -247,58 +232,6 @@ def _get_inherent_skill_cancel_reason(attacker_skill_data, defender_skill_data):
     if roles == {'defense'}:
         return 'defense_defense_fizzle'
     return None
-
-def _normalize_effect_timing(value):
-    return str(value or '').strip().upper()
-
-
-def _effect_targets_self(effect):
-    if not isinstance(effect, dict):
-        return False
-    target = str(effect.get('target') or '').strip().lower()
-    if target in ['', 'self', 'source', 'actor', 'caster', 'owner']:
-        return True
-    return False
-
-
-def _estimate_immediate_self_fp_gain(skill_data):
-    """
-    Estimate immediate self FP gain that can occur during clash execution.
-    This intentionally ignores END_ROUND style delayed effects.
-    """
-    rule_data = _extract_rule_data_from_skill(skill_data)
-    if not isinstance(rule_data, dict):
-        return 0
-    effects = rule_data.get('effects', [])
-    if not isinstance(effects, list):
-        return 0
-
-    # Timings that can contribute FP before/within duel resolution.
-    immediate_timings = {'PRE_MATCH', 'WIN', 'HIT', 'UNOPPOSED'}
-    total = 0
-    for effect in effects:
-        if not isinstance(effect, dict):
-            continue
-        if str(effect.get('type') or '').strip().upper() != 'APPLY_STATE':
-            continue
-        state_name = str(effect.get('state_name') or effect.get('name') or '').strip().upper()
-        if state_name != 'FP':
-            continue
-        if not _effect_targets_self(effect):
-            continue
-        if _normalize_effect_timing(effect.get('timing')) not in immediate_timings:
-            continue
-        try:
-            value = int(effect.get('value', 0))
-        except Exception:
-            value = 0
-        if value > 0:
-            total += value
-    return total
-
-
-def _skill_has_direct_fp_gain(skill_data):
-    return _estimate_immediate_self_fp_gain(skill_data) > 0
 
 
 def is_attack_skill(skill_data):

@@ -35,7 +35,7 @@ def test_step_stacks_are_ordered_snapshots_at_start_and_close(monkeypatch, kind)
         'before': [{'status': '出血', 'value': 2, 'name': '出血'}, {'status': '破裂', 'value': 4, 'name': '破裂'}],
         'after': [{'status': '出血', 'value': 2, 'name': '出血'}],
     }
-    assert ('d' in entry['stacks']) == (kind != 'mass_summation')
+    assert 'd' in entry['stacks']
     a['states'][1]['value'] = 99
     assert entry['stacks']['a']['after'][0]['value'] == 2
 
@@ -96,8 +96,6 @@ def test_real_resolution_captures_before_power_roll_and_after(monkeypatch, route
     first = entries[0]['stacks'][str(actor['id'])]
     assert first['before'] == [{'status': '出血', 'value': 2, 'name': '出血'}]
     assert first['after'][0]['value'] == 5
-    if route == 'mass_summation':
-        assert set(entries[0]['stacks']) == {str(actor['id'])}
 
 
 def test_stack_timeline_layout_and_seek_are_shared():

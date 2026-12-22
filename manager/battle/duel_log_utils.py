@@ -42,26 +42,6 @@ def skill_name_from_commands(actor, skill_id):
     return ""
 
 
-def _resolve_skill_name(skill_id, skill_data=None, actor=None):
-    custom_name = skill_name_from_commands(actor, skill_id)
-    if custom_name:
-        return f"{custom_name} ({skill_id})"
-    skill_data = skill_data if isinstance(skill_data, dict) else {}
-    if (not skill_data) and skill_id:
-        skill_data = all_skill_data.get(skill_id, {}) if isinstance(all_skill_data, dict) else {}
-    name = (
-        skill_data.get("name")
-        or skill_data.get("default_name")
-        or skill_data.get("skill_name")
-        or skill_data.get("デフォルト名称")
-        or skill_data.get("\u7e5d\u30fb\u30f5\u7e67\uff69\u7e5d\uff6b\u7e5d\u4ea5\u9310\u9058\uff70")
-        or (str(skill_id) if skill_id else "(none)")
-    )
-    if skill_id:
-        return f"{name} ({skill_id})"
-    return str(name)
-
-
 def _extract_skill_id_from_data(skill_data, fallback=None):
     if fallback:
         return str(fallback)

@@ -57,20 +57,6 @@ def test_target_scope_allows_ally_with_tag(monkeypatch):
     assert target == {"type": "single_slot", "slot_id": "S_ENEMY"}
 
 
-def test_clash_win_fp_granted_for_defense_winning_against_attack():
-    attacker = {"分類": "攻撃"}
-    defender = {"分類": "防御"}
-    assert battle_core._should_grant_clash_win_fp(attacker, defender, "defender_win") is True
-    assert battle_core._should_grant_clash_win_fp(attacker, defender, "attacker_win") is False
-
-
-def test_clash_win_fp_granted_for_evade_winning_against_attack():
-    attacker = {"分類": "攻撃"}
-    defender = {"分類": "回避"}
-    assert battle_core._should_grant_clash_win_fp(attacker, defender, "defender_win") is True
-    assert battle_core._should_grant_clash_win_fp(attacker, defender, "attacker_win") is False
-
-
 def test_diff_snapshot_detects_fp_change_outside_states():
     diff = battle_core._diff_snapshot(
         {
@@ -95,19 +81,6 @@ def test_diff_snapshot_detects_fp_change_outside_states():
         },
     )
     assert {"target_id": "A1", "name": "FP", "before": 5, "after": 6, "delta": 1} in diff["statuses"]
-
-
-def test_summary_has_positive_fp_gain_handles_id_type_mismatch():
-    summary = {
-        "statuses": [
-            {"target_id": "42", "name": "FP", "before": 1, "after": 2, "delta": 1}
-        ]
-    }
-    assert battle_core._summary_has_positive_fp_gain(summary, 42) is True
-    assert battle_core._summary_has_match_win_fp_gain(
-        {"statuses": [{"target_id": "42", "name": "FP", "before": 1, "after": 2, "delta": 1, "source": "match_win_fp"}]},
-        42,
-    ) is True
 
 
 def test_to_legacy_duel_log_input_includes_hp_transition_from_damage():
@@ -180,15 +153,6 @@ def test_to_legacy_duel_log_input_includes_buff_apply_line_from_delegate_legacy_
     )
     extra_lines = [str(line) for line in (result.get("extra_lines", []) or [])]
     assert any("付与されました" in line for line in extra_lines)
-
-
-def test_summary_logs_has_match_win_fp_gain_detects_legacy_fp_line():
-    summary = {
-        "legacy_log_lines": [
-            "[マッチ勝利]: Attacker: FP (2) → (3)",
-        ]
-    }
-    assert battle_core._summary_logs_has_match_win_fp_gain(summary, actor_name="Attacker") is True
 
 
 def test_snapshot_for_outcome_prefers_state_fp_over_param_fp():

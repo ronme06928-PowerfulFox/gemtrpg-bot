@@ -596,7 +596,6 @@ def _apply_step_end_timing_from_trace(room, battle_state, trace_entry):
         rolls.get('total_damage')
         or rolls.get('final_damage')
         or rolls.get('base_damage')
-        or rolls.get('delta')
         or 0
     )
     if trace_entry.get('exchange'):

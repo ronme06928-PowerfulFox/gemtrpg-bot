@@ -9,8 +9,8 @@ from tests.test_select_resolve_smoke import (
 
 
 @pytest.mark.parametrize("mode", ["single", "mass_individual", "mass_summation"])
-@pytest.mark.parametrize("faces,remaining", [(6, 2), (2, 4), (1, 5)])
-def test_real_resolution_consumes_only_actual_fear_reduction(monkeypatch, mode, faces, remaining):
+@pytest.mark.parametrize("faces", [6, 2, 1])
+def test_real_resolution_consumes_only_actual_fear_reduction(monkeypatch, mode, faces):
     actors = [_make_actor("A", "ally"), _make_actor("B", "enemy")]
     actors[0]["states"] = [{"name": "戦慄", "value": 5}]
     state = _base_state(actors)
@@ -34,9 +34,6 @@ def test_real_resolution_consumes_only_actual_fear_reduction(monkeypatch, mode, 
 
     monkeypatch.setattr(core, "roll_dice", roll)
     core.run_select_resolve_auto("room_t", "battle_test")
-    if mode == "mass_summation":  # 広域合算はPR74-4まで、2個まとめて振る。
-        assert f"2d{max(1, faces - 3)}" in commands[0]
-        assert _state_value(actors[0], "戦慄") == remaining
-    else:  # 後ろのダイスから1面ずつ、ダイスごとに3まで減らす。面数0は振らない。
-        assert commands == {6: ["1d4", "1d3"], 2: [], 1: []}[faces]
-        assert _state_value(actors[0], "戦慄") == {6: 0, 2: 1, 1: 3}[faces]
+    # 後ろのダイスから1面ずつ、ダイスごとに3まで減らす。面数0は振らない。
+    assert commands == {6: ["1d4", "1d3"], 2: [], 1: []}[faces]
+    assert _state_value(actors[0], "戦慄") == {6: 0, 2: 1, 1: 3}[faces]

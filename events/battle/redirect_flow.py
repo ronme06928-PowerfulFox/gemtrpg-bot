@@ -121,7 +121,7 @@ def try_apply_redirect(
     if slot_b_target_slot:
         intent_targeted_by_b = ensure_intent_for_slot_fn(state, slot_b_target_slot)
         target_mass_type = ((intent_targeted_by_b.get('tags') or {}).get('mass_type'))
-        if target_mass_type in ['mass_individual', 'mass_summation', 'individual', 'summation']:
+        if target_mass_type in ['mass_individual', 'mass_summation']:
             return
 
     init_a = int(slot_a_data.get('initiative', 0))

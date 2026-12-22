@@ -102,6 +102,6 @@ def test_select_resolve_mass_keeps_valwaire_floor(monkeypatch, mass_type, power)
     core.run_select_resolve_auto("room_t", "battle_test")
 
     trace, = [trace for trace in battle_state["resolve"]["trace"] if trace["kind"] == mass_type]
-    expected = _lowered(power) if mass_type == "mass_individual" else _corrected(power)
+    expected = _lowered(power)
     assert trace["outcome"] == ("attacker_win" if expected else "draw")
     assert defender["hp"] == 100 - expected

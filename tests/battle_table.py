@@ -67,6 +67,15 @@ class Table:
             "target": {"type": "single_slot", "slot_id": target}, "tags": {}}
         return self
 
+    def mass(self, slot_id, actor, data, kind="individual", speed=5):
+        """敵全員を狙う枠。コストは、実際の流れと同じく解決開始時に払い終えたものとする。"""
+        self.slot(slot_id, actor, data, None, speed)
+        self.battle["intents"][slot_id].update(
+            target={"type": f"mass_{kind}", "slot_id": None}, tags={"mass_type": f"mass_{kind}"},
+            cost_consumed_at_resolve_start=True)
+        self.battle["phase"] = "resolve_mass"
+        return self
+
     def run(self, *dice):
         self.dice = list(dice)
         core.run_select_resolve_auto(ROOM, "battle_test")

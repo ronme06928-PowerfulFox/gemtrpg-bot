@@ -34,7 +34,6 @@ from manager.granted_skills.service import (
 from manager.buffs.bleed import consume_bleed_maintenance_stack
 from manager.battle.duel_log_utils import (
     _resolve_actor_name,
-    _resolve_skill_name,
     _extract_skill_id_from_data,
     _format_damage_lines,
     _format_status_lines,
@@ -50,7 +49,6 @@ from manager.battle.skill_rules import (
     _has_skill_tag,
     _is_hard_skill,
     _is_feint_skill,
-    _is_normal_skill,
     _collect_skill_tags,
     _resolve_skill_category,
     _normalize_target_scope,
@@ -60,28 +58,9 @@ from manager.battle.skill_rules import (
     _is_same_team_slot_pair,
     _is_non_clashable_ally_support_pair,
     _resolve_skill_role,
-    _get_forced_clash_no_effect_reason,
     _get_inherent_skill_cancel_reason,
-    _normalize_effect_timing,
-    _effect_targets_self,
-    _estimate_immediate_self_fp_gain,
-    _skill_has_direct_fp_gain,
 )
 
-from manager.battle.fp_summary import (
-    _sanitize_forced_no_match_clash_summary,
-    _should_grant_clash_win_fp,
-    _summary_has_positive_fp_gain,
-    _summary_fp_gain_total,
-    _summary_has_match_win_fp_gain,
-    _iter_summary_log_lines,
-    _extract_fp_transition_delta_from_line,
-    _summary_logs_has_positive_fp_gain,
-    _summary_logs_fp_gain_total,
-    _summary_logs_has_match_win_fp_gain,
-    _set_actor_status_local,
-    _ensure_clash_winner_fp_gain,
-)
 from manager.battle.trace_helpers import (
     _trace_kind_label,
     _trace_outcome_label,
@@ -96,7 +75,6 @@ from manager.battle.trace_helpers import (
 from manager.battle.timeline_helpers import _is_actor_placed
 
 from manager.battle.resolve_snapshot_utils import (
-    _estimate_roll_breakdown_from_command_and_total,
     _extract_step_aux_log_lines,
 )
 
@@ -119,14 +97,11 @@ from manager.battle.resolve_queue_helpers import (
     _compute_single_contention,
     _estimate_single_trace_steps,
     _consume_resolve_slot,
-    _compare_outcome,
-    _gather_slots_targeting_slot_s,
 )
 import manager.battle.resolve_trace_runtime as _resolve_trace_runtime_mod
 import manager.battle.resolve_effect_runtime as _resolve_effect_runtime_mod
 import manager.battle.resolve_legacy_log_adapter as _resolve_legacy_log_adapter_mod
 import manager.battle.clash_host as _clash_host_mod
-import manager.battle.resolve_match_runtime as _resolve_match_runtime_mod
 import manager.battle.resolve_auto_runtime as _resolve_auto_runtime_mod
 
 logger = setup_logger(__name__)
@@ -183,17 +158,6 @@ def _sync_resolve_legacy_log_adapter_deps():
     _resolve_legacy_log_adapter_mod._extract_damage_parts_from_legacy_lines = _extract_damage_parts_from_legacy_lines
     _resolve_legacy_log_adapter_mod._is_dice_damage_source = _is_dice_damage_source
     _resolve_legacy_log_adapter_mod._humanize_resolve_reason = _humanize_resolve_reason
-
-
-def _sync_resolve_match_runtime_deps():
-    _resolve_match_runtime_mod.logger = logger
-    _resolve_match_runtime_mod.all_skill_data = all_skill_data
-    _resolve_match_runtime_mod.get_room_state = get_room_state
-    _resolve_match_runtime_mod.calculate_skill_preview = calculate_skill_preview
-    _resolve_match_runtime_mod.get_status_value = get_status_value
-    _resolve_match_runtime_mod.roll_dice = roll_dice
-    _resolve_match_runtime_mod._update_char_stat = _update_char_stat
-    _resolve_match_runtime_mod._trigger_skill_timing_effects = _trigger_skill_timing_effects
 
 
 def _resolve_server_ts():
@@ -561,28 +525,21 @@ def _sync_clash_host_deps():
 
 
 def _resolve_one_sided_by_existing_logic(room, state, attacker_char, defender_char, attacker_skill_data,
-                                         defender_skill_data, attacker_apply_cost=True, reactions=None):
+                                         defender_skill_data, attacker_apply_cost=True, reactions=None, mass=None):
     """宣言した対決がない攻撃。`defender_skill_data` は相手が宣言していた技（使われない）。"""
     _sync_clash_host_deps()
     return _clash_host_mod.resolve_exchange(
         room, state, attacker_char, defender_char, attacker_skill_data,
-        pay=attacker_apply_cost, reactions=reactions, opposed_skill=defender_skill_data)
+        pay=attacker_apply_cost, reactions=reactions, opposed_skill=defender_skill_data, mass=mass)
 
 
 def _resolve_clash_by_existing_logic(room, state, attacker_char, defender_char, attacker_skill_data,
-                                     defender_skill_data, attacker_apply_cost=True, reactions=None):
+                                     defender_skill_data, attacker_apply_cost=True, reactions=None, mass=None):
     _sync_clash_host_deps()
     return _clash_host_mod.resolve_exchange(
         room, state, attacker_char, defender_char, attacker_skill_data, defender_skill_data,
-        pay=attacker_apply_cost, reactions=reactions)
+        pay=attacker_apply_cost, reactions=reactions, mass=mass)
 
 
-def _roll_power_for_slot(battle_state, slot_id, intents_override=None):
-    _sync_resolve_match_runtime_deps()
-    return _resolve_match_runtime_mod._roll_power_for_slot(
-        battle_state,
-        slot_id,
-        intents_override=intents_override,
-    )
 def run_select_resolve_auto(room, battle_id):
     return _resolve_auto_runtime_mod.run_select_resolve_auto(room, battle_id)

@@ -8,41 +8,6 @@ def _safe_int(value, default=0):
         return default
 
 
-def _estimate_roll_breakdown_from_command_and_total(command_text, total_value, fallback_constant=0):
-    expression = str(command_text or "").strip()
-    expression = re.sub(r"[縲舌曾[\]]", "", expression).strip()
-    compact = expression.replace(" ", "")
-
-    constant_total = 0
-    saw_dice_term = False
-    for token in re.finditer(r"([+-])(\d+d\d+|\d+)", compact):
-        sign = -1 if token.group(1) == "-" else 1
-        raw = token.group(2)
-        if "d" in raw.lower():
-            saw_dice_term = True
-            continue
-        try:
-            constant_total += sign * int(raw)
-        except Exception:
-            continue
-
-    if (not saw_dice_term) and constant_total == 0:
-        constant_total = _safe_int(fallback_constant, 0)
-
-    final_total = _safe_int(total_value, 0)
-    dice_total = final_total - constant_total
-    if dice_total < 0:
-        dice_total = 0
-        constant_total = final_total
-
-    return {
-        "expression": compact,
-        "dice_total": int(dice_total),
-        "constant_total": int(constant_total),
-        "final_total": int(final_total),
-    }
-
-
 def _extract_step_aux_log_lines(trace_entry):
     rows = trace_entry.get("lines")
     if not isinstance(rows, list):

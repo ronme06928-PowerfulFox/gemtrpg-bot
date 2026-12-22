@@ -3,7 +3,7 @@
 1段の順序と1打の処理は、計画74 §6「アプリへの接続」を参照。
 """
 from dataclasses import dataclass, field
-from typing import NamedTuple
+from typing import Callable, NamedTuple
 
 from manager.battle import barrier
 from manager.battle.clash_engine import Log, Reaction, prepare, resolve
@@ -52,6 +52,19 @@ class Choice(NamedTuple):
 
 
 @dataclass(eq=False)
+class MassUse:
+    """広域の1回の使用。対象ごとの段が分け合うものを持つ。`more()` は、狙う相手がまだ残っているか。"""
+
+    kind: str
+    more: Callable
+    opened: bool = False
+    fired: dict = field(default_factory=dict)
+    bonus: tuple = (0, 0)  # 使用時効果で得た自分の威力補正
+    fear: tuple = None
+    spent: dict = field(default_factory=dict)
+
+
+@dataclass(eq=False)
 class Use:
     """1回のスキル使用。`fired` は効果の行ごとの発動回数。"""
 
@@ -59,6 +72,7 @@ class Use:
     data: dict
     slot: object = None
     again: bool = False
+    mass: MassUse = None
     fired: dict = field(default_factory=dict)
     skill: object = None
     preview: dict = field(default_factory=dict)
@@ -71,17 +85,22 @@ class Use:
         self.deals_damage = _skill_deals_damage(self.data)
 
 
+def _aims_at_target(effect):
+    return (effect.get("target") or "target") == "target" and effect.get("target_select") != "RANDOM"
+
+
 @records_hit_targets
 def resolve_exchange(room, state, attacker_char, defender_char, attacker_skill, defender_skill=None, *,
-                     pay=True, reactions=None, opposed_skill=None):
+                     pay=True, reactions=None, opposed_skill=None, mass=None):
     """1段を解決し、要約と勝敗を返す。
 
     `defender_skill` は宣言どおりに対決する技。`reactions(char, evade_only)` は一方攻撃に反応する枠を返す。
     `opposed_skill` は対決しない相手が宣言していた技で、効果の条件だけが見る。
+    `mass` は広域の技が対象をまたいで分け合うもの。
     """
     if not attacker_char or not defender_char or not attacker_skill:
         return {"ok": False, "reason": "missing_actor_or_skill"}
-    host = _Host(room, state, attacker_char, defender_char, reactions, opposed_skill)
+    host = _Host(room, state, attacker_char, defender_char, reactions, opposed_skill, mass)
     with collect_clash_logs(room) as effect_logs, collect_timed_buff_logs() as timed_logs:
         exchange = host.run(attacker_skill, defender_skill, pay)
     log_timed_buff_effect(room, timed_logs)
@@ -90,8 +109,9 @@ def resolve_exchange(room, state, attacker_char, defender_char, attacker_skill, 
 
 
 class _Host:
-    def __init__(self, room, state, attacker, defender, reactions, opposed_skill):
+    def __init__(self, room, state, attacker, defender, reactions, opposed_skill, mass):
         self.room, self.game = room, state
+        self.mass = mass
         self.attacker, self.defender = attacker, defender
         self.reactions = reactions
         self.opposed_skill = opposed_skill
@@ -101,7 +121,7 @@ class _Host:
         self.matched = False
         self.unopposed = False
         self.losses = {}  # 敗者 → (勝者の使用, 敗者の使用)
-        self.fear, self.spent = {}, {}
+        self.fear, self.spent = {}, mass.spent if mass else {}
         self.lost = {}  # この打で減ったHP
         self.cost = {"hp": 0, "mp": 0, "fp": 0}
         self.logs, self.reuses, self.reacted = [], [], []
@@ -118,7 +138,7 @@ class _Host:
 
     # ---- 1段の流れ ----
     def run(self, attacker_skill, defender_skill, pay):
-        attacker = Use(self.attacker, attacker_skill)
+        attacker = Use(self.attacker, attacker_skill, mass=self.mass, fired=self.mass.fired if self.mass else {})
         if defender_skill:
             opponent = Use(self.defender, defender_skill)
         else:
@@ -130,20 +150,36 @@ class _Host:
         self.seen = {char_id: self.view(char) for char_id, char in self.chars.items()}
         self.told = len(self.fired_effects)
         return resolve(attacker.skill, self.defender["id"], opponent.skill if defender_skill else None,
-                       roll=lambda faces: int(roll_dice(f"1d{faces}")["total"]), host=self)
+                       roll=lambda faces: int(roll_dice(f"1d{faces}")["total"]), host=self,
+                       summation=bool(self.mass) and self.mass.kind == "mass_summation")
 
     def open(self, uses):
-        """コスト、使用時効果、威力の確定。再回避は最初の使用で済んでいる。"""
+        """コスト、使用時効果、威力の確定。再回避は最初の使用で済んでいる。
+
+        広域の2人目からは、対象に掛ける使用時効果だけを動かす。
+        """
         fresh = [row for row in uses if not row[0].again]
         for use, _, pay in fresh:
-            self.pay(use, pay)
+            if not (use.mass and use.mass.opened):
+                self.pay(use, pay)
         for char in {id(char): char for use, target, _ in fresh for char in (use.char, target)}.values():
             char["_base_power_bonus"] = char["_final_power_bonus"] = 0
+        for use, _, _ in fresh:
+            if use.mass:
+                use.char["_base_power_bonus"], use.char["_final_power_bonus"] = use.mass.bonus
         for timing in ("PRE_MATCH", "BEFORE_POWER_ROLL"):
             for use, target, _ in fresh:
-                self.run_effects(timing, use, target)
+                if use.mass and use.mass.opened:
+                    self.run_effects(timing, use, target, list(filter(_aims_at_target, use.effects)),
+                                     skip=("skip_builtin_effects", "skip_timed_buffs"))
+                else:
+                    self.run_effects(timing, use, target)
         for use, target, _ in fresh:
+            if use.mass:
+                use.mass.bonus = use.char["_base_power_bonus"], use.char["_final_power_bonus"]
             self.set_power(use, target)
+            if use.mass:
+                use.mass.opened = True
 
     def pay(self, use, pay):
         from manager.battle.duel_solver import _consume_duel_skill_cost
@@ -158,10 +194,12 @@ class _Host:
 
     def set_power(self, use, target):
         use.preview = calculate_skill_preview(use.char, target, use.data, context=self.context()) or {}
-        fear = self.get(use.char, FEAR)
+        fear, before = (use.mass and use.mass.fear) or (self.get(use.char, FEAR), self.spent.get(use.id, 0))
+        if use.mass:
+            use.mass.fear = fear, before
         use.skill = prepare(use.id, use.role, **use.preview["dice_spec"], hard=use.rule.get("hard_dice") or (),
                             curb=_is_feint_skill(use.data), fear=fear)
-        self.fear[use.skill] = (fear, self.spent.get(use.id, 0))
+        self.fear[use.skill] = fear, before
         self.register(use)
         if is_auto_defense_skill_data(use.data):
             queue_selected_power_recovery(
@@ -425,7 +463,7 @@ class _Host:
         other = self.defender if use.char is self.attacker else self.attacker
         if self.matched and use.role != "evade":
             self.run_effects("END_MATCH", use, other)
-        if not use.again:
+        if not use.again and not (use.mass and use.mass.more()):
             if self.get(use.char, THORNS) > 0 and (
                     use.role != "attack" or _resolve_skill_category(use.data) not in THORNS_DAMAGE_CATS):
                 self.wither(use.char)

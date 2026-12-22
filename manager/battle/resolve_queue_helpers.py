@@ -134,7 +134,7 @@ def _build_resolve_queues(battle_state, intents_override=None):
         intent = intents.get(slot_id, {})
         tags = intent.get('tags', {})
         mass_type = tags.get('mass_type')
-        if mass_type in ['individual', 'summation', 'mass_individual', 'mass_summation']:
+        if mass_type in ['mass_individual', 'mass_summation']:
             mass_slots.append(slot_id)
 
     single_slots = []
@@ -145,7 +145,7 @@ def _build_resolve_queues(battle_state, intents_override=None):
         intent = intents.get(slot_id, {})
         tags = intent.get('tags', {})
         mass_type = tags.get('mass_type')
-        is_mass = mass_type in ['individual', 'summation', 'mass_individual', 'mass_summation']
+        is_mass = mass_type in ['mass_individual', 'mass_summation']
         if is_mass:
             continue
         if tags.get('instant', False):
@@ -168,26 +168,14 @@ def _enemy_actor_ids_for_team(state, attacker_team):
         enemies.append(actor_id)
     return enemies
 
-def _estimate_mass_trace_steps(state, battle_state, intents):
-    resolve = battle_state.get('resolve', {}) if isinstance(battle_state, dict) else {}
-    slots = battle_state.get('slots', {}) if isinstance(battle_state, dict) else {}
-    mass_queue = resolve.get('mass_queue', []) or []
-    total = 0
-    for slot_id in mass_queue:
-        slot_data = slots.get(slot_id, {}) if isinstance(slots, dict) else {}
-        attacker_actor_id = slot_data.get('actor_id')
-        if not attacker_actor_id or not _is_actor_placed(state, attacker_actor_id):
-            total += 1
-            continue
-        intent = intents.get(slot_id, {}) if isinstance(intents, dict) else {}
-        tags = intent.get('tags', {}) if isinstance(intent, dict) else {}
-        mass_type = tags.get('mass_type')
-        if mass_type in ['summation', 'mass_summation']:
-            total += 1
-            continue
-        attacker_team = slot_data.get('team')
-        total += len(_enemy_actor_ids_for_team(state, attacker_team))
-    return int(max(0, total))
+def _estimate_mass_trace_steps(state, battle_state):
+    """広域の処理で出る段の見込み。対象1人につき1段、使う側がいなければ不発の1段。"""
+    slots, total = battle_state.get('slots') or {}, 0
+    for slot_id in (battle_state.get('resolve') or {}).get('mass_queue') or []:
+        slot = slots.get(slot_id) or {}
+        placed = _is_actor_placed(state, slot.get('actor_id'))
+        total += len(_enemy_actor_ids_for_team(state, slot.get('team'))) if placed else 1
+    return total
 
 def _intent_single_target_slot(intent):
     if not isinstance(intent, dict):
@@ -247,13 +235,15 @@ def _compute_single_contention(intents, single_queue):
     }
 
 def _estimate_single_trace_steps(state, battle_state, intents):
-    """単体の処理で出る段の見込み。対決は2枠で1段、待つ防御・回避は段を作らない。"""
-    from manager.battle.reaction_slots import is_waiting, match_partner
+    """単体の処理で出る段の見込み。対決は2枠で1段、広域に応じる枠と、待つ防御・回避は段を作らない。"""
+    from manager.battle.reaction_slots import is_waiting, mass_partner, match_partner
 
-    board = (state, battle_state.get('slots') or {}, intents)
+    slots = battle_state.get('slots') or {}
+    board = (state, slots, intents)
     counted, total = set(), 0
     for slot_id in (battle_state.get('resolve') or {}).get('single_queue') or []:
-        if slot_id in counted:
+        target_slot, actor_id = _intent_single_target_slot(intents.get(slot_id)), slots[slot_id].get('actor_id')
+        if slot_id in counted or mass_partner(*board, target_slot, actor_id, skills=all_skill_data) == slot_id:
             continue
         partner = match_partner(*board, slot_id, skills=all_skill_data)
         counted.update({slot_id, partner})
@@ -273,50 +263,3 @@ def _consume_resolve_slot(battle_state, slot_id):
     if slot_id not in resolved_slots:
         resolved_slots.append(slot_id)
         resolve['resolved_slots'] = resolved_slots
-
-def _compare_outcome(attacker_power, defender_power):
-    if attacker_power > defender_power:
-        return 'attacker_win'
-    if attacker_power < defender_power:
-        return 'defender_win'
-    return 'draw'
-
-def _gather_slots_targeting_slot_s(state, battle_state, slot_s, attacker_team=None, intents_override=None):
-    intents = intents_override if isinstance(intents_override, dict) else battle_state.get('intents', {})
-    slots = battle_state.get('slots', {})
-    candidates = []
-
-    for slot_id, intent in intents.items():
-        if not intent.get('committed', False):
-            continue
-        if intent.get('tags', {}).get('instant', False):
-            continue
-        target = intent.get('target', {})
-        if target.get('type') != 'single_slot':
-            continue
-        if target.get('slot_id') != slot_s:
-            continue
-        slot_data = slots.get(slot_id)
-        if not slot_data:
-            continue
-        if attacker_team and slot_data.get('team') == attacker_team:
-            continue
-        actor_id = slot_data.get('actor_id')
-        if not actor_id:
-            continue
-        if not _is_actor_placed(state, actor_id):
-            continue
-        candidates.append((slot_id, actor_id, int(slot_data.get('initiative', 0))))
-
-    best_by_actor = {}
-    for slot_id, actor_id, initiative in candidates:
-        prev = best_by_actor.get(actor_id)
-        if (
-            prev is None
-            or initiative > prev[2]
-            or (initiative == prev[2] and slot_id < prev[0])
-        ):
-            best_by_actor[actor_id] = (slot_id, actor_id, initiative)
-
-    return [v[0] for v in best_by_actor.values()]
-

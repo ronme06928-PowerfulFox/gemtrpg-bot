@@ -8,16 +8,9 @@ from manager.battle import duel_log_utils, resolve_trace_runtime, runtime_action
 MASTER = {"E-23": {"デフォルト名称": "根で圧し潰す"}}
 
 
-def test_log_name_prefers_actor_command_name(monkeypatch):
-    monkeypatch.setattr(duel_log_utils, "all_skill_data", MASTER)
-    actor = {"commands": "2+1d10+1d{物理補正} 【E-23 何がなんでも】"}
-    assert duel_log_utils._resolve_skill_name("E-23", None, actor) == "何がなんでも (E-23)"
-
-
-def test_log_name_falls_back_to_master_name(monkeypatch):
-    monkeypatch.setattr(duel_log_utils, "all_skill_data", MASTER)
-    assert duel_log_utils._resolve_skill_name("E-23", None, {"commands": "1d6 【Ps-00 基本の一太刀】"}) == "根で圧し潰す (E-23)"
-    assert duel_log_utils._resolve_skill_name("E-23", None, None) == "根で圧し潰す (E-23)"
+def test_log_name_falls_back_to_master_name():
+    for actor in ({"commands": "1d6 【Ps-00 基本の一太刀】"}, None):
+        assert runtime_actions.format_skill_name_for_log("E-23", MASTER["E-23"], actor) == "E-23: 根で圧し潰す"
 
 
 def test_custom_name_accepts_space_and_colon_separators():

@@ -388,7 +388,7 @@ def _consume_mass_costs_on_resolve_start(room_id, state, required_slots):
 
         tags = intent.get('tags', {}) or {}
         mass_type = tags.get('mass_type')
-        if mass_type not in ['mass_individual', 'mass_summation', 'individual', 'summation']:
+        if mass_type not in ['mass_individual', 'mass_summation']:
             continue
         if not intent.get('committed', False):
             continue

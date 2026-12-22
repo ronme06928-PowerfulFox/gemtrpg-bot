@@ -256,14 +256,3 @@ def will_self_destruct(actor, skill):
 
 def self_destruct_ids(*actor_skill_pairs):
     return [actor["id"] for actor, skill in actor_skill_pairs if will_self_destruct(actor, skill)]
-
-
-def mass_effect_applied(diff, damage_events, fired_effects):
-    """合算の本体行はdamage_eventsにあるため、差分へ重複して入れない。"""
-    damage = []
-    for row in diff.get('damage', []):
-        main = sum(int(e.get('hp', 0)) for e in damage_events if e.get('target_id') == row.get('target_id'))
-        extra = int(row['hp']) - main
-        if extra > 0:
-            damage.append({**row, 'hp': extra})
-    return {**diff, 'damage': damage, 'fired_effects': fired_effects}

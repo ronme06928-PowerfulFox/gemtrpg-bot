@@ -20,10 +20,16 @@ def _target_slot(intent):
     return target.get("slot_id") if target.get("type") == "single_slot" else None
 
 
+def _fastest(slots, slot_ids):
+    return min(slot_ids, default=None, key=lambda slot_id: (
+        -int(slots[slot_id].get("initiative") or 0), int(slots[slot_id].get("index_in_actor") or 0), str(slot_id)))
+
+
 def _can_act(state, slots, intents, slot_id):
     """まだ使っていない宣言済みの枠で、本人が場にいて行動できるか。"""
     slot, intent = slots.get(slot_id) or {}, intents.get(slot_id) or {}
-    if slot.get("disabled") or not intent.get("committed") or not intent.get("skill_id"):
+    if (slot.get("disabled") or not intent.get("committed") or not intent.get("skill_id")
+            or (intent.get("tags") or {}).get("instant")):
         return False
     actor_id = slot.get("actor_id")
     actor = next((char for char in state.get("characters", []) if char.get("id") == actor_id), None)
@@ -43,11 +49,25 @@ def match_partner(state, slots, intents, slot_id, skills=None):
     return None if _is_non_clashable_ally_support_pair(slots, slot_id, other, mine, theirs) else other
 
 
+def mass_partner(state, slots, intents, mass_slot, actor_id, skills=None):
+    """広域に応じる、この人の最速の枠。応じる枠がなければ None。"""
+    tags = (intents.get(mass_slot) or {}).get("tags") or {}
+    if (not tags.get("mass_type") or not _can_act(state, slots, intents, mass_slot)
+            or is_unmatchable_skill(_skill(intents, mass_slot, skills))):
+        return None
+    return _fastest(slots, [slot_id for slot_id, slot in slots.items()
+                            if slot.get("actor_id") == actor_id and _target_slot(intents.get(slot_id)) == mass_slot
+                            and not _is_same_team_slot_pair(slots, slot_id, mass_slot)
+                            and _can_act(state, slots, intents, slot_id)
+                            and not is_unmatchable_skill(_skill(intents, slot_id, skills))])
+
+
 def is_waiting(state, slots, intents, slot_id, skills=None):
     """敵を狙う防御・回避で、宣言した対決がもう成立しない枠か。"""
     skill, other = _skill(intents, slot_id, skills), _target_slot(intents.get(slot_id))
     return bool(other and is_defense_or_evasion_skill(skill) and not _is_same_team_slot_pair(slots, slot_id, other)
-                and not match_partner(state, slots, intents, slot_id, skills))
+                and not match_partner(state, slots, intents, slot_id, skills)
+                and mass_partner(state, slots, intents, other, slots[slot_id].get("actor_id"), skills) != slot_id)
 
 
 def select_reaction(state, battle_state, intents, actor_id, *, evade_only=False, skills=None):
@@ -65,8 +85,7 @@ def select_reaction(state, battle_state, intents, actor_id, *, evade_only=False,
                    and not is_unmatchable_skill(_skill(intents, slot_id, skills))
                    and (not evade_only or is_evade_skill(_skill(intents, slot_id, skills)))]
         if waiting:
-            best = min(waiting, key=lambda slot_id: (-int(slots[slot_id].get("initiative") or 0),
-                                                     int(slots[slot_id].get("index_in_actor") or 0), str(slot_id)))
+            best = _fastest(slots, waiting)
             return Choice("reserved", best, declared_skill(intents, best, skills))
     charge = None if evade_only else consume_auto_defense_charge(battle_state, actor_id)
     return Choice("reserved", None, get_system_skill(charge["skill_id"])) if charge else None
