@@ -76,9 +76,8 @@
   "Bu-05": {
     "category": "能力の増減",
     "default_duration": 1,
-    "deprecated": true,
-    "description": "再び回避できるが、特定のスキルしか使用できない。",
-    "display_name": "再回避ロック",
+    "description": "回避スキルのダイスが残っている間、再び回避できる。",
+    "display_name": "再回避",
     "effect": {},
     "flavor": "見切るべし、見切られぬべし。",
     "id": "Bu-05",

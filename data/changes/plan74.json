@@ -901,7 +901,7 @@
     {
       "kind": "buff",
       "entry_id": "Bu-05",
-      "reason": "再回避は残ったダイスで決まるようになり、使わなくなった",
+      "reason": "再回避の新しいルールに合わせる",
       "fields": {
         "effect": {
           "before": {
@@ -910,11 +910,15 @@
             "type": "plugin"
           },
           "after": {}
+        },
+        "display_name": {
+          "before": "再回避ロック",
+          "after": "再回避"
+        },
+        "description": {
+          "before": "再び回避できるが、特定のスキルしか使用できない。",
+          "after": "回避スキルのダイスが残っている間、再び回避できる。"
         }
-      },
-      "deprecated": {
-        "before": false,
-        "after": true
       }
     },
     {

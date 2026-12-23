@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # DB の effect が空で、動きをコードが持つバフ。新しく足すときは置き場所を書く。
 CODE_OWNED_BUFFS = {
+    "Bu-05": "再回避の説明用。動きは戦闘の側が持つ（manager/battle/reaction_slots.py、resolve_steps.py の keep_evading）",
     **{buff_id: "出身国の名札（manager/battle/origin_effects.py の ORIGIN_BONUS_BUFFS と出身国の関数）"
        for buff_id in ("Bu-10", *(f"Bu-{n}" for n in range(13, 28)))},
     "Bu-28": "色彩（manager/battle/origin_effects.py の COLORATION_*）",

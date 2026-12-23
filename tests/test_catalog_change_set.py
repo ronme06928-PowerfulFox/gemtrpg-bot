@@ -257,8 +257,7 @@ def test_plan74_changes_are_in_the_cache_and_pass_every_check(catalog):
             for key, row in entry.get("fields", {}).items():
                 assert fields.get(key, row["before"]) == row["before"]
                 fields[key] = row["after"]
-            if "deprecated" in entry:
-                assert catalogs[entry["kind"]][entry["entry_id"]]["deprecated"] == entry["deprecated"]["after"]
+            assert "deprecated" not in entry  # 図鑑に欠番を出さない
     for (kind, entry_id), fields in latest.items():
         payload = repo._cache_payload(kind, catalogs[kind][entry_id])
         assert {key: payload[key] for key in fields} == fields
