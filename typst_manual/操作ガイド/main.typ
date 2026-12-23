@@ -1,4 +1,4 @@
-// セッション操作ガイド（計画46・段階6、刊行前の確認版）
+// セッション操作ガイド（計画46・段階6）
 // Build: typst compile --root typst_manual typst_manual/操作ガイド/main.typ typst_manual/操作ガイド/main.pdf
 #import "../manual_theme.typ": guide-conf, guide-cover, publication-toc
 

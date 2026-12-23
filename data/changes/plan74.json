@@ -1,7 +1,7 @@
 {
   "format": "gemtrpg-catalog-changes-v1",
-  "title": "複数ダイス制への切り替え（1）",
-  "note": "計画74 PR74-6。最終威力・引くダイス・再使用のコスト・強硬の書き方を、複数ダイス制の書き方へ直す。能力補正は①の面数に自動で足すので、式から外す。段階5で新しいアプリと一緒に公開する。",
+  "title": "複数ダイス制への切り替え（1）技とバフ",
+  "note": "計画74。最終威力・引くダイス・再使用のコスト・強硬の書き方を、複数ダイス制の書き方へ直す。能力補正は①の面数に自動で足すので、式から外す。9件は連撃にする。新しいアプリの反映の直後に公開する。",
   "entries": [
     {
       "kind": "skill",
@@ -580,11 +580,11 @@
     {
       "kind": "skill",
       "entry_id": "Mp-09",
-      "reason": "再使用ごとのFP1をなくす（再使用にコストを付ける書き方は廃止）",
+      "reason": "スキル再使用2回を、三連に置き換える。再使用で払っていたFP2は、最初に払う",
       "fields": {
         "発動時効果": {
           "before": "([[W-20|的中時]]):FPを1消費し、このスキルを[[W-58|再使用]]。(この効果による[[W-58|再使用]]は2回まで)",
-          "after": "([[W-20|的中時]]):このスキルを[[W-58|再使用]]。(この効果による[[W-58|再使用]]は2回まで)"
+          "after": ""
         },
         "特記処理": {
           "before": {
@@ -620,20 +620,30 @@
               {
                 "type": "MP",
                 "value": 3
+              },
+              {
+                "type": "FP",
+                "value": 2
               }
             ],
-            "effects": [
-              {
-                "timing": "HIT",
-                "type": "USE_SKILL_AGAIN",
-                "max_reuses": 2
-              }
-            ]
+            "effects": []
           }
         },
         "チャットパレット": {
           "before": "2+1d4+1d{魔法補正} 【Mp-09 五月雨式】",
-          "after": "2+1d4 【Mp-09 五月雨式】"
+          "after": "1+3d3 【Mp-09 五月雨式】"
+        },
+        "ダイス威力": {
+          "before": "+1d4",
+          "after": "+3d3"
+        },
+        "コスト": {
+          "before": "([[W-19|使用時]]):MPを3消費。",
+          "after": "([[W-19|使用時]]):MPを3消費。FPを2消費。"
+        },
+        "基礎威力": {
+          "before": "2",
+          "after": "1"
         }
       }
     },
@@ -724,7 +734,7 @@
     {
       "kind": "skill",
       "entry_id": "Ps-04",
-      "reason": "使われない指定を消す。効果は同じ",
+      "reason": "双撃にする。スキル再使用は②のダイス再使用に置き換える",
       "fields": {
         "特記処理": {
           "before": {
@@ -768,22 +778,23 @@
             ],
             "effects": [
               {
-                "state_name": "出血",
-                "target": "target",
                 "timing": "HIT",
                 "type": "APPLY_STATE",
-                "value": 4
+                "target": "target",
+                "state_name": "出血",
+                "value": 2
               },
               {
-                "condition": {
-                  "operator": "GTE",
-                  "param": "速度値",
-                  "source": "self",
-                  "value": 8
-                },
-                "max_reuses": 1,
                 "timing": "HIT",
-                "type": "USE_SKILL_AGAIN"
+                "type": "REUSE_DIE",
+                "die": 2,
+                "limit": 1,
+                "condition": {
+                  "source": "self",
+                  "param": "速度値",
+                  "operator": "GTE",
+                  "value": 8
+                }
               }
             ],
             "id": "SKILL_Ps04",
@@ -793,7 +804,19 @@
         },
         "チャットパレット": {
           "before": "7+1d6+1d{物理補正} 【Ps-04 乱斬】",
-          "after": "7+1d6 【Ps-04 乱斬】"
+          "after": "3+1d4+1d5 【Ps-04 乱斬】"
+        },
+        "基礎威力": {
+          "before": "7",
+          "after": "3"
+        },
+        "ダイス威力": {
+          "before": "+1d6",
+          "after": "+1d4+1d5"
+        },
+        "発動時効果": {
+          "before": "([[W-20|的中時]]):[[W-00|出血]]4を付与。自分の速度値が8以上なら、このスキルを[[W-58|再使用]]。(この効果による[[W-58|再使用]]は1回まで)",
+          "after": "([[W-20|的中時]]):[[W-00|出血]]2を付与。\n(②[[W-20|的中時]]):自分の速度値が8以上なら、このダイスを[[W-58|再使用]](1回まで)。"
         }
       }
     },
@@ -1051,11 +1074,55 @@
     {
       "kind": "skill",
       "entry_id": "E-04",
-      "reason": "能力補正を式から外す。攻撃の技は、分類で決まる補正の値だけ①の面数が増える",
+      "reason": "双撃にする",
       "fields": {
         "チャットパレット": {
           "before": "1+1d6+1d{物理補正} 【E-04 迫る凶爪】",
-          "after": "1+1d6 【E-04 迫る凶爪】"
+          "after": "0+2d3 【E-04 迫る凶爪】"
+        },
+        "基礎威力": {
+          "before": "1",
+          "after": "0"
+        },
+        "ダイス威力": {
+          "before": "+1d6",
+          "after": "+2d3"
+        },
+        "発動時効果": {
+          "before": "([[W-20|的中時]]):[[W-00|出血]]3を付与",
+          "after": "([[W-20|的中時]]):[[W-00|出血]]2を付与"
+        },
+        "特記処理": {
+          "before": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_E04",
+            "power_bonus": [],
+            "cost": [],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "APPLY_STATE",
+                "target": "target",
+                "state_name": "出血",
+                "value": 3
+              }
+            ]
+          },
+          "after": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_E04",
+            "power_bonus": [],
+            "cost": [],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "APPLY_STATE",
+                "target": "target",
+                "state_name": "出血",
+                "value": 2
+              }
+            ]
+          }
         }
       }
     },
@@ -1260,11 +1327,55 @@
     {
       "kind": "skill",
       "entry_id": "E-28",
-      "reason": "能力補正を式から外す。攻撃の技は、分類で決まる補正の値だけ①の面数が増える",
+      "reason": "双撃にする。付与は打ごとに半分",
       "fields": {
         "チャットパレット": {
           "before": "5+1d7+1d{物理補正} 【E-28 撫で斬りにする】",
-          "after": "5+1d7 【E-28 撫で斬りにする】"
+          "after": "2+2d4 【E-28 撫で斬りにする】"
+        },
+        "基礎威力": {
+          "before": "5",
+          "after": "2"
+        },
+        "ダイス威力": {
+          "before": "+1d7",
+          "after": "+2d4"
+        },
+        "発動時効果": {
+          "before": "([[W-20|的中時]]):対象に[[W-00|出血]]8を付与。",
+          "after": "([[W-20|的中時]]):対象に[[W-00|出血]]4を付与。"
+        },
+        "特記処理": {
+          "before": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_E28",
+            "power_bonus": [],
+            "cost": [],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "APPLY_STATE",
+                "target": "target",
+                "state_name": "出血",
+                "value": 8
+              }
+            ]
+          },
+          "after": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_E28",
+            "power_bonus": [],
+            "cost": [],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "APPLY_STATE",
+                "target": "target",
+                "state_name": "出血",
+                "value": 4
+              }
+            ]
+          }
         }
       }
     },
@@ -1634,11 +1745,77 @@
     {
       "kind": "skill",
       "entry_id": "Ms-02",
-      "reason": "能力補正を式から外す。攻撃の技は、分類で決まる補正の値だけ①の面数が増える",
+      "reason": "双撃にする。付与は打ごとに半分",
       "fields": {
         "チャットパレット": {
           "before": "5+1d4+1d{魔法補正} 【Ms-02 薙ぐように】",
-          "after": "5+1d4 【Ms-02 薙ぐように】"
+          "after": "1+2d4 【Ms-02 薙ぐように】"
+        },
+        "基礎威力": {
+          "before": "5",
+          "after": "1"
+        },
+        "ダイス威力": {
+          "before": "+1d4",
+          "after": "+2d4"
+        },
+        "発動時効果": {
+          "before": "([[W-20|的中時]]):対象に[[W-00|出血]]があるなら、[[W-00|出血]]4を付与。",
+          "after": "([[W-20|的中時]]):対象に[[W-00|出血]]があるなら、[[W-00|出血]]2を付与。"
+        },
+        "特記処理": {
+          "before": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_Ms02",
+            "power_bonus": [],
+            "cost": [
+              {
+                "type": "MP",
+                "value": 2
+              }
+            ],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "APPLY_STATE",
+                "target": "target",
+                "state_name": "出血",
+                "value": 4,
+                "condition": {
+                  "source": "target",
+                  "param": "出血",
+                  "operator": "GTE",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "after": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_Ms02",
+            "power_bonus": [],
+            "cost": [
+              {
+                "type": "MP",
+                "value": 2
+              }
+            ],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "APPLY_STATE",
+                "target": "target",
+                "state_name": "出血",
+                "value": 2,
+                "condition": {
+                  "source": "target",
+                  "param": "出血",
+                  "operator": "GTE",
+                  "value": 1
+                }
+              }
+            ]
+          }
         }
       }
     },
@@ -1810,22 +1987,193 @@
     {
       "kind": "skill",
       "entry_id": "Pb-04",
-      "reason": "能力補正を式から外す。攻撃の技は、分類で決まる補正の値だけ①の面数が増える",
+      "reason": "双撃にする。破裂爆発は②で起こす",
       "fields": {
         "チャットパレット": {
           "before": "9+1d5+1d{物理補正} 【Pb-04 回転殴撃】",
-          "after": "9+1d5 【Pb-04 回転殴撃】"
+          "after": "4+2d4 【Pb-04 回転殴撃】"
+        },
+        "基礎威力": {
+          "before": "9",
+          "after": "4"
+        },
+        "ダイス威力": {
+          "before": "+1d5",
+          "after": "+2d4"
+        },
+        "特記": {
+          "before": "対象の[[W-02|破裂]]5につき[[W-50|基礎威力]]+1(最大で3)",
+          "after": "対象の[[W-02|破裂]]5につき[[W-50|基礎威力]]+1(最大で2)"
+        },
+        "発動時効果": {
+          "before": "([[W-20|的中時]]):相手の[[W-02|破裂]]が10以上なら、[[W-03|破裂爆発]]。",
+          "after": "(②[[W-20|的中時]]):相手の[[W-02|破裂]]が10以上なら、[[W-03|破裂爆発]]。"
+        },
+        "特記処理": {
+          "before": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_Pb04",
+            "power_bonus": [
+              {
+                "source": "target",
+                "param": "破裂",
+                "operation": "PER_N_BONUS",
+                "per_N": 5,
+                "value": 1,
+                "max_bonus": 3
+              }
+            ],
+            "cost": [
+              {
+                "type": "FP",
+                "value": 3
+              }
+            ],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "CUSTOM_EFFECT",
+                "value": "破裂爆発",
+                "condition": {
+                  "source": "target",
+                  "param": "破裂",
+                  "operator": "GTE",
+                  "value": 10
+                }
+              }
+            ]
+          },
+          "after": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_Pb04",
+            "power_bonus": [
+              {
+                "source": "target",
+                "param": "破裂",
+                "operation": "PER_N_BONUS",
+                "per_N": 5,
+                "value": 1,
+                "max_bonus": 2
+              }
+            ],
+            "cost": [
+              {
+                "type": "FP",
+                "value": 3
+              }
+            ],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "CUSTOM_EFFECT",
+                "value": "破裂爆発",
+                "die": 2,
+                "condition": {
+                  "source": "target",
+                  "param": "破裂",
+                  "operator": "GTE",
+                  "value": 10
+                }
+              }
+            ]
+          }
         }
       }
     },
     {
       "kind": "skill",
       "entry_id": "Pb-05",
-      "reason": "能力補正を式から外す。攻撃の技は、分類で決まる補正の値だけ①の面数が増える",
+      "reason": "双撃にする。2回の破裂爆発を①と②に分ける",
       "fields": {
         "チャットパレット": {
           "before": "11+1d5+1d{物理補正} 【Pb-05 圧殺】",
-          "after": "11+1d5 【Pb-05 圧殺】"
+          "after": "4+2d5 【Pb-05 圧殺】"
+        },
+        "基礎威力": {
+          "before": "11",
+          "after": "4"
+        },
+        "ダイス威力": {
+          "before": "+1d5",
+          "after": "+2d5"
+        },
+        "特記": {
+          "before": "対象の[[W-02|破裂]]5につき[[W-50|基礎威力]]+1(最大で3)",
+          "after": "対象の[[W-02|破裂]]5につき[[W-50|基礎威力]]+1(最大で2)"
+        },
+        "発動時効果": {
+          "before": "([[W-20|的中時]]):[[W-03|破裂爆発]]。この[[W-03|破裂爆発]]は対象の[[W-02|破裂]]威力を半分にする。[[W-03|破裂爆発]]。",
+          "after": "(①[[W-20|的中時]]):[[W-03|破裂爆発]]。この[[W-03|破裂爆発]]は対象の[[W-02|破裂]]威力を半分にする。\n(②[[W-20|的中時]]):[[W-03|破裂爆発]]。"
+        },
+        "特記処理": {
+          "before": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_Pb05",
+            "power_bonus": [
+              {
+                "source": "target",
+                "param": "破裂",
+                "operation": "PER_N_BONUS",
+                "per_N": 5,
+                "value": 1,
+                "max_bonus": 3
+              }
+            ],
+            "cost": [
+              {
+                "type": "FP",
+                "value": 4
+              }
+            ],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "CUSTOM_EFFECT",
+                "value": "破裂爆発",
+                "rupture_remainder_ratio": 0.5
+              },
+              {
+                "timing": "HIT",
+                "type": "CUSTOM_EFFECT",
+                "value": "破裂爆発"
+              }
+            ]
+          },
+          "after": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_Pb05",
+            "power_bonus": [
+              {
+                "source": "target",
+                "param": "破裂",
+                "operation": "PER_N_BONUS",
+                "per_N": 5,
+                "value": 1,
+                "max_bonus": 2
+              }
+            ],
+            "cost": [
+              {
+                "type": "FP",
+                "value": 4
+              }
+            ],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "CUSTOM_EFFECT",
+                "value": "破裂爆発",
+                "rupture_remainder_ratio": 0.5,
+                "die": 1
+              },
+              {
+                "timing": "HIT",
+                "type": "CUSTOM_EFFECT",
+                "value": "破裂爆発",
+                "die": 2
+              }
+            ]
+          }
         }
       }
     },
@@ -1898,11 +2246,127 @@
     {
       "kind": "skill",
       "entry_id": "Pb-13",
-      "reason": "能力補正を式から外す。攻撃の技は、分類で決まる補正の値だけ①の面数が増える",
+      "reason": "双撃にする。付与を①と②に分ける",
       "fields": {
         "チャットパレット": {
           "before": "4+1d8+1d{物理補正} 【Pb-13 ダッシュ】",
-          "after": "4+1d8 【Pb-13 ダッシュ】"
+          "after": "2+2d4 【Pb-13 ダッシュ】"
+        },
+        "基礎威力": {
+          "before": "4",
+          "after": "2"
+        },
+        "ダイス威力": {
+          "before": "+1d8",
+          "after": "+2d4"
+        },
+        "特記": {
+          "before": "([[W-19|使用時]]):[[W-74|蓄力]]2を消費し、このスキルの基礎威力+3。",
+          "after": "([[W-19|使用時]]):[[W-74|蓄力]]2を消費し、このスキルの基礎威力+2(固定)。"
+        },
+        "発動時効果": {
+          "before": "([[W-20|的中時]]):[[W-02|破裂]]4を付与。([[W-20|的中時]]):[[W-00|出血]]3を付与。",
+          "after": "(①[[W-20|的中時]]):[[W-02|破裂]]4を付与。\n(②[[W-20|的中時]]):[[W-00|出血]]3を付与。"
+        },
+        "特記処理": {
+          "before": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_Pb13",
+            "target_scope": "opposing_team",
+            "cost": [
+              {
+                "type": "FP",
+                "value": 1
+              }
+            ],
+            "power_bonus": [],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "APPLY_STATE",
+                "target": "target",
+                "state_name": "破裂",
+                "value": 4
+              },
+              {
+                "timing": "HIT",
+                "type": "APPLY_STATE",
+                "target": "target",
+                "state_name": "出血",
+                "value": 3
+              },
+              {
+                "timing": "PRE_MATCH",
+                "type": "MODIFY_BASE_POWER",
+                "target": "self",
+                "value": 3,
+                "condition": {
+                  "source": "self",
+                  "param": "蓄力_count",
+                  "operator": "GTE",
+                  "value": 2
+                }
+              },
+              {
+                "timing": "PRE_MATCH",
+                "type": "CONSUME_BUFF_COUNT_FOR_GAIN",
+                "target": "self",
+                "buff_name": "蓄力",
+                "consume_required": 2,
+                "gains": []
+              }
+            ]
+          },
+          "after": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_Pb13",
+            "target_scope": "opposing_team",
+            "cost": [
+              {
+                "type": "FP",
+                "value": 1
+              }
+            ],
+            "power_bonus": [],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "APPLY_STATE",
+                "target": "target",
+                "state_name": "破裂",
+                "value": 4,
+                "die": 1
+              },
+              {
+                "timing": "HIT",
+                "type": "APPLY_STATE",
+                "target": "target",
+                "state_name": "出血",
+                "value": 3,
+                "die": 2
+              },
+              {
+                "timing": "PRE_MATCH",
+                "type": "MODIFY_BASE_POWER",
+                "target": "self",
+                "value": 2,
+                "condition": {
+                  "source": "self",
+                  "param": "蓄力_count",
+                  "operator": "GTE",
+                  "value": 2
+                }
+              },
+              {
+                "timing": "PRE_MATCH",
+                "type": "CONSUME_BUFF_COUNT_FOR_GAIN",
+                "target": "self",
+                "buff_name": "蓄力",
+                "consume_required": 2,
+                "gains": []
+              }
+            ]
+          }
         }
       }
     },
@@ -2063,11 +2527,123 @@
     {
       "kind": "skill",
       "entry_id": "Pp-13",
-      "reason": "能力補正を式から外す。攻撃の技は、分類で決まる補正の値だけ①の面数が増える",
+      "reason": "三連にする。①と②で付けた亀裂が、後の打に乗る",
       "fields": {
         "チャットパレット": {
           "before": "4+1d6+1d{物理補正} 【Pp-13 穿孔不抜】",
-          "after": "4+1d6 【Pp-13 穿孔不抜】"
+          "after": "0+3d3 【Pp-13 穿孔不抜】"
+        },
+        "基礎威力": {
+          "before": "4",
+          "after": "0"
+        },
+        "ダイス威力": {
+          "before": "+1d6",
+          "after": "+3d3"
+        },
+        "特記": {
+          "before": "([[W-19|使用時]]):[[W-74|蓄力]]3を消費し、このスキルの[[W-50|基礎威力]]+4。",
+          "after": "([[W-19|使用時]]):[[W-74|蓄力]]3を消費し、このスキルの[[W-50|基礎威力]]+2。"
+        },
+        "発動時効果": {
+          "before": "([[W-20|的中時]]):2ラウンドの[[W-04|亀裂]]2を付与。",
+          "after": "(①[[W-20|的中時]]):2ラウンドの[[W-04|亀裂]]1を付与。\n(②[[W-20|的中時]]):2ラウンドの[[W-04|亀裂]]1を付与。"
+        },
+        "特記処理": {
+          "before": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_Pp13",
+            "target_scope": "opposing_team",
+            "cost": [
+              {
+                "type": "FP",
+                "value": 2
+              }
+            ],
+            "power_bonus": [],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "APPLY_STATE",
+                "target": "target",
+                "state_name": "亀裂",
+                "value": 2,
+                "rounds": 2
+              },
+              {
+                "timing": "PRE_MATCH",
+                "type": "MODIFY_BASE_POWER",
+                "target": "self",
+                "value": 4,
+                "condition": {
+                  "source": "self",
+                  "param": "蓄力_count",
+                  "operator": "GTE",
+                  "value": 3
+                }
+              },
+              {
+                "timing": "PRE_MATCH",
+                "type": "CONSUME_BUFF_COUNT_FOR_GAIN",
+                "target": "self",
+                "buff_name": "蓄力",
+                "consume_required": 3,
+                "gains": []
+              }
+            ]
+          },
+          "after": {
+            "schema": "skill_json_rule_v2",
+            "id": "SKILL_Pp13",
+            "target_scope": "opposing_team",
+            "cost": [
+              {
+                "type": "FP",
+                "value": 2
+              }
+            ],
+            "power_bonus": [],
+            "effects": [
+              {
+                "timing": "HIT",
+                "type": "APPLY_STATE",
+                "target": "target",
+                "state_name": "亀裂",
+                "value": 1,
+                "rounds": 2,
+                "die": 1
+              },
+              {
+                "timing": "HIT",
+                "type": "APPLY_STATE",
+                "target": "target",
+                "state_name": "亀裂",
+                "value": 1,
+                "rounds": 2,
+                "die": 2
+              },
+              {
+                "timing": "PRE_MATCH",
+                "type": "MODIFY_BASE_POWER",
+                "target": "self",
+                "value": 2,
+                "condition": {
+                  "source": "self",
+                  "param": "蓄力_count",
+                  "operator": "GTE",
+                  "value": 3
+                }
+              },
+              {
+                "timing": "PRE_MATCH",
+                "type": "CONSUME_BUFF_COUNT_FOR_GAIN",
+                "target": "self",
+                "buff_name": "蓄力",
+                "consume_required": 3,
+                "gains": []
+              }
+            ]
+          }
         }
       }
     },

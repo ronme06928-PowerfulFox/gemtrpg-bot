@@ -237,9 +237,10 @@ def test_plan74_changes_are_in_the_cache_and_pass_every_check(catalog):
     from manager.catalog.kinds import inspect_payload
     catalogs = {kind: load_json_cache(KINDS[kind]["cache_file"]) for kind in ("skill", "buff", "glossary")}
     latest = {}
-    for name in ("plan74", "plan74_combo", "plan74_glossary"):  # 公開する順。後のファイルは、前のファイルの値から書き換える
+    for name in ("plan74", "plan74_glossary"):  # 公開する順
         package = json.loads((catalog_changes.ROOT / f"data/changes/{name}.json").read_text(encoding="utf-8"))
         for entry in package["entries"]:
+            assert (entry["kind"], entry["entry_id"]) not in latest  # 2つのファイルで直すと、先の束を取り消せない
             fields = latest.setdefault((entry["kind"], entry["entry_id"]), {})
             fields.update(entry.get("payload", {}))
             for key, row in entry.get("fields", {}).items():
