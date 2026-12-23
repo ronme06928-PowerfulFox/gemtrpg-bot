@@ -1,0 +1,65 @@
+<style>
+  #slashOptions:not([hidden]) {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0}
+  #slashOptions button, #power {min-height:34px;font-size:14px}
+  #slashOptions button:disabled {opacity:.45;cursor:default}
+  #tier {min-width:3em;text-align:center}
+  #pierceChoices:not([hidden]) {display:flex;gap:4px;flex-wrap:wrap}
+  #pierceChoices button {font-size:14px;padding:4px 8px}
+  header select {flex:none}
+  #covers:not([hidden]) {display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px}
+  #covers button {font-size:14px;min-height:32px}
+  #covers span {color:#d9c69e;font-size:14px;margin-right:6px}
+  #lab {margin-top:12px;border-top:1px solid #485261;padding-top:4px}
+  #lab button {flex:none}
+  #lab summary {cursor:pointer;color:#ffdb91;padding:9px 0}
+  #speeds {display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:6px}
+  #speeds label {display:grid;text-align:center;font-size:13px}
+  #speeds select {width:100%;padding:4px}
+  #lab small {color:#baccdf}
+  #images label {flex:1;display:grid;min-width:170px}
+  #images input {width:100%}
+  #notice {color:#ffb99a}
+  #stageName {min-width:9em}
+  #frameNumber {font-size:13px;color:#d9c69e;font-variant-numeric:tabular-nums;min-width:5em;text-align:right}
+</style>
+<div id="slashOptions" hidden>
+  <label>確定威力<select id="power">
+    <option value="12">12　横振り</option>
+    <option value="17">17　霹靂一閃</option>
+    <option value="18" selected>18　霹靂一閃</option>
+    <option value="19">19　霹靂一閃</option>
+  </select></label>
+  <b id="tier"></b>
+  <small id="enchantHint" hidden>近接魔法　／　威力17と18で比較　固有効果は省略、音は近接用の仮音</small>
+  <small id="magicHint" hidden>遠隔魔法　／　威力17と18で比較・音は近接用の仮音</small>
+  <small id="pierceHint">一点突貫　威力17と18で比較</small>
+  <small id="strikeHint">圧殺の威力17と18で比較　／　試作では破裂の追加効果を省略</small>
+  <button id="slashA" aria-pressed="false">A　前回の重さ</button>
+  <button id="slashB" aria-pressed="false">B　重い一閃</button>
+  <button id="slashC" aria-pressed="false">C　抵抗と解放</button>
+  <button id="slashD" aria-pressed="true">D　周囲への衝撃</button>
+</div>
+<div id="covers" role="group" aria-label="胴体で隠す幅" hidden>
+  <span>胴体で隠す幅</span>
+  <button id="cover0" aria-pressed="true">C0　なし</button>
+  <button id="cover1" aria-pressed="false">C1　15%</button>
+  <button id="cover2" aria-pressed="false">C2　30%</button>
+  <button id="cover3" aria-pressed="false">C3　50%</button>
+</div>
+<section id="lab" aria-label="比較設定">
+  <div class="row">
+    <button id="baseline">基準</button>
+    <button id="variant">調整</button>
+    <button id="flash" aria-pressed="true">命中の閃光</button>
+    <small>変更は「調整」に反映します。区間別以外の倍速は全区間共通です。</small>
+  </div>
+  <details>
+    <summary>区間ごとの速度と素材</summary>
+    <div id="speeds"></div>
+    <div class="row" id="images"></div>
+    <div class="row"><button id="restore">素材を戻す</button>
+      <small>画像は全案共通です。人物は透過 PNG、背景は 16:9 推奨。名前と数値は固定です。</small>
+    </div>
+  </details>
+  <div id="notice" role="status"></div>
+</section>

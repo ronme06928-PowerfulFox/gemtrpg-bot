@@ -1,0 +1,21 @@
+/* 見本の外枠。本物の店の画面が入る幅と高さだけを合わせる。 */
+body { background: #05080f; }
+.proto-room { height: 100vh; overflow: hidden; background: var(--ui-page); color: var(--ui-sub); }
+.proto-head { box-sizing: border-box; height: 60px; padding: 20px 24px; background: var(--ui-bg); border-bottom: 1px solid var(--ui-gold); }
+.proto-dock { position: absolute; inset: 0 auto 0 0; width: 63px; background: var(--ui-bg); border-right: 2px solid var(--ui-gold); }
+#visual-sidebar > span { margin: auto; }
+.proto-bar {
+  position: fixed; z-index: 9; inset: 10px 10px auto auto; display: flex; align-items: center; gap: 8px;
+  padding: 6px 12px; border-radius: 8px; background: #f5f0e4; color: #262b36; font-size: 13px;
+}
+.proto-bar button { padding: 4px 12px; border: 1px solid #7a808c; border-radius: 6px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
+.proto-bar button[aria-pressed="true"] { background: #1f4fa3; border-color: #1f4fa3; color: #fff; }
+.proto-side { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 60px 8px 8px; }
+.proto-side[hidden] { display: none; }
+.proto-side figure { margin: 0; min-width: 0; overflow: hidden; }
+.proto-side figcaption { padding: 4px 8px; color: #e7edf4; font-weight: 700; }
+.proto-side iframe { display: block; border: 0; transform-origin: 0 0; }
+.is-embed .proto-bar, .is-embed .proto-head, .is-embed .proto-dock, .is-embed #visual-sidebar { display: none; }
+.is-embed #hollow-map-view { margin: 0; }
+.is-embed #visual-battle-container[data-hollow-screen] { height: 100vh; }
+.is-side .proto-room { display: none; }

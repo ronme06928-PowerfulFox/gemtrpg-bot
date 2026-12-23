@@ -1,0 +1,29 @@
+/* 8段階＋強弱：近い物は狭く、遠い物は広く。主役の絵の周りは枠を外して空ける。 */
+[data-variant="contrast"] {
+  .hr-screen { padding-block: var(--ui-space-16); }
+  .hr-screen > header.hr-head { margin-bottom: var(--ui-space-12); padding-top: 0; }
+  .hr-head h2 { margin-bottom: 0; }
+  .hr-actions { padding: var(--ui-space-12) 0 0; }
+
+  .hollow-merchant { gap: 0; padding: var(--ui-space-8) 0; border-color: transparent; background: none; }
+  .hollow-merchant-figure { width: 168px; height: 210px; margin-bottom: var(--ui-space-16); }
+  .hollow-merchant > p { margin: var(--ui-space-8) 0 var(--ui-space-24); }
+  .hollow-merchant .hr-load { margin-top: var(--ui-space-12); }
+
+  .hollow-shop-main { gap: var(--ui-space-12); }
+  .hollow-shop-service { flex-wrap: nowrap; padding: var(--ui-space-8) var(--ui-space-12); border-color: transparent; }
+
+  .hollow-shop-offer .hr-reward-card { display: flex; flex-direction: column; align-items: center; gap: 0; padding: var(--ui-space-16) var(--ui-space-12); }
+  .hollow-shop-offer h3 { margin: var(--ui-space-12) 0 var(--ui-space-6); }
+  .hollow-shop-offer .hr-effect { margin-block: var(--ui-space-12); }
+  .hollow-shop-offer .hr-owned { margin-bottom: var(--ui-space-12); }
+  .hollow-shop-offer .hr-load-up { margin-top: auto; }
+  .hollow-shop-offer .hollow-shop-price { margin-top: var(--ui-space-8); }
+}
+@container (max-width: 750px) {
+  [data-variant="contrast"] {
+    .hollow-merchant { column-gap: var(--ui-space-24); }
+    .hollow-merchant-figure { width: 88px; height: 110px; margin-bottom: 0; }
+    .hollow-merchant > p { margin: 0 0 var(--ui-space-8); }
+  }
+}

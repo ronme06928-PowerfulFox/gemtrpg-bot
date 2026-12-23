@@ -1,0 +1,191 @@
+/* 第26回。夜色・金と陣営色を解決中の宝飾に揃える。 */
+body > header {
+  background: radial-gradient(ellipse 35% 150% at 12% 0,#293d58,transparent),linear-gradient(#101c2d,#080f1e);
+  border-image: linear-gradient(90deg,#80542c,#f9dea0,#976939,#f2cf87,#775636) 1;
+  box-shadow: inset 0 -3px #070d18,inset 0 -4px #f2cb8130
+}
+body > header h1 { color: #ffebbc; text-shadow: 0 2px 4px #010614 }
+body > header :is(button,select), #camera, #cardTone, .fan nav button:not([role=tab]), #fanKey {
+  border: 1px solid #88724fa6; border-radius: 4px;
+  background: linear-gradient(#1d2c41,#0b1524); color: #f3e7d0
+}
+body > header #resolve:enabled {
+  color: #241808; background: linear-gradient(#fff1bc,#e5b664 65%,#c99449);
+  border-color: #ffdf97; box-shadow: 0 0 14px #f4b45247,inset 0 0 0 2px #8b5d2d
+}
+body > header #resolve:disabled { color: #b8aa91 }
+body > header :is(button,select):enabled:hover, .fan nav button:enabled:hover, #cardTone:hover { border-color: #ffe3aa; color: #fff7e8 }
+body > header .phase { display: flex; align-items: center; gap: 5px; font-family: var(--serif) }
+#progress { color: #fff3ce; font-variant-numeric: lining-nums }
+#planGems { display: flex; gap: 6px; margin-inline: 9px }
+#planGems i { width: 8px; height: 8px; transform: rotate(45deg); border: 1px solid #b59862; background: #080e1b }
+#planGems i.set {
+  background: conic-gradient(from 45deg,#edffff,#55c8ff,#2065b0,#a8ffff,#edffff);
+  border-color: #dcfaff; box-shadow: 0 0 7px #6ddfffaa
+}
+@media (max-width: 1190px) {
+  #planGems { gap: 4px; margin-inline: 3px }
+  #planGems i { width: 6px; height: 6px }
+  body > header h1 { font-size: 16px; letter-spacing: .04em }
+  body > header button { padding-inline: 7px }
+}
+#dock { background: linear-gradient(90deg,#0a1322,#132033,#0b1421); border-color: #675339 }
+#dock button { background: radial-gradient(ellipse at 50% 0,#314461,#0a1423); border-color: #776247 }
+#dock button:enabled:hover { border-color: var(--gold); box-shadow: inset 0 0 13px #efbf594d }
+#camera [aria-pressed=true] { color: #ffe6b5; border-color: #94744c; background: #403128 }
+
+/* 速度の留め具と足元 */
+.slot:not(.active,.over,:hover), .pip:not(.on,:hover) {
+  background: radial-gradient(ellipse at 50% 0,#335275,#101b2c 63%,#050d19);
+  border: 1px solid #f4d59c; color: #fff5df;
+  box-shadow: inset 0 0 0 2px #111427,inset 0 0 0 3px var(--team,var(--ally)),0 2px 7px #010814
+}
+.slot:not(.active,.over,:hover)::after, .pip:not(.done)::before {
+  content: ""; position: absolute; pointer-events: none; width: 6px; height: 6px;
+  left: calc(50% - 3px); top: -3px; transform: rotate(45deg);
+  background: linear-gradient(120deg,#fff,var(--team,var(--ally)) 60%,#375170); box-shadow: 0 0 0 1px #aa8647
+}
+.slot.valid:not(.active,.over,:hover) { outline: 2px solid var(--team); outline-offset: 2px }
+.slot.aimed:not(.active,.over,:hover) { outline: 2px solid #ffdc87; outline-offset: 3px }
+.slot.active,.pip.on { box-shadow: 0 0 13px #ffcb5fa8,inset 0 0 0 2px #73501f,inset 0 2px 5px #fff }
+body[data-info=plain] .stats .name { font-weight: bold; color: var(--team) }
+body[data-info=plain] .name small::before { content: "FP "; font: bold 9px Georgia; color: #eaca8b }
+body[data-info=plain] .stats .gauge i {
+  border-radius: 1px; position: relative; margin-left: 3px;
+  box-shadow: inset 0 1px #ffffff57,0 0 0 1px #040a14,0 1px 3px #040813
+}
+.stats .gauge i::before {
+  content: ""; position: absolute; left: -3px; top: 50%; width: 5px; height: 5px;
+  transform: translateY(-50%) rotate(45deg); background: #8ff6cb;
+  box-shadow: 0 0 0 1px #302b23,inset 1px 1px #fff9cf
+}
+.stats .mp i::before { background: #78bcff }
+body[data-info=plain] .unit.chosen .stats .name { color: #ffecb6 }
+
+/* 手札と人物 */
+body[data-hand=fan][data-tray=over] #tray { background: linear-gradient(transparent,#080f1dcc 23%,#070e1df5 95%) }
+body[data-hand=fan][data-tray=over] .actor {
+  align-self: center; margin-bottom: 0; gap: 10px; padding: 10px;
+  border: 0; border-block: 1px solid; border-image: linear-gradient(90deg,#705736,#ffdf99,#b48b4c,#80664400) 1;
+  background: radial-gradient(ellipse at 20% 30%,#25466390,transparent 68%),linear-gradient(90deg,#0b182d,#0d192dac,transparent);
+  border-radius: 0; box-shadow: none
+}
+.actor .face { align-self: center; position: relative }
+.actor .face canvas { display: block; border: 1px solid var(--ally); box-shadow: 0 0 0 2px #091329,0 0 0 3px #e4c692,0 0 14px #4abfff50 }
+.actor .face::after {
+  content: ""; position: absolute; width: 10px; height: 10px; top: calc(100% - 5px); left: calc(50% - 5px);
+  transform: rotate(45deg); background: conic-gradient(#e5ffff,#55b9fb,#1467a8,#bafcff,#fff); border: 1px solid #fff0ba
+}
+.actor h3 { color: #ffedbc; letter-spacing: .06em }
+.actor .pips { margin-block: 7px; gap: 10px }
+.actor .purse { font-size: 12px; color: #a5f4d5; gap: 3px 8px; line-height: 1.3 }
+.actor .mp:not(.short,.spending) { color: #b7dbff }
+.actor .fp:not(.short,.spending) { color: #ffde9a }
+.actor .purse .spending { color: #ffcc71 }
+.actor .states:empty { display: none }
+.fan nav { position: relative; z-index: 12 }
+.fan .tabs { gap: 4px }
+.fan .tabs button { background: #0b1525d9; color: #d8e4ee; border-bottom: 1px solid var(--type); padding-inline: 10px }
+.fan .tabs [aria-selected=true] { color: var(--type); background: linear-gradient(#231f2300,#53422a); box-shadow: inset 0 -2px var(--type) }
+#cardTone { font-size: 12px; padding: 2px 4px; height: 24px }
+#fanKey::placeholder { color: #aab7c8 }
+.fan nav #fanLibrary { color: #ffe1a0 }
+@media (max-width: 1140px) {
+  .fan .tabs button { padding-inline: 6px }
+  .fan nav { gap: 4px }
+}
+
+/* 色を替えても種別と費用は同じ位置 */
+body[data-tone=night] {
+  --ink: #fff0cd; --detail: #d6e2ee; --cost-ink: #afe0ff;
+}
+body[data-hand=fan][data-tray=over] .fan .mini, .shelf .mini {
+  border: 1px solid #c6a36c; border-radius: 6px; color: var(--ink);
+  background: var(--field,linear-gradient(135deg,#20344c,#0d182c 70%));
+  box-shadow: inset 0 0 0 2px #091322,inset 0 0 0 3px #dcbf805c,0 4px 12px #02050dbd
+}
+body[data-hand=fan][data-tray=over] .fan .mini {
+  grid-template-rows: 23px minmax(0,1fr) var(--name-height,21px) 21px 21px; bottom: 19px;
+  height: min(182px,calc(100% - 29px))
+}
+body[data-hand=fan][data-tray=over] .fan .mini:is(:hover:not([aria-disabled=true]),:focus-visible) {
+  transform: translateY(-7px); border-color: #fff3bb; box-shadow: 0 0 12px #ffcd7070,0 4px 12px #02050d
+}
+body[data-hand=fan][data-tray=over] .fan .mini.pick, .shelf .mini.pick {
+  border-color: #a8ffff; box-shadow: 0 0 0 2px #53e1ff,0 0 16px #76deff99
+}
+.mini .band { margin: 3px 4px 0; padding: 0 3px; gap: 6px; background: #0b1628; color: #e6edf4 }
+.mini .band em { padding: 0 6px; clip-path: polygon(0 0,100% 0,92% 50%,100% 100%,0 100%); font-size: 11px }
+.mini .art {
+  margin: 0 4px; background: radial-gradient(ellipse 53% 84% at 50% 45%,var(--tint),transparent 88%),
+    linear-gradient(120deg,#1a2940,#0b1524 65%); border-bottom: 1px solid #ba945c
+}
+.mini .art::before, .mini .art::after {
+  content: "✦"; position: absolute; top: 50%; transform: translateY(-50%);
+  color: #ffe7a9; font-size: 11px; line-height: 1; text-shadow: 0 0 6px var(--type)
+}
+.mini .art::before { left: 9% }
+.mini .art::after { right: 9% }
+.mini b { text-align: center; color: var(--ink); padding: 0 4px; line-height: 21px }
+.shelf .mini { grid-template-rows: 23px minmax(0,1fr) var(--name-height,21px) 21px 21px }
+.shelf .mini b { font-size: 14px }
+.mini.long-name { --name-height: 30px }
+.mini.long-name b { white-space: normal; font-size: 13px; line-height: 15px; text-wrap: balance; overflow-wrap: anywhere }
+.mini strong { display: flex; gap: 7px; align-items: center; justify-content: center; color: var(--ink); font-variant-numeric: lining-nums }
+.mini strong::before {
+  content: ""; width: 10px; height: 10px; transform: rotate(45deg);
+  background: conic-gradient(#fff,#fff9,var(--type),#33416c,var(--type),#fff);
+  border: 1px solid var(--type); box-shadow: 0 0 4px #c8e9ff53
+}
+.mini small { margin: 0 4px 3px; padding: 0 4px; line-height: 17px; background: #050c186b; color: var(--detail); border-top: 1px solid #bf9e653d }
+.mini small i { color: var(--cost-ink); font-weight: bold }
+body[data-tone=ivory] {
+  --ink: #362318; --detail: #3a291c; --cost-ink: #153e61;
+  --field: linear-gradient(115deg,#f4dfb4,#fff5dd 52%,#efd39f)
+}
+body[data-tone=ivory] .mini small { background: #a1793921; border-color: #a4895c }
+body[data-tone=ivory] .mini[aria-disabled=true] small i { color: #921f23 }
+.page { border: 1px solid #e5c490; box-shadow: inset 0 0 0 3px #0a1222,inset 0 0 0 4px #c8a16085,0 10px 26px #02060cc9 }
+.page .page-art { border-block: 1px solid var(--type); border-radius: 0 }
+.page .page-power strong { font-variant-numeric: lining-nums }
+
+/* 矢印の両端の技を左右に揃える。狙う速度にカーソルを置いたまま読める。 */
+#pairReadout {
+  position: absolute; z-index: 8; top: 40px; left: 50%; transform: translateX(-50%);
+  pointer-events: none; display: grid; width: min(760px,93%); height: 46px;
+  grid-template-columns: minmax(0,1fr) 158px minmax(0,1fr); align-items: center;
+  background: linear-gradient(90deg,transparent,#091526ed 12%,#0b1627fa 50%,#091526ed 88%,transparent);
+  border-block: 1px solid; border-image: linear-gradient(90deg,transparent,#75cce8,#f6d28b,#fa947e,transparent) 1
+}
+.resolving #pairReadout, body:has(#detail:not([hidden])) #pairReadout { display: none }
+#pairReadout .pair-skill { display: grid; align-items: center; grid-template-columns: minmax(0,1fr) 76px; text-align: right; color: var(--ally) }
+#pairReadout .pair-skill:last-child { text-align: left; color: var(--enemy); grid-template-columns: 76px minmax(0,1fr) }
+.pair-skill strong { grid-row: 1/3; grid-column: 2; text-align: center; font: bold 21px Georgia; font-variant-numeric: lining-nums }
+.pair-skill:last-child strong { grid-column: 1 }
+strong[data-change="up"]::after, strong[data-change="down"]::after { font: 11px sans-serif; margin-left: 2px }
+strong[data-change="up"]::after { content: '▲' }
+strong[data-change="down"]::after { content: '▼' }
+body strong[data-change="up"] { color: #70e4bb }
+body strong[data-change="down"] { color: #ff9987 }
+[data-tone="ivory"] .mini strong[data-change="up"], .read strong[data-change="up"] { color: #10705e }
+[data-tone="ivory"] .mini strong[data-change="down"], .read strong[data-change="down"] { color: #ad4029 }
+#pairReadout small, #pairReadout b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+#pairReadout small { font-size: 11.5px; line-height: 16px }
+#pairReadout b { color: #fff2d0; font: bold 16px/21px var(--serif) }
+#pairReadout [data-kind] { text-align: center; color: #f1d091; border-inline: 1px solid #dfb96a70 }
+#pairReadout [data-kind=match] { background: radial-gradient(ellipse,#c3943c3b,transparent 75%) }
+#pairReadout [data-grade] { font-size: 18px; letter-spacing: .1em; color: var(--forecast) }
+[data-grade] { --forecast: #ffdc92; --seal: #493015 }
+[data-grade$="有利"] { --forecast: #9ae7ff; --seal: #123653 }
+[data-grade$="不利"] { --forecast: #ffac9d; --seal: #551f2a }
+.mini .odds {
+  position: absolute; pointer-events: none; top: 25px; right: 4px;
+  background: var(--seal); color: var(--forecast); border: 1px solid currentColor;
+  padding: 0 4px; font: bold 11px/15px "Yu Gothic UI",sans-serif; border-radius: 3px
+}
+.mini [data-grade^="非常"] { background: var(--forecast); color: var(--seal) }
+.mini:has(.odds) .art svg { transform: translateX(-18%) }
+.mini:has(.odds) .art::after { display: none }
+#paths:has(.inspected) [data-from]:not(.inspected) { opacity: .23; filter: none }
+#paths .inspected .line { stroke-width: 4 }
+#units .slot.inspected { opacity: 1; outline: 2px solid #ffe6a0; outline-offset: 2px }

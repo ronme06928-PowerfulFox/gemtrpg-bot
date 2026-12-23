@@ -1,0 +1,66 @@
+<div class="row" id="listenControls">
+  <label id="volumeLabel">音量<input type="range" min="0" max="100" value="55" id="volume"></label>
+</div>
+<section id="takes" aria-label="近接攻撃の音を比較">
+  <div class="row" role="group" aria-label="音を選んで構えから再生">
+    <button id="takeO" aria-pressed="false"><small>0</small> 仮音</button>
+    <button id="takeA" aria-pressed="false"><small>1</small> A　重厚・写実</button>
+    <button id="takeB" aria-pressed="false"><small>2</small> B　爽快・明快</button>
+    <button id="takeC" aria-pressed="true"><small>3</small> C　幻想・重厚</button>
+    <button id="takeP" aria-pressed="false"><small>4</small> 前回C</button>
+  </div>
+  <div class="row" id="listenTools">
+    <div id="ringControl" role="group" aria-label="金属の響き">
+      <span>金属の余韻「キン」</span>
+      <button id="ringOff" aria-pressed="false">なし</button>
+      <button id="ringSoft" aria-pressed="false">控えめ</button>
+      <button id="ringNormal" aria-pressed="true">標準</button>
+      <button id="ringBright" aria-pressed="false">くっきり</button>
+    </div>
+    <button id="blind">音だけで聞き分ける</button>
+  </div>
+  <p>案を押すか数字キーで音をオンにして構えから再生。空白キーで停止・再開。</p>
+  <label id="isolateLabel" hidden>打撃Aの音を切り分ける
+    <select id="isolate">
+      <option value="full">元の配合</option>
+      <option value="twigs">枝の音を外す</option>
+      <option value="stones">小石の音を外す（強力のみ）</option>
+      <option value="both">両方を外す</option>
+    </select>
+  </label>
+</section>
+<dialog id="quiz" aria-label="音だけで聞き分ける">
+  <b id="quizTake"></b>
+  <h2 id="answer" aria-live="polite"></h2>
+  <div class="row">
+    <button id="replay">もう一度</button>
+    <button id="reveal">答えを見る</button>
+    <button id="nextQuiz">次の音</button>
+    <button id="closeQuiz">戻る</button>
+  </div>
+</dialog>
+<style>
+  main {width:min(1120px,100%,max(800px,calc((100dvh - 330px)*1.7778)))}
+  #takes small {border:1px solid currentColor;border-radius:3px;padding:0 5px;margin-right:4px;opacity:.75}
+  #takes p {margin:5px 0 8px;color:#b9cee4;font-size:13px}
+  #volumeLabel {font-size:14px;color:#ccd8e6;margin-left:auto}
+  #volume {width:96px}
+  #listenControls button {flex:none}
+  #listenControls #slashOptions {margin:0}
+  #takes button {min-height:43px}
+  #takes #takeO, #takes #takeP {flex:.65}
+  #takes #takeP[hidden] {display:none}
+  #ringControl:not([hidden]) {display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:14px}
+  #ringControl span {color:#ffdb91;margin-right:4px}
+  #ringControl button {min-height:32px;font-size:14px;padding:3px 10px}
+  #isolateLabel[hidden],#slashOptions button,#strikeHint,#pierceHint,#pierceChoices,#covers,footer {display:none!important}
+  #isolateLabel {margin:6px 0 10px;font-size:14px}
+  #isolate {flex:none}
+  #blind {min-height:30px;flex:none;margin-left:auto;font-size:13px;color:#ffdb91}
+  #quiz {background:#101d2e;color:#fff1d9;text-align:center;border:1px solid #b5915c;padding:26px}
+  #quiz::backdrop {background:#070e19}
+  @media(max-width:690px) {
+    #takes button,#takes button:first-child {flex:1 1 44%}
+    #volumeLabel {margin-left:0}
+  }
+</style>
