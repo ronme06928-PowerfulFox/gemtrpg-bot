@@ -21,7 +21,7 @@
 - 画面の後続攻撃はAの同じ技を最大6回、待機はBの数値を使った1枠。終了時受傷はBへの独立ダメージ。後続・待機・終了時受傷のいずれかを指定するとラウンド末まで処理し、残壁は自然消滅量に移す。攻撃列別の技、複数待機の確定時点と速度順、対応不可の見送りは計算部分とテストで扱う。
 - 衝突、勝敗、的中後の処理を追加できる。復活と攻撃者の戦闘不能はテストで差し込んで順序を検証。復活スキル、出血（終了時受傷で代用）、反撃、スキル再使用、召喚、荊棘飛散は未導入。広域合算の1対1（衝突1回で全損、受けた側の反撃なし）は計算部分だけが扱い、画面では選べない。複数の対象への広域は、アプリ用の見本の書き出しで対象ごとにつなぐ。終了時受傷を含むとBの合計にはその分も入る。
 - 双方が荊棘の自傷で同時に倒れたら引き分け。敗者の強硬攻撃には、既存のバリアが効き、待機の回避と再回避も反応する。待機の防御は反応しない。
-- アプリの照合用の見本は `node scripts/battle_sim/fixtures.cjs` で `tests/fixtures/multi_dice/` へ書き出す。計算を変えたら書き出し直す。形は[計画74](../../planned/74_Multi_Dice_Battle_Plan.md)の「解決記録」。
+- アプリの照合用の見本は `node scripts/battle_sim/fixtures.cjs` で `tests/fixtures/multi_dice/` へ書き出す。計算を変えたら書き出し直す。形は[B03 §11.1](../../implemented/B03_SelectResolve_Spec.md#111-解決記録exchange)。
 - 検査はルートで `node --test scripts/battle_sim/*.test.cjs`、画面はEdgeとPlaywrightのある環境で `python scripts/battle_sim/check.py`。実測の再現は `node scripts/battle_sim/study.cjs`。出力は標準出力のCSVで、率は0〜1、与被は実HP減少。守備の行のxは敵技の回数。
 
 ## 実測
