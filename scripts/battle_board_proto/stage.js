@@ -751,6 +751,6 @@ export function renderer(canvas, art, roster, overlay = false, version = 0) {
       for (const a of s.actors) info(a, s)
     })
   }
-  draw.effects = {gem,fracture,sparks,teams,bloom,diamond,line,type,star}
+  draw.effects = {scenery,ground,figure,gem,fracture,sparks,teams,bloom,diamond,line,type,star}
   return draw
 }
