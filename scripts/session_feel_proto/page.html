@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>セッション演出の試作</title>
+<link rel="icon" href="data:,">
+<style>/* style */</style>
+</head>
+<body data-theme="night">
+<header>
+  <h1>セッション演出の試作</h1>
+  <button type="button" id="tour" class="go">通し再生</button>
+  <nav id="chapters" aria-label="章"></nav>
+  <div class="settings">
+    <label>視点<select id="role"><option value="gm">GM・ホスト</option><option value="player">プレイヤー（ミレイ）</option></select></label>
+    <label>表示<select id="compare"><option value="new">提案</option><option value="now">今のアプリ</option></select></label>
+    <label>演出<select id="fx"><option value="soft">軽め</option><option value="normal">通常</option><option value="bold">派手</option></select></label>
+    <label>速さ<select id="rate"><option value=".8">ゆっくり</option><option value="1" selected>標準</option><option value="1.25">やや速め</option></select></label>
+    <button type="button" id="sound" aria-pressed="false">音：切</button>
+  </div>
+</header>
+<main>
+  <div id="view"><canvas id="stage" role="img" aria-label="舞台。内容は右のログにも出ます"></canvas><p id="nowNote" hidden>今の表示を簡略に再現した見本</p></div>
+  <aside>
+    <div id="panel" aria-label="操作"></div>
+    <div id="log" role="log" aria-live="polite" aria-label="チャットログ" tabindex="0"></div>
+    <form id="talk"><select id="speaker" aria-label="話し手"></select><input id="words" maxlength="120" aria-label="発言" placeholder="発言を入力"><button type="submit" class="go">送信</button></form>
+  </aside>
+</main>
+<footer><button type="button" id="play">再生</button><input id="seek" type="range" min="0" max="1" step="0.0005" value="0" aria-label="通し再生の時刻"><span id="clock">0:00</span><button type="button" id="skip">次へ送る</button></footer>
+<script type="module">/* script */</script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+.digest { width: min(1080px, 94vw); max-height: 92vh; padding: 0; overflow: auto; color: #f2ead9; background: linear-gradient(140deg, #1c293b, #0c1422 70%); border: 1px solid #b8975b; border-radius: 10px; box-shadow: 0 24px 90px #000b }
+.digest::backdrop { background: #030913a8 }
+.digest header { padding: 12px 24px; border-bottom: 1px solid #7d6845 }
+.digest h2 { margin: 0; font: 700 20px var(--serif); letter-spacing: .06em; color: #f3d596 }
+.digest .flow { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; list-style: none; margin: 0; padding: 16px }
+.digest li { display: grid; grid-template-columns: auto minmax(52px, auto) auto; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid #ffffff24; border-radius: 8px; background: #ffffff0a; animation: arrive .35s calc(var(--i)*.09s) both }
+@keyframes arrive { from { opacity: 0; transform: translateY(12px) } }
+.digest .who { display: grid; justify-items: center }
+.digest .who canvas { width: 38px; height: 38px; border-radius: 50%; border: 2px solid #5fc4ff; background: #1a2338; object-fit: cover }
+.digest .who.enemy canvas { border-color: #ff7d6b }
+.digest .who .name { max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.3; color: #dfe5ef }
+.digest .who b { font: 700 15px var(--serif) }
+.digest .hurt canvas { filter: saturate(.3) brightness(.75) }
+.digest .result { display: grid; justify-items: center; line-height: 1.25 }
+.digest .result small { font-size: 12px; color: #cfd6e3; min-height: 15px; white-space: nowrap }
+.digest .result strong { font: 700 21px var(--serif); color: #ffd9c9 }
+.digest .minor { opacity: .82 }
+.digest .minor .result strong { font-size: 17px; color: #cfd6e3 }
+.digest .swing, .digest .close { border-color: #d6b06a }
+.digest .decisive { border: 2px solid #ffd98c; background: #ffd98c1f; padding: 10px 16px }
+.digest .decisive canvas { width: 58px; height: 58px }
+.digest .decisive small { color: #ffd98c; font-weight: 700; font-size: 14px }
+.digest .decisive .result strong { font-size: 32px; color: #fff }
+.digest .bars { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 6px 24px; padding: 4px 24px 16px }
+.digest .bar { display: grid; grid-template-columns: 92px 1fr 76px; align-items: center; gap: 8px; font-size: 13px }
+.digest .bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.digest .bar b { text-align: right; font-variant-numeric: tabular-nums }
+.digest .bar i { position: relative; height: 10px; border-radius: 5px; background: #ffffff1c; overflow: hidden }
+.digest .bar i::before, .digest .bar i::after { content: ''; position: absolute; inset: 0; transform-origin: left; border-radius: 5px }
+.digest .bar i::before { background: #d8664f; transform: scaleX(var(--from)) }
+.digest .bar i::after { background: #5fc4ff; transform: scaleX(var(--to)); animation: drain 1s .5s both cubic-bezier(.3, 0, .2, 1) }
+.digest .bar.enemy i::after { background: #ffab8f }
+@keyframes drain { from { transform: scaleX(var(--from)) } }
+.digest .rest { display: block; padding: 8px 16px; color: #cfd6e3 }
+.digest .bars p { margin: 0; color: #b9c3d4; font-size: 13px }
+.digest .down { color: #d3b9b4 }
+.digest .down b { color: #ff9d8f }
+.digest footer { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 12px 24px; background: #0f1828; border-top: 1px solid #7d6845 }
+.digest footer button { min-height: 40px; padding: 6px 22px }
+@media (prefers-reduced-motion: reduce) { .digest li, .digest .bar i::after { animation: none } }
