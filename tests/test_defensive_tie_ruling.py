@@ -1,4 +1,4 @@
-"""防御・回避との同値と、勝った側のFP（計画74 §6）。"""
+"""防御・回避との同値と、勝った側のFP（B03 §8.5）。"""
 import pytest
 
 from tests.battle_table import Table, char, skill

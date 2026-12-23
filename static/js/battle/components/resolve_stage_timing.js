@@ -8,7 +8,7 @@ export const RESOLVE_STAGE_TIMING = Object.freeze([
   { stage: 'attack', ms: 700 },
   { stage: 'outcome', ms: 2200 },
 ]);
-// 2回目からの衝突と打の長さ（計画74 §6「解決パネルの表示」）。
+// 2回目からの衝突と打の長さ（E02「衝突と連撃の表示」）。
 export const REPEAT_MS = Object.freeze({ power: 800, attack: 500 });
 export const OUTCOME_EXTENSIONS = Object.freeze({ knockout: 1500 });
 export const NAMES_EXTENSIONS = Object.freeze({ gemBlessing: 700 });

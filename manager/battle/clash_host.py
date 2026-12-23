@@ -1,6 +1,6 @@
 """複数ダイスの計算（clash_engine）とアプリをつなぐ。HP・状態・スキルの効果を実際に動かす側。
 
-1段の順序と1打の処理は、計画74 §6「アプリへの接続」を参照。
+1段の順序と1打の処理は、B03 §8.7を参照。
 """
 from dataclasses import dataclass, field
 from typing import Callable, NamedTuple

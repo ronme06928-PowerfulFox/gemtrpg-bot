@@ -115,7 +115,7 @@
    -> `APPLY_BUFF_PER_N` 1件に変換（条件段階展開はしない）。
 2. `対象の出血・破裂・亀裂の合計が10以上なら基礎威力+3`  
    -> `power_bonus.operation=FIXED` + `condition.param=状態異常スタック合計:...`。
-3. `対象の出血・亀裂の合計が6あるごとに最終威力+1（最大で4）`  
+3. `対象の出血・亀裂の合計が6あるごとに基礎威力+1（最大で4）`
    -> `power_bonus.operation=PER_N_BONUS` + `max_bonus`。
 4. `（的中時）対象の出血・破裂の合計12につき1、自分のFPを回復`  
    -> `APPLY_STATE_PER_N`（`source=target` + `source_param=状態異常スタック合計:...`）。
@@ -482,37 +482,56 @@ Select/Resolve は宣言フェーズ（Select）と解決フェーズ（Resolve�
 | timing | 実行時期 | 主な用途 |
 |---|---|---|
 | `RESOLVE_START` | Resolve 開始直後、コミット済みスロットごと | 解決全体の開始時処理 |
-| `PRE_MATCH` | 各マッチ開始時 | 使用前の状態付与、使用可否・条件補助 |
-| `BEFORE_POWER_ROLL` | 威力ロール直前 | 威力ロール直前の補正 |
-| `END_MATCH` | マッチ結果確定直後、`WIN` / `LOSE` より前 | 勝敗に依存しないマッチ終了時処理 |
-| `WIN` | 勝者側の結果処理 | 勝利時のみの自己強化・追加効果 |
-| `LOSE` | 敗者側の結果処理 | 敗北時のみの自己強化・追加効果 |
-| `UNOPPOSED` | 一方攻撃の命中処理前 | 一方攻撃専用効果 |
-| `HIT` | 命中時 | 命中で付与される状態異常・追加効果 |
-| `AFTER_DAMAGE_APPLY` | HP 反映直後 | 実ダメージ量を参照する追撃・回復・ログ処理 |
-| `RESOLVE_STEP_END` | 1 マッチ/一方攻撃/広域処理の表示完了時 | 1 処理単位の後処理 |
+| `PRE_MATCH` | 使用時。コストを払った直後（一方攻撃でも動く） | 使用前の状態付与、使用可否・条件補助 |
+| `BEFORE_POWER_ROLL` | 基礎と面数を確定する直前 | 威力の補正 |
+| `END_MATCH` | マッチの攻撃がすべて終わった後（引き分けを含む） | 勝敗に依存しないマッチ終了時処理 |
+| `WIN` | マッチに勝った時。勝者の攻撃より前 | 勝利時のみの自己強化・追加効果 |
+| `LOSE` | マッチに負けた時。勝者の攻撃より前 | 敗北時のみの自己強化・追加効果 |
+| `UNOPPOSED` | 一方攻撃で最初の打が当たった時に1回 | 一方攻撃専用効果 |
+| `HIT` | 打が当たるたび | 的中で付与される状態異常・追加効果 |
+| `AFTER_DAMAGE_APPLY` | HPが実際に減るたび | 実ダメージ量を参照する追撃・回復・ログ処理 |
+| `RESOLVE_STEP_END` | 1段（マッチ・一方攻撃・広域の対象1人）の記録を送った後 | 1 処理単位の後処理 |
 | `RESOLVE_END` | Resolve 全処理完了時 | 解決フェーズ終了時の処理 |
 | `END_ROUND` | ラウンド終了時 | ラウンド終了処理 |
 
 効果のタイミング名は `BATTLE_START` が「戦闘突入時」、`RESOLVE_START` が「戦闘開始時」（用語図鑑 W-27）。スキルの文章から効果を作る際は、行頭の「戦闘開始時」を `RESOLVE_START` として読む。
 
-マッチ結果後の順序は `END_MATCH` → `WIN` → `LOSE` → 荊棘処理 → スキルダメージ判定用の状態参照 → `HIT` → HP反映 → `AFTER_DAMAGE_APPLY` を基準とする。この基準は `one_sided` / `clash` / `mass_individual` に適用する。`mass_summation` は複数防御側の合算結果を扱うため、攻撃側スキルは1回、参加防御側スキルは参加者ごとに1回として `END_MATCH` / `WIN` / `LOSE` を評価する。
+順序と1打の処理は[B03 §8.7](B03_SelectResolve_Spec.md#87-1段の順序と1打の処理)と[§9.1](B03_SelectResolve_Spec.md#91-解決タイミング)を正とする。書くときに迷いやすい点は次のとおり。
 
-亀裂など「スキルダメージ判定で参照される状態」を同じマッチのダメージへ乗せたい場合は、`END_MATCH` / `WIN` / `LOSE` で付与する。`HIT` / `AFTER_DAMAGE_APPLY` で付与した亀裂は、その付与を発生させた同じダメージには乗らない。
+- `WIN` で付けた亀裂は、同じマッチの1打目から効く。`HIT` で付けた亀裂は次の打から効く。`END_MATCH` で付けたものは、同じ段の打には間に合わない。
+- 荊棘の自傷と消滅は、攻撃の技の衝突と打のたびに起こる。`HIT` で付けた荊棘重絡は、その打の自傷の後の消滅から肩代わりできる。
+- 引き分けでは双方の `END_MATCH` だけが動く。一方攻撃では `END_MATCH`・`WIN`・`LOSE` は動かない。
+- `HIT` は打の数だけ動く。1回だけ付けたい効果には、打の指定か回数制限を付ける。
+- `AFTER_DAMAGE_APPLY` の `base_damage` には、減ったHPの量を渡す。自分のHPが減った側の効果では0になる。
+- `同時攻撃` / `相互命中` は timing として追加しない。両者へダメージを出したい場合は、強硬か `CUSTOM_DAMAGE` などの効果で表現する。
+- 荊棘の自傷と亀裂のダメージはシステムの処理で、`timing` としては公開しない。
 
-荊棘重絡で同じマッチの荊棘消滅を肩代わりしたい場合も、`END_MATCH` / `WIN` / `LOSE` 以前に付与する。`HIT` で付与した荊棘重絡は、そのマッチの荊棘処理には間に合わない。
+### 複数ダイスの書き方（計画74）
 
-引き分けでは攻防双方の `END_MATCH` のみを実行し、`WIN` / `LOSE` は実行しない。
+| 内容 | 書き方 |
+|---|---|
+| 技のダイス | ダイス威力 `+1d3+2d4`。左から①②③。`2d4` は4面を2個と数える。引くダイス（`-1d4`）は使えない。チャットパレットの技の部分と一致を検査する |
+| 打の指定 | 効果に `"die": 3`。省くと各打。タイミングが `HIT` のときだけ使える |
+| 回数制限 | 効果に `"limit": 1`。1回のスキル使用で実際に発動した回数を数える。タイミングが `HIT` のときだけ使える |
+| バフの回数制限 | バフの効果にも同じ `"limit"`。的中時・的中確定時は持ち主の、被弾時は攻撃した側のスキル使用1回で数える。`die` は使えない |
+| 強硬 | 特記処理に `"hard_dice": [3]`。攻撃の技だけ。手付けタグ「強硬スキル」は指定から自動で付け、手では付けられない |
+| 威力補正の行き先 | `"apply_to"` に `base`（基礎威力。省略時）・`dice`（全ダイスの面数）・`match`（マッチ威力。衝突の比較だけに足す） |
+| ダイス再使用 | `{"type": "REUSE_DIE", "timing": "HIT", "die": 2, "limit": 2}`。`die` と `limit` は必須 |
+| スキル再使用 | `{"type": "USE_SKILL_AGAIN", "timing": "HIT", "max_reuses": 1}`。スタックを払わせるときは `stack_reuse_cost` を足す |
 
-`AFTER_DAMAGE_APPLY` の `base_damage` には、one-sided / clash / mass_summation ともに実際に HP へ反映されたダメージ量を渡す。防御・回避などでダメージが発生しなかった側は 0 になる。
+能力補正は書かない。物理補正・魔法補正・敏捷・生命力のどれを足すかは分類で決まり、①の面数に加わる（[B01 §6](B01_Skill_Logic_Core.md#6-威力計算レーンbasedicematch)）。
 
-`mass_summation` では `attacker_win` 時の攻撃側効果は代表対象（実ダメージ対象の先頭）に対して実行する。`defender_win` 時は参加防御側スキルの `WIN` / `AFTER_DAMAGE_APPLY` を参加者ごとに攻撃者へ実行し、攻撃側スキルの `LOSE` は1回だけ実行する。`draw` では攻防双方の `END_MATCH` のみを実行する。
+文章では次のように書く。効果から文章を作る側と、文章から効果を作る側の両方で使う。
 
-`同時攻撃` / `相互命中` は JSON timing として追加しない。相互指定は `clash` の `attacker_win` / `defender_win` / `draw` に正規化されるため、両者へダメージを出したい場合は `HIT` / `AFTER_DAMAGE_APPLY` / `CUSTOM_DAMAGE` などの効果で表現する。
+| 内容 | 文章 |
+|---|---|
+| 打の指定 | `(②的中時):出血4を付与。` |
+| 回数制限 | `(的中時):出血4を付与(1回まで)。` |
+| ダイス再使用 | `(②的中時):このダイスを再使用(2回まで)。` |
+| 強硬 | 特記に `(強硬スキル:②③)`。 |
+| マッチ威力 | `このスキルのマッチ威力+2` |
 
-`THORNS` と `SKILL_DAMAGE_CALC` は JSON の `timing` としては公開しない。`THORNS` は荊棘のシステム処理、`SKILL_DAMAGE_CALC` は亀裂などを参照する内部境界名として扱う。スキル JSON でこの境界より前に状態を反映したい場合は `END_MATCH` / `WIN` / `LOSE` を使い、境界より後の命中時効果は `HIT` を使う。
-
-2026-06-30 時点の現行キャッシュのうち `radiance_skills_cache.json` と `passives_cache.json` には `END_MATCH` 効果は存在しない。`skills_cache.json` には E-06（SKILL_E06）が `END_MATCH` タイミングを持ち、draw 時も `_run_select_resolve_result_timing` 経由で正常発火する。旧 migration log には過去データとして `END_MATCH` が残るが、現行キャッシュの挙動には影響しない。
+打の番号は①〜⑳。21個目からは文章にせず、手で書く箇所として知らせる。
 
 ---
 
@@ -605,10 +624,10 @@ CI（`.github/workflows/skill-smoke.yml`）はファイルに対する `lint`（
 HPを最大HPとの比で見るときは、`param`に`HP割合`（別名 `HP比率`・`hp_percent`・`hp_ratio`、行動チャートの条件と同じ）を指定する。値は今のHP÷最大HP×100（小数を切り捨てない）。最大HPが分からないキャラクターでは条件をfalseとする。`失ったHP`（`lost_hp`）は最大HP−今のHP。最大HPは `maxHp` などの欄、なければ `states`・`params` の「最大HP」から読む（2026-11-23）。
 
 ```json
-{"power_bonus":[{"operation":"FIXED","value":1,"apply_to":"final","condition":{"source":"self","param":"HP割合","operator":"LTE","value":20}}]}
+{"power_bonus":[{"operation":"FIXED","value":1,"apply_to":"base","condition":{"source":"self","param":"HP割合","operator":"LTE","value":20}}]}
 ```
 
-上の例は、自分のHPが最大HPの20%以下なら、使うスキルの最終威力を+1する（特殊パッシブの効果にも書ける）。
+上の例は、自分のHPが最大HPの20%以下なら、使うスキルの基礎威力を+1する（特殊パッシブの効果にも書ける）。
 
 バフの `RESOLVE_START` では、以下の条件で持ち主の確定宣言に指定属性が1件以上あるかを調べられる。集計は行動可能な枠の確定宣言を使い、即時スキルや対象専用枠の宣言は含めない。同陣営の全員を調べる条件は [§9.1](#91-conditionsourcebattle) を参照。
 
@@ -716,7 +735,7 @@ HPを最大HPとの比で見るときは、`param`に`HP割合`（別名 `HP比�
 
 `team`は`same_team`、`opposing_team`、`any`に対応する。タグは`disabled_tag_ids`を除いた有効タグで完全一致判定する。
 
-`APPLY_BUFF_FROM_CHARACTER_COUNT`は一致数×`value_per_character`を、指定バフの`data.power_bonus`（既定`apply_to="final"`）へ設定する。
+`APPLY_BUFF_FROM_CHARACTER_COUNT`は一致数×`value_per_character`を、指定バフの`data.power_bonus`（既定`apply_to="base"`）へ設定する。
 
 ```json
 {
@@ -727,7 +746,7 @@ HPを最大HPとの比で見るときは、`param`に`HP割合`（別名 `HP比�
   "lasting": 1,
   "delay": 0,
   "value_per_character": 1,
-  "apply_to": "final",
+  "apply_to": "base",
   "character_filter": {
     "team": "same_team",
     "required_tag_ids": ["瓦礫"],
@@ -806,7 +825,7 @@ JSONを読むときは、原則として次の順番で確認する。
 `Bu-51`の効果JSON:
 
 ```json
-{"power_bonus":[{"operation":"FIXED","value":2,"apply_to":"final"}]}
+{"power_bonus":[{"operation":"FIXED","value":2,"apply_to":"base"}]}
 ```
 
 標準持続時間は`2`。
@@ -814,26 +833,26 @@ JSONを読むときは、原則として次の順番で確認する。
 `Bu-52`の効果JSON:
 
 ```json
-{"power_bonus":[{"operation":"FIXED","value":1,"apply_to":"final"}]}
+{"power_bonus":[{"operation":"FIXED","value":1,"apply_to":"base"}]}
 ```
 
 標準持続時間は`3`。
 
-`operation:"FIXED"`は固定値加算、`apply_to:"final"`は最終威力への適用を表す。`Pa-07`から付与する場合は、パッシブ側の`lasting`がその付与の継続時間となり、バフ側の標準持続時間は直接付与時の既定値として残る。
+`operation:"FIXED"`は固定値加算、`apply_to:"base"`は基礎威力への適用を表す。`Pa-07`から付与する場合は、パッシブ側の`lasting`がその付与の継続時間となり、バフ側の標準持続時間は直接付与時の既定値として残る。
 
-バフの `power_bonus` に `operation:"ATTRIBUTE_USAGE"` を指定すると、斬撃・打撃・貫通の通常行動の解決後に、キャラごとの最終威力補正が変わる。`apply_to:"final"`、整数の `value`（開始値）、`min_bonus`、`max_bonus` を指定する。属性を戦闘中に初めて使えば＋1、直前のラウンドで使っていれば使うたびに−1する。範囲を超えた値は上下限で止まる。先頭の有効な行が適用される。見込みとロールは更新前の値を使う。
+バフの `power_bonus` に `operation:"ATTRIBUTE_USAGE"` を指定すると、斬撃・打撃・貫通の通常行動の解決後に、キャラごとの威力補正が変わる。`apply_to`（省略時は基礎威力）、整数の `value`（開始値）、`min_bonus`、`max_bonus` を指定する。属性を戦闘中に初めて使えば＋1、直前のラウンドで使っていれば使うたびに−1する。範囲を超えた値は上下限で止まる。先頭の有効な行が適用される。見込みと解決は更新前の値を使う。
 
 ### 16.5 `E-33 鉄根刺突`
 
 入力先はスキルシートの「特記JSON」または「特記処理」セル。
 
 ```json
-{"schema":"skill_json_rule_v2","id":"SKILL_E33","target_scope":"opposing_team","power_bonus":[],"cost":[],"effects":[{"timing":"RESOLVE_START","type":"APPLY_BUFF_FROM_CHARACTER_COUNT","target":"self","buff_name":"瓦礫吸収","lasting":1,"delay":0,"value_per_character":1,"apply_to":"final","character_filter":{"team":"same_team","required_tag_ids":["瓦礫"],"alive":true,"placed":true}},{"timing":"RESOLVE_START","type":"CUSTOM_EFFECT","target":"FILTERED_CHARACTERS","value":"DEAL_TARGET_MAX_HP_DAMAGE","character_filter":{"team":"same_team","required_tag_ids":["瓦礫"],"alive":true,"placed":true}},{"timing":"HIT","type":"APPLY_STATE","target":"target","state_name":"破裂","value":10},{"timing":"HIT","type":"APPLY_STATE","target":"target","state_name":"亀裂","value":3,"rounds":3}]}
+{"schema":"skill_json_rule_v2","id":"SKILL_E33","target_scope":"opposing_team","power_bonus":[],"cost":[],"effects":[{"timing":"RESOLVE_START","type":"APPLY_BUFF_FROM_CHARACTER_COUNT","target":"self","buff_name":"瓦礫吸収","lasting":1,"delay":0,"value_per_character":1,"apply_to":"base","character_filter":{"team":"same_team","required_tag_ids":["瓦礫"],"alive":true,"placed":true}},{"timing":"RESOLVE_START","type":"CUSTOM_EFFECT","target":"FILTERED_CHARACTERS","value":"DEAL_TARGET_MAX_HP_DAMAGE","character_filter":{"team":"same_team","required_tag_ids":["瓦礫"],"alive":true,"placed":true}},{"timing":"HIT","type":"APPLY_STATE","target":"target","state_name":"破裂","value":10},{"timing":"HIT","type":"APPLY_STATE","target":"target","state_name":"亀裂","value":3,"rounds":3}]}
 ```
 
 `effects`は次の4件。
 
-1. `RESOLVE_START`で、使用者と同陣営にいる生存・配置済みの`瓦礫`を数え、1体につき最終威力を+1する一時バフを使用者へ付与する。
+1. `RESOLVE_START`で、使用者と同陣営にいる生存・配置済みの`瓦礫`を数え、1体につき基礎威力を+1する一時バフを使用者へ付与する。
 2. 同じ条件に一致する全キャラクターへ最大HPと同値のダメージを与え、瓦礫を一括破壊する。
 3. スキルが対象へ的中したとき、《破裂》10を付与する。
 4. スキルが対象へ的中したとき、《亀裂》3を3ラウンド付与する。
@@ -861,7 +880,7 @@ JSONを読むときは、原則として次の順番で確認する。
 
 - `target_scope:"any"`: 味方・敵のどちらも対象に選べる。
 - `timing:"HIT"`: 対象への的中時に評価する。
-- `type:"DAMAGE_BONUS"`: 通常ダメージへ追加ダメージを加える。
+- `type:"DAMAGE_BONUS"`: 通常ダメージとは別の追加ダメージを与える。倍率は掛からない。
 - `condition.source:"target"`: 条件の参照元は攻撃対象。
 - `param:"tag_ids"`と`operator:"CONTAINS"`: 対象の有効タグ配列に指定値が含まれるかを判定する。
 - `value:"瓦礫"`: 要求するタグ。
@@ -907,10 +926,10 @@ python scripts/skill_catalog_tool.py lint
 | 手付けタグ | 意味 |
 |---|---|
 | 広域 | 複数の敵を対象にする。広域の指定が無ければ個別型 |
-| マッチ不可 | 相手と通常の勝敗比較をせずに双方の攻撃を処理する |
+| マッチ不可 | 相手と対決せず、それぞれの順番に一方攻撃を行う。待機の防御・回避も反応しない |
 | 非ダメージ | ダメージを発生させない |
-| 強硬スキル | マッチ敗北時に強硬攻撃を試みる |
-| 牽制スキル | 強硬スキルとのマッチの勝利時に相手の強硬攻撃を止める。通常スキルへの勝利時は与ダメージを半分にする |
+| 強硬スキル | 割れても攻撃のときに戻る強硬ダイスを持つ。`hard_dice` の指定から自動で付く |
+| 牽制スキル | 衝突で割った強硬ダイスを戻らなくする。強硬ダイスのない攻撃の技に勝ったときは、与ダメージを50%減らす |
 | 自滅 | 使用後に使用者が戦闘不能になる |
 | 自己対象 | 使用者自身を対象にする |
 | 同陣営指定 | 同じ陣営のスロットを対象にする |
@@ -927,7 +946,7 @@ python scripts/skill_catalog_tool.py lint
 
 新規下書きではid_prefix（Ps・Pb・Pp・Ms・Mb・Mp・D・B・C・E）が必須。next_id?prefix=Psでそのカテゴリの次の番号を求める。承認の正式IDは選んだ接頭辞と一致させる。既存スキルの下書きは公開IDから接頭辞を決める。
 
-形と特記処理の厳密な読み取り、バフIDの参照切れは申請を止め、未公開の仮IDは承認を止める。X-のバフ下書きは申請まで参照でき、バフ承認時にスキル下書き内の仮IDも置き換える。廃止バフ・未知のbuff_name・相場逸脱・定型と異なるチャットパレットは注意だけ。定型は基礎威力＋ダイス威力＋物理/魔法補正の1d項＋【ID 名称】で、物理・魔法以外は補正項を付けない。効果の共通項目timing・targetの候補はjson_rule_v2の定義を正とし、conditionはsource・param・operator・valueで表す。効果スキーマAPIにも共通項目を返す。
+形と特記処理の厳密な読み取り、バフIDの参照切れは申請を止め、未公開の仮IDは承認を止める。X-のバフ下書きは申請まで参照でき、バフ承認時にスキル下書き内の仮IDも置き換える。廃止バフ・未知のbuff_name・相場逸脱・定型と異なるチャットパレットは注意だけ。定型は基礎威力＋ダイス威力＋【ID 名称】。能力補正の項は書かず、書いてあれば申請を止める。効果の共通項目timing・targetの候補はjson_rule_v2の定義を正とし、conditionはsource・param・operator・valueで表す。効果スキーマAPIにも共通項目を返す。
 
 参照箇所は他スキル・アイテム・特殊パッシブ・輝化スキル・召喚テンプレートの値（JSON文字列内も含む）から求める。スキル・用語・バフの公開・廃止・復元後は、共有のスキル辞書を作り直し、`catalog_updated` で画面側の `allSkillData` を読み直す。読み終わるまで古い辞書を保ち、古い通信応答で新しい辞書を上書きしない。
 
@@ -982,7 +1001,7 @@ EFFECT_SCHEMASの各タイプはgroupを持つ。配信と管理画面だけの�
 
 スキルの文章の欄は `コスト`・`発動時効果`・`特記`。取得に使う経験値は `取得コスト`、戦闘の支払い設定は `特記処理.cost` のまま。E-14の「出血を5得る」は使用の代償としてコスト欄に残す。旧キーは起動時に公開・下書き・履歴のスキルだけで移し、両方のキーを持つ行があれば移行を取り消して起動を中止する。通常の読み手は新キーだけを読む。
 
-分類が物理なら「このスキルには物理補正を適用しない。」、魔法なら「このスキルには魔法補正を適用しない。」を特記の独立した文に書く。用語リンクを外して比較し、末尾の「。」は省略できる。分類に合う文はパレットの定型と「項目から作る」から補正項を外し、文章の読み取りでは効果に変換せず読み飛ばす。新しい保存項目は作らない。
+分類が物理なら「このスキルには物理補正を適用しない。」、魔法なら「このスキルには魔法補正を適用しない。」を特記の独立した文に書く。用語リンクを外して比較し、末尾の「。」は省略できる。分類に合う文があれば①の面数に能力補正を足さず、文章の読み取りでは効果に変換せず読み飛ばす。新しい保存項目は作らない。
 
 ### 効果タイプ追加の依頼文
 
@@ -1022,7 +1041,7 @@ EFFECT_SCHEMASの各タイプはgroupを持つ。配信と管理画面だけの�
 |---|---|---|
 | `RESOLVE_START` | 宣言確定後、最初の行動より前。確定宣言の属性を条件にできる | `self`（持ち主） |
 | `ON_DAMAGE` | 他のキャラのスキルで持ち主が正のダメージを受けたとき | `self`（被弾した持ち主）。`target: "target"` で攻撃したキャラを選べる。条件では `source: "trigger_target"` で参照できる |
-| `HIT_CONFIRMED` | 持ち主の防御・回避の役割ではないスキルが相手に的中し、本体ダメージと被弾時の処理が済んだ後（対象が生存しているときだけ） | `target`（的中した相手）。条件では `source: "hit_target_before"` でその行動の使用時より前の相手の状態を参照できる |
+| `HIT_CONFIRMED` | 持ち主の攻撃の技の打が当たるたび、本体ダメージと被弾時の処理が済んだ後（対象が生存しているときだけ） | `target`（的中した相手）。条件では `source: "hit_target_before"` でその行動の使用時より前の相手の状態を参照できる |
 
 ```json
 {
@@ -1039,14 +1058,14 @@ EFFECT_SCHEMASの各タイプはgroupを持つ。配信と管理画面だけの�
 
 分類条件は同じ位置に `param: "分類"` と `value: "物理"` などを書く。マスターとホロウのバフは同じ検査を使う。対象ごとの絞り込みには `character_filter.condition` を使える。撃破を条件にする場合の `trigger_target` は、効果の適用先に関係なくその撃破の対象を指す。
 
-一撃の前から亀裂がある相手に的中させたとき、固定3ダメージを与える例（淵遺物「中身の漏れ出す酒瓶」）。
+使用の前から亀裂がある相手に的中させたとき、打ごとに固定3ダメージを与える例（淵遺物「中身の漏れ出す酒瓶」）。
 
 ```json
 {"effects":[{"timing":"HIT_CONFIRMED","type":"APPLY_STATE","target":"target","state_name":"HP","value":-3,
   "condition":{"source":"hit_target_before","param":"亀裂","operator":"GTE","value":1}}]}
 ```
 
-マッチに負けたときの本体ダメージを減らすバフは、`effect` に `match_loss_damage_reduction` を書く。条件の `skill` は敗者自身のスキル。
+マッチに負けたときに受ける各打の通常ダメージを減らすバフは、`effect` に `match_loss_damage_reduction` を書く。条件の `skill` は敗者自身のスキル。
 
 ```json
 {"match_loss_damage_reduction":{"value":5,"condition":{"source":"skill","param":"属性","operator":"EQUALS","value":"打撃"}}}

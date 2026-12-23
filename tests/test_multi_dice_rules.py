@@ -1,4 +1,4 @@
-"""複数ダイス用の効果の書き方（計画74 §6「データの書き方」）。"""
+"""複数ダイス用の効果の書き方（C01「複数ダイスの書き方」）。"""
 import pytest
 
 from manager.catalog.kinds import inspect_payload

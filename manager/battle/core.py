@@ -174,8 +174,6 @@ def _humanize_resolve_reason_token(token):
     if not key:
         return ''
     mapping = {
-        'feint_blocked': 'フェイントにより強硬攻撃不成立',
-        'hard_evaded': '回避成功により強硬攻撃不成立',
         'defense_evade_no_match': '防御と回避のためマッチ不成立',
         'evade_evade_no_match': '回避どうしのためマッチ不成立',
         'defense_evade_fizzle': '防御と回避のためスキル不発',

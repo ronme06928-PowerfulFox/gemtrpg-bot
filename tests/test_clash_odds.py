@@ -1,4 +1,4 @@
-"""勝率とダメージの見込みが、戦闘の計算を全部の出目で動かした結果と一致する（計画74 §6）。"""
+"""勝率とダメージの見込みが、戦闘の計算を全部の出目で動かした結果と一致する（B01「1段の勝率と演習場」）。"""
 import random
 from collections import Counter
 from fractions import Fraction

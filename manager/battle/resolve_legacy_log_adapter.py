@@ -37,7 +37,7 @@ def _normalize_damage_source_label(source_name):
         return SOURCE_DICE_DAMAGE
     if src in _LEGACY_EFFECT_ALIASES:
         return SOURCE_EFFECT_DAMAGE
-    if s in {"dice", "base_damage", "power_roll", "mass_summation_delta"}:
+    if s in {"dice", "base_damage", "power_roll"}:
         return SOURCE_DICE_DAMAGE
     if s in {"on_hit", "on_damage", "custom_damage", "keyword_damage", "one_sided_delegate"}:
         return SOURCE_EFFECT_DAMAGE

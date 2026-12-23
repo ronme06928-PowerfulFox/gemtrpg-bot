@@ -193,8 +193,6 @@ def _is_dice_damage_source(source_name):
         return True
     if "base_damage" in src_lower or "power_roll" in src_lower:
         return True
-    if "mass_summation_delta" in src_lower:
-        return True
     return False
 
 

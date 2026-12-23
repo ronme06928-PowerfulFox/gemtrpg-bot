@@ -211,9 +211,9 @@ def test_samples_cover_every_event_and_kind():
     assert all(case["title"] and case["note"] for case in SAMPLES)
 
 
-def test_plan_example_is_the_real_sample():
-    plan = Path(__file__).resolve().parents[1] / "manuals" / "planned" / "74_Multi_Dice_Battle_Plan.md"
-    section = plan.read_text(encoding="utf-8").split("### 解決記録", 1)[1]
+def test_spec_example_is_the_real_sample():
+    spec = Path(__file__).resolve().parents[1] / "manuals" / "implemented" / "B03_SelectResolve_Spec.md"
+    section = spec.read_text(encoding="utf-8").split("### 11.1 解決記録（exchange）", 1)[1]
     example = json.loads(section.split("```json", 1)[1].split("```", 1)[0])
     [step] = next(case for case in SAMPLES if case["id"] == "clash_basic")["steps"]
     assert example == step

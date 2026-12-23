@@ -1,4 +1,4 @@
-"""計算部分（clash_engine）とアプリの接続（計画74 §6「アプリへの接続」）。"""
+"""計算部分（clash_engine）とアプリの接続（B03 §8.7）。"""
 import json
 
 import pytest

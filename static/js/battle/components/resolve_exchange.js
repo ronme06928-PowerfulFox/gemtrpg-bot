@@ -1,4 +1,4 @@
-// 解決記録（計画74 §6「解決記録」）を表示の内容へ直す。区切りの番号と進み具合だけから決め、DOMも時計も読まない。
+// 解決記録（B03 §11.1）を表示の内容へ直す。区切りの番号と進み具合だけから決め、DOMも時計も読まない。
 const SIDES = ['attacker', 'defender'];
 const other = side => side === 'attacker' ? 'defender' : 'attacker';
 const DAMAGE_STATUS = Object.freeze({ fissure: '亀裂', thorns: '荊棘', rupture: '破裂' });

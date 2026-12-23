@@ -1,4 +1,4 @@
-"""スキルの威力を、複数ダイスの計算へ渡す形に分ける（計画74 §6「威力」）。"""
+"""スキルの威力を、複数ダイスの計算へ渡す形に分ける（B01 §6）。"""
 import pytest
 
 from manager.game_logic import calculate_skill_preview

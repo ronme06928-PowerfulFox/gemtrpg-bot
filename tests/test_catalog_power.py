@@ -23,9 +23,9 @@ def numbers(result):
 
 
 def test_ranges_follow_the_battle_base_power_and_palette_dice(catalog):
-    assert numbers(preview(catalog, "Ps-04")) == (6, 9.5, 13, "4+1d4+1d5")
-    assert numbers(preview(catalog, "Ps-04", {"物理補正": 3})) == (6, 11, 16, "4+1d7+1d5")
-    assert numbers(preview(catalog, "Ps-04", {"物理補正": 5})) == (6, 12, 18, "4+1d9+1d5")
+    assert numbers(preview(catalog, "Ps-04")) == (5, 8.5, 12, "3+1d4+1d5")
+    assert numbers(preview(catalog, "Ps-04", {"物理補正": 3})) == (5, 10, 15, "3+1d7+1d5")
+    assert numbers(preview(catalog, "Ps-04", {"物理補正": 5})) == (5, 11, 17, "3+1d9+1d5")
     assert numbers(preview(catalog, "D-01", {"敏捷": 15})) == (5, 10.5, 16, "4+1d12")
     assert numbers(preview(catalog, "D-00", {"生命力": 15})) == (7, 9.5, 12, "6+1d6")
     skill = from_cache(CACHE["Ps-04"])

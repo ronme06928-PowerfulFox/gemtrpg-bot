@@ -1,4 +1,4 @@
-// 見本とテストの解決記録（計画74 §6）を、短い書き方から作る。1個ずつのダイスで1回衝突し、勝った側が1回打つ形。
+// 見本とテストの解決記録（B03 §11.1）を、短い書き方から作る。1個ずつのダイスで1回衝突し、勝った側が1回打つ形。
 const skill = (actor_id, [min, max], role = 'attack') => ({ actor_id, role, base: min - 1, dice: [max - min + 1],
   match_power: 0, hard: [], curb: false, fear: 0 });
 

@@ -1,4 +1,4 @@
-"""広域の処理。敵1人ごとに、単体と同じ1段を解決する（計画74 §6「広域の接続」）。"""
+"""広域の処理。敵1人ごとに、単体と同じ1段を解決する（B03 §10）。"""
 from manager.battle.clash_host import MassUse
 from manager.battle.reaction_slots import mass_partner
 from manager.battle.resolve_steps import ResolveSteps, mirror_core

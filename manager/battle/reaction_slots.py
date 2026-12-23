@@ -1,6 +1,6 @@
 """宣言どおりに対決する相手の枠と、一方攻撃に反応する枠を、その時点の盤面から求める。
 
-待機中という状態は保存しない（計画74 §6「待機」）。
+待機中という状態は保存しない（B03 §9）。
 """
 from extensions import all_skill_data
 from manager.battle.action_slot_mode import get_action_unavailable_reason
