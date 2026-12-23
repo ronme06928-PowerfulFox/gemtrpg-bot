@@ -65,11 +65,11 @@
 #book-callout("example", body-size: 11pt)[
   作成したキャラクターの出目は、次のとおりだったものとします。
 
-  #grid(columns: (1fr,) * 7, column-gutter: 1mm, align: center,
+  #grid(columns: (1fr,) * 7, column-gutter: 1mm, row-gutter: 2.4mm, align: center,
     ..([筋力], [生命力], [体格], [精神力], [敏捷], [直感], [経験]).map(t => text(size: 9pt, fill: muted, t)),
     ..([16], [15], [14], [12], [13], [7], [6]).map(t => text(size: 12pt, weight: "bold", t)))
   #v(1mm)
-  #table(columns: (20%, 80%), inset: (x: 4pt, y: 2pt), stroke: none,
+  #table(columns: (20%, 80%), inset: (x: 4pt, y: 3.5pt), stroke: none,
     table.header([*能力*], [*出目の内訳*]),
     [筋力], [3＋3＋3＋3＋2＋2＝16],
     [生命力], [3＋3＋3＋2＋2＋2＝15],
@@ -106,6 +106,7 @@
   [回避], [危険を察知してかわす],
 )]
 
+#block(breakable: false)[
 今回は直感が7なので、次のように合計7まで割り振れます。
 
 #source-table(
@@ -115,6 +116,7 @@
   [対話], [出会った人と話して情報を得る], [2],
   [その他の技能], [今回は割り振らない], [0],
 )
+]
 
 合計は#formula[3＋2＋2＝7]です。一つの技能の割振りも3以内になっています。
 
@@ -188,8 +190,6 @@ GMが新規キャラクターに通過点を与えて開始する卓では、そ
 #except[シナリオに指定があれば回復などを行います。]
 
 開始時の現在値はGMの案内も確認してください。
-
-#pagebreak(weak: true)
 
 == 速度スタイル <r02-speed-style>
 

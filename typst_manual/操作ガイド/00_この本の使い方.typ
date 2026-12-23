@@ -1,7 +1,7 @@
 #import "parts.typ": *
 #let chapter-header = publication-header.with("intro", guide: true)
 
-#chapter("intro", "00", [この本の使い方], [
+#chapter("intro", "0", [この本の使い方], [
   この本では、ジェムリアTRPGのセッションで使うアプリの操作を説明します。ルールの意味や計算は、基本ルールブックを参照してください。2冊はジェムリアのDiscordサーバーで配布しています。
 ])
 
@@ -10,8 +10,7 @@
 
 初めて遊ぶときは、基本ルールブックのゲームの導入とキャラクター作成を読んでから、この本の共通編・プレイヤー編へ進みます。GMは、続くGM編で卓の準備と進行を確かめてください。戦闘の仕組みは、基本ルールブックの戦闘の作例と合わせて確かめてください。
 
-#[
-
+#compact[
 #table(
   columns: (48%, 52%), stroke: 0.6pt + rgb("dce3e8"),
   chapter-header([*やること*], [*読むところ*]),

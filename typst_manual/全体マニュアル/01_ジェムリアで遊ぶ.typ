@@ -63,7 +63,7 @@
 
 == 会話の例
 
-#book-callout("example", body-size: 11pt, breakable: true)[
+#book-callout("example", body-size: 11pt)[
 今回は、街の倉庫で荷物がなくなり、その調査を頼まれたものとします。行動を伝え、返ってきた状況に応じて動く、短い会話の例です。
 
 #talk(

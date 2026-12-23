@@ -1,11 +1,13 @@
 """2冊の本文の言い回しの検査（scripts/check_manual_wording.py）。"""
 import importlib.util
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("check_manual_wording", ROOT / "scripts" / "check_manual_wording.py")
 wording = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(wording)
+MANUAL = ROOT / "typst_manual"
 
 
 def test_rules_parse_literal_and_regex_and_skip_comments():
@@ -46,3 +48,16 @@ def test_published_books_have_no_listed_wording():
     rules = wording.parse_rules(wording.RULES_PATH.read_text(encoding="utf-8"))
     hits = wording.find_hits(wording.book_sources(), rules)
     assert hits == [], "\n".join(wording.format_hit(hit) for hit in hits)
+
+
+def test_trouble_index_is_built_from_the_chapter_tables():
+    """症状の文と頁番号を索引へ手で書き写さない（ずれの原因になった）。"""
+    index = (MANUAL / "操作ガイド" / "90_困ったときの索引.typ").read_text(encoding="utf-8")
+    assert "<trouble-row>" in index
+    assert not re.search(r"<help-(common|pl|gm)", index)
+
+
+def test_declaration_figure_matches_the_app_formula():
+    """宣言の図の式は、アプリと同じく①の面数に能力補正を足した形（tests/test_skill_preview_command_range.py）。"""
+    chapter = (MANUAL / "操作ガイド" / "04_探索と戦闘を操作する.typ").read_text(encoding="utf-8")
+    assert "コマンド: 4+1d5]" in chapter
