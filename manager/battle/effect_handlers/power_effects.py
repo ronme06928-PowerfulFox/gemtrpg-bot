@@ -117,7 +117,7 @@ SCHEMAS = {
     "MODIFY_MATCH_POWER": {
         "group": "威力・ロール",
         "label": "マッチ威力補正",
-        "description": "通常マッチの衝突だけに使う値へvalueを加減する。打のダメージと一方攻撃には使わない。",
+        "description": "通常マッチで威力を比べるときだけ使う値へvalueを加減する。打のダメージと一方攻撃には使わない。",
         "internal": False,
         "fields": {
             "value": {"type": "int", "required": True, "label": "補正量", "description": "省略時0。"},

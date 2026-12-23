@@ -14,7 +14,7 @@ export function timeline({ mode = 'C', enemy = false, swap = false, count = 1, s
   const marks = [['全景', 0], ['始動', start]]
   if (mode === 'C') marks.push(['接近', start + entry * .38], ['寄り', start + entry * .61])
   marks.push(['窓の展開', start + entry * (mode === 'C' ? .83 : mode === 'A' ? .24 : .62)],
-    ['威力', power + 55], ['衝突', hits[0] - 26])
+    ['威力', power + 55], ['マッチ進行', hits[0] - 26])
   hits.forEach((f, i) => marks.push([count === 1 ? '命中' : '命中 ' + (i + 1), f]))
   marks.push(['決着', last + 40], ['復帰', back + 30], ['終了', end])
   return { mode, enemy, swap: swap && enemy, start, entry, power, hits, last, back, end,

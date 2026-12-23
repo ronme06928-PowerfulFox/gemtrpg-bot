@@ -23,7 +23,7 @@ def check(page):
         }""")
     page.locator("#sequence").select_option("shatter")
     assert page.locator("#seek").input_value() == "0"
-    for name in ("衝突①", "破砕②", "破砕③", "命中④"):
+    for name in ("マッチ進行①", "破砕②", "破砕③", "命中④"):
         page.locator(f'[data-point="{name}"]').click()
         here = page.locator("canvas").screenshot()
         page.keyboard.press("ArrowLeft")
@@ -58,7 +58,7 @@ def check(page):
     page.locator("#play").click()
     page.wait_for_function('document.querySelector("#seek").value === "1360"')
     assert "第2ラウンド" in page.locator("#pair").text_content()
-    for name in ("衝突②", "衝突③", "命中④", "戦闘後", "次の陣形"):
+    for name in ("マッチ進行②", "マッチ進行③", "命中④", "戦闘後", "次の陣形"):
         page.locator(f'[data-point="{name}"]').click()
         here = page.locator("canvas").screenshot()
         page.keyboard.press("ArrowLeft")

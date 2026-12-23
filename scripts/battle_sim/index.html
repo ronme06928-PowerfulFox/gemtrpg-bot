@@ -21,10 +21,10 @@
         <div id="actors"></div>
         <p>各面は先頭からカンマ区切り。0 は残存する0固定。能力補正は①の面数に加算。</p>
         <details><summary>同一ラウンドの後続攻撃</summary>
-          <p>A が同じ技で B に続けて一方攻撃。再回避を優先し、待機は2回目以降に使用。待機の性能は B の設定値。</p>
+          <p>A が同じ技で B に続けて一方攻撃。再回避を優先し、2回目以降は未使用の防御・回避も使用。性能は B の設定値。</p>
           <div class="grid">
             <label>後続回数<input type="number" id="follow" min="0" max="6" value="0"></label>
-            <label>待機1枠<select id="wait"><option value="">なし</option><option value="guard">防御</option><option value="evade">回避</option></select></label>
+            <label>未使用の枠<select id="wait"><option value="">なし</option><option value="guard">防御</option><option value="evade">回避</option></select></label>
             <label>終了時 B 受傷<input type="number" id="end" min="0" max="999" value="0"></label>
           </div>
         </details>
@@ -41,12 +41,12 @@
       <section><small>01　/　SUMMARY</small><h2>対決の結果</h2><div id="stats"></div></section>
       <section><small>02　/　COMPARE</small><h2>条件を変えて比較</h2>
         <div class="row"><select id="factor" aria-label="比較項目"></select><button id="sweep">比較する</button></div>
-        <p>1対決ずつ、設定した試行数と種で反復。後続・待機・終了時受傷は除外。能力差は A の技を両者に使い、攻撃同士で比較します。</p>
+        <p>1対決ずつ、設定した試行数と種で反復。後続・未使用の枠・終了時受傷は除外。能力差は A の技を両者に使い、攻撃同士で比較します。</p>
         <div id="comparison"></div>
       </section>
       <section><small>03　/　REPLAY</small><h2>一戦を追う</h2>
         <label>固定出目<input id="values" placeholder="例　2,3,1,4,5,3"></label>
-        <p>通常は各衝突で A → B の順。一方攻撃と対回避は最初に A を振ります。回避する B は各打で振り、再使用の目はその打の後に入ります。0面は入力不要、1面は1を指定。抽選した出目を編集して再現できます。</p>
+        <p>通常は威力を比べるたびに A → B の順。一方攻撃と対回避は最初に A を振ります。回避する B は各打で振り、再使用の目はその打の後に入ります。0面は入力不要、1面は1を指定。抽選した出目を編集して再現できます。</p>
         <div class="row"><button id="random">新しく振る</button><button id="replay">指定した目で再現</button></div>
         <div id="events"></div>
       </section>

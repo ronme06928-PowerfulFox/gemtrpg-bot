@@ -18,7 +18,7 @@ export function isOneSided(step) {
     .some(event => event.type === 'wait' && event.side === 'defender');
 }
 
-// 衝突1回・打1回ごとの区切り。`index` は出来事の番号。
+// 威力の比較1回・打1回ごとの区切り。`index` は出来事の番号。
 export function exchangeBeats(step) {
   const events = eventsOf(step), beats = [];
   events.forEach((event, index) => {
@@ -97,10 +97,10 @@ function captionFor(step, beat, rolling, names) {
   const events = eventsOf(step), event = events[beat.index];
   if (event.type === 'clash') {
     const order = events.slice(0, beat.index + 1).filter(row => row.type === 'clash').length;
-    if (rolling) return `衝突${order}`;
+    if (rolling) return `マッチ進行 ${order}回目`;
     const lost = SIDES.filter((_, i) => event.lost[i].length)
       .map(side => `${names[side]}の${diceNames(event.lost[SIDES.indexOf(side)])}`).join('・');
-    return [`衝突${order}`, event.winner ? `${names[event.winner]}の勝ち` : '相殺', lost && `${lost}が消滅`].filter(Boolean).join('　');
+    return [`マッチ進行 ${order}回目`, event.winner ? `${names[event.winner]}の勝ち` : '相殺', lost && `${lost}が破壊された`].filter(Boolean).join('　');
   }
   if (event.type === 'strike') return events[beat.index + 2]?.type === 'evade' ? '回避判定' : '一方攻撃';
   if (event.type === 'decision') return '引き分け';
@@ -110,7 +110,7 @@ function captionFor(step, beat, rolling, names) {
     evade && (evade.evaded ? '→ 回避' : '→ 回避失敗')].filter(Boolean).join('　');
 }
 
-const waitCaption = event => `${event.source === 'again' ? '再回避' : `待機の${ROLE_NAMES[event.skill.role]}`}が反応`;
+const waitCaption = event => `${event.source === 'again' ? '再回避' : ROLE_NAMES[event.skill.role]}が反応`;
 
 // beat は exchangeBeats の番号。-1 は名前、区切りの数以上は結果。
 export function exchangeAt(step, beat, progress = 1, names = { attacker: '攻撃側', defender: '防御側' }) {
@@ -128,7 +128,7 @@ export function exchangeAt(step, beat, progress = 1, names = { attacker: '攻撃
   let caption = '';
   if (current) {
     apply(view, ids, events[settled], rolling);
-    // 打と回避判定は組で見せる。衝突のない攻撃の「威力」では、最初の打の判定まで先に振る。
+    // 打と回避判定は組で見せる。威力の比較のない攻撃の「威力」では、最初の打の判定まで先に振る。
     const blow = settled + (events[settled].type === 'strike' ? 1 : 0);
     if (events[blow]?.type === 'blow' && events[blow + 1]?.type === 'evade') {
       if (blow !== settled) apply(view, ids, events[blow]);

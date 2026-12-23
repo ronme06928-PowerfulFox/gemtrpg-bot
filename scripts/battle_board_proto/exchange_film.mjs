@@ -115,7 +115,7 @@ export function drawExchange(c,fx,stage,people,field,t,f,clock) {
   if (compare) {
     sparks(600,107,impact,1)
     const current = t.beats.filter(b=>b.type==='clash' && b.start<=f).length
-    type('衝突  '+current,600,24,20,gold)
+    type('マッチ進行 '+current+'回目',600,24,20,gold)
     if (impact>=0) {
       sparks(600,379,motion+2,amount||1)
       if (beat.start+beat.length === t.end)

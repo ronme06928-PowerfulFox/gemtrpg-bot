@@ -412,9 +412,8 @@ def test_overview_counts_all_kinds_and_pending_admin_only(api, actor):
     assert response.status_code == 200
     data = response.json
     assert set(data["counts"]) == set(KINDS)
-    # ここで廃止した1件と、公開済みの廃止1件（最終威力）
-    assert data["counts"]["glossary"]["published"] == GLOSSARY_COUNT - 2
-    assert data["counts"]["glossary"]["deprecated"] == 2
+    assert data["counts"]["glossary"]["published"] == GLOSSARY_COUNT - 1
+    assert data["counts"]["glossary"]["deprecated"] == 1
     assert data["counts"]["skill"]["published"] == 138
     if actor == "reader":
         assert "pending" not in data

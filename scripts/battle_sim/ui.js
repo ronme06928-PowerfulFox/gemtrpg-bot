@@ -90,7 +90,7 @@ function stats(){
   const err=!exact&&!c.follow&&m && n*Math.min(win,1-win)>=10?('　A勝率の概算誤差 ±'+(196*Math.sqrt(win*(1-win)/n)).toFixed(2)+'pt（95%・正規近似）'):''
   $('stats').innerHTML=(m?`<div class="totals"><b>A　${rate(a.win)}</b>引分 ${rate(draw)}<b>${rate(b.win)}　B</b></div>
   <div class="bar"><i style="width:${win*100}%"></i><i style="width:${loss*100}%;margin-left:auto"></i></div>`:'<strong>一方攻撃　勝敗なし</strong>')+
-    `<p>${exact?'全列挙 '+r.cases+' 経路':'反復 '+n+' 回　種 '+seed}　平均衝突 ${fmt(r.clashes)} 回　平均マッチ ${fmt(m)} 回${err}</p>`+
+    `<p>${exact?'全列挙 '+r.cases+' 経路':'反復 '+n+' 回　種 '+seed}　マッチ進行 平均 ${fmt(r.clashes)} 回　平均マッチ ${fmt(m)} 回${err}</p>`+
     table(['被害と消費の平均','A','B'],rows.map(([name,k])=>[name,fmt(a[k]),fmt(b[k])]).concat([
       ['勝利報酬の回数',fmt(a.reward),fmt(b.reward)],['敗北記録の回数',fmt(a.loss),fmt(b.loss)],
       ['戦闘不能率',pct(a.ko),pct(b.ko)],['敗北時の敵末尾阻止',...[a,b].map(s=>pct(ratio(s.stopped,s.eligible)))],
@@ -105,7 +105,7 @@ function show(r){
     const entry=document.createElement('div')
     entry.className='event'
     const b=document.createElement('b')
-    b.textContent=type
+    b.textContent=type==='衝突結果'?'マッチ進行':type==='待機発動'?'防御・回避の反応':type
     const t=document.createElement('span')
     t.textContent=Object.entries(data).map(([k,v])=>k+' '+(Array.isArray(v)?'['+v.join(', ')+']':v)).join('　')
     entry.append(b,t)

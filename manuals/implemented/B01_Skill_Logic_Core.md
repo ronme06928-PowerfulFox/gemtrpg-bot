@@ -334,7 +334,7 @@
 
 - baseレーン（基礎威力）: `基礎威力` + `power_bonus(apply_to=base)` + `MODIFY_BASE_POWER`。衝突と各打の両方で使う。
 - diceレーン（技ダイスの面数）: `power_bonus(apply_to=dice)` を、すべての技ダイスの面数に足す。
-- matchレーン（マッチ威力）: `power_bonus(apply_to=match)` + `MODIFY_MATCH_POWER`。衝突の比較だけに足す。打の威力・回避の判定・バリアには含めない。
+- matchレーン（マッチ威力補正）: `power_bonus(apply_to=match)` + `MODIFY_MATCH_POWER`。衝突の比較だけに足す。打の威力・回避の判定・バリアには含めない。
 
 **能力補正**　①（左端の技ダイス）の面数に足す。どの能力値を使うかは分類で決まり、技の式には書かない（`manager/battle/stat_correction.py`）。
 

@@ -4,7 +4,7 @@ const examples = [
   ['rain','紅晶の雨','広域個別','all','炎',6,12,3,0,'敵ごとに威力を振り、炎の結晶を降らせる。'],
   ['heal','若葉の雫','回復','ally','葉',7,11,2,0,'味方1人のHPを回復する。'],
   ['rest','月の呼吸','瞑想','self','月',4,8,0,1,'自分のMPを回復する。'],
-  ['sum','蒼天の槍','広域合算','all','剣',9,18,4,0,'応戦した相手と1回ずつ衝突。負けた側は全ダイスを失い、相手が勝っても反撃はない。'],
+  ['sum','蒼天の槍','広域合算','all','剣',9,18,4,0,'応戦した相手ごとに1回だけ威力を比べる。負けた側はすべてのダイスを破壊され、相手が勝っても反撃はない。'],
   ['light','星灯り','照明','none','盾',0,0,0,0,'戦場に光の粒を灯す。対象指定と威力判定は不要。']
 ]
 export function hidePlans(data) {
@@ -133,7 +133,7 @@ export function resolveSpecial(data,saved) {
       const log = [p.name+'　'+s.name+' → '+q.name]
       if (duel) log.push('マッチ　'+duel.power.join(' 対 ')+'　'+
         (duel.winner === 'attacker' ? '突破' : duel.winner ? '阻止' : '引き分け'))
-      else log.push('一方攻撃　待機回避')
+      else log.push('一方攻撃　回避が反応')
       for (const {blow,damage} of sequence(field.exchange).beats) if (damage) {
         const loss = damage.amount-damage.absorbed
         q.hp = Math.max(0,q.hp-loss)

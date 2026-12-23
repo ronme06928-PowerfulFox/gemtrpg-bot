@@ -59,7 +59,7 @@ export function roundTimeline(style = 'linked', recording) {
     }
     const number = '①②③④'[i]
     if (compare) {
-      marks.push(['衝突' + number, contact], [(hold ? '破砕' : '突破') + number, hit - 16])
+      marks.push(['マッチ進行' + number, contact], [(hold ? '破砕' : '突破') + number, hit - 16])
     } else {
       if (pursuit) marks.push(['追跡' + number, power - leadIn])
       marks.push(['対決' + number, power])

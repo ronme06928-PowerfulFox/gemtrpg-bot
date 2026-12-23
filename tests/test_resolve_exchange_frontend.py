@@ -105,13 +105,14 @@ assert.ok(x.outcomeDamage(step('rupture')).some(r=>r.status==='破裂'));
 def test_captions_and_result_notes_say_what_happened():
     _check(r"""
 const s=step('clash_basic');
-assert.strictEqual(view(s,0,0.3).caption,'衝突1');
-assert.strictEqual(view(s,0).caption,'衝突1　乙の勝ち　甲の②が消滅');
+assert.strictEqual(view(s,0,0.3).caption,'マッチ進行 1回目');
+assert.strictEqual(view(s,0).caption,'マッチ進行 1回目　乙の勝ち　甲の②が破壊された');
+assert.match(view(s,1).caption,/^マッチ進行 2回目/);
 assert.strictEqual(view(s,2).caption,'甲の①　威力9');
-assert.strictEqual(view(step('draw'),0).caption,'衝突1　相殺　甲の①・乙の①が消滅');
+assert.strictEqual(view(step('draw'),0).caption,'マッチ進行 1回目　相殺　甲の①・乙の①が破壊された');
 assert.match(view(step('evade_break'),1).caption,/^甲の①　威力\d+　→ 回避$/);
 assert.match(view(step('evade_break'),2).caption,/回避失敗/);
-assert.strictEqual(view(step('reserved_guard'),-1).caption,'待機の防御が反応');
+assert.strictEqual(view(step('reserved_guard'),-1).caption,'防御が反応');
 assert.strictEqual(view(step('evade_again',1),-1).caption,'再回避が反応');
 const hard=step('hard_loser'),beats=x.exchangeBeats(hard);
 assert.ok(view(hard,beats.length-1).caption.startsWith('強硬攻撃　'));

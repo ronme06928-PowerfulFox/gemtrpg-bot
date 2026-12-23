@@ -236,6 +236,17 @@ def test_plan74_changes_are_in_the_cache_and_pass_every_check(catalog):
     from manager.cache_paths import load_json_cache
     from manager.catalog.kinds import inspect_payload
     catalogs = {kind: load_json_cache(KINDS[kind]["cache_file"]) for kind in ("skill", "buff", "glossary")}
+    glossary = catalogs["glossary"]
+    for term in glossary.values():
+        assert all(word not in str(term) for word in ("衝突", "連撃", "ダイスを失"))
+    by_name = {term["display_name"]: term for term in glossary.values()}
+    assert "待機" not in by_name
+    assert "マッチ威力補正" in by_name["マッチ威力"]["long"]
+    for category, stat in (("防御", "生命力"), ("回避", "敏捷")):
+        correction = by_name[category + "補正"]
+        assert stat + "/4" in correction["long"]
+        assert correction["term_id"] in by_name[category]["links"]
+    assert all(set(term["links"]) <= glossary.keys() for term in glossary.values())
     latest = {}
     for name in ("plan74", "plan74_glossary"):  # 公開する順
         package = json.loads((catalog_changes.ROOT / f"data/changes/{name}.json").read_text(encoding="utf-8"))
