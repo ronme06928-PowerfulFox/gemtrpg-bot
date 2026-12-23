@@ -39,6 +39,15 @@ const common = {
     b.onLoad({ filter: /.*/, namespace: 'lab' }, () => ({ contents: slash }))
   } }]
 }
+if (process.argv.includes('--b5')) {
+  const { cases } = await import('./b5_data.mjs')
+  const result = await build({ ...common, entryPoints:['scripts/battle_board_proto/b5.js'],
+    define:{BOARD_IMAGES:JSON.stringify(embedded.slice(0,3)), B5_CASES:JSON.stringify(cases)} })
+  mkdirSync(output,{recursive:true})
+  writeFileSync(new URL('b5.html',output), read('b5.html').replace('/* script */',()=>result.outputFiles[0].text))
+  console.log('連撃の試写を生成しました。_local/battle_board_proto/b5.html')
+  process.exit(0)
+}
 const { outputFiles } = await build({ ...common, entryPoints: ['scripts/battle_board_proto/player.js'] })
 const html = read('index.html').replace('/* style */', read('style.css'))
   .replace('/* script */', () => outputFiles[0].text)
