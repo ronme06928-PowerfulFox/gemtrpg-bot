@@ -1,7 +1,7 @@
 #import "parts.typ": *
 #let chapter-header = publication-header.with("gm", guide: true)
 
-#chapter("gm", "03", [GM 3　介入と復旧], [
+#chapter("gm", "3", [介入と復旧], [
   進行中の値の修正、バフ・アイテムの調整、再入室、リセットを扱います。通常の戦闘終了には、#section-ref(<guide-gm2>, [GM 2], named: false)で説明した「戦闘終結」を使います。
 ], target: <guide-gm3>)
 
@@ -13,7 +13,6 @@
 
 == 効果と所持品の調整
 
-#block(breakable: false)[
 簡易編集で対象の#term[「GM Buff / Item Control」]を開きます。
 
 #fig[GM用の調整欄はキャラクターごとに開きます。変更する相手と入力値を確かめて送信します。][
@@ -27,7 +26,6 @@
       #at(132mm, 23mm, button([付与]))
     ]))
   ]
-]
 ]
 
 #[

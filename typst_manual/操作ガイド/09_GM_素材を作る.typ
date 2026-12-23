@@ -1,7 +1,7 @@
 #import "parts.typ": *
 #let chapter-header = publication-header.with("gm", guide: true)
 
-#chapter("gm", "04", [GM 4　素材を作る], [
+#chapter("gm", "4", [素材を作る], [
   敵やNPC、行動パターン、編成、ステージを準備する手順をまとめます。スキルや敵の強さを決めるルールは基本ルールブックを参照してください。
 ], target: <guide-gm4>)
 

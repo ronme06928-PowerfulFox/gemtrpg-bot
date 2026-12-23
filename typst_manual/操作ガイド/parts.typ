@@ -2,6 +2,7 @@
 #import "../manual_theme.typ" as theme
 #let publication-header = theme.publication-header
 #let callout = theme.guide-callout
+#let compact = theme.compact
 
 // 本文と索引の参照先は、リンクと実際のページ番号を併記する。
 #let section-ref = theme.section-ref
@@ -15,18 +16,20 @@
 #let chapter = theme.guide-chapter
 #let fig = theme.guide-fig
 
-// 症状と確かめることの表（各章末の「困ったとき」）。
-#let trouble(..rows) = context [#table(
-  columns: (38%, 62%), stroke: 0.6pt + rgb("dce3e8"),
-  publication-header(theme.guide-current-mark().part, guide: true, [*症状*], [*確かめること*]),
-  ..rows.pos().flatten(),
-)]
+#let blue = theme.blue
+#let red = theme.red
+#let muted = theme.muted
+#let line-c = rgb("c9d2d9")
+
+// 症状と確かめることの表（各章末の「困ったとき」）。症状を1か所で探せるよう、頁の途中で割らない。
+// 症状には目印を付け、巻末の「困ったときの索引」がここから頁番号付きの一覧を作る。
+#let trouble(..rows) = context block(breakable: false, compact(table(
+  columns: (34%, 66%), stroke: 0.6pt + line-c,
+  publication-header(theme.guide-current-mark().part, guide: true, [症状], [確かめること]),
+  ..rows.pos().map(((symptom, answer)) => ([#metadata(symptom) <trouble-row>#symptom], answer)).flatten(),
+)))
 
 // 簡略図の部品（試作「1ラウンドの流れ」と同じ見た目）
-#let blue = rgb("246589")
-#let red = rgb("a9493e")
-#let muted = rgb("647080")
-#let line-c = rgb("c9d2d9")
 #let at(x, y, body) = place(top + left, dx: x, dy: y, body)
 #let arrow(w: 10mm, color: blue) = box(width: w, height: 6mm)[
   #place(left + horizon, line(length: w - 2mm, stroke: 1.5pt + color))

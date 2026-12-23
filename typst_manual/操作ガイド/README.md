@@ -1,6 +1,6 @@
 # セッション操作ガイド
 
-第3版（全45頁、2026年12月23日発行）です。新しい2冊はジェムリアのDiscordサーバーでPDFを配布します。書き方は[書き方の手引き](../WRITING_GUIDE.md)、紙面は共通テーマ `../manual_theme.typ` の `guide-conf`（本文・余白・段落はC案を維持）に従います。章ごとの確認範囲は[出典・不足台帳](../../manuals/planned/46_Publication_Source_Inventory.md)§16〜19、刊行検査と残件は§19.37です。
+第3.1版（全41頁、2026年12月23日発行）です。新しい2冊はジェムリアのDiscordサーバーでPDFを配布します。書き方は[書き方の手引き](../WRITING_GUIDE.md)、紙面は共通テーマ `../manual_theme.typ` の `guide-conf`（本文・余白・段落はC案を維持）に従います。章ごとの確認範囲は[出典・不足台帳](../../manuals/planned/46_Publication_Source_Inventory.md)§16〜19、刊行検査と残件は§19.37です。
 
 ```powershell
 typst compile --root typst_manual typst_manual/操作ガイド/main.typ output/pdf/46_operation_guide.pdf

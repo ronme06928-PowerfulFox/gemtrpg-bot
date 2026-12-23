@@ -1,7 +1,7 @@
 #import "parts.typ": *
 #let chapter-header = publication-header.with("gm", guide: true)
 
-#chapter("gm", "01", [GM 1　卓を準備する], [
+#chapter("gm", "1", [卓を準備する], [
   この章では、通常ルームを作り、参加者を招待して、キャラクターと盤面を準備します。プレイヤーが自分で行う操作は、共通編とPL編を参照してください。
 ], target: <guide-gm1>)
 
@@ -17,7 +17,6 @@ PINで入室したプレイヤーはGMへ昇格し、退出しても元に戻り
 
 参加者へGM PINを共有しないでください。
 
-#block(breakable: false)[
 既存のルームにはルームの一覧の「入室」から入ります。権限に応じてGMとして直接入る場合と、入室種別で#term[「GM」]を選んでPINを入力する場合があります。
 
 #fig[ルーム名とGM PINを順に入力します。参加者へ渡すコードは、作成後のルーム設定で用意します。][
@@ -28,7 +27,6 @@ PINで入室したプレイヤーはGMへ昇格し、退出しても元に戻り
     #at(110mm, 13mm, arrow(w: 8mm))
     #at(120mm, 2mm, screen(44mm, 29mm, [GM PIN設定], [#at(3mm, 10mm, field(37mm, [4桁の数字])) #at(3mm, 20mm, button([作成]))]))
   ]
-]
 ]
 
 == 参加者の招待

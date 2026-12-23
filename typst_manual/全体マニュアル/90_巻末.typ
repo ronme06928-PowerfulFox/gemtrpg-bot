@@ -1,11 +1,24 @@
 // 計画46・R09。照合・保留事項は出典・不足台帳§19.31。
 #import "../manual_theme.typ": *
 #let chapter-header = publication-header.with("A")
-// 単独レビューでは文字だけを出し、参照先を収録した本では自動的にリンクにする。
-// 索引の右の列（節の名前）にはルビを振らない。ルビは左の列（用語）だけに振る。
-#let index-destination(target, body) = with-ruby-mode("off", context {
-  section-ref(label(target), body, prefix: "第" + target.slice(2, 3) + "章")
-})
+// 用語索引。用語・節の名前・頁番号を2段で並べ、節の名前と頁番号は参照先の見出しから作る。
+// ルビは用語だけに振る。単独レビューで参照先が無い用語は、用語だけを出す。
+#let term-index(..groups) = {
+  let row(term, target) = context {
+    let found = query(target)
+    let (section, number) = if found.len() == 1 { (heading-text(found.first().body), str(found.first().location().page())) } else { ("", "") }
+    let line = text(fill: ink, grid(columns: (35.5mm, 1fr, 6mm), column-gutter: 1.2mm, align: (left, left, right),
+      term, with-ruby-mode("off", text(size: 8pt, fill: muted, section)), strong(number)))
+    block(width: 100%, above: 0mm, below: 3.2mm, if found.len() == 1 { link(target, line) } else { line })
+  }
+  set text(size: 10pt)
+  set par(leading: 0.6em, justify: false)
+  columns(2, gutter: 9mm, for (kana, terms) in groups.pos() {
+    block(width: 100%, above: 5.5mm, below: 3.2mm, inset: (bottom: 1.2mm), sticky: true, stroke: (bottom: 0.8pt + gems.A.main),
+      strong(kana))
+    for (term, target) in terms { row(term, target) }
+  })
+}
 #let appendix-table(..cells) = table(columns: (24%, 26%, 50%), stroke: 0.6pt + rgb("dce3e8"), ..cells.pos())
 
 #book-chapter("A", "巻末", [巻末], [
@@ -43,6 +56,7 @@
 
 以下は本文の要約です。詳しい条件は、各項目に示した章と節を確認してください。
 
+#compact[
 #table(columns: (19%, 81%), stroke: 0.6pt + rgb("dce3e8"),
   chapter-header([*項目*], [*確認すること／詳しい章・節*]),
   [探索判定], [#formula[判定値＝GM指定の個数の6面ダイスの合計＋探索技能のレベル]。 \ #section-ref(<r03-dice>, [第3章「技能とダイスの個数」], prefix: "第3章")#section-ref(<r03-formula>, [「判定値の求め方」], prefix: "")],
@@ -59,6 +73,7 @@
   [即時発動], [1キャラクターにつき1ラウンド1回。確定時に処理。 \ #section-ref(<r05-instant>, [第5章「即時発動」], prefix: "第5章")],
   [宝石の加護], [宝石の加護スキルは1回の戦闘（戦闘突入から戦闘終結まで）で1回まで。 \ #section-ref(<r05-gem>, [第5章「宝石の加護スキル」], prefix: "第5章")],
 )
+]
 
 組合せごとの結果と勝利FPは、#section-ref(<r05-fp>, [第5章「ダメージと勝利FPの表」], prefix: "第5章")を参照してください。
 
@@ -71,73 +86,88 @@
 // 索引は調べるときに引く場所なので、ルビを毎回振る（計画51）。
 #ruby-push("always")
 
-用語を五十音順で並べ、本文で扱う章と節を示します。
+用語を五十音順で並べ、説明している節とページを示します。PDFでは、用語を押すとその節へ移動します。
 
-#table(columns: (26%, 74%), stroke: 0.6pt + rgb("dce3e8"),
-  chapter-header([*用語*], [*章番号・節の名前*]),
-  [あがき], index-destination("r06-struggle", [第6章「あがき」]),
-  [一方攻撃], index-destination("r05-one-sided", [第5章「マッチと一方攻撃」]),
-  [HP], index-destination("r04-resources", [第4章「戦闘に入る前の状態」]),
-  [FP], index-destination("r04-damage-fp", [第4章「ダメージとFP」]),
-  [MP], index-destination("r04-resources", [第4章「戦闘に入る前の状態」]),
-  [解決フェーズ], index-destination("r05-sequence", [第5章「解決の順番」]),
-  [回避], index-destination("r05-evade", [第5章「回避」]),
-  [加速], index-destination("r06-speed", [第6章「加速・減速」]),
-  [輝化スキル], index-destination("r07-radiance", [第7章「輝化スキルと通過点」]),
-  [技能レベル], index-destination("r02-exploration-skills", [第2章「探索技能」]),
-  [強硬攻撃・強硬スキル], index-destination("r05-hard", [第5章「強硬と牽制」]),
-  [凝魔], index-destination("r06-stacks", [第6章「蓄力・凝魔」]),
-  [亀裂], index-destination("r06-fissure", [第6章「亀裂」]),
-  [亀裂崩壊], index-destination("r06-fissure-collapse", [第6章「亀裂崩壊」]),
-  [荊棘], index-destination("r06-thorns", [第6章「荊棘」]),
-  [荊棘重絡], index-destination("r06-entangle", [第6章「荊棘重絡」]),
-  [牽制スキル], index-destination("r05-hard", [第5章「強硬と牽制」]),
-  [経験], index-destination("r07-budget", [第7章「取得コストの上限」]),
-  [減速], index-destination("r06-speed", [第6章「加速・減速」]),
-  [広域-合算], index-destination("r05-mass-summation", [第5章「広域-合算」]),
-  [広域-個別], index-destination("r05-mass-individual", [第5章「広域-個別」]),
-  [再回避], index-destination("r05-wait", [第5章「一方攻撃への対応と再回避」]),
-  [再使用], index-destination("r05-reuse", [第5章「再使用」]),
-  [シナリオ経験], index-destination("r07-rewards", [第7章「報酬を受け取る」]),
-  [出血], index-destination("r06-bleed", [第6章「出血」]),
-  [出血遷延], index-destination("r06-bleed-maintenance", [第6章「出血遷延がある場合」]),
-  [出血氾濫], index-destination("r06-bleed-overflow", [第6章「出血氾濫」]),
-  [出身], index-destination("r02-origin", [第2章「人物像と出身」]),
-  [取得コスト], index-destination("r02-combat-skills", [第2章「戦闘スキル」]),
-  [召喚体], index-destination("r06-summon", [第6章「召喚体」]),
-  [使用コスト], index-destination("r05-cost", [第5章「不発と使用コスト」]),
-  [震盪], index-destination("r06-concussion", [第6章「震盪」]),
-  [スロット], index-destination("r04-round", [第4章「ラウンドの流れ」]),
-  [選択フェーズ], index-destination("r04-selection", [第4章「スキルと対象の選択」]),
-  [戦闘開始時], index-destination("r05-sequence", [第5章「解決の順番」]),
-  [戦闘終結], index-destination("r06-clear", [第6章「戦闘の区切りと解除」]),
-  [戦闘終了時], index-destination("r05-sequence", [第5章「解決の順番」]),
-  [戦闘突入], index-destination("r06-clear", [第6章「戦闘の区切りと解除」]),
-  [戦闘突入時], index-destination("r06-clear", [第6章「戦闘の区切りと解除」]),
-  [戦闘不能], index-destination("r07-hp-zero", [第7章「HPが0になったとき」]),
-  [戦慄], index-destination("r06-fear", [第6章「戦慄」]),
-  [戦慄殺到], index-destination("r06-fear-surge", [第6章「戦慄殺到」]),
-  [即時発動], index-destination("r05-instant", [第5章「即時発動」]),
-  [速度値], index-destination("r04-speed", [第4章「速度値を決める」]),
-  [速度スタイル], index-destination("r02-speed-style", [第2章「速度スタイル」]),
-  [速度範囲], index-destination("r04-speed", [第4章「速度値を決める」]),
-  [探索判定], index-destination("r03-formula", [第3章#section-ref(<r03-formula>, [「判定値の求め方」], prefix: "")]),
-  [蓄力], index-destination("r06-stacks", [第6章「蓄力・凝魔」]),
-  [通過点], index-destination("r07-radiance", [第7章「輝化スキルと通過点」]),
-  [同速], index-destination("r05-redirect", [第5章「引き寄せと同速」]),
-  [能力補正], index-destination("r05-correction", [第5章「能力補正」]),
-  [破裂], index-destination("r06-rupture", [第6章「破裂・破裂爆発」]),
-  [バリア], index-destination("r05-defense", [第5章「防御」]),
-  [引き寄せ], index-destination("r05-redirect", [第5章「引き寄せと同速」]),
-  [秘密判定], index-destination("r03-secret", [第3章「秘密判定」]),
-  [封印], index-destination("r06-seal", [第6章「封印」]),
-  [不発], index-destination("r05-cost", [第5章「不発と使用コスト」]),
-  [付与スキル], index-destination("r06-granted", [第6章「付与スキル」]),
-  [防御], index-destination("r05-defense", [第5章「防御」]),
-  [宝石の加護スキル], index-destination("r05-gem", [第5章「宝石の加護スキル」]),
-  [マッチ], index-destination("r05-match", [第5章「マッチの成立」]),
-  [目標値], index-destination("r03-success", [第3章「成功と失敗」]),
-  [ラウンド], index-destination("r04-round", [第4章「ラウンドの流れ」]),
+#term-index(
+  ("あ", (
+    ([あがき], <r06-struggle>),
+    ([一方攻撃], <r05-one-sided>),
+    ([HP], <r04-resources>),
+    ([FP], <r04-damage-fp>),
+    ([MP], <r04-resources>),
+  )),
+  ("か", (
+    ([解決フェーズ], <r05-sequence>),
+    ([回避], <r05-evade>),
+    ([加速], <r06-speed>),
+    ([輝化スキル], <r07-radiance>),
+    ([技能レベル], <r02-exploration-skills>),
+    ([強硬攻撃・強硬スキル], <r05-hard>),
+    ([凝魔], <r06-stacks>),
+    ([亀裂], <r06-fissure>),
+    ([亀裂崩壊], <r06-fissure-collapse>),
+    ([荊棘], <r06-thorns>),
+    ([荊棘重絡], <r06-entangle>),
+    ([経験], <r07-budget>),
+    ([牽制スキル], <r05-hard>),
+    ([減速], <r06-speed>),
+    ([広域-合算], <r05-mass-summation>),
+    ([広域-個別], <r05-mass-individual>),
+  )),
+  ("さ", (
+    ([再回避], <r05-wait>),
+    ([再使用], <r05-reuse>),
+    ([シナリオ経験], <r07-rewards>),
+    ([出血], <r06-bleed>),
+    ([出血遷延], <r06-bleed-maintenance>),
+    ([出血氾濫], <r06-bleed-overflow>),
+    ([出身], <r02-origin>),
+    ([取得コスト], <r02-combat-skills>),
+    ([召喚体], <r06-summon>),
+    ([使用コスト], <r05-cost>),
+    ([震盪], <r06-concussion>),
+    ([スロット], <r04-round>),
+    ([選択フェーズ], <r04-selection>),
+    ([戦闘開始時], <r05-sequence>),
+    ([戦闘終結], <r06-clear>),
+    ([戦闘終了時], <r05-sequence>),
+    ([戦闘突入], <r06-clear>),
+    ([戦闘突入時], <r06-clear>),
+    ([戦闘不能], <r07-hp-zero>),
+    ([戦慄], <r06-fear>),
+    ([戦慄殺到], <r06-fear-surge>),
+    ([即時発動], <r05-instant>),
+    ([速度値], <r04-speed>),
+    ([速度スタイル], <r02-speed-style>),
+    ([速度範囲], <r04-speed>),
+  )),
+  ("た", (
+    ([探索判定], <r03-formula>),
+    ([蓄力], <r06-stacks>),
+    ([通過点], <r07-radiance>),
+    ([同速], <r05-redirect>),
+  )),
+  ("な", (
+    ([能力補正], <r05-correction>),
+  )),
+  ("は", (
+    ([破裂], <r06-rupture>),
+    ([バリア], <r05-defense>),
+    ([引き寄せ], <r05-redirect>),
+    ([秘密判定], <r03-secret>),
+    ([封印], <r06-seal>),
+    ([不発], <r05-cost>),
+    ([付与スキル], <r06-granted>),
+    ([防御], <r05-defense>),
+    ([宝石の加護スキル], <r05-gem>),
+  )),
+  ("ま", (
+    ([マッチ], <r05-match>),
+    ([目標値], <r03-success>),
+  )),
+  ("ら", (
+    ([ラウンド], <r04-round>),
+  )),
 )
 
 #ruby-pop()

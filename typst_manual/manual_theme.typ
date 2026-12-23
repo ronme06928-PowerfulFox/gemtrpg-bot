@@ -1,6 +1,21 @@
 #import "publication_info.typ": publications, publication-status
 #import "readings.typ": readings, country-kanji
 
+#let ink = rgb("253345")
+#let muted = rgb("596474")
+
+// 色 c を、地の色 on とのコントラスト比が 4.5:1 になるまで暗くする。文字か、白い字を置く地に使う。
+#let readable(c, on: white) = {
+  let lum(c) = {
+    let (r, g, b, _) = c.rgb().components().map(v => v / 100%)
+    let f(x) = if x <= 0.03928 { x / 12.92 } else { calc.pow((x + 0.055) / 1.055, 2.4) }
+    0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+  }
+  let out = c
+  while (lum(on) + 0.05) / (lum(out) + 0.05) < 4.5 { out = out.darken(3%) }
+  out
+}
+
 // ── ルビ（計画51） ──
 // 言葉の上に小さく読みを置く。行の高さは変えない。
 // 表の中では少し小さくして文字に近づけ、マスの上の余白（6.5pt）に収めて罫線に重ねない。
@@ -86,12 +101,12 @@
 
 // 計画46・4CのC案（2026-10-18採用）。本文・図の文字は縮小しない。
 #let publication-figure(n, caption, body) = block(
-  breakable: false, above: 3mm, below: 3mm,
+  breakable: false, above: 5mm, below: 5mm,
 )[
   #rect(fill: rgb("f7f9fa"), stroke: 0.5pt + rgb("dce3e8"), radius: 4pt,
     inset: (x: 0pt, y: 3mm), body)
   #v(1mm)
-  #text(size: 9pt, fill: rgb("647080"))[図#n　#caption]
+  #text(size: 9pt, fill: muted)[図#n　#caption]
 ]
 
 #let publication-conf(doc, header-label: none, footer-label: none) = {
@@ -99,7 +114,7 @@
     margin: (inside: 24mm, outside: 20mm, top: 23mm, bottom: 23mm),
     // 柱は、そのページで始まる章、なければ直前の章を示す。
     // ヘッダーは本文より先に評価されるため、stateではなく見出しを検索する。
-    header: context text(size: 8pt, fill: rgb("647080"))[
+    header: context text(size: 8pt, fill: muted)[
       #if header-label != none { header-label } else {
         let chapters = query(heading.where(level: 1))
         let starting = chapters.filter(h => h.location().page() == here().page())
@@ -108,11 +123,11 @@
         else if started.len() > 0 { started.last().body }
       }
     ],
-    footer: context align(right, text(size: 8pt, fill: rgb("647080"))[
+    footer: context align(right, text(size: 8pt, fill: muted)[
       #if footer-label != none [#footer-label　]#counter(page).display()
     ]))
   set text(font: "Noto Sans JP", size: 11pt, lang: "ja", fill: rgb("253345"))
-  set par(leading: 0.8em, spacing: 1.4em, justify: true)
+  set par(leading: 0.97em, spacing: 1.5em, justify: true)
   set heading(numbering: none, outlined: true)
   show heading.where(level: 1): set text(size: 23pt)
   show heading.where(level: 2): set text(size: 14pt, fill: rgb("246589"))
@@ -133,11 +148,11 @@
 // 計画46・デザイン見本（2026-10-21）。章ごとに宝石の色を割り当てる案。
 // 本文サイズ・余白・段落間隔は4CのC案を維持し、色・見出し・図の部品だけを変える。
 
-#let ink = rgb("253345")
-#let muted = rgb("647080")
+// 宝石の色に、文字と、白い字を置く地に使う濃さ（ink）を足す。main は帯・線・宝石の絵に使う。
+#let with-ink(groups) = groups.pairs().map(((key, g)) => (key, g + (ink: readable(g.main, on: g.light)))).to-dict()
 
 // 章の色。名前は章扉に表示する。
-#let gems = (
+#let gems = with-ink((
   "0": (shape: "quartz", name: "水晶", main: rgb("4f6d84"), light: rgb("edf2f6")),
   "1": (shape: "diamond", name: "ダイヤモンド", main: rgb("6c8aa3"), light: rgb("eef3f7")),
   "2": (shape: "topaz", name: "トパーズ", main: rgb("b06a17"), light: rgb("fbf1e4")),
@@ -147,7 +162,7 @@
   "6": (shape: "amethyst", name: "アメジスト", main: rgb("71479e"), light: rgb("f1ebf8")),
   "7": (shape: "citrine", name: "シトリン", main: rgb("97760a"), light: rgb("faf4dd")),
   "A": (shape: "onyx", name: "オニキス", main: rgb("2c2f36"), light: rgb("eceef1")),
-)
+))
 // 選べる宝石の一覧。章や編への割り当ては、この中から選ぶ。
 #let stones = (
   quartz: (name: "水晶", main: rgb("4f6d84")),
@@ -444,13 +459,13 @@
   let sel = selector(heading.where(level: 2)).after(here())
   if next.len() > 0 { sel = sel.before(next.first().location()) }
   let items = query(sel)
-  if items.len() > 0 {
+  // 節が2つまでの短い章では、一覧を置かずに本文を1頁へ収める
+  if items.len() > 2 {
     let half = calc.ceil(items.len() / 2)
     let entry(hd) = link(hd.location(), box(width: 100%, inset: (y: 0.8mm),
       [#gem-shape(g.shape, 3.4mm, g.main, wire: wire)#h(1.6mm)#text(size: 9.5pt, hd.body)#box(width: 1fr)#text(size: 8.5pt, fill: muted, str(hd.location().page()))]))
     with-ruby-mode("off", block(width: 100%, fill: g.light, radius: 2mm, inset: (x: 5mm, y: 4mm), below: 7mm, {
-      text(size: 8.5pt, weight: "bold", fill: g.main)[この章で扱うこと]
-      v(1.5mm)
+      block(below: 3mm, text(size: 8.5pt, weight: "bold", fill: g.ink)[この章で扱うこと])
       grid(columns: (1fr, 1fr), column-gutter: 8mm,
         stack(..items.slice(0, half).map(entry)), stack(..items.slice(half).map(entry)))
     }))
@@ -489,11 +504,11 @@
   let g = book-gem-of(if mark == none { none } else { mark.key })
   let num = if mark == none { "" } else { mark.num + "-" }
   // 図の中にはルビを振らない（本文で最初に出たところに振る）
-  with-ruby-mode("off", block(breakable: false, above: 3mm, below: 4mm, width: 100%, {
+  with-ruby-mode("off", block(breakable: false, above: 5mm, below: 5mm, width: 100%, {
     block(width: 100%, fill: rgb("f8f9fb"), stroke: (top: 1.2mm + g.main, rest: 0.5pt + rgb("dce3e8")),
       radius: (bottom: 2mm), inset: (x: 0mm, y: 4mm), body)
     v(1.2mm)
-    text(size: 9pt, fill: muted)[#text(weight: "bold", fill: g.main)[図#num#context book-fig-counter.display()]　#caption]
+    text(size: 9pt, fill: muted)[#text(weight: "bold", fill: g.ink)[図#num#context book-fig-counter.display()]　#caption]
   }))
 }
 
@@ -503,8 +518,7 @@
   let label = (point: "ポイント", example: "例", gm: "GMへ").at(kind)
   block(width: 100%, fill: g.light, radius: (right: 2mm), inset: (left: 5mm, right: 5mm, y: 3.5mm),
     stroke: (left: 1.3mm + g.main), above: 3mm, below: 4mm, breakable: breakable, {
-      text(size: 9pt, weight: "bold", fill: g.main)[#gem-shape(g.shape, 3.6mm, g.main)#h(1.5mm)#label]
-      v(1mm)
+      block(below: 3.4mm, text(size: 9pt, weight: "bold", fill: g.ink)[#gem-shape(g.shape, 3.6mm, g.main)#h(1.5mm)#label])
       text(size: body-size, body)
     })
 }
@@ -549,7 +563,7 @@
 // 図の部品：資源の札とダイス。
 #let res(label, color, value) = box(fill: color.lighten(88%), stroke: 0.6pt + color, radius: 1.5mm,
   inset: (x: 1.6mm, y: 0.9mm), baseline: 22%,
-  [#text(size: 7.5pt, weight: "bold", fill: color, label)#h(1mm)#text(size: 9.5pt, weight: "bold", value)])
+  [#text(size: 7.5pt, weight: "bold", fill: readable(color, on: color.lighten(88%)), label)#h(1mm)#text(size: 9.5pt, weight: "bold", value)])
 #let hp(v) = res("HP", rgb("c0392b"), v)
 #let mp(v) = res("MP", rgb("2a6fb0"), v)
 #let fp(v) = res("FP", rgb("b7791f"), v)
@@ -580,7 +594,7 @@
 #let book-table(columns, header, ..rows) = context {
   let g = book-gem-of(book-current-key())
   table(columns: columns, stroke: (x, y) => (bottom: 0.5pt + rgb("dce3e8")),
-    fill: (x, y) => if y == 0 { g.main } else if calc.even(y) { rgb("f8f9fb") },
+    fill: (x, y) => if y == 0 { g.ink } else if calc.even(y) { rgb("f8f9fb") },
     table.header(..header.map(h => text(fill: white, weight: "bold", h))),
     ..rows)
 }
@@ -595,7 +609,7 @@
         set text(size: 8pt)
         grid(columns: (1fr, auto), align: bottom,
           text(fill: muted)[#publications.book.title　#publication-status("book")],
-          text(fill: g.main, weight: "bold")[#if mark.key != "A" [#mark.num　]#mark.title])
+          text(fill: g.ink, weight: "bold")[#if mark.key != "A" [#mark.num　]#mark.title])
         v(-1.5mm)
         line(length: 100%, stroke: 0.5pt + g.main.lighten(40%))
       }
@@ -605,7 +619,7 @@
       let g = book-gem-of(if mark == none { none } else { mark.key })
       let n = counter(page).display()
       let odd = calc.odd(here().page())
-      set text(size: 8.5pt, fill: g.main, weight: "bold")
+      set text(size: 8.5pt, fill: g.ink, weight: "bold")
       if odd { align(right)[#n#h(2mm)#gem-shape(g.shape, 3.6mm, g.main)] } else { align(left)[#gem-shape(g.shape, 3.6mm, g.main)#h(2mm)#n] }
     },
     // 外側の余白に章のつまみを置く。
@@ -617,13 +631,13 @@
         let odd = calc.odd(here().page())
         let label = if mark.key == "A" { "巻末" } else { mark.num }
         place(if odd { top + right } else { top + left }, dy: 28mm + idx * 25mm,
-          rect(width: 9mm, height: 21mm, fill: g.main,
+          rect(width: 9mm, height: 21mm, fill: g.ink,
             radius: if odd { (left: 2mm) } else { (right: 2mm) },
             align(center + horizon, text(size: if mark.key == "A" { 7pt } else { 11pt }, weight: "bold", fill: white, label))))
       }
     })
   set text(font: "Noto Sans JP", size: 11pt, lang: "ja", fill: ink)
-  set par(leading: 0.8em, spacing: 1.4em, justify: true)
+  set par(leading: 0.97em, spacing: 1.5em, justify: true)
   // 表の余白と罫線は全部の表でそろえる。個々の表では余白を指定しない（ルビの入る行も収まる高さ）。
   set table(inset: (x: 6pt, top: 6.5pt, bottom: 5pt), stroke: 0.6pt + rgb("dce3e8"))
   show table: set par(leading: 0.8em, spacing: 0.9em, justify: false)
@@ -636,7 +650,7 @@
     let g = book-gem-of(book-current-key())
     block(sticky: true, above: 7mm, below: 3.5mm, {
       grid(columns: (5mm, 1fr), column-gutter: 2.2mm, align: horizon,
-        align(center, gem-shape(g.shape, 5mm, g.main)), text(size: 14pt, fill: g.main, weight: "bold", with-ruby-mode("always", it.body)))
+        align(center, gem-shape(g.shape, 5mm, g.main)), text(size: 14pt, fill: g.ink, weight: "bold", with-ruby-mode("always", it.body)))
       v(-1mm)
       line(length: 100%, stroke: 0.5pt + g.main.lighten(60%))
     })
@@ -653,14 +667,20 @@
 #let night = rgb("13213a")
 
 // 編ごとの色と宝石。
-#let guide-parts = (
+#let guide-parts = with-ink((
   "intro": (shape: "amber", code: "INTRO", label: "巻頭", main: rgb("c2700f"), light: rgb("fbf0e2")),
   "common": (shape: "aquamarine", code: "COMMON", label: "共通", main: rgb("1f86a0"), light: rgb("e4f4f8")),
   "pl": (shape: "iolite", code: "PL", label: "PL編", main: rgb("4b4fb0"), light: rgb("ecedf9")),
   "gm": (shape: "opal", code: "GM", label: "GM編", main: rgb("a8457f"), light: rgb("f8ecf3")),
   "index": (shape: "tourmaline", code: "INDEX", label: "索引", main: rgb("9a8a00"), light: rgb("f8f5d8")),
-)
+))
 #let guide-tab-order = ("intro", "common", "pl", "gm", "index")
+
+// 章の名前。PL編とGM編は番号が重なるので、編の名前を付けて「PL 1」のようにする。
+#let guide-chapter-name(mark) = {
+  let part = guide-parts.at(mark.part)
+  if mark.part in ("pl", "gm") { part.code + " " + mark.code } else if mark.code == "END" { "巻末" } else { part.label }
+}
 
 #let guide-current-mark() = {
   let marks = query(<guide-mark>).filter(m => m.location().page() <= here().page())
@@ -692,16 +712,18 @@
   pagebreak(weak: true)
   guide-fig-counter.update(0)
   let g = guide-parts.at(part)
-  [#metadata((part: part, code: code, title: title)) <guide-mark>]
+  let mark = (part: part, code: code, title: title)
+  let name = guide-chapter-name(mark)
+  [#metadata(mark) <guide-mark>]
   block(width: 100%, fill: night, radius: 2mm, clip: true, below: 5mm, {
     place(top + left, rect(width: 100%, height: 100%, fill: grid-pattern(g.main.transparentize(70%))))
     place(top + left, rect(width: 100%, height: 1.2mm, fill: g.main))
     place(right + horizon, dx: -8mm, gem-shape(g.shape, 26mm, g.main.lighten(30%), wire: true))
     block(inset: (x: 8mm, top: 7mm, bottom: 6mm), {
-      block(below: 3mm, text(font: mono, size: 8.5pt, fill: g.main.lighten(45%), tracking: 0.08em)[\/\/ #g.code #code])
+      block(below: 3mm, text(font: mono, size: 8.5pt, fill: g.main.lighten(45%), tracking: 0.08em)[\/\/ #g.code])
       {
-        show heading: it => text(size: 23pt, fill: white, title)
-        [#heading(level: 1, title) #target]
+        show heading: it => text(size: 23pt, fill: white, it.body)
+        [#heading(level: 1, if part in ("intro", "index") { title } else [#name　#title]) #target]
       }
     })
   })
@@ -714,10 +736,10 @@
   let mark = guide-current-mark()
   let g = guide-part-of(mark)
   // 図はアプリの画面を表すので、中にはルビを振らない
-  with-ruby-mode("off", block(breakable: false, above: 3mm, below: 3mm, width: 100%, {
+  with-ruby-mode("off", block(breakable: false, above: 5mm, below: 5mm, width: 100%, {
     corner-frame(g.main, block(width: 100%, fill: g.light.transparentize(40%), inset: (y: 1mm), body), inset: 0mm)
     v(2mm)
-    text(size: 9pt, fill: muted)[#text(font: mono, weight: "bold", fill: g.main)[FIG #mark.code\-#context guide-fig-counter.display()]　#caption]
+    text(size: 9pt, fill: muted)[#text(font: mono, weight: "bold", fill: g.ink)[FIG #guide-chapter-name(mark)\-#context guide-fig-counter.display()]　#caption]
   }))
 }
 
@@ -727,10 +749,11 @@
   let ja = (tip: "ポイント", check: "確かめること", gm: "GMの操作").at(kind)
   block(width: 100%, fill: g.light, inset: (left: 5mm, right: 5mm, y: 3.5mm),
     stroke: (left: 1.3mm + g.main), above: 3mm, below: 4mm, breakable: breakable, {
-      text(font: mono, size: 8.5pt, weight: "bold", fill: g.main)[\[#label\]]
-      h(1.5mm)
-      text(size: 9pt, weight: "bold", fill: g.main, ja)
-      v(1mm)
+      block(below: 3.4mm, {
+        text(font: mono, size: 8.5pt, weight: "bold", fill: g.ink)[\[#label\]]
+        h(1.5mm)
+        text(size: 9pt, weight: "bold", fill: g.ink, ja)
+      })
       text(size: body-size, body)
     })
 }
@@ -753,7 +776,7 @@
         set text(size: 8pt)
         grid(columns: (1fr, auto), align: bottom,
           text(fill: muted)[#publications.guide.title　#publication-status("guide")],
-          text(fill: g.main, weight: "bold")[#text(font: mono)[#mark.code]　#mark.title])
+          text(fill: g.ink, weight: "bold")[#guide-chapter-name(mark)　#mark.title])
         v(-1.5mm)
         line(length: 100%, stroke: (paint: g.main.lighten(30%), thickness: 0.5pt, dash: "dashed"))
       }
@@ -763,7 +786,7 @@
       // ページ番号を3桁にそろえる（"001" の書式は前に0を足すだけで、10ページ以降が4桁になるため使わない）
       let page-no = str(counter(page).get().first())
       let n = "0" * calc.max(0, 3 - page-no.len()) + page-no
-      set text(font: mono, size: 8.5pt, fill: g.main, weight: "bold")
+      set text(font: mono, size: 8.5pt, fill: g.ink, weight: "bold")
       if calc.odd(here().page()) { align(right)[\[ #n \]] } else { align(left)[\[ #n \]] }
     },
     background: context {
@@ -779,7 +802,7 @@
       }
     })
   set text(font: "Noto Sans JP", size: 11pt, lang: "ja", fill: ink)
-  set par(leading: 0.8em, spacing: 1.4em, justify: true)
+  set par(leading: 0.97em, spacing: 1.5em, justify: true)
   // 表の余白と罫線は全部の表でそろえる。個々の表では余白を指定しない（ルビの入る行も収まる高さ）。
   set table(inset: (x: 6pt, top: 6.5pt, bottom: 5pt), stroke: 0.6pt + rgb("dce3e8"))
   show table: set par(leading: 0.8em, spacing: 0.9em, justify: false)
@@ -793,7 +816,7 @@
     block(sticky: true, above: 7mm, below: 3.5mm, {
       grid(columns: (5mm, 1fr), column-gutter: 2.2mm, align: horizon,
         align(center, gem-shape(g.shape, 5mm, g.main, wire: true)),
-        text(size: 14pt, fill: g.main, weight: "bold", with-ruby-mode("always", it.body)))
+        text(size: 14pt, fill: g.ink, weight: "bold", with-ruby-mode("always", it.body)))
       v(-1mm)
       line(length: 100%, stroke: (paint: g.main.lighten(50%), thickness: 0.5pt, dash: "dashed"))
     })
@@ -811,17 +834,17 @@
   for (i, hd) in chapters.enumerate() {
     let mark = marks.at(i).value
     let g = if guide { guide-part-of(mark) } else { gems.at(mark.key) }
-    let label = if guide { mark.code } else if mark.key == "A" { "巻" } else { mark.num }
+    let label = if guide { guide-chapter-name(mark) } else if mark.key == "A" { "巻末" } else { mark.num }
     let sel = selector(heading.where(level: 2)).after(hd.location())
     if i + 1 < chapters.len() { sel = sel.before(chapters.at(i + 1).location()) }
     let items = query(sel)
     block(breakable: false, below: 5mm, {
       set block(spacing: 2.2mm)
       link(hd.location(), grid(columns: (9mm, 1fr, auto), column-gutter: 3mm, align: horizon,
-        box(width: 9mm, height: 9mm, fill: if guide { night } else { g.main }, radius: 1.5mm,
-          align(center + horizon, text(size: if guide { 9pt } else { 12pt }, weight: "bold", fill: white, label))),
-        text(size: 13pt, weight: "bold", fill: g.main, hd.body),
-        text(size: 11pt, weight: "bold", fill: g.main, str(hd.location().page()))))
+        box(width: 9mm, height: 9mm, fill: if guide { night } else { g.ink }, radius: 1.5mm,
+          align(center + horizon, text(size: if guide or mark.key == "A" { 8.5pt } else { 12pt }, weight: "bold", fill: white, label))),
+        text(size: 13pt, weight: "bold", fill: g.ink, mark.title),
+        text(size: 11pt, weight: "bold", fill: g.ink, str(hd.location().page()))))
       let half = calc.ceil(items.len() / 2)
       let row(h) = link(h.location(), box(width: 100%, inset: (y: 0.9mm),
         [#text(size: 9.5pt, h.body)#box(width: 1fr, inset: (x: 1.5mm), repeat(text(size: 7pt, fill: rgb("c3cbd3"))[・]))#text(size: 9pt, fill: muted, str(h.location().page()))]))
@@ -889,24 +912,23 @@
 #let intro-stage = neutral-card
 #let publication-header(key, guide: false, ..cells) = {
   let g = if guide { guide-parts.at(key) } else { gems.at(key) }
-  table.header(..cells.pos().map(c => table.cell(fill: if guide { night } else { g.main },
+  table.header(..cells.pos().map(c => table.cell(fill: if guide { night } else { g.ink },
     text(fill: if guide { g.main.lighten(55%) } else { white }, weight: "bold", c))))
 }
 
-// 版C：用語・式・近接した例外・節末の関連参照。
-#let readable(c) = {
-  let lum(c) = {
-    let (r, g, b, _) = c.rgb().components().map(v => v / 100%)
-    let f(x) = if x <= 0.03928 { x / 12.92 } else { calc.pow((x + 0.055) / 1.055, 2.4) }
-    0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
-  }
-  let out = c
-  while (1.05 / (lum(out) + 0.05)) < 4.5 { out = out.darken(8%) }
-  out
+// 引くための表（各章末の「困ったとき」・読む順番・巻末の早見）の小さめの組み。表をこの中に置く。
+#let compact(body) = {
+  set text(size: 10pt)
+  // 上は、表の1行目に振るルビが罫線に触れない空き
+  set table(inset: (x: 6pt, top: 6.6pt, bottom: 4pt))
+  show table: set par(leading: 0.72em)
+  body
 }
+
+// 版C：用語・式・近接した例外・節末の関連参照。
 #let term(body, target: none, guide: false) = context {
-  let c = if guide { guide-part-of(guide-current-mark()).main } else { book-gem-of(book-current-key()).main }
-  let marked = text(weight: "bold", fill: readable(c), body)
+  let g = if guide { guide-part-of(guide-current-mark()) } else { book-gem-of(book-current-key()) }
+  let marked = text(weight: "bold", fill: g.ink, body)
   if target == none or query(target).len() != 1 { marked } else { link(target, box(marked)) }
 }
 

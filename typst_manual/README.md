@@ -3,8 +3,8 @@
 ## Gitで管理するもの
 
 - 各冊子のTypst原稿、共通テーマ、原稿内で描く図、編集方針。原稿の書き方は[書き方の手引き](WRITING_GUIDE.md)に従う。
-- 本のPDF。`全体マニュアル/main.typ`・`main.pdf`は第0〜7章と巻末を統合した基本ルールブック（第3版・60頁）。第8章は保留。旧本文・旧PDFは`全体マニュアル/旧版/旧ルール本.typ`・`旧ルール本.pdf`に保持する。
-- レビュー用に作成した試作PDF（`../output/pdf/46_*.pdf`）。操作ガイドは `操作ガイド/main.typ`・`main.pdf`（第3版・45頁）、レビュー用は `../output/pdf/46_operation_guide.pdf`。
+- 本のPDF。`全体マニュアル/main.typ`・`main.pdf`は第0〜7章と巻末を統合した基本ルールブック（第3.1版・62頁）。第8章は保留。旧本文・旧PDFは`全体マニュアル/旧版/旧ルール本.typ`・`旧ルール本.pdf`に保持する。
+- レビュー用に作成した試作PDF（`../output/pdf/46_*.pdf`）。操作ガイドは `操作ガイド/main.typ`・`main.pdf`（第3.1版・41頁）、レビュー用は `../output/pdf/46_operation_guide.pdf`。
 
 ## ローカルだけで管理するもの
 
@@ -49,6 +49,8 @@ PDF確認ツールが `tmp/pdfs/` に出力する場合もGit対象外とする�
 
 2026-12-23（第3版・刊行前の確認版）：計画74の複数ダイスのルールに合わせ、2冊を第3版にした。基本ルールブック60頁（第4〜6章と巻末を書き直し、能力補正・マッチの進め方と攻撃・一方攻撃への対応と再回避を新しい節にした）、操作ガイド45頁（威力レンジと解決の表示の作例）。組版の警告0件。
 
+2026-12-23（第3.1版）：[計画76](../manuals/planned/76_Manual_UI_Refinement_Plan.md)の段階Aで、2冊の紙面を直した。2冊の索引を見出し・症状の行から自動で作り、頁番号のずれをなくした。行間・段落間・図の前後を広げ、薄い字を白地で4.5:1以上にし、操作ガイドの章番号を「PL 1」「GM 1」に改めた。基本ルールブック62頁、操作ガイド41頁。
+
 ## 刊行情報と再生成
 
 新しい2冊の配布場所はジェムリアのDiscordサーバーです。Discordには、常に最新版を返す次の2つのURLを案内します（2026-10-23）。本の版を上げて push すると、URLはそのままで中身が新しい版に変わります。`output/release/` の名前付きPDFは、ファイルとして渡したいときに使います。PDFの中にはURLを載せません。
@@ -56,7 +58,7 @@ PDF確認ツールが `tmp/pdfs/` に出力する場合もGit対象外とする�
 - 基本ルールブック：`https://gemtrpg-diceapp.onrender.com/manuals/rulebook.pdf`
 - セッション操作ガイド：`https://gemtrpg-diceapp.onrender.com/manuals/guide.pdf`
 
-現在は2冊とも第3版（発行日2026年12月23日）です。複数ダイスへの切り替え（計画74）と同じ時に発行しました。書名・版・発行日・改訂履歴は `publication_info.typ` で管理します。`release-date` を `none` にすると「刊行前の確認版」の表示に戻ります。各冊子の版は独立して更新でき、関連冊子の版も追従します。履歴は版ごとに、変更したルール・操作と節名を数行で記録します。
+現在は2冊とも第3.1版（発行日2026年12月23日）です。複数ダイスへの切り替え（計画74）と同じ時に発行した第3版の、索引と紙面を直した版です。書名・版・発行日・改訂履歴は `publication_info.typ` で管理します。`release-date` を `none` にすると「刊行前の確認版」の表示に戻ります。各冊子の版は独立して更新でき、関連冊子の版も追従します。履歴は版ごとに、変更したルール・操作と節名を数行で記録します。
 
 ### 組版環境・フォント
 
@@ -128,6 +130,16 @@ python scripts/check_manual_wording.py
 - 文章の推敲には `ja-prose-polish`（clean）や `japanese-scientific-writing` のスキルが使えます。どちらも論文向けなので、全文を書き換えさせず「直す候補の一覧」を出させて1件ずつ選びます。手引きの文体の決まりと食い違う提案は採りません。
 - 前提を知らない読み手（初めて遊ぶPL・初めてのGM）として頁の画像を読ませ、引っかかった所を挙げてもらいます。最後は PDF で通読します。
 
+### 索引・字の色・頁の空きを確かめる
+
+```powershell
+python scripts/check_manual_pages.py
+```
+
+- 2冊の `main.pdf` を読み、索引の頁番号が指す頁に、その用語の節や症状の行があるかを照合します。違えば一覧を表示して失敗します。
+- 字と地の濃さの比が4.5:1（18pt以上は3:1）に届かない所も、一覧を表示して失敗します。章扉の飾りの英字は対象外です。
+- 使っている高さが4割に届かない頁は、番号を表示するだけで失敗にはしません。章末なら問題ありません。章の途中なら、表や図の送りを見直します。
+
 ### 仕上げの検査
 
-`python scripts/build_publications.py`（組版の警告0件）、`python scripts/check_ruby_clearance.py`、`python scripts/check_manual_wording.py`、`python scripts/check_text_encoding.py`、`python scripts/check_mojibake_markers.py --include-manuals`、`git diff --check`。
+`python scripts/build_publications.py`（組版の警告0件）、`python scripts/check_manual_pages.py`、`python scripts/check_ruby_clearance.py`、`python scripts/check_manual_wording.py`、`python scripts/check_text_encoding.py`、`python scripts/check_mojibake_markers.py --include-manuals`、`git diff --check`。

@@ -59,7 +59,7 @@ GMが場面の状況と目的を提示したら、何をしたいか、どのよ
 
 == 会話の例 <r03-example>
 
-#book-callout("example", body-size: 11pt, breakable: true)[
+#book-callout("example", body-size: 11pt)[
 この例では、成功すると足跡が続く方向を知ることができるものとします。
 
 #talk(
