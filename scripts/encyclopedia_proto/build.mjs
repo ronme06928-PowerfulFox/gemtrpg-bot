@@ -31,7 +31,7 @@ async function enemies() {
 }
 
 const [template, css, script, gems, props, detailRenderer, bookCss, skillModel, ...entries] = await Promise.all([
-  own('page.html'), own('page.css'), own('page.js'), own('gems.js'), own('props.js'), read('static/js/battle/utils/DomUtils.js'),
+  own('page.html'), own('page.css'), own('page.js'), own('gems.js'), own('props.js'), Promise.all(['js/common/skill_effect_text.js', 'js/legacy_globals.js'].map(file => read(`static/${file}`))).then(files => files.join('\n')),
   read('static/css/modules/book_theme_overrides.css'), read('static/js/master_data/skill.js'),
   ...types.map(([, , file]) => file ? cache(file).then(Object.entries) : enemies()),
 ]);

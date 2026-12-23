@@ -366,6 +366,9 @@
 .cat-workspace .cat-field > .cat-text-tools .cat-text-tools-bar .cat-button { min-height: 26px; padding: 2px 8px; }
 .cat-workspace .cat-field > .cat-text-tools .cat-text-picker { right: 0; left: auto; }
 .cat-workspace .cat-field:has(> .cat-text-tools) > textarea { margin-top: 8px; }
+.cat-workspace .cat-timing-heads { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; font-weight: normal; }
+.cat-workspace textarea[data-catalog-dice] { min-height: 9.5em; }
+.cat-workspace .cat-timing-heads .cat-button { min-height: 26px; padding: 2px 8px; font-size: 12px; }
 .cat-heading-info { display: flex; align-items: center; gap: 6px; }
 .cat-info { position: relative; display: inline-flex; }
 .cat-workspace .cat-info-button { display: inline-grid; place-items: center; width: 18px; height: 18px; min-height: 0; padding: 0; border: 1.5px solid var(--cat-sub); border-radius: 50%; background: var(--cat-bg); color: var(--cat-sub); font: italic 700 11px/1 Georgia, serif; cursor: help; }

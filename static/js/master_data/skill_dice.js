@@ -79,5 +79,7 @@
     }).join('');
     return `<div class="cat-dice cat-field-wide" data-dice><span class="cat-field-label">ダイス威力 <output class="cat-dice-value">${h(compose(dice))}</output></span>${rows ? `<ol class="cat-dice-list">${rows}</ol>` : '<p class="cat-caption">ダイスなし（1打）</p>'}${stat ? `<p class="cat-caption">①の面数に${stat.label}を加算</p>` : ''}<div class="cat-dice-row"><button type="button" class="cat-button" data-dice-action="add" ${dice.length >= MAX_DICE ? 'disabled' : ''}>ダイスを追加</button></div>${problem}</div>`;
   }
-  window.CatalogSkillDice = { MAX_DICE, mark, parse, compose, change, render };
+  // 文章欄のタイミングのボタンに、ダイスの数を伝える。
+  const attribute = payload => `data-catalog-dice="${parse(payload.ダイス威力)?.length || 1}" `;
+  window.CatalogSkillDice = { MAX_DICE, attribute, mark, parse, compose, change, render };
 })();

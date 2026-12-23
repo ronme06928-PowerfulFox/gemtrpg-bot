@@ -1,6 +1,6 @@
 (function () {
   const h = window.CatalogGlossary.escape;
-  const {button, options, nameOf, card, palette, image, badges, plain, sides} = window.UnitForms;
+  const {button, options, nameOf, card, palette, image, badges, plain, effectText, sides} = window.UnitForms;
   const floors = window.UnitHollowFloors;
   const master = ['skill','passive','radiance','item'];
   const issues = (result = {}) => [['errors','エラー','error'],['warnings','注意','warning']].map(([key,label,style]) => {
@@ -72,14 +72,14 @@
       const skill = source === 'skill';
       const group = skill ? `${skillPrefix(row.entry_id)} · ${p.分類 || '—'}`
         : row.kind === 'formation' ? sides[p.type] : row.kind === 'unit' ? badges(row) : (p.分類 || p.category || '—');
-      const detail = skill ? [['パレット',p.チャットパレット],['コスト',plain(p.コスト)],['効果',plain(p.発動時効果)],['特記',plain(p.特記)]]
+      const detail = skill ? [['パレット',p.チャットパレット],['コスト',plain(p.コスト)],['効果',effectText(p),true],['特記',plain(p.特記)]]
         : [['説明',p.description],['タグ',(p.tags || []).join('、')],['構成',p.members?.map(m => `${m.unit_id} × ${m.count}`).join('、')]];
       return `<article class="unit-candidate" data-ui-kind="${h(row.kind || source)}" data-ui-skill-prefix="${skill ? h(skillPrefix(row.entry_id)) : ''}"><header><code class="cat-id">${h(row.entry_id)}</code><strong>${h(nameOf(p))}</strong>
         <span>${row.kind === 'unit' ? group : h(group)}</span>
         <div class="unit-candidate-actions">${used.has(row.entry_id) ? '<span>追加済み</span>' :
           button(action,'candidate',`data-id="${h(row.entry_id)}" aria-label="${h(nameOf(p) || row.entry_id)}を${action}"`,'unit-candidate-add')}
           ${source.endsWith('-unit') ? `<small>編成内 ${slots.get(row.entry_id) || 0} 枠</small>` : ''}</div></header>
-        <dl>${detail.filter(([,value]) => skill || value).map(([key,value]) => `<dt>${key}</dt><dd>${h(value || '—')}</dd>`).join('')}</dl></article>`;
+        <dl>${detail.filter(([,value]) => skill || value).map(([key,value,markup]) => `<dt>${key}</dt><dd>${markup ? value : h(value || '—')}</dd>`).join('')}</dl></article>`;
     }).join('');
   }
 

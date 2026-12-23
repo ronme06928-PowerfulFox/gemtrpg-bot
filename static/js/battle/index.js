@@ -9,7 +9,6 @@
 import './utils/Constants.js';
 import './utils/MathUtils.js';
 import './utils/SkillUtils.js';
-import './utils/DomUtils.js';
 
 // --- Phase 2: Core Modules ---
 import { store } from './core/BattleStore.js';

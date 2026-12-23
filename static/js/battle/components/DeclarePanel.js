@@ -1150,11 +1150,10 @@ class DeclarePanel {
         const preview = this._buildQuickPreviewFromSkill(actor, skillId);
         const rangeText = preview?.rangeText || '-';
 
-        // 発動時効果（用語図鑑タグを除去してから省略）
-        const effectRaw = this._stripGlossaryTags(String(skillData['発動時効果'] || ''));
-        const effect = effectRaw.length > 140
-            ? effectRaw.slice(0, 140) + '…'
-            : effectRaw;
+        const effect = window.SkillEffectText.html(skillData['発動時効果'], {
+            command: skillData['チャットパレット'],
+            markupToHtml: text => this._escapeHtml(this._stripGlossaryTags(text)),
+        });
 
         // 特記（用語図鑑タグを除去）
         const tokki = this._stripGlossaryTags(String(skillData['特記'] || ''));
@@ -1164,7 +1163,7 @@ class DeclarePanel {
             <div class="spt-header">[${this._escapeHtml(skillId)}] ${this._escapeHtml(name)}</div>
             <div class="spt-body">
                 <div class="spt-row"><span class="spt-label">威力レンジ</span><span>${this._escapeHtml(rangeText)}</span></div>
-                ${effect ? `<div class="spt-divider"></div><div class="spt-effect">${this._escapeHtml(effect)}</div>` : ''}
+                ${effect ? `<div class="spt-divider"></div><div class="spt-effect">${effect}</div>` : ''}
                 ${tokki ? `<div class="spt-divider"></div><div class="spt-tokki">${this._escapeHtml(tokki)}</div>` : ''}
             </div>
         `;

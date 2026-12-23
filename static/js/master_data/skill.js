@@ -22,7 +22,7 @@
       if (key === 'ダイス威力') return window.CatalogSkillDice.render(payload,errors['input:'+key] || errors[key],schemas);
       const spec = {type: ['コスト','特記','発動時効果','チャットパレット'].includes(key) ? 'textarea' : 'string', options: choices[key], required:key === 'デフォルト名称'};
       const attrs = `id="cat-field-${key}" data-field="${key}" aria-describedby="cat-error-${key}"`;
-      const control = spec.type === 'textarea' ? `<label class="cat-field cat-field-wide">${label}<textarea ${key === 'チャットパレット' ? '' : 'data-catalog-text '}${attrs} rows="3">${h(payload[key] ?? '')}</textarea></label>` : effects.control(label, payload[key], spec, attrs);
+      const control = spec.type === 'textarea' ? `<label class="cat-field cat-field-wide">${label}<textarea ${key === 'チャットパレット' ? '' : 'data-catalog-text '}${key === '発動時効果' ? window.CatalogSkillDice.attribute(payload) : ''}${attrs} rows="3">${h(payload[key] ?? '')}</textarea></label>` : effects.control(label, payload[key], spec, attrs);
       return `<div class="${spec.type === 'textarea' ? 'cat-field-wide' : ''}">${control}<span class="cat-field-error" id="cat-error-${key}">${h(errors[`input:${key}`] || errors[key])}</span>${key === 'チャットパレット' ? '<button type="button" class="cat-button" data-skill-action="palette">項目から作る</button>' : ''}</div>`;
     }).join('');
     if (options.section === 'description') return `<div class="cat-field-wide"><div class="cat-writer-top"><h3 class="cat-heading-info">文章${window.CatalogInfo.render('効果から文章を作る','「効果」の節の設定から、ゲームの書き方の文章を作ります。今の文章と欄ごとに見比べて、置き換えるかを選べます。保存はしません。')}</h3><button type="button" class="cat-button" data-action="writer-open">効果から文章を作る</button></div><div id="cat-writing-result"></div></div>${input}`;

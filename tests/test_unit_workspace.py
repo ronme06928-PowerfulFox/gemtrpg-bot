@@ -21,6 +21,7 @@ await import('./static/js/master_data/skill.js');
 await import('./static/js/master_data/workspace_parts.js');
 await import('./static/js/units/patterns.js');
 await import('./static/js/common/speed_range.js');
+await import('./static/js/common/skill_effect_text.js');
 await import('./static/js/units/forms.js');
 UnitForms.configureMarks({enemy:'敵専用', known:'図鑑に最初から載せる'});
 await import('./static/js/units/hollow_floors.js');

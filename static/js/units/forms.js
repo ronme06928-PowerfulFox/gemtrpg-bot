@@ -18,6 +18,7 @@
   const sides = {enemy:'敵編成', ally:'味方編成'};
   // スキルの文章の用語リンク [[W-20|的中時]] は、台帳では表示名を使う。
   const plain = text => String(text || '').replace(/\[\[[^|\]\n]+\|([^\]\n]+)\]\]/g, '$1');
+  const effectText = skill => window.SkillEffectText.html(skill.発動時効果, {command: skill.チャットパレット, markupToHtml: text => h(plain(text))}) || '—';
   const button = (label, action, attrs = '', style = '') =>
     `<button type="button" class="cat-button ${style}" data-unit-action="${action}" ${attrs}>${label}</button>`;
   const options = (choices, value) => Object.entries(choices).map(([id, label]) =>
@@ -181,7 +182,7 @@
             ${edit ? remove('skills',i) : ''}
           </div>
           <details class="unit-skill-effect"><summary><span>${h(summary)}</span></summary>
-            <dl><dt>コスト</dt><dd>${h(cost || '—')}</dd><dt>効果</dt><dd>${h(effect || '—')}</dd></dl>
+            <dl><dt>コスト</dt><dd>${h(cost || '—')}</dd><dt>効果</dt><dd>${effectText(master)}</dd></dl>
           </details></div>`;
       }).join('') + '</div>' + field('その他のパレット行','other_lines',textLines(p.other_lines),'area');
     if (section === 'gear') {
@@ -260,5 +261,5 @@
     return '';
   }
 
-  window.UnitForms = {sections, sides, button, options, field, select, grid, card, remove, badges, sectionAction, defaults, overwriteUnit, palette, render, nameOf, image, imageField, plain, markLabels, configureMarks, speedRangeWarning};
+  window.UnitForms = {sections, sides, button, options, field, select, grid, card, remove, badges, sectionAction, defaults, overwriteUnit, palette, render, nameOf, image, imageField, plain,effectText, markLabels, configureMarks, speedRangeWarning};
 })();

@@ -176,7 +176,7 @@ window.formatSkillDetailHTML = function (skillData, options = {}) {
         html += `
             <section class="skill-detail-section">
                 <div class="skill-detail-label">【効果】</div>
-                <div class="skill-detail-main">${markupToHtml(effect)}</div>
+                <div class="skill-detail-main">${window.SkillEffectText.html(effect, { command, markupToHtml })}</div>
             </section>
         `;
     }

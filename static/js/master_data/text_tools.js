@@ -25,6 +25,22 @@
     const prefix = value.slice(start).match(/^[ \t]*\([^\n)]*\)[ \t]*[:：][ \t]*/);
     return replace(value, start, start + (prefix?.[0].length || 0), `([[${term.entry_id}|${term.payload.display_name}]]):`);
   }
+  // スキルでよく使うタイミングの書き出し。ダイスが2個以上なら的中時を番号ごとに分ける。
+  function timingHeads(entries, dice) {
+    const rows = timings(entries);
+    return ['使用時', 'マッチ勝利時', 'マッチ敗北時', '的中時'].flatMap(name => {
+      const term = rows.find(row => row.payload.display_name === name);
+      if (!term) return [];
+      const marks = name === '的中時' && dice > 1 ? Array.from({ length: Math.min(dice, 20) }, (_, i) => window.CatalogSkillDice.mark(i + 1)) : [''];
+      return marks.map(mark => ({ label: mark + name, head: `(${mark}[[${term.entry_id}|${name}]]):` }));
+    });
+  }
+  // カーソルのある行の次に書き出しの行を足す。空の行ならその行に入れる。
+  function insertHead(value, caret, head) {
+    const start = caret > 0 ? value.lastIndexOf('\n', caret - 1) + 1 : 0;
+    const next = value.indexOf('\n', caret), end = next < 0 ? value.length : next;
+    return value.slice(start, end).trim() ? replace(value, end, end, '\n' + head) : replace(value, start, end, head);
+  }
   function mount(root, { entries, currentId = '' }) {
     const cleanups = [];
     for (const field of root.querySelectorAll('textarea[data-catalog-text]')) {
@@ -43,6 +59,14 @@
       toolbar.className = 'cat-text-tools';
       toolbar.innerHTML = `<div class="cat-text-tools-bar"><button type="button" class="cat-button" data-text-insert aria-expanded="false" aria-controls="${id}-picker">挿入 ▾</button></div><div class="cat-text-picker" id="${id}-picker" hidden><input type="search" aria-label="挿入する用語を検索" placeholder="ID・名前・別名で検索" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-options"><div class="cat-link-candidates" id="${id}-options" role="listbox" aria-label="挿入する用語の候補"></div></div>`;
       field.before(toolbar);
+      const heads = field.dataset.catalogDice ? timingHeads(entries, Number(field.dataset.catalogDice)) : [];
+      const headBar = heads.length ? document.createElement('div') : null;
+      if (headBar) {
+        headBar.className = 'cat-timing-heads';
+        headBar.innerHTML = heads.map((row, i) => `<button type="button" class="cat-button" data-timing-head="${i}">${glossary.escape(row.label)}</button>`).join('');
+        field.before(headBar);
+        field.setSelectionRange(field.value.length, field.value.length);  // 欄を触る前に押したら末尾に足す。
+      }
       const button = toolbar.querySelector('[data-text-insert]');
       const picker = toolbar.querySelector('.cat-text-picker');
       const search = toolbar.querySelector('input');
@@ -90,6 +114,10 @@
           ? insertTiming(field.value, start, term) : insertLink(field.value, start, end, term, inlineStart));
       }
       listen(button, 'click', event => { event.preventDefault(); if (picker.hidden) open(); else { close(); field.focus(); } });
+      if (headBar) listen(headBar, 'click', event => {
+        const head = event.target.closest('[data-timing-head]');
+        if (head) { event.preventDefault(); apply(insertHead(field.value, field.selectionStart, heads[Number(head.dataset.timingHead)].head)); }
+      });
       // 選択欄へフォーカスが移る前の文章位置を保持する（キーボード操作はblurでも保持）。
       listen(field, 'blur', remember);
       listen(search, 'input', () => { query = search.value; index = 0; render(); });
@@ -125,7 +153,7 @@
       }, true);
       listen(field, 'click', () => close());
       cleanups.push(() => {
-        close(); listeners.forEach(([target, type, handler, capture]) => target.removeEventListener(type, handler, capture)); toolbar.remove();
+        close(); listeners.forEach(([target, type, handler, capture]) => target.removeEventListener(type, handler, capture)); toolbar.remove(); headBar?.remove();
         if (label) { if (oldFor == null) label.removeAttribute('for'); else label.setAttribute('for', oldFor); }
         if (oldId == null) field.removeAttribute('id');
         if (oldAriaLabel == null) field.removeAttribute('aria-label');
@@ -133,5 +161,5 @@
     }
     return { destroy() { cleanups.splice(0).forEach(cleanup => cleanup()); } };
   }
-  window.CatalogTextTools = { candidates, timings, insertLink, inlineQuery, insertTiming, mount };
+  window.CatalogTextTools = { candidates, timings, insertLink, inlineQuery, insertTiming, timingHeads, insertHead, mount };
 })();

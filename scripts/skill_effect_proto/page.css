@@ -1,0 +1,47 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #191d2b; color: #e9e4d6; font: 15px/1.7 "Yu Gothic UI", "Noto Sans JP", sans-serif; }
+header, main { max-width: 1500px; margin: auto; padding: 18px 20px; }
+header { position: sticky; top: 0; z-index: 2; background: #191d2bf2; border-bottom: 1px solid #5d5338; }
+h1 { margin: 0 0 8px; font-size: 20px; } h2 { margin: 18px 0 8px; font-size: 18px; color: #e8cf94; } h3 { margin: 0 0 6px; font-size: 14px; }
+nav { display: flex; flex-wrap: wrap; gap: 6px; }
+nav button { padding: 5px 11px; border: 1px solid #6d6246; border-radius: 6px; background: #252b3e; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+nav button[aria-pressed="true"] { background: #e2c37b; color: #241c0c; font-weight: 700; }
+.compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 18px; align-items: start; }
+.compare .book-skill-detail-modal { width: 100%; padding: 16px 18px; }
+.skill-detail-main { white-space: normal; }
+.tip { max-width: 320px; padding: 10px 12px; border: 1px solid #5f6786; border-radius: 8px; background: #10131f; font-size: 13px; line-height: 1.6; }
+.tip p { margin: 6px 0 0; }
+
+/* 共通 */
+.fx { --edge: #c4ad83; --face: #fffaf0b8; --num: #84613c; --num-ink: #fff8e8; --quiet: #80684a; --use: #6d5a3f; --win: #8a6410; --lose: #57606e; --hit: #9a3b2e; font-size: 1rem; line-height: 1.65; }
+.tip .fx { --edge: #59607a; --face: #1b2032; --num: #d8b76c; --num-ink: #1d1708; --quiet: #aab0c4; --use: #c9c2ae; --win: #f0cc74; --lose: #a9b7cf; --hit: #ff9d8a; margin-top: 8px; font-size: 13px; }
+.fx-row { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 9px; align-items: baseline; }
+.fx-row > .fx-body:only-child { grid-column: 1 / -1; }
+.fx-when { font-size: .82em; font-weight: 700; color: var(--use); }
+.fx-when.win { color: var(--win); } .fx-when.lose { color: var(--lose); } .fx-when.hit { color: var(--hit); }
+.fx-num b { display: grid; place-items: center; width: 1.75em; height: 1.75em; border-radius: 50%; background: var(--num); color: var(--num-ink); font-size: .92em; line-height: 1; }
+.fx-num small { color: var(--quiet); font-size: .74em; line-height: 1.3; }
+.fx-num { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.fx-die { display: grid; }
+
+/* 案A：番号から縦の罫線を下ろす */
+.fx-rail .fx-common { padding-bottom: 8px; }
+.fx-rail .fx-die { grid-template-columns: 2.6em minmax(0, 1fr); padding: 7px 0; border-top: 1px solid var(--edge); }
+.fx-rail .fx-rows { border-left: 2px solid var(--num); padding-left: 11px; }
+
+/* 案B：ダイスごとに枠で囲む */
+.fx-box { display: grid; gap: 7px; }
+.fx-box .fx-common, .fx-box .fx-die { border: 1px solid var(--edge); border-radius: 7px; background: var(--face); overflow: hidden; }
+.fx-box .fx-common, .fx-box .fx-rows { padding: 6px 11px; }
+.fx-box .fx-num { flex-direction: row; gap: 8px; padding: 3px 10px; border-bottom: 1px solid var(--edge); background: color-mix(in srgb, var(--num) 16%, transparent); }
+.fx-box .fx-row + .fx-row { margin-top: 3px; padding-top: 3px; border-top: 1px dashed var(--edge); }
+
+/* 案C：番号・タイミング・効果の3列に揃える */
+.fx-table { border-block: 2px solid var(--edge); }
+.fx-table .fx-common, .fx-table .fx-die { border-top: 1px solid var(--edge); }
+.fx-table > :first-child { border-top: 0; }
+.fx-table .fx-die { grid-template-columns: 2.7em minmax(0, 1fr); }
+.fx-table .fx-num { justify-content: center; background: color-mix(in srgb, var(--num) 13%, transparent); }
+.fx-table .fx-common { padding-left: 2.7em; }
+.fx-table .fx-row { grid-template-columns: 6.4em minmax(0, 1fr); padding: 5px 9px; }
+.fx-table .fx-row + .fx-row { border-top: 1px dotted var(--edge); }

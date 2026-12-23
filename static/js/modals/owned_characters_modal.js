@@ -290,7 +290,7 @@
                         <div>取得コスト（経験値）: ${escapeHtml(s['取得コスト'] ?? 0)}</div>
                         ${s['コスト'] ? `<div>コスト: ${escapeHtml(s['コスト'])}</div>` : ''}
                         ${s['特記'] ? `<div>特記: ${escapeHtml(s['特記'])}</div>` : ''}
-                        ${s['発動時効果'] ? `<div>発動時効果: ${escapeHtml(s['発動時効果'])}</div>` : ''}
+                        ${s['発動時効果'] ? `<div>発動時効果:</div>${global.SkillEffectText.html(s['発動時効果'], { command: s['チャットパレット'], markupToHtml: global.formatGlossaryMarkupToHTML })}` : ''}
                     `;
                 }
             }
