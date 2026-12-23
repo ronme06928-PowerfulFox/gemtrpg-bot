@@ -859,7 +859,7 @@
 #let logo(y, width) = {
   let s = width / 867
   place(top + center, dy: y - 107 * s, dx: (640 - 631.5) * s,
-    image("assets/gemuria_logo.png", width: 1280 * s))
+    image("assets/gemuria_logo.png", width: 1280 * s, alt: "ジェムリアプロジェクトのロゴ"))
 }
 #let serif = ("Noto Serif JP",)
 #let trpg-mark = align(center, stack(spacing: 3mm,
