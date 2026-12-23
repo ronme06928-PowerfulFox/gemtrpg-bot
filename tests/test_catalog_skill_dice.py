@@ -67,6 +67,8 @@ const hit={type:'APPLY_STATE',timing:'HIT',target:'target',state_name:'出血',v
 const html=effects.form(hit,0,schemas,{},3);
 assert.match(html,/各打/);assert.match(html,/value="2" selected[^>]*>②/);assert.match(html,/回数の上限/);assert.match(html,/的中時②/);
 assert.doesNotMatch(effects.form({...hit,timing:'WIN',die:undefined,limit:undefined},0,schemas,{},3),/回数の上限/);
+assert.match(effects.form({...hit,timing:'HIT_UNBROKEN'},0,schemas,{},3),/破壊されずに的中時②[\s\S]*回数の上限/);
+assert.equal(effects.setField(hit,'timing','HIT_UNBROKEN').die,2);
 const again=effects.form({type:'REUSE_DIE',timing:'HIT',die:1,limit:2},0,schemas,{},2);
 assert.equal((again.match(/data-effect-path="die"/g)||[]).length,1);assert.equal((again.match(/data-effect-path="limit"/g)||[]).length,1);
 assert.deepEqual(plain(effects.setField(hit,'timing','WIN')),{type:'APPLY_STATE',timing:'WIN',target:'target',state_name:'出血',value:4});
@@ -83,6 +85,8 @@ const bleed={type:'APPLY_STATE',timing:'HIT',target:'target',state_name:'出血'
 assert.deepEqual(parse({trigger:'(②的中時):出血4を付与。(的中時):出血4を付与(1回まで)。'}).effects,[{...bleed,die:2},{...bleed,limit:1}]);
 assert.deepEqual(parse({trigger:'（②的中時）：出血4を付与。出血4を付与（3回まで）。'}).effects,[{...bleed,die:2},{...bleed,die:2,limit:3}]);
 assert.deepEqual(parse({trigger:'(②的中時):このダイスを再使用(2回まで)。'}).effects.map(({type,die,limit})=>({type,die,limit})),[{type:'REUSE_DIE',die:2,limit:2}]);
+assert.deepEqual(parse({trigger:'(②破壊されずに的中時):出血4を付与(1回まで)。(牽制成功時):出血4を付与。'}).effects,
+ [{...bleed,timing:'HIT_UNBROKEN',die:2,limit:1},{...bleed,timing:'CURB_SUCCESS'}]);
 assert.deepEqual(parse({note:'(強硬スキル:③②)。'}).hard_dice,[2,3]);
 assert.equal(parse({note:'対象に亀裂があるなら、このスキルのマッチ威力+2。'}).power_bonus[0].apply_to,'match');
 assert.equal(parse({trigger:'(使用時):このラウンドで、自分の使用する攻撃スキルのマッチ威力+2。'}).effects[0].data.apply_to,'match');
@@ -96,7 +100,7 @@ assert.ok(reader.parse({note:'対象に亀裂があるなら、このスキル�
 const writer=window.CatalogSkillText.createWriter(fixture.references), same=window.CatalogSkillText.sameMeaning;
 const rule={schema:'skill_json_rule_v2',hard_dice:[2,3],
  power_bonus:[{operation:'FIXED',value:2,apply_to:'match',condition:{source:'target',param:'亀裂',operator:'GTE',value:1}}],
- effects:[{...bleed,die:2},{...bleed,value:1},{...bleed,value:2,die:2,limit:1},{type:'REUSE_DIE',timing:'HIT',die:3,limit:2},
+ effects:[{...bleed,die:2},{...bleed,timing:'HIT_UNBROKEN',die:3},{...bleed,timing:'CURB_SUCCESS'},{...bleed,value:1},{...bleed,value:2,die:2,limit:1},{type:'REUSE_DIE',timing:'HIT',die:3,limit:2},
   {type:'APPLY_BUFF',timing:'PRE_MATCH',target:'self',buff_id:'Bu-32',lasting:1,data:{value:2,apply_to:'match'}}]};
 const payload={分類:'物理',コスト:'',発動時効果:'',特記:'',特記処理:rule}, made=writer.write(payload);
 assert.equal(made.unknown.length,0,JSON.stringify(made.unknown));

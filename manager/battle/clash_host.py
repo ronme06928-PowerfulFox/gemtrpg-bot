@@ -25,6 +25,7 @@ from manager.battle.timed_buffs import (
 from manager.buffs.stats import clear_newly_applied_flags
 from manager.granted_skills.service import consume_granted_skill_use
 from manager.constants import DamageSource, THORNS_DAMAGE_CATS
+from manager.json_rule_v2 import HIT_TIMINGS
 from manager.room_manager import broadcast_log, collect_clash_logs
 
 FEAR, FISSURE, THORNS, TANGLE = "戦慄", "亀裂", "荊棘", "荊棘重絡"
@@ -374,6 +375,8 @@ class _Host:
         if loser.role == "attack":
             self.put(won.char, "FP", self.get(won.char, "FP") + 1, "[マッチ勝利]")
         self.run_effects("WIN", won, lost.char)
+        if winner.curb and loser.hard:
+            self.run_effects("CURB_SUCCESS", won, lost.char)
         self.run_effects("LOSE", lost, won.char)
         record_match_loss(self.game, lost.char, lost.data)
         if winner.role == "guard" and get_effective_origin_id(won.char) == COUNTER_STONE_ORIGIN:
@@ -397,7 +400,7 @@ class _Host:
         for index, row in enumerate(use.effects):
             if self.may_fire(use, target, index, row, blow, fissure):
                 row = {key: value for key, value in row.items() if key != "condition"} if _reads_fissure(row) else row
-                if self.run_effects("HIT", use, target, [row], base=normal,
+                if self.run_effects(row["timing"], use, target, [row], base=normal,
                                     skip=("skip_builtin_effects", "skip_timed_buffs")):
                     use.fired[str(index)] = use.fired.get(str(index), 0) + 1
         self.run_effects("HIT", use, target, [], base=normal)
@@ -425,7 +428,9 @@ class _Host:
 
     @staticmethod
     def may_fire(use, target, index, row, blow, fissure):
-        if row.get("timing") != "HIT" or row.get("die", blow.die) != blow.die:
+        if row.get("timing") not in HIT_TIMINGS or row.get("die", blow.die) != blow.die:
+            return False
+        if row["timing"] == "HIT_UNBROKEN" and blow.restored:
             return False
         if row.get("limit") and use.fired.get(str(index), 0) >= row["limit"]:
             return False

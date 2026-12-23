@@ -1,5 +1,5 @@
 (function () {
-  const {mark:dieMark} = window.CatalogSkillDice;
+  const {mark:dieMark, HIT_TIMINGS} = window.CatalogSkillDice;
   const dieNumber = text => text.charCodeAt(0) - 0x245f;
   const validDie = die => Number.isInteger(die) && die >= 1 && die <= 20;
   // 補正なしの定型文は読み取りの前に除く。
@@ -21,6 +21,8 @@
     const NL_TIMING_ALIASES = [
       { key: "マッチ勝利時", timing: "WIN" },
       { key: "マッチ敗北時", timing: "LOSE" },
+      { key: "牽制成功時", timing: "CURB_SUCCESS" },
+      { key: "破壊されずに的中時", timing: "HIT_UNBROKEN" },
       { key: "戦闘開始時", timing: "RESOLVE_START" },
       { key: "解決フェーズ開始時", timing: "RESOLVE_START" },
       { key: "即時発動", timing: "PRE_MATCH" },
@@ -94,7 +96,7 @@
       const body=_nlCleanLine(src.slice(src.indexOf(hit.key)+hit.key.length).replace(/^[\]\)\s:：-]+/,""));
       if(!body) return { error: "timing '" + hit.key + "' の後に効果本文がありません" };
       const mark=src.match(/^\(+\s*([①-⑳])/);
-      if(mark && hit.timing!=="HIT") return { error: "打の番号は的中時だけに付けられます" };
+      if(mark && !HIT_TIMINGS.includes(hit.timing)) return { error: "打の番号は的中時・破壊されずに的中時だけに付けられます" };
       return mark ? { timing: hit.timing, body, die: dieNumber(mark[1]) } : { timing: hit.timing, body };
     }
 
@@ -103,8 +105,8 @@
       const limit=line.match(/\((\d+)回まで\)$/);
       const parsed=_nlParseTriggerLine(limit ? line.slice(0,limit.index).trim() : line, errors, columnName, timing);
       if(!parsed) return [];
-      if(limit && timing!=="HIT"){
-        _nlPushError(errors,columnName,line,"「(N回まで)」は的中時だけに付けられます。");
+      if(limit && !HIT_TIMINGS.includes(timing)){
+        _nlPushError(errors,columnName,line,"「(N回まで)」は的中時・破壊されずに的中時だけに付けられます。");
         return [];
       }
       for(const effect of parsed){
@@ -1284,7 +1286,7 @@
   const textFields = ['コスト', '発動時効果', '特記'];
 
   function createWriter(references = {}) {
-    const timingNames = {PRE_MATCH:'使用時', HIT:'的中時', WIN:'マッチ勝利時', LOSE:'マッチ敗北時',
+    const timingNames = {PRE_MATCH:'使用時', HIT:'的中時', HIT_UNBROKEN:'破壊されずに的中時', WIN:'マッチ勝利時', CURB_SUCCESS:'牽制成功時', LOSE:'マッチ敗北時',
       END_ROUND:'ラウンド終了時', END_MATCH:'マッチ終了時', RESOLVE_START:'戦闘開始時', UNOPPOSED:'一方攻撃時'};
     const states = ['出血','破裂','亀裂','戦慄','荊棘'];
     const resources = ['FP','MP','HP'];

@@ -26,12 +26,15 @@
     return replace(value, start, start + (prefix?.[0].length || 0), `([[${term.entry_id}|${term.payload.display_name}]]):`);
   }
   // スキルでよく使うタイミングの書き出し。ダイスが2個以上なら的中時を番号ごとに分ける。
-  function timingHeads(entries, dice) {
-    const rows = timings(entries);
-    return ['使用時', 'マッチ勝利時', 'マッチ敗北時', '的中時'].flatMap(name => {
+  function timingHeads(entries, dice, hard = [], curb = false) {
+    const rows = timings(entries), every = Array.from({ length: Math.min(dice, 20) }, (_, i) => i + 1);
+    const hardDice = every.filter(die => hard.includes(die));
+    const plan = [['使用時'], ['マッチ勝利時'], ...(curb ? [['牽制成功時']] : []), ['マッチ敗北時'],
+      ['的中時', every], ...(hardDice.length ? [['破壊されずに的中時', hardDice]] : [])];
+    return plan.flatMap(([name, numbers]) => {
       const term = rows.find(row => row.payload.display_name === name);
       if (!term) return [];
-      const marks = name === '的中時' && dice > 1 ? Array.from({ length: Math.min(dice, 20) }, (_, i) => window.CatalogSkillDice.mark(i + 1)) : [''];
+      const marks = numbers && dice > 1 ? numbers.map(window.CatalogSkillDice.mark) : [''];
       return marks.map(mark => ({ label: mark + name, head: `(${mark}[[${term.entry_id}|${name}]]):` }));
     });
   }
@@ -59,7 +62,8 @@
       toolbar.className = 'cat-text-tools';
       toolbar.innerHTML = `<div class="cat-text-tools-bar"><button type="button" class="cat-button" data-text-insert aria-expanded="false" aria-controls="${id}-picker">挿入 ▾</button></div><div class="cat-text-picker" id="${id}-picker" hidden><input type="search" aria-label="挿入する用語を検索" placeholder="ID・名前・別名で検索" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-options"><div class="cat-link-candidates" id="${id}-options" role="listbox" aria-label="挿入する用語の候補"></div></div>`;
       field.before(toolbar);
-      const heads = field.dataset.catalogDice ? timingHeads(entries, Number(field.dataset.catalogDice)) : [];
+      const { catalogDice, catalogHard = '', catalogCurb } = field.dataset;
+      const heads = catalogDice ? timingHeads(entries, Number(catalogDice), catalogHard.split(',').map(Number), catalogCurb !== undefined) : [];
       const headBar = heads.length ? document.createElement('div') : null;
       if (headBar) {
         headBar.className = 'cat-timing-heads';

@@ -12,9 +12,10 @@ PHASE3_REQUIRE_BUFF_ID_FOR_APPLY = True
 PHASE3_REQUIRE_BUFF_ID_FOR_REMOVE = True
 
 # 管理フォームと検査が使う共通の選択肢。戦闘で使う既存の値をここに集約する。
-EFFECT_TIMINGS = ("PRE_MATCH", "BEFORE_POWER_ROLL", "WIN", "LOSE", "HIT", "UNOPPOSED",
+EFFECT_TIMINGS = ("PRE_MATCH", "BEFORE_POWER_ROLL", "WIN", "CURB_SUCCESS", "LOSE", "HIT", "HIT_UNBROKEN", "UNOPPOSED",
     "AFTER_DAMAGE_APPLY", "RESOLVE_START", "RESOLVE_STEP_END", "RESOLVE_END", "END_MATCH",
     "END_ROUND", "IMMEDIATE", "BATTLE_START")
+HIT_TIMINGS = ("HIT", "HIT_UNBROKEN")  # 打ごとに動き、打の指定と回数制限を付けられるスキルのタイミング
 EFFECT_TARGETS = ("", "self", "target", "ALL_ENEMIES", "ALL_ALLIES", "ALL_OTHER_ALLIES",
     "ALL", "FILTERED_CHARACTERS", "KILLER", "KILLER_TEAM", "NEXT_ALLY", "PARTY_HP_LOWEST")
 BUFF_SKILL_TIMINGS = frozenset(("PRE_MATCH", "HIT", "WIN", "LOSE", "UNOPPOSED", "END_MATCH"))
@@ -203,7 +204,7 @@ def _normalize_effect_rows(
                 continue
             if type(row.get(key)) is not int or row[key] < 1:
                 raise JsonRuleV2Error(f"{key} must be a positive integer", path=f"{e_path}.{key}")
-            if row.get("timing") not in (BUFF_LIMIT_TIMINGS if in_buff else ("HIT",)) or (in_buff and key == "die"):
+            if row.get("timing") not in (BUFF_LIMIT_TIMINGS if in_buff else HIT_TIMINGS) or (in_buff and key == "die"):
                 raise JsonRuleV2Error(f"{key} is not available here", path=f"{e_path}.{key}")
 
         choices = EFFECT_POWER_DESTINATIONS.get(effect_type)

@@ -21,6 +21,8 @@
     return terms.map(([count, value]) => `+${count}d${value}`).join('') || '+0';
   }
 
+  // 打ごとに動き、打の指定と回数制限を付けられるタイミング。
+  const HIT_TIMINGS = ['HIT', 'HIT_UNBROKEN'];
   const effectsAt = (rule, die) => (Array.isArray(rule?.effects) ? rule.effects : []).filter(row => row?.die === die);
 
   // die は1から。元の payload は変えず、直した写しを返す。
@@ -79,7 +81,11 @@
     }).join('');
     return `<div class="cat-dice cat-field-wide" data-dice><span class="cat-field-label">ダイス威力 <output class="cat-dice-value">${h(compose(dice))}</output></span>${rows ? `<ol class="cat-dice-list">${rows}</ol>` : '<p class="cat-caption">ダイスなし（1打）</p>'}${stat ? `<p class="cat-caption">①の面数に${stat.label}を加算</p>` : ''}<div class="cat-dice-row"><button type="button" class="cat-button" data-dice-action="add" ${dice.length >= MAX_DICE ? 'disabled' : ''}>ダイスを追加</button></div>${problem}</div>`;
   }
-  // 文章欄のタイミングのボタンに、ダイスの数を伝える。
-  const attribute = payload => `data-catalog-dice="${parse(payload.ダイス威力)?.length || 1}" `;
-  window.CatalogSkillDice = { MAX_DICE, attribute, mark, parse, compose, change, render };
+  // 文章欄のタイミングのボタンに、ダイスの数・強硬の番号・牽制かどうかを伝える。
+  function attribute(payload) {
+    const rule = payload.特記処理, hard = Array.isArray(rule?.hard_dice) ? rule.hard_dice : [];
+    const curb = Array.isArray(rule?.tags) && rule.tags.includes(skillTagNames.manual.FEINT);
+    return `data-catalog-dice="${parse(payload.ダイス威力)?.length || 1}" ${hard.length ? `data-catalog-hard="${h(hard.join())}" ` : ''}${curb ? 'data-catalog-curb ' : ''}`;
+  }
+  window.CatalogSkillDice = { MAX_DICE, HIT_TIMINGS, attribute, mark, parse, compose, change, render };
 })();

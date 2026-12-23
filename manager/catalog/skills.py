@@ -134,6 +134,7 @@ def inspect_skill(payload, entry_id, stage, add):
     rule = payload.get("特記処理", {})
     passive_ids = set(all_passive_data)
     rule_objects = list(walk_objects(rule, "特記処理"))
+    record = to_memory(payload, entry_id or "")
     if has_app_context() and any(str(row.get("type", "")).upper() == "REVEAL_PASSIVE" for _, row in rule_objects):
         passive_ids = {row.entry_id for row in CatalogEntry.query.filter_by(kind="passive", deprecated=False)}
     if "tags" in rule and (not isinstance(rule["tags"], list) or any(not isinstance(tag, str) for tag in rule["tags"])):
@@ -148,6 +149,8 @@ def inspect_skill(payload, entry_id, stage, add):
         for key, choices in (("timing", EFFECT_TIMINGS), ("target", EFFECT_TARGETS)):
             if key in row and row[key] not in choices:
                 add(f"{path}.{key}", "未定義の選択肢です")
+        if row.get("timing") == "CURB_SUCCESS" and Tag.FEINT not in record["tags"]:
+            add(f"{path}.timing", f"牽制成功時は、タグ「{Tag.FEINT}」の技だけに指定できます")
         if "buff_id" in row:
             target = row["buff_id"]
             if not isinstance(target, str) or target not in buffs:
@@ -169,7 +172,6 @@ def inspect_skill(payload, entry_id, stage, add):
     if normalized:
         for problem in _lint_embedded_skill_constraints(normalized.get("effects"), skill_id=entry_id, source_path="特記処理"):
             add(problem["path"], problem["error"])
-    record = to_memory(payload, entry_id or "")
     expected = standard_palette(payload, entry_id)
     if payload.get("チャットパレット", "") != expected:
         add("チャットパレット", f"定型と異なります（例: {expected}）", "warning")

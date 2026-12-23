@@ -14,6 +14,7 @@ def _rows(**row):
 
 
 def test_die_and_limit_are_kept():
+    assert _rows(timing="HIT_UNBROKEN", die=3, limit=1)[0]["die"] == 3
     assert (_rows(die=3, limit=1)[0]["die"], _rows(die=3, limit=1)[0]["limit"]) == (3, 1)
 
 
@@ -67,6 +68,12 @@ def test_die_and_hard_dice_inside_the_skill_are_accepted():
 ])
 def test_wrong_die_hard_or_destination_is_refused(rule, field):
     assert field in _problems(rule)
+
+
+def test_curb_success_belongs_to_curb_skills():
+    rule = _hit(timing="CURB_SUCCESS")
+    assert _problems(rule) == {"特記処理.effects[0].timing"}
+    assert _problems({**rule, "tags": ["牽制スキル"]}) == _problems(_hit(timing="HIT_UNBROKEN", die=2)) == set()
 
 
 def test_guard_has_no_hard_dice():

@@ -1,0 +1,91 @@
+{
+  "format": "gemtrpg-catalog-changes-v1",
+  "title": "強硬・牽制の新しいタイミング",
+  "note": "計画74 PR74-14。破壊されずに的中時と牽制成功時を追加する。",
+  "entries": [
+    {
+      "kind": "glossary",
+      "entry_id": "W-88",
+      "reason": "新しいタイミング",
+      "payload": {
+        "display_name": "破壊されずに的中時",
+        "category": "タイミング",
+        "short": "",
+        "long": "マッチで破壊されていないダイスによって、スキルによるダメージを相手に与えた瞬間のタイミング。",
+        "flavor": "",
+        "synonyms": [],
+        "links": [
+          "W-20",
+          "W-29",
+          "W-65"
+        ],
+        "sort_order": null
+      }
+    },
+    {
+      "kind": "glossary",
+      "entry_id": "W-89",
+      "reason": "新しいタイミング",
+      "payload": {
+        "display_name": "牽制成功時",
+        "category": "タイミング",
+        "short": "",
+        "long": "牽制スキルを使用して、強硬スキルとのマッチに勝利した瞬間のタイミング。",
+        "flavor": "",
+        "synonyms": [],
+        "links": [
+          "W-21",
+          "W-29",
+          "W-65",
+          "W-66"
+        ],
+        "sort_order": null
+      }
+    },
+    {
+      "kind": "glossary",
+      "entry_id": "W-65",
+      "reason": "関連リンクの追加",
+      "fields": {
+        "links": {
+          "before": [
+            "W-22",
+            "W-29",
+            "W-30",
+            "W-66"
+          ],
+          "after": [
+            "W-22",
+            "W-29",
+            "W-30",
+            "W-66",
+            "W-88",
+            "W-89"
+          ]
+        }
+      }
+    },
+    {
+      "kind": "glossary",
+      "entry_id": "W-66",
+      "reason": "関連リンクの追加",
+      "fields": {
+        "links": {
+          "before": [
+            "W-21",
+            "W-22",
+            "W-29",
+            "W-65"
+          ],
+          "after": [
+            "W-21",
+            "W-22",
+            "W-29",
+            "W-65",
+            "W-89"
+          ]
+        }
+      }
+    }
+  ]
+}

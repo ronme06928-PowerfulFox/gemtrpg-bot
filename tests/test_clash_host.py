@@ -167,6 +167,45 @@ def test_feint_against_hard_is_not_halved_but_stops_the_strike(table):
     assert table.hp() == [100, 91]
 
 
+def test_unbroken_hit_skips_only_restored_hard_dice(table):
+    rows = [_state("破裂", 1, "HIT_UNBROKEN"), _state("出血", 1), _state("荊棘", 1, "HIT_UNBROKEN", die=2), _state("戦慄", 1, "HIT_UNBROKEN", die=1)]
+    _duel(table, skill("atk", 5, [6, 6], hard=[2], effects=rows), skill("ans", 7, [6])).run(1, 1, 1, 4, 1)
+    assert [(event["die"], event["restored"]) for event in table.events("blow")] == [(1, False), (2, True)]
+    assert [table.value("B", name) for name in ("破裂", "出血", "荊棘", "戦慄")] == [1, 2, 0, 1]
+
+
+def test_beaten_hard_die_has_no_unbroken_hit(table):
+    _duel(table, skill("atk", 9), skill("hard", 4, [6], hard=[1], effects=[_state("破裂", 1, "HIT_UNBROKEN"), _state("出血", 1)])).run(1)
+    assert (table.value("A", "破裂"), table.value("A", "出血")) == (0, 1)
+
+
+def test_unbroken_hit_counts_every_unopposed_blow_up_to_the_limit(table):
+    rows = [_state("破裂", 1, "HIT_UNBROKEN"), _state("出血", 1, "HIT_UNBROKEN", limit=1)]
+    table.slot("a", "A", skill("atk", 1, [2, 2], effects=rows), "b").slot("b", "B", skill("idle"), "a").battle["intents"].pop("b")
+    table.run()
+    assert (table.value("B", "破裂"), table.value("B", "出血")) == (2, 1)
+
+
+CURB = [_state("亀裂", 2, "CURB_SUCCESS")]
+
+
+def test_curb_success_runs_once_before_the_blows(table):
+    _duel(table, skill("atk", 9, tags=["牽制スキル"], effects=CURB), skill("ans", 1, [2, 2], hard=[1, 2])).run(1, 1, 1)
+    assert table.value("B", "亀裂") == 2
+    assert table.damage() == [("B", "normal", 9), ("B", "fissure", 2)]
+
+
+@pytest.mark.parametrize("mine, answer", [
+    ({"tags": ["牽制スキル"]}, {}),                      # 強硬ダイスを持たない相手
+    ({}, {"hard": [1]}),                                  # 牽制ではない技
+    ({"tags": ["牽制スキル"], "base": 1}, {"hard": [1]}),  # 負けた
+    ({"tags": ["牽制スキル"], "base": 4}, {"hard": [1], "dice": []}),  # 引き分け
+])
+def test_curb_success_needs_a_win_over_a_hard_skill(table, mine, answer):
+    _duel(table, skill("atk", effects=CURB, **{"base": 9, **mine}), skill("ans", 4, **{"dice": [4], **answer})).run(1)
+    assert table.value("B", "亀裂") == 0
+
+
 def test_unmatchable_skills_strike_one_after_another(table):
     _duel(table, skill("atk", 9, tags=["マッチ不可"]), skill("ans", 4)).run()
     assert [step["kind"] for step in table.steps] == ["one_sided", "one_sided"]

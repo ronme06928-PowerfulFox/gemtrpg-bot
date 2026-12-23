@@ -2,7 +2,7 @@
   const h = window.CatalogGlossary.escape;
   const clone = value => window.CatalogJson.clone(value);
   const object = value => value && typeof value === 'object' && !Array.isArray(value);
-  const timingLabels = {PRE_MATCH:'使用時',BEFORE_POWER_ROLL:'威力ロール前',WIN:'マッチ勝利時',LOSE:'マッチ敗北時',HIT:'的中時',UNOPPOSED:'一方攻撃時',AFTER_DAMAGE_APPLY:'ダメージ適用後',RESOLVE_START:'戦闘開始時',RESOLVE_STEP_END:'解決手順終了時',RESOLVE_END:'戦闘終了時',END_MATCH:'マッチ終了時',END_ROUND:'ラウンド終了時',IMMEDIATE:'即時発動',BATTLE_START:'戦闘突入時'};
+  const timingLabels = {PRE_MATCH:'使用時',BEFORE_POWER_ROLL:'威力ロール前',WIN:'マッチ勝利時',CURB_SUCCESS:'牽制成功時',LOSE:'マッチ敗北時',HIT:'的中時',HIT_UNBROKEN:'破壊されずに的中時',UNOPPOSED:'一方攻撃時',AFTER_DAMAGE_APPLY:'ダメージ適用後',RESOLVE_START:'戦闘開始時',RESOLVE_STEP_END:'解決手順終了時',RESOLVE_END:'戦闘終了時',END_MATCH:'マッチ終了時',END_ROUND:'ラウンド終了時',IMMEDIATE:'即時発動',BATTLE_START:'戦闘突入時'};
   const sources = {self:'自分',target:'対象',actor_skill:'自分のスキル',target_skill:'対象のスキル',context:'状況',relation:'陣営の関係'};
   const operators = {GTE:'以上',LTE:'以下',GT:'より大きい',LT:'未満',EQ:'と等しい',EQUALS:'と等しい',NE:'と異なる',NOT_EQUALS:'と異なる',IN:'に含まれる',NOT_IN:'に含まれない'};
   const get = (value, path) => path.split('.').reduce((row, key) => row?.[key], value);
@@ -21,7 +21,7 @@
     for (const key of keys.slice(0, -1)) { if (!object(row[key])) row[key] = {}; row = row[key]; }
     window.CatalogJson.forget(row,keys.at(-1));
     if (raw === '') delete row[keys.at(-1)]; else row[keys.at(-1)] = value;
-    if (path === 'timing' && raw !== 'HIT') { delete result.die; delete result.limit; }
+    if (path === 'timing' && !window.CatalogSkillDice.HIT_TIMINGS.includes(raw)) { delete result.die; delete result.limit; }
     if (path.startsWith('condition.') && !Object.keys(result.condition).length) delete result.condition;
     return result;
   }
@@ -126,7 +126,7 @@
     const attrs = (path, type = 'string') => `data-effect-index="${index}" data-effect-path="${h(path)}" data-value-type="${type}"`;
     let inputs = typeControl(effect.type,schemas,attrs('type'));
     for (const key of ['timing', 'target']) inputs += control(schemas.common_fields[key].label, effect[key], {...schemas.common_fields[key],labels:key === 'target' ? schemas.target_labels : timingLabels}, attrs(key));
-    if (effect.timing === 'HIT' || effect.die !== undefined || effect.limit !== undefined) {
+    if (window.CatalogSkillDice.HIT_TIMINGS.includes(effect.timing) || effect.die !== undefined || effect.limit !== undefined) {
       const dice = Array.from({length:diceCount}, (_, index) => String(index + 1));
       const { die, limit } = schemas.common_fields;
       inputs += control(die.label, effect.die, {...die,options:dice,labels:Object.fromEntries(dice.map(key=>[key,window.CatalogSkillDice.mark(Number(key))])),blank:'各打'}, attrs('die','int'));

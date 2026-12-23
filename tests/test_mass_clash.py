@@ -52,6 +52,13 @@ def test_summation_clashes_once_and_the_loser_loses_everything(table):
     assert table.value("C", "FP") == 6 and table.value("A", "FP") == 6 and table.hp("A") == 100
 
 
+def test_curb_success_runs_for_each_beaten_hard_skill(table):
+    table.mass("a", "A", skill("wide", 9, tags=["牽制スキル"], effects=[_state("破裂", 1, "CURB_SUCCESS")]))
+    table.slot("b", "B", skill("one", 1, hard=[1]), "a").slot("c", "C", skill("two", 1, hard=[1]), "a").slot("d", "D", skill("three", 1), "a")
+    table.run()
+    assert [table.value(key, "破裂") for key in "BCD"] == [1, 1, 0]
+
+
 def test_summation_tie_breaks_both_and_hard_dice_stay_down(table):
     table.mass("a", "A", skill("wide", 5, [4]), "summation")
     table.slot("b", "B", skill("even", 5, [4]), "a").slot("c", "C", skill("hard", 1, [2], hard=[1]), "a")

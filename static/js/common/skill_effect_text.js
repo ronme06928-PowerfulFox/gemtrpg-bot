@@ -1,9 +1,10 @@
 // スキルの効果文を、発動のタイミングとダイスの番号で分けて①②ごとに括る（E02 Part 15 追補）。
 (function () {
   // 発動する順。ここに無い名前の見出しは分けず、文のまま出す。
-  const TIMINGS = ['戦闘開始時', '即時発動', 'ラウンド開始時', '使用時', 'マッチ勝利時', 'マッチ敗北時', '一方攻撃時', '的中時', 'マッチ終了時', 'ラウンド終了時'];
+  const TIMINGS = ['戦闘開始時', '即時発動', 'ラウンド開始時', '使用時', 'マッチ勝利時', '牽制成功時', 'マッチ敗北時', '一方攻撃時', '的中時', '破壊されずに的中時', 'マッチ終了時', 'ラウンド終了時'];
   const HEAD = new RegExp(`[(\\[]([①-⑳]?)((?:\\[\\[[^\\]|]*\\|)?(${TIMINGS.join('|')})(?:\\]\\])?)[)\\]][ :：]*`, 'g');
-  const TONES = { マッチ勝利時: 'is-win', マッチ敗北時: 'is-lose', 的中時: 'is-hit' };
+  const HITS = ['的中時', '破壊されずに的中時'];
+  const TONES = { マッチ勝利時: 'is-win', 牽制成功時: 'is-win', マッチ敗北時: 'is-lose', 的中時: 'is-hit', 破壊されずに的中時: 'is-hit' };
   const markOf = index => String.fromCharCode(0x2460 + index);
 
   function parse(text) {
@@ -20,7 +21,7 @@
       .flatMap(([, count, face]) => Array(Number(count)).fill(`1d${face}`));
     // 番号のない的中時は毎回発動する。技ダイスのない技も1個として扱う。
     const every = Array.from({ length: Math.max(1, faces.length) }, (_, index) => markOf(index));
-    const marksOf = row => row.die ? [row.die] : row.name === '的中時' ? every : [];
+    const marksOf = row => row.die ? [row.die] : HITS.includes(row.name) ? every : [];
     const common = rows.filter(row => !marksOf(row).length)
       .sort((a, b) => TIMINGS.indexOf(a.name) - TIMINGS.indexOf(b.name));
     const dice = [...new Set(rows.flatMap(marksOf))].sort().map(die => ({

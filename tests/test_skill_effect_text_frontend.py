@@ -10,7 +10,8 @@ def run_node(script):
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-const window={};const context=vm.createContext({window,console});
+const window={},skillTagNames=JSON.parse(fs.readFileSync('data/skill_tag_names.json','utf8'));
+const context=vm.createContext({window,console,skillTagNames});
 const load=path=>vm.runInContext(fs.readFileSync(path,'utf8'),context);
 load('static/js/common/skill_effect_text.js');
 const {group,html}=window.SkillEffectText;
@@ -43,6 +44,8 @@ assert.deepEqual(shape(`(${hit}):自分に出血氾濫。([[W-21|マッチ勝利
 assert.deepEqual(shape('再利用する。\n(マッチ終了時):行動不能になる。','6+1d4'),[['|再利用する。','マッチ終了時|行動不能になる。'],[]]);
 assert.deepEqual(shape('(的中時) 亀裂1を付与(最大で3)。','6+1d4'),[[],[['①','1d4','的中時|亀裂1を付与(最大で3)。']]]);
 assert.deepEqual(shape('(謎の時):何か。','6+1d4'),[['|(謎の時):何か。'],[]]);
+assert.deepEqual(shape(`(②破壊されずに的中時):破裂爆発。(破壊されずに的中時):亀裂1。(牽制成功時):戦慄2。(マッチ敗北時):FP+1。`,'1+2d6'),
+ [['牽制成功時|戦慄2。','マッチ敗北時|FP+1。'],[['①','1d6','破壊されずに的中時|亀裂1。'],['②','1d6','破壊されずに的中時|破裂爆発。','破壊されずに的中時|亀裂1。']]]);
 assert.equal(html('',{command:'1d4',markupToHtml:String}),'');
 """)
 
@@ -79,7 +82,11 @@ def test_timing_buttons_add_a_line_after_the_current_one():
 for(const name of ['json','glossary','info','text_tools','skill_dice'])load(`static/js/master_data/${name}.js`);
 const tools=window.CatalogTextTools;
 const term=(entry_id,display_name,deprecated=false)=>({entry_id,deprecated,payload:{display_name,category:'タイミング'}});
-const entries=[term('W-20','的中時'),term('W-19','使用時'),term('W-21','マッチ勝利時'),term('W-22','マッチ敗北時',true),term('W-26','ラウンド終了時')];
+const entries=[term('W-88','破壊されずに的中時'),term('W-89','牽制成功時'),term('W-20','的中時'),term('W-19','使用時'),term('W-21','マッチ勝利時'),term('W-22','マッチ敗北時',true),term('W-26','ラウンド終了時')];
+assert.deepEqual(clean(tools.timingHeads(entries,2,[2],true)).map(row=>row.label),
+ ['使用時','マッチ勝利時','牽制成功時','①的中時','②的中時','②破壊されずに的中時']);
+assert.deepEqual(clean(tools.timingHeads(entries,1,[0])).map(row=>row.label),['使用時','マッチ勝利時','的中時']);
+assert.equal(tools.timingHeads(entries,1,[1])[3].head,'([[W-88|破壊されずに的中時]]):');
 assert.deepEqual(clean(tools.timingHeads(entries,1)).map(row=>[row.label,row.head]),
  [['使用時','([[W-19|使用時]]):'],['マッチ勝利時','([[W-21|マッチ勝利時]]):'],['的中時','([[W-20|的中時]]):']]);
 assert.deepEqual(clean(tools.timingHeads(entries,2)).slice(2).map(row=>[row.label,row.head]),
@@ -95,9 +102,9 @@ def test_only_effect_field_gets_timing_buttons():
     run_node(r"""
 for(const name of ['json','glossary','info','text_tools','skill_text_help','skill_notes','skill_dice','skill_text','skill_effects','skill_inputs','editor','skill'])load(`static/js/master_data/${name}.js`);
 window.CatalogSkill.configure({effect_types:{},custom_effects:{},common_fields:{}},{});
-const payload={...window.CatalogSkill.defaults(),ダイス威力:'+1d4+1d5'};
+const payload={...window.CatalogSkill.defaults(),ダイス威力:'+1d4+1d5',特記処理:{hard_dice:[2],tags:['牽制スキル']}};
 for(const form of [window.CatalogSkill.form(payload),window.CatalogSkillText.renderForm(payload,'',null,{})]){
- assert.deepEqual([...form.matchAll(/<textarea[^>]*data-catalog-dice="(\d+)"[^>]*>/g)].map(match=>[match[1],/data-field="発動時効果"/.test(match[0])]),[['2',true]]);
+ assert.deepEqual([...form.matchAll(/<textarea[^>]*data-catalog-dice="(\d+)" data-catalog-hard="2" data-catalog-curb[^>]*>/g)].map(match=>[match[1],/data-field="発動時効果"/.test(match[0])]),[['2',true]]);
 }
 """)
 
