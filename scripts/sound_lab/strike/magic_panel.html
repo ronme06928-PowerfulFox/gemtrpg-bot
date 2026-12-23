@@ -1,0 +1,31 @@
+<section id="listenMagic" aria-label="魔法の効果音を聴き比べる">
+  <div class="row">
+    <button id="draft" aria-pressed="false"><small>1</small> 初稿</button>
+    <button id="revised" aria-pressed="true"><small>2</small> 修正版</button>
+    <button id="impactOnly" aria-pressed="false">命中だけ</button>
+    <button id="earTest">音だけで聞き分ける</button>
+    <label>音量<input type="range" id="volume" min="0" max="100" value="55"></label>
+  </div>
+  <p id="soundNote"></p>
+</section>
+<dialog id="earDialog" aria-label="魔法の聞き分け">
+  <span id="testMode"></span>
+  <h2 id="answer" aria-live="polite"></h2>
+  <div class="row">
+    <button id="again">もう一度</button><button id="reveal">答えを見る</button>
+    <button id="another">次の音</button><button id="leave">戻る</button>
+  </div>
+</dialog>
+<style>
+  main {width:min(1120px,100%,max(800px,calc((100dvh - 320px)*1.7778)))}
+  #listenMagic .row {flex-wrap:wrap}
+  #listenMagic button {min-height:40px;font-size:15px}
+  #listenMagic small {border:1px solid currentColor;border-radius:4px;padding:0 5px;margin-right:4px}
+  #listenMagic label {font-size:14px;color:#c9dbef;margin-left:auto}
+  #volume {width:92px}
+  #soundNote {font-size:13px;margin:6px 0 9px;color:#bed6ec}
+  #earDialog {background:#101d2e;color:#fff1d9;border:1px solid #b5915c;border-radius:10px;padding:24px}
+  #earDialog::backdrop {background:#070e19}
+  #slashOptions,footer {display:none!important}
+  @media(max-width:700px) {#listenMagic button {flex:1 1 43%}}
+</style>

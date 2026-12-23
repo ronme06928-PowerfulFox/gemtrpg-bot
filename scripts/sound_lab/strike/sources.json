@@ -1,0 +1,479 @@
+[
+  {
+    "page": "https://freesound.org/people/deleted_user_3277771/sounds/177242/",
+    "title": "Freesound - Cinematic Impact by deleted_user_3277771",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/177/177242_3277771-hq.mp3",
+    "size": 183264,
+    "sha256": "197108983686613d34eba2777e2c3936655367ce557c2f35cdbb6ce4f045eddc",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/Selector/sounds/180745/",
+    "title": "Freesound - Chimes by Selector",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/180/180745_270868-hq.mp3",
+    "size": 1560480,
+    "sha256": "53daa35b476b58ec9c4487adb9fc8f6fe30eadea8cc027db71a8933955fc02c4",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/florianreichelt/sounds/447808/",
+    "title": "Freesound - Swishes and swooshes by florianreichelt",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/447/447808_6253486-hq.mp3",
+    "size": 484272,
+    "sha256": "145d023b30fadd853bfce51afe55fc2421bec189bd43afa1685fafde8991400d",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/Breviceps/sounds/457531/",
+    "title": "Freesound - Dinosaur falls to the ground by Breviceps",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/457/457531_9159316-hq.mp3",
+    "size": 145632,
+    "sha256": "c358a76e53f50ae549161b6f995be5b7a594df8132875d2fc5550b3afc1912b8",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/Joao_Janz/sounds/483996/",
+    "title": "Freesound - Soft Punch 1_3 by Joao_Janz",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/483/483996_9961300-hq.mp3",
+    "size": 18768,
+    "sha256": "4db5beda0184d5d63d437415b2a8f37628227a9dd6968850ab72c3246d699b54",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/Nox_Sound/sounds/495390/",
+    "title": "Freesound - Foley_Clothes_Jacket_Whoosh_Sequence_Stereo.wav by Nox_Sound",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/495/495390_9250976-hq.mp3",
+    "size": 124944,
+    "sha256": "2b00c696b8028a79084cf54a120d12840241d05963d89fa21cc8b83b5c6a9230",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/Kinoton/sounds/503277/",
+    "title": "Freesound - Face Punch, Body Impact, 4x by Kinoton",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/503/503277_2247456-hq.mp3",
+    "size": 118848,
+    "sha256": "35d58e6f09933a1c1bde7c6b9fd0c2d6d1e441d4942cfd5f60271feaa8db32ab",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/Daleonfire/sounds/507131/",
+    "title": "Freesound - Punch2.wav by Daleonfire",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/507/507131_150886-hq.mp3",
+    "size": 9744,
+    "sha256": "595cbbd8bae8751d3878274ee1e169841c340c152117db0e2dd60213b216afef",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/danlucaz/sounds/517744/",
+    "title": "Freesound - Punch by danlucaz",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/517/517744_9996727-hq.mp3",
+    "size": 25834,
+    "sha256": "a35af73c1a8c35f1c418c638fbf0809eedabdb489fcfc51d731ae21bd060ccbb",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/Tim_Verberne/sounds/576107/",
+    "title": "Freesound - S_O_1_Rocks_Falling_06.wav by Tim_Verberne",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/576/576107_4838691-hq.mp3",
+    "size": 72576,
+    "sha256": "1b8d5a26a43d7586d132bd17c89dfdd5a803b6ef52a95011ce13f10d10c7b030",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/EugeneEverett/sounds/596477/",
+    "title": "Freesound - Belt snap.wav by EugeneEverett",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/596/596477_10974703-hq.mp3",
+    "size": 133471,
+    "sha256": "1894306b0dc459bf5fd458ef5178f29479254e3a9567aecf8ec0f26dc9683bc7",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/arseniiv/sounds/614832/",
+    "title": "Freesound - 2022-01-14-crystal-bell-08.flac by arseniiv",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/614/614832_1951924-hq.mp3",
+    "size": 35520,
+    "sha256": "6c1fc1d0d685aefd5a01f4a287c9237859935e497c7ece78f298b7ff3240fb05",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/arseniiv/sounds/614833/",
+    "title": "Freesound - 2022-01-14-crystal-bell-01.flac by arseniiv",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/614/614833_1951924-hq.mp3",
+    "size": 33312,
+    "sha256": "48330dcc79346f3dea49f7f4d34569e9c3ce819734afba3aec2defae509e0d72",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/LaurenPonder/sounds/639429/",
+    "title": "Freesound - Crystal Twinkle by LaurenPonder",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/639/639429_5685306-hq.mp3",
+    "size": 94386,
+    "sha256": "d806964336b825926e80bfc57f08a794da44daa6e21bb64b24c3faaf1c8b1768",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/Cultureshock007/sounds/711122/",
+    "title": "Freesound - Large Wings / Superhero Cape Foley by Cultureshock007",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/711/711122_7382637-hq.mp3",
+    "size": 864288,
+    "sha256": "4d5ef9e61450a9536b8a6bfd81ffe398c8c97a789aaccde66408c21dc6246a9a",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/CheatinSloth/sounds/738787/",
+    "title": "Freesound - Wooden Object Snapping by CheatinSloth",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/738/738787_13230621-hq.mp3",
+    "size": 1699008,
+    "sha256": "8adba65226e86c10e4b2c4f26aaf96efb42d98d48f0e912eab67f5ce9499e129",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/susssounds/sounds/752068/",
+    "title": "Freesound - Swooshes, whoosh, short, deep by susssounds",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/752/752068_13962182-hq.mp3",
+    "size": 965592,
+    "sha256": "5bd048a57a2b269ec9d92373e10f81294e46abc0c7b2117cf28123157ae7e70b",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/Vrymaa/sounds/753427/",
+    "title": "Freesound - Hits & Fight - Punching by Vrymaa",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/753/753427_13973196-hq.mp3",
+    "size": 265104,
+    "sha256": "610a0c7945b0527c86284ed0b95e751d77a7906bcfd7071bf9f2561f0d29e779",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/johnjohnfm/sounds/804681/",
+    "title": "Freesound - PLASMA IMPACT ONE by johnjohnfm",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/804/804681_2403755-hq.mp3",
+    "size": 89477,
+    "sha256": "df7be1223a5ca7aed92253c41273a4cd886e7bfdb87826a619e055255e2c9cae",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/Luisa_Sanchez/sounds/816825/",
+    "title": "Freesound - punch on a heavy bag 2 edit by Luisa_Sanchez",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/816/816825_17552599-hq.mp3",
+    "size": 72718,
+    "sha256": "ae37d49c1c97ce30df9212f23ba627f5a12b927d44ac211e5f2ac9c9eb140836",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/derjuli/sounds/824111/",
+    "title": "Freesound - BreakingTwigs.wav by derjuli",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/824/824111_2573247-hq.mp3",
+    "size": 590880,
+    "sha256": "47b2d7936a9a0f9ad7a32e57eb2e391aba4c8cbd34992ec19d86c402daf3865b",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/j1987/sounds/829198/",
+    "title": "Freesound - leather_belt by j1987",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/829/829198_367313-hq.mp3",
+    "size": 559189,
+    "sha256": "14bbbe4fe8a07a4d65fdf8ab5db4b3638813d82a68efdb6330df519d9eaffe75",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/Valerie-Vivegnis/sounds/836521/",
+    "title": "Freesound - Book dropped on table by Valerie-Vivegnis",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/836/836521_15375955-hq.mp3",
+    "size": 59376,
+    "sha256": "6b36f13d01693e43fee6628e5c9c220f8404b5f87faadfe8fe33f0634bed1a62",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/DanJFilms/sounds/845165/",
+    "title": "Freesound - Cinematic Boom, Deep Synth Hit Stab by DanJFilms",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/845/845165_11030713-hq.mp3",
+    "size": 163008,
+    "sha256": "46abe8ade5a8fa11291e3c30e15da7794a35ef751892a9281e98c18881a0f509",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/Qvantor/sounds/877977/",
+    "title": "Freesound - Whoosh Deep Heavy by Qvantor",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/877/877977_19512113-hq.mp3",
+    "size": 67728,
+    "sha256": "258556f8dc88943ce31dc98b5f78b641272f7ace540b8d78a047ed0da8e5d5dd",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/Qvantor/sounds/879262/",
+    "title": "Freesound - Cinematic Boom Long Tail by Qvantor",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/879/879262_19512113-hq.mp3",
+    "size": 263520,
+    "sha256": "183d589a75443bdef31269886d98e2471eca484f2ce28cf1a068749a35c8c0dc",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/Dalesome/sounds/352719/",
+    "title": "Freesound - Woosh (stick swung in the air) by Dalesome",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/352/352719_6513636-hq.mp3",
+    "size": 11088,
+    "sha256": "5dc0966b3f689fde08955ab18a3b8dc636cc3db96d105e90b427af54184c3016",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/giddster/sounds/360489/",
+    "title": "Freesound - Paper tearing by giddster",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/360/360489_1738686-hq.mp3",
+    "size": 569264,
+    "sha256": "873bef5d4c38d484e1d16399ad2d63a7f0f531d489b903d10e20630f8b0f0bc7",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/WavJunction.com/sounds/456772/",
+    "title": "Freesound - Sewing Pin Through Fabric.wav by WavJunction.com",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/456/456772_9514571-hq.mp3",
+    "size": 223920,
+    "sha256": "872a78403a7d138e6220bc90041536b0333908f51cd0c816c8af42ee991e4b83",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/ittou/sounds/465450/",
+    "title": "Freesound - foley_Cardboard Box Hit.wav by ittou",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/465/465450_4596196-hq.mp3",
+    "size": 258576,
+    "sha256": "78883e2ed3e87993f7760da90019e789fa2f081a57c186c6086c675c9892c576",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/colorsCrimsonTears/sounds/566199/",
+    "title": "Freesound - Paper tear by colorsCrimsonTears",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/566/566199_11785387-hq.mp3",
+    "size": 25488,
+    "sha256": "4a0868d64edf8fcaf3da78ad0bc89278c366c347646c5375b80a818532cbd169",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/ValentinPetiteau/sounds/627626/",
+    "title": "Freesound - Clothes - fabric - tear - rip - bedsheet - close.wav by ValentinPetiteau",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/627/627626_10443988-hq.mp3",
+    "size": 503184,
+    "sha256": "b00758b0493cd6b85ace8b8e3fd6884cd7aaf13ac7c1b2b8f38c39d8fc4714d3",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/florianreichelt/sounds/683101/",
+    "title": "Freesound - quick woosh by florianreichelt",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/683/683101_6253486-hq.mp3",
+    "size": 45312,
+    "sha256": "3319e044194b8185671ff8d3a2c9660d101fbae67ea31c2f6460e9cf6c1eac9d",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/TBMcQueen/sounds/825634/",
+    "title": "Freesound - Ripping Fabric, Tearing by hand by TBMcQueen",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/825/825634_478491-hq.mp3",
+    "size": 129524,
+    "sha256": "5651806b0f203d8836a1d2bc1f702cdef16a7f84ca0344383ba0b1f468e7d9f7",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/LamaMakesMusic/sounds/828603/",
+    "title": "Freesound - Metal_Pipe_Slide_Bright by LamaMakesMusic",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/828/828603_3012788-hq.mp3",
+    "size": 526656,
+    "sha256": "ec558234bcd851ba7b4726a735ef2f32eacc90d2a5e6ce5e14f41593da2ebc8f",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/Sadiquecat/sounds/855840/",
+    "title": "Freesound - Whoosh - 60cm ish stick Best-of - Multitake Stereo by Sadiquecat",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/855/855840_5287430-hq.mp3",
+    "size": 1127040,
+    "sha256": "620f26d036b6b63141d288d71098f1d316318968e0f1e00d6c0af6a9bb5de2cb",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/lunchmoney/sounds/382042/",
+    "title": "Freesound - Lettuce Ripping - Senn K6 SD 788T.WAV by lunchmoney",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/382/382042_6692504-hq.mp3",
+    "size": 221952,
+    "sha256": "52a4c8b5277853826df4643a62dc8abd7b0f4ace2d8ba6d7e149552a5afef49b",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/775noise/sounds/494568/",
+    "title": "Freesound - Biting into an apple.wav by 775noise",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/494/494568_3489769-hq.mp3",
+    "size": 127420,
+    "sha256": "81547fdb161b6777bf0aa964ef2536b2bcad8ea734bcbe33caf8177f43e66455",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/Bertsz/sounds/500912/",
+    "title": "Freesound - Squish impact by Bertsz",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/500/500912_6714882-hq.mp3",
+    "size": 46920,
+    "sha256": "acddec6cc4462525f42df77028cc8a5cab743cbf9168919fa399bcd899ac4a87",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/actionlewis/sounds/538698/",
+    "title": "Freesound - LETTUCE.wav by actionlewis",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/538/538698_3172439-hq.mp3",
+    "size": 447705,
+    "sha256": "afc47b55a32986ae48e3e9e978506812723c4ba0469f7d423d8ae84789196c05",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/gagglepod/sounds/539537/",
+    "title": "Freesound - melon-stab-take3.wav by gagglepod",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/539/539537_12023220-hq.mp3",
+    "size": 388413,
+    "sha256": "86e380b15b295e4f4cd0e0546df8a8773b7e100e42f7541268908bb4b8a1ac78",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/MrFossy/sounds/590305/",
+    "title": "Freesound - SFX_STICKERRIPPER_fabric_01.wav by MrFossy",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/590/590305_129727-hq.mp3",
+    "size": 14402,
+    "sha256": "aa8cafd1f292cded0493c26b77e61ba90338ad845832b7f94b02c1827db9e476",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/Rudmer_Rotteveel/sounds/591195/",
+    "title": "Freesound - Cloth Rip Fast by Rudmer_Rotteveel",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/591/591195_4921277-hq.mp3",
+    "size": 30104,
+    "sha256": "e9f3df72d5d82548ea351f3647044c62c5c9d19dc1ec0af3a4ef0241ebfe6479",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/MessyAcousticApocalypse666/sounds/594781/",
+    "title": "Freesound - Cabbage being chopped 2.wav by MessyAcousticApocalypse666",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/594/594781_12590321-hq.mp3",
+    "size": 242738,
+    "sha256": "c56a1692ecec94b7e38362e3e5b7f2a845cb377199b27eaafd762e481129d9e5",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/TRP/sounds/717904/",
+    "title": "Freesound - 231101 Cutting slicing tearing vegetables, close up, KMR82i mixpre6 by TRP",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/717/717904_97550-hq.mp3",
+    "size": 2005128,
+    "sha256": "0a067d62844843986b0a46b4faa6263dcdc34627944fa23e4204fc3aa8d628cb",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/Cam_Alexander/sounds/841318/",
+    "title": "Freesound - Water Melon Stabs and impacts by Cam_Alexander",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/841/841318_9978604-hq.mp3",
+    "size": 3891936,
+    "sha256": "2abd603e2a84089d3be7db4e844f98a9bdbaa9d532fc8eb181d1c6a520ffd65b",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/Daleonfire/sounds/513739/",
+    "title": "Freesound - Sword Schwing by Daleonfire",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/513/513739_150886-hq.mp3",
+    "size": 34752,
+    "sha256": "0fda5d1f6ac952536dde80d1d168a8ed6f182abfa09704ed3cdc8b11d10ab98c",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/SamsterBirdies/sounds/581594/",
+    "title": "Freesound - Sword draw unsheathe by SamsterBirdies",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/581/581594_5487341-hq.mp3",
+    "size": 72634,
+    "sha256": "54867c71cc28bb503b37a0032518d43ebeaffe1b89b7a0d7599df771b7cfd22b",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/mht23SD/sounds/707339/",
+    "title": "Freesound - Unsheathing sword, slow, dramatic.wav by mht23SD",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/707/707339_15272986-hq.mp3",
+    "size": 9504,
+    "sha256": "20f01c96d6fa7967f0f52c6d21df55f6453b43444b7a96acdb85b5f8a5e10e81",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/GammaGool/sounds/727551/",
+    "title": "Freesound - Metal Resonance by GammaGool",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/727/727551_8908475-hq.mp3",
+    "size": 105120,
+    "sha256": "cc8e343876b5c126f3c8033f55391a52a11ab43536e13f56ac780f225ad4374d",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/Vrymaa/sounds/734616/",
+    "title": "Freesound - Sword - Unsheathe, small by Vrymaa",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/734/734616_13973196-hq.mp3",
+    "size": 682163,
+    "sha256": "e0c1d0c95edc051bd8eb43458d6ea71c00c12598f37f9a323a4d96f12f67c4ae",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/SecureSubset/sounds/788532/",
+    "title": "Freesound - Sword Unsheathe by SecureSubset",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/788/788532_16752880-hq.mp3",
+    "size": 19248,
+    "sha256": "dcc68126b8905ca4e75930134a334a58e155ad66db335662079315ef69b28694",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/CAT-FOX_ALEX/sounds/884996/",
+    "title": "Freesound - Practice_Sword Attck by CAT-FOX_ALEX",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/884/884996_17675683-hq.mp3",
+    "size": 106548,
+    "sha256": "1af470fac91296a7ee3da845fe7d201dec37020b85aae046dee676d55c7f7232",
+    "use": false
+  }
+]

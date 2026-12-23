@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>間隔の段階の試作</title>
+<!--STYLE-->
+</head>
+<body>
+<nav class="proto-bar" aria-label="見比べ">
+  <strong>間隔</strong>
+  <button type="button" data-variant="now">1 現行</button>
+  <button type="button" data-variant="scale">2 8段階</button>
+  <button type="button" data-variant="contrast">3 8段階＋強弱</button>
+  <button type="button" data-side>並列表示</button>
+</nav>
+<div class="proto-side" hidden></div>
+<div class="proto-room" data-theme="abyss">
+  <div class="proto-head">ヘッダー</div>
+  <div id="visual-battle-container" data-hollow-screen="shop">
+    <div class="proto-dock"></div>
+    <div id="hollow-map-view"></div>
+    <aside id="visual-sidebar"><span>右の列</span></aside>
+  </div>
+</div>
+<!--SCRIPT-->
+</body>
+</html>

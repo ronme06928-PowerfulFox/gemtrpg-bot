@@ -1,0 +1,32 @@
+/* 8段階：現行の値を近い段階に合わせるだけ。組み立ては変えない。 */
+:root {
+  --ui-space-2: 2px; --ui-space-4: 4px; --ui-space-6: 6px; --ui-space-8: 8px;
+  --ui-space-12: 12px; --ui-space-16: 16px; --ui-space-24: 24px; --ui-space-32: 32px;
+}
+:is([data-variant="scale"], [data-variant="contrast"]) {
+  .hr-screen { padding: var(--ui-space-24); }
+  .hr-screen > header.hr-head { margin-bottom: var(--ui-space-16); padding-top: var(--ui-space-4); }
+  .hr-head h2 { margin: var(--ui-space-4) 0 var(--ui-space-8); }
+  .hollow-shop-body { gap: var(--ui-space-24); }
+  .hollow-merchant { gap: var(--ui-space-8); padding: var(--ui-space-16); }
+  .hollow-merchant > p { margin-bottom: var(--ui-space-4); }
+  .hollow-shop-purse { padding: var(--ui-space-4) var(--ui-space-16); }
+  .hollow-shards { gap: var(--ui-space-4); }
+  .hr-load-top { gap: var(--ui-space-8); }
+  .hollow-shop-tabs { gap: var(--ui-space-8); }
+  .hollow-shop-tabs button { padding: var(--ui-space-6) var(--ui-space-16); }
+  .hollow-category { gap: var(--ui-space-4); padding: var(--ui-space-2) var(--ui-space-8); }
+  .hollow-shop-offer .hr-reward-card { gap: var(--ui-space-8); padding: var(--ui-space-16) var(--ui-space-12); }
+  .hollow-shop-price { gap: var(--ui-space-4); }
+  .hollow-shop-services, .hollow-shop-sell { gap: var(--ui-space-12); }
+  .hollow-shop-service { gap: var(--ui-space-8); padding: var(--ui-space-12); }
+  .hollow-route-btn { padding: var(--ui-space-8) var(--ui-space-12); }
+  .hr-actions { gap: var(--ui-space-8); padding: var(--ui-space-16) 0 var(--ui-space-4); }
+  .hr-detail { padding: var(--ui-space-16); }
+  .hr-sub { margin-block: var(--ui-space-4); }
+  .hollow-window.hollow-shop-confirm { padding: var(--ui-space-16); }
+  .hollow-shop-confirm > header { margin-bottom: var(--ui-space-16); }
+  .hollow-shop-confirm-item { gap: var(--ui-space-12); }
+  .hollow-shop-confirm dl { margin-block: var(--ui-space-16); }
+  .hollow-shop-alert { margin-bottom: var(--ui-space-12); }
+}
