@@ -128,6 +128,7 @@
     ]))
   set text(font: "Noto Sans JP", size: 11pt, lang: "ja", fill: rgb("253345"))
   set par(leading: 0.97em, spacing: 1.5em, justify: true)
+  set enum(spacing: 1.25em)
   set heading(numbering: none, outlined: true)
   show heading.where(level: 1): set text(size: 23pt)
   show heading.where(level: 2): set text(size: 14pt, fill: rgb("246589"))
@@ -497,18 +498,34 @@
   chapter-sections(<chapter-mark>, g)
 }
 
+// 小見出し（===）。左に章・編の色の線を付け、1つの小見出しに処理を1つ書く。
+#let sub-heading(g, body) = block(sticky: true, above: 8mm, below: 3.6mm, stroke: (left: 1.2mm + g.main), inset: (left: 2.6mm, y: 0.9mm),
+  text(size: 12pt, weight: "bold", fill: g.ink, body))
+
 // 図。章ごとに「図4-2」のように番号を振り、枠の上辺に章の色を付ける。
+#let book-fig-label(g, caption) = {
+  let mark = book-current-mark()
+  text(size: 9pt, fill: muted)[#text(weight: "bold", fill: g.ink)[図#if mark != none [#mark.num\-]#context book-fig-counter.display()]　#caption]
+}
 #let book-fig(caption, body) = context {
   book-fig-counter.step()
-  let mark = book-current-mark()
-  let g = book-gem-of(if mark == none { none } else { mark.key })
-  let num = if mark == none { "" } else { mark.num + "-" }
+  let g = book-gem-of(book-current-key())
   // 図の中にはルビを振らない（本文で最初に出たところに振る）
   with-ruby-mode("off", block(breakable: false, above: 5mm, below: 5mm, width: 100%, {
     block(width: 100%, fill: rgb("f8f9fb"), stroke: (top: 1.2mm + g.main, rest: 0.5pt + rgb("dce3e8")),
       radius: (bottom: 2mm), inset: (x: 0mm, y: 4mm), body)
     v(1.2mm)
-    text(size: 9pt, fill: muted)[#text(weight: "bold", fill: g.ink)[図#num#context book-fig-counter.display()]　#caption]
+    book-fig-label(g, caption)
+  }))
+}
+
+// 場面の絵（scripts/manual_figures/scenes.py で作る）。names は（絵の名前, 代替テキスト）を上から並べる。
+#let scene(caption, ..names) = context {
+  book-fig-counter.step()
+  with-ruby-mode("off", block(breakable: false, above: 6mm, below: 6mm, width: 100%, {
+    stack(spacing: 3mm, ..names.pos().map(((name, alt)) => image("figures/" + name + ".jpg", width: 100%, alt: alt)))
+    v(1.5mm)
+    book-fig-label(book-gem-of(book-current-key()), caption)
   }))
 }
 
@@ -638,17 +655,19 @@
     })
   set text(font: "Noto Sans JP", size: 11pt, lang: "ja", fill: ink)
   set par(leading: 0.97em, spacing: 1.5em, justify: true)
+  set enum(spacing: 1.25em)
   // 表の余白と罫線は全部の表でそろえる。個々の表では余白を指定しない（ルビの入る行も収まる高さ）。
   set table(inset: (x: 6pt, top: 6.5pt, bottom: 5pt), stroke: 0.6pt + rgb("dce3e8"))
   show table: set par(leading: 0.8em, spacing: 0.9em, justify: false)
   show table: it => [#ruby-in-table.update(true)#it#ruby-in-table.update(false)]
   set heading(numbering: none, outlined: true)
   show heading.where(level: 3): set heading(bookmarked: false)
+  show heading.where(level: 3): it => context sub-heading(book-gem-of(book-current-key()), it.body)
   show heading.where(level: 1): set text(size: 23pt)
   show heading.where(level: 1): set block(above: 0pt, below: 0pt)
   show heading.where(level: 2): it => context {
     let g = book-gem-of(book-current-key())
-    block(sticky: true, above: 7mm, below: 3.5mm, {
+    block(sticky: true, above: 10mm, below: 3.5mm, {
       grid(columns: (5mm, 1fr), column-gutter: 2.2mm, align: horizon,
         align(center, gem-shape(g.shape, 5mm, g.main)), text(size: 14pt, fill: g.ink, weight: "bold", with-ruby-mode("always", it.body)))
       v(-1mm)
@@ -803,17 +822,19 @@
     })
   set text(font: "Noto Sans JP", size: 11pt, lang: "ja", fill: ink)
   set par(leading: 0.97em, spacing: 1.5em, justify: true)
+  set enum(spacing: 1.25em)
   // 表の余白と罫線は全部の表でそろえる。個々の表では余白を指定しない（ルビの入る行も収まる高さ）。
   set table(inset: (x: 6pt, top: 6.5pt, bottom: 5pt), stroke: 0.6pt + rgb("dce3e8"))
   show table: set par(leading: 0.8em, spacing: 0.9em, justify: false)
   show table: it => [#ruby-in-table.update(true)#it#ruby-in-table.update(false)]
   set heading(numbering: none, outlined: true)
   show heading.where(level: 3): set heading(bookmarked: false)
+  show heading.where(level: 3): it => context sub-heading(guide-part-of(guide-current-mark()), it.body)
   show heading.where(level: 1): set text(size: 23pt)
   show heading.where(level: 1): set block(above: 0pt, below: 0pt)
   show heading.where(level: 2): it => context {
     let g = guide-part-of(guide-current-mark())
-    block(sticky: true, above: 7mm, below: 3.5mm, {
+    block(sticky: true, above: 10mm, below: 3.5mm, {
       grid(columns: (5mm, 1fr), column-gutter: 2.2mm, align: horizon,
         align(center, gem-shape(g.shape, 5mm, g.main, wire: true)),
         text(size: 14pt, fill: g.ink, weight: "bold", with-ruby-mode("always", it.body)))
@@ -907,9 +928,6 @@
 #let blue = ally
 #let red = enemy
 #let flow(body) = block(width: 100%)[#align(center, body)]
-#let neutral-card(title, body) = card(title, muted, body)
-#let reading-card = neutral-card
-#let intro-stage = neutral-card
 #let publication-header(key, guide: false, ..cells) = {
   let g = if guide { guide-parts.at(key) } else { gems.at(key) }
   table.header(..cells.pos().map(c => table.cell(fill: if guide { night } else { g.ink },
@@ -932,6 +950,19 @@
   if target == none or query(target).len() != 1 { marked } else { link(target, box(marked)) }
 }
 
+// ●・項目の名前・説明を1行に並べる。width は名前の幅。説明の折り返しは名前の下へ回り込ませない。
+// numbered なら、画面の写真に付けた番号と同じ丸数字を●の代わりに置く。
+#let points(width, guide: false, numbered: false, ..rows) = context {
+  let g = if guide { guide-part-of(guide-current-mark()) } else { book-gem-of(book-current-key()) }
+  set par(justify: false)
+  let mark(i) = if numbered {
+    move(dy: -0.75mm, circle(radius: 2.5mm, inset: 0pt, fill: readable(g.main), align(center + horizon, text(size: 8pt, weight: "bold", fill: white, str(i + 1)))))
+  } else { text(size: 8pt, fill: readable(g.main), baseline: 0.35mm)[●] }
+  // 3つまでの一覧は頁をまたがせない。
+  block(breakable: rows.pos().len() > 3, above: 6mm, below: 6.5mm, inset: (left: 2mm), grid(columns: (if numbered { 5mm } else { 4mm }, width, 1fr), column-gutter: (if numbered { 2mm } else { 1mm }, 4mm), row-gutter: 4.7mm,
+    ..rows.pos().enumerate().map(((i, (name, body))) => (mark(i), strong(name), body)).flatten()))
+}
+
 // 見出し名を管理元にし、単独レビューでは元の案内を表示する。
 #let heading-text(body) = {
   if body.has("text") { body.text }
@@ -951,7 +982,7 @@
 }
 #let formula(body) = box(fill: rgb("eef1f4"), radius: 1mm, inset: (x: 1.2mm, y: 0.4mm), outset: (y: 0.6mm), text(weight: "bold", body))
 // 例外は、対象の規則のすぐ後ろに置く。前後の間隔は本文の段落と同じ考え方でそろえ、詰めすぎない。
-#let except(body) = block(above: 3mm, below: 4.5mm, inset: (left: 4mm, y: 1.2mm), stroke: (left: 0.8pt + rgb("9aa6b2")),
+#let except(body) = block(above: 5mm, below: 4.5mm, inset: (left: 4mm, y: 1.2mm), stroke: (left: 0.8pt + rgb("9aa6b2")),
   [#text(size: 9.5pt, weight: "bold", fill: muted)[ただし]　#body])
-#let related(..items) = block(above: 3mm, below: 4mm,
+#let related(..items) = block(above: 7mm, below: 4mm,
   text(size: 9.5pt, fill: muted)[関連　#items.pos().join("　／　")])
