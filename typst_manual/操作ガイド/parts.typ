@@ -54,3 +54,38 @@
 #let formula = theme.formula
 #let except = theme.except
 #let related = theme.related
+
+#let points = theme.points.with(guide: true)
+
+// 実際の画面と手順。画面と枠の位置（marks.json）は scripts/manual_figures/screens.py で作る。
+#let marks = json("../figures/marks.json")
+#let badge(n, color, size: 6mm) = box(width: size, height: size, baseline: 25%, circle(radius: size / 2, inset: 0pt, fill: color, stroke: 1pt + white,
+  align(center + horizon, text(size: size * 0.55, weight: "bold", fill: white, str(n)))))
+
+// 画面に枠と番号を重ねる。labels は撮影時の対象と同じ順で、番号を付けない所は none。
+#let shot(name, width, alt, labels: ()) = context {
+  let g = theme.guide-part-of(theme.guide-current-mark())
+  let (w, h) = marks.at(name).size
+  let height = width * h / w
+  box(width: width, height: height, {
+    place(box(clip: true, radius: 1.8mm, image("../figures/" + name + ".jpg", width: width, alt: alt)))
+    for (i, label) in labels.enumerate() {
+      let (x, y, bw, bh) = marks.at(name).at.at(i)
+      let gap = 0.8mm
+      place(dx: x * width - gap, dy: y * height - gap,
+        rect(width: bw * width + 2 * gap, height: bh * height + 2 * gap, radius: 1.2mm, stroke: 1.4pt + g.ink))
+      if label != none { place(dx: x * width - 5.5mm, dy: y * height - 5mm, badge(label, g.ink)) }
+    }
+  })
+}
+
+// 手順1つ。side なら文の右、そうでなければ文の下に画面を置く。画面が要らない手順は none。
+#let step(n, title, body, picture, side: false) = context {
+  let g = theme.guide-part-of(theme.guide-current-mark())
+  let words = { block(above: 1.6mm, below: 3.5mm, text(size: 12pt, weight: "bold", title)); body }
+  let view = theme.with-ruby-mode("off", picture)
+  block(breakable: false, width: 100%, above: 6mm, below: 8mm,
+    if side { grid(columns: (9mm, 1fr, auto), column-gutter: (3mm, 6mm), badge(n, g.ink, size: 9mm), words, view) }
+    else { grid(columns: (9mm, 1fr), column-gutter: 3mm, badge(n, g.ink, size: 9mm), words); if picture != none { v(1.5mm); view } })
+}
+#let next-arrow = text(size: 16pt, fill: muted)[▶]

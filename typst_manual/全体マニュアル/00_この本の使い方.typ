@@ -1,10 +1,9 @@
-// 計画46・R00。項目別の出典と確認範囲は出典・不足台帳§19.29。
+// 計画46・R00。項目別の出典と確認範囲は出典・不足台帳§19.29。場面の絵は scripts/manual_figures/scenes.py。
 #import "../manual_theme.typ": *
 #let chapter-header = publication-header.with("0")
 #book-chapter("0", "0", [この本の使い方], [
   この本は、ジェムリアTRPGのルールと裁定を説明する基本ルールブックです。初めて遊ぶときは、キャラクターを作り、探索と戦闘の基本を知るところから読み進めます。遊んでいる途中では、必要な章を開いて確認してください。
 ], target: <rules-reading>)
-
 
 基本ルールブックとセッション操作ガイドは、ジェムリアのDiscordサーバーで配布しています。
 
@@ -12,9 +11,10 @@
 
 遊ぶ前に、次のものを用意します。
 
-- *パソコンのブラウザ*を使います。
-- GMから、参加に使う*URL・ルーム名・参加コード*を受け取ります。
-- *6面ダイスを振る手段*を用意します。ダイスはアプリで振れます。
+#points(43mm,
+  ([パソコンのブラウザ], [アプリを開くために使用します。]),
+  ([GMからの案内], [参加に使用する*URL・ルーム名・参加コード*を受け取ります。]),
+  ([6面ダイスを振る手段], [ダイスはアプリで振れます。]))
 
 受け取った案内で参加先を確認します。
 
@@ -22,28 +22,24 @@
 
 == 2冊の役割
 
-*『基本ルールブック』*は、ルールと裁定を扱います。キャラクターの作成、探索の判定、戦闘で何が起きるか、報酬と成長の意味を説明します。
+#points(48mm,
+  ([『基本ルールブック』], [ルールと裁定を扱います。キャラクターの作成、探索の判定、戦闘で何が起きるか、報酬と成長の意味を説明します。]),
+  ([『セッション操作ガイド』], [アプリの操作を扱います。参加、キャラクターの保存・配置、行動の入力、GMの進行操作を説明します。]))
 
-*『セッション操作ガイド』*は、アプリの操作を扱います。参加、キャラクターの保存・配置、行動の入力、GMの進行操作を説明します。同じ説明を両方の本に重ねて載せず、必要な箇所を冊子名と節名で参照します。
+同じ説明を両方の本に重ねて載せず、必要な箇所を冊子名と節名で参照します。
 
 == 読み始める場所
 
 #block(breakable: false)[
-#book-fig([ルールを読む本と、操作を確認する本を行き来します。], [
-  *初めて参加するPLの読む順番*
-  #v(2mm)
-  #grid(columns: (1fr, 8mm, 1fr, 8mm, 1fr), align: horizon,
-    reading-card([基本ルールブック], [#section-ref(<rules-introduction>, [第1章], prefix: "", named: false) → #section-ref(<rules-creation>, [第2章], prefix: "", named: false)]),
-    align(center)[→],
-    reading-card([セッション操作ガイド], [共通編・PL編]),
-    align(center)[→],
-    reading-card([基本ルールブック], [#section-ref(<rules-exploration>, [第3章], prefix: "", named: false) → #section-ref(<rules-battle-basics>, [第4章], prefix: "", named: false)]),
-  )
-  #v(3mm)
-  GM → セッション操作ガイドのGM編 \
-  経験者 → 基本ルールブックの#section-ref(<rules-battle-rulings>, [第5章], named: false)・#section-ref(<rules-status-effects>, [第6章], named: false)と#section-ref(<r09-quick>, [巻末の早見表], named: false)
-])
+ルールを読む本と、操作を確認する本を行き来します。
+
+#scene([初めて参加するPLの読む順番], ("reading", "左から順に、ルールブックの第1章・第2章、操作ガイドの共通編・PL編、ルールブックの第3章・第4章。"))
 ]
+
+#points(34mm,
+  ([初めて参加するPL], [基本ルールブックの#section-ref(<rules-introduction>, [第1章], prefix: "", named: false)・#section-ref(<rules-creation>, [第2章], prefix: "", named: false)、セッション操作ガイドの共通編・PL編、基本ルールブックの#section-ref(<rules-exploration>, [第3章], prefix: "", named: false)・#section-ref(<rules-battle-basics>, [第4章], prefix: "", named: false)の順に読みます。]),
+  ([GM], [セッション操作ガイドのGM編を読みます。]),
+  ([経験者], [基本ルールブックの#section-ref(<rules-battle-rulings>, [第5章], named: false)・#section-ref(<rules-status-effects>, [第6章], named: false)と#section-ref(<r09-quick>, [巻末の早見表], named: false)を参照します。]))
 
 == 章の選び方
 
