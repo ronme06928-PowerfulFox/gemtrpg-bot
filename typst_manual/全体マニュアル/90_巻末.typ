@@ -9,7 +9,8 @@
     let (section, number) = if found.len() == 1 { (heading-text(found.first().body), str(found.first().location().page())) } else { ("", "") }
     let line = text(fill: ink, grid(columns: (35.5mm, 1fr, 6mm), column-gutter: 1.2mm, align: (left, left, right),
       term, with-ruby-mode("off", text(size: 8pt, fill: muted, section)), strong(number)))
-    block(width: 100%, above: 0mm, below: 3.2mm, if found.len() == 1 { link(target, line) } else { line })
+    // 行が段をまたぐと、リンクの範囲が頁全体に広がる。
+    block(width: 100%, breakable: false, above: 0mm, below: 3.2mm, if found.len() == 1 { link(target, line) } else { line })
   }
   set text(size: 10pt)
   set par(leading: 0.6em, justify: false)
@@ -20,6 +21,16 @@
   })
 }
 #let appendix-table(..cells) = table(columns: (24%, 26%, 50%), stroke: 0.6pt + rgb("dce3e8"), ..cells.pos())
+
+// 戦闘の早見の部品。まとまりの見出しの右に、詳しい節と頁番号を置く。
+#let quick-part(title, target, chapter) = block(above: 4.4mm, below: 1.6mm, sticky: true, grid(columns: (1fr, auto), align: horizon,
+  heading(level: 3, title), text(size: 8.5pt, section-ref(target, [], prefix: chapter, page: true))))
+// 順番の帯の絵と、その下の説明。widths は絵の各段の幅の比。
+#let quick-strip(name, alt, widths, ..notes) = block(above: 2mm, below: 0mm, {
+  image("../figures/" + name + ".jpg", width: 100%, alt: alt)
+  v(-1mm)
+  grid(columns: widths, column-gutter: 3mm, ..notes)
+})
 
 #book-chapter("A", "巻末", [巻末], [
   作成時の補正と戦闘中の恩恵を、出身ごとに確認します。作成時の計算は#section-ref(<r02-origin-adjustments>, [第2章「出身による補正」], prefix: "第2章")、成長の予算は#section-ref(<r07-budget>, [第7章「取得コストの上限」], prefix: "第7章")を参照してください。
@@ -52,35 +63,81 @@
 )
 
 #block(breakable: false)[
-== 1ラウンドと判定の早見 <r09-quick>
-
-以下は本文の要約です。詳しい条件は、各項目に示した章と節を確認してください。
+== 探索判定の早見 <r09-check>
 
 #compact[
 #table(columns: (19%, 81%), stroke: 0.6pt + rgb("dce3e8"),
   chapter-header([*項目*], [*確認すること／詳しい章・節*]),
   [探索判定], [#formula[判定値＝GM指定の個数の6面ダイスの合計＋探索技能のレベル]。 \ #section-ref(<r03-dice>, [第3章「技能とダイスの個数」], prefix: "第3章")#section-ref(<r03-formula>, [「判定値の求め方」], prefix: "")],
   [成功], [判定値が目標値以上なら成功。 \ #section-ref(<r03-success>, [第3章「成功と失敗」], prefix: "第3章")],
-  [1ラウンド], [開始（速度値）→選択→解決→終了。 \ #section-ref(<r04-round>, [第4章「ラウンドの流れ」], prefix: "第4章")],
-  [速度値], [各スロットで敏捷が決める範囲から1つ振る。加速・減速とステージ効果を反映（下限1）。 \ #section-ref(<r04-speed>, [第4章「速度値を決める」], prefix: "第4章")],
-  [解決順], [速度値の高い順。ただし広域は単体より先に処理。 \ #section-ref(<r05-sequence>, [第5章「解決の順番」], prefix: "第5章")],
-  [コスト・効果], [使用コスト→使用時の効果→威力を比べる→勝利時・敗北時→攻撃と的中時。 \ #section-ref(<r05-timing>, [第5章「コスト・効果・ダメージの順」], prefix: "第5章")],
-  [能力補正], [①の面数に、物理は物理補正、魔法は魔法補正、防御は防御補正、回避は回避補正を足す。 \ #section-ref(<r05-correction>, [第5章「能力補正」], prefix: "第5章")],
-  [マッチの進行], [残ったダイスをすべて振って比べ、低い側は右端の1個を破壊される。なくなった側の負け。 \ #section-ref(<r05-clash>, [第5章「マッチの進め方と攻撃」], prefix: "第5章")],
-  [攻撃の回数], [残ったダイス1個につき1回攻撃。威力は#formula[基礎威力＋そこまでの目の合計]。 \ #section-ref(<r05-clash>, [第5章「マッチの進め方と攻撃」], prefix: "第5章")],
-  [マッチ], [通常単体は相互指定で#term(target: <r05-match>)[マッチ]、一方向の指定で#term(target: <r05-one-sided>)[一方攻撃]。同陣営はマッチにしません。 \ #section-ref(<r05-match>, [第5章「マッチの成立」], prefix: "第5章")],
-  [不発・コスト], [通常単体の実行前不発は未払いコストなし。広域は戦闘開始時に先払い。*先払い後に不発でも返しません。* \ #section-ref(<r05-cost>, [第5章「不発と使用コスト」], prefix: "第5章")],
-  [即時発動], [1キャラクターにつき1ラウンド1回。確定時に処理。 \ #section-ref(<r05-instant>, [第5章「即時発動」], prefix: "第5章")],
-  [宝石の加護], [宝石の加護スキルは1回の戦闘（戦闘突入から戦闘終結まで）で1回まで。 \ #section-ref(<r05-gem>, [第5章「宝石の加護スキル」], prefix: "第5章")],
+)
+]
+]
+
+// 1頁だけを開くか印刷して使うので、この節は1頁に収める（計画76 C1）。
+#pagebreak(weak: true)
+== 戦闘の早見 <r09-quick>
+
+#[
+#set text(size: 9.5pt)
+#set par(leading: 0.7em, spacing: 0.9em, justify: false)
+#set table(inset: (x: 5pt, top: 4.4pt, bottom: 3.4pt), stroke: (x, y) => (bottom: 0.5pt + rgb("dce3e8")))
+#show table: set par(leading: 0.68em)
+
+第4・5章の要約です。状態異常は#section-ref(<r06-quick>, [第6章「効果の早見表」], prefix: "第6章", page: true)を参照してください。
+
+#quick-part([1ラウンドの流れ], <r04-round>, "第4章")
+#quick-strip("round", "左から順に、ラウンド開始、選択フェーズ、解決フェーズ、ラウンド終了。", (1fr, 1fr, 1fr, 1fr),
+  [スロットごとに、敏捷で決まる範囲から速度値を振る。],
+  [スロットごとにスキルと対象を選び、確定する。],
+  [戦闘開始時、広域、単体、戦闘終了時の順。単体は速度値の高い順。],
+  [出血などの終了時の効果を処理し、バリアを消す。])
+
+#quick-part([マッチの成立], <r05-match>, "第5章")
+#table(columns: (30%, 70%),
+  [互いに相手のスロットを指定], [*マッチ*],
+  [自分の速度値が対象より高い], [*引き寄せ*。対象の単体スロットが自分へ向き、マッチになる。],
+  [一方だけが指定], [*一方攻撃*。受ける側に未使用の防御・回避があれば、自動で使用する。],
+  [防御・回避どうし], [*不発*。スロットを消費する。使用コスト・効果・勝利FPはない。],
+  [同陣営への指定], [マッチにならない。スキルの効果を処理する。],
+)
+
+#quick-part([マッチの決着], <r05-clash>, "第5章")
+#table(columns: (10%, 40%, 25%, 25%),
+  chapter-header([*相手*], [*比較*], [*攻撃側が勝利*], [*相手側が勝利*]),
+  [*攻撃*], [残ったダイスをすべて振る。低い側は右端の1個を破壊され、なくなると敗北。], table.cell(colspan: 2)[勝った側が、残ったダイスで攻撃する。 \ *勝った側に勝利FP＋1*],
+  [*防御*], [攻撃と同じ。防御側は、決着時の威力と同じ値のバリアを得る。], [残ったダイスの攻撃を、防御側がバリアで受ける。], [攻撃は行わない。 \ *防御側に勝利FP＋1*],
+  [*回避*], [攻撃1回ごとに比較する。攻撃の威力以上で避け、低いと右端の1個を破壊される。], [避けられなかった攻撃が当たる。], [避けられなかった攻撃があれば当たる。 \ *回避側に勝利FP＋1*],
+)
+双方のダイスが同時になくなると*引き分け*です。どちらも攻撃せず、勝利FPもありません。
+
+#quick-part([威力とダメージの計算], <r05-correction>, "第5章")
+#table(columns: (17%, 83%),
+  [*①の面数*], [#formula[元の面数＋能力補正]　物理・魔法・防御（生命力÷4）・回避（敏捷÷4）の補正],
+  [*マッチ威力*], [#formula[基礎威力＋残ったダイスの出目の合計]],
+  [*攻撃の威力*], [#formula[基礎威力＋そこまでのダイスの目の合計]　残ったダイスの数だけ、①から攻撃する],
+  [*ダメージ*], [#formula[攻撃の威力×ダメージの増減]　端数は切り捨て。追加のダメージは別に与える],
+)
+
+#quick-part([マッチの処理順], <r05-timing>, "第5章")
+#quick-strip("timing", "左から順に、使用時、威力の比較、勝利時・敗北時、攻撃と的中時、強硬攻撃、マッチ終了時。", (150fr, 180fr, 220fr, 210fr, 130fr, 180fr),
+  [使用コスト、効果の順。],
+  [決着まで繰り返す。],
+  [勝利FPの後に、勝利時、敗北時の順。],
+  [1回ごとに、ダメージ、的中時の順。],
+  [敗者の強硬ダイスで攻撃する。],
+  [終了時の効果を処理する。])
+
+#quick-part([広域・即時発動・宝石の加護], <r05-mass-individual>, "第5章")
+#table(columns: (20%, 80%),
+  [*広域スキル*], [戦闘開始時に使用コストを1回だけ支払う。不発でも返さない。],
+  [*広域-合算*], [比較は1回だけで、負けた側はすべてのダイスを破壊される。],
+  [*即時発動*], [キャラクターごとに1ラウンド1回まで。スロットを消費せず、確定時に処理する。],
+  [*宝石の加護スキル*], [戦闘突入から戦闘終結までに1回まで。],
 )
 ]
 
-組合せごとの結果と勝利FPは、#section-ref(<r05-fp>, [第5章「ダメージと勝利FPの表」], prefix: "第5章")を参照してください。
-
-効果の早見表は、#section-ref(<r06-quick>, [第6章「効果の早見表」], prefix: "第6章")を参照してください。
-
-]
-
+#pagebreak(weak: true)
 == 用語索引 <r09-index>
 
 // 索引は調べるときに引く場所なので、ルビを毎回振る（計画51）。
