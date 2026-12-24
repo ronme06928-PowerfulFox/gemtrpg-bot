@@ -1009,7 +1009,7 @@ def update_battle_background_logic(room, image_url, scale, offset_x, offset_y, u
         state['battle_map_data']['background_offset_y'] = offset_y
 
     broadcast_state_update(room)
-    broadcast_log(room, "Battle map background updated.", "system")
+    broadcast_log(room, "戦闘の背景を変更しました。", "system")
 
 
 def process_switch_battle_mode(room, mode, username):

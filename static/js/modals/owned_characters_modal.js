@@ -278,7 +278,7 @@
                     previewEl.innerHTML = `
                         <div style="font-weight:700; margin-bottom:4px;">✨ ${escapeHtml(s.name)}（ID: ${escapeHtml(s.id)}）</div>
                         <div>コスト（通過点）: ${escapeHtml(s.cost ?? 0)}</div>
-                        <div>効果: ${escapeHtml(s.description || '(記載なし)')}</div>
+                        <div>効果: ${global.formatGlossaryMarkupToHTML(s.description || '(記載なし)')}</div>
                         ${s.flavor ? `<div class="owned-chars-flavor">${escapeHtml(s.flavor)}</div>` : ''}
                     `;
                 } else {
@@ -288,8 +288,8 @@
                         <div style="font-weight:700; margin-bottom:4px;">⚔️ ${escapeHtml(s['デフォルト名称'] || skillId)}（ID: ${escapeHtml(skillId)}）</div>
                         <div>分類/距離/属性: ${escapeHtml(s['分類'] || '-')} / ${escapeHtml(s['距離'] || '-')} / ${escapeHtml(s['属性'] || '-')}</div>
                         <div>取得コスト（経験値）: ${escapeHtml(s['取得コスト'] ?? 0)}</div>
-                        ${s['コスト'] ? `<div>コスト: ${escapeHtml(s['コスト'])}</div>` : ''}
-                        ${s['特記'] ? `<div>特記: ${escapeHtml(s['特記'])}</div>` : ''}
+                        ${s['コスト'] ? `<div>コスト: ${global.formatGlossaryMarkupToHTML(s['コスト'])}</div>` : ''}
+                        ${s['特記'] ? `<div>特記: ${global.formatGlossaryMarkupToHTML(s['特記'])}</div>` : ''}
                         ${s['発動時効果'] ? `<div>発動時効果:</div>${global.SkillEffectText.html(s['発動時効果'], { command: s['チャットパレット'], markupToHtml: global.formatGlossaryMarkupToHTML })}` : ''}
                     `;
                 }

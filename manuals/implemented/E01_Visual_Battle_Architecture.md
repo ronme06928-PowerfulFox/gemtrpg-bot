@@ -92,7 +92,7 @@ D11修正（2026-10-18）：`battle/index.js` はDOM準備後、Socketの有無�
 - ドラッグ中は座標のtransitionを外し、終了後の次の描画フレームで戻す。ドロップ座標は小数第4位に丸め、サーバーも `float` で受け取る。ドラッグ後100msは `window._dragBlockClick` で直後のクリックを抑制する。
 - トークンは角丸の枠に画像と下部HP/MP表示を置き、名前は外側の下へ表示する。具体的な寸法・配色は上記ソースを正とする。
 - 宣言パネルでスキルと対象を選ぶ。盤面の対象候補とスロットは宣言中の選択に連動する。
-- 背景の更新は `events/battle/common_routes.py` の `request_update_battle_background` から `update_battle_background_logic` へ渡し、`battle_map_data`へ反映して状態・ログを配信する。現在の背景描画は§8.6を参照する。
+- 背景の更新は `events/battle/common_routes.py` の `request_update_battle_background` から `update_battle_background_logic` へ渡し、`battle_map_data`へ反映して状態とログ「戦闘の背景を変更しました。」を配信する。現在の背景描画は§8.6を参照する。
 
 今回の統合はコードの読取による文書整備であり、旧チェックリストの検証済み印を新しい実機確認結果として扱わない。権限・移動拒否・保存などの契約は既存の仕様とテストを引き続き参照する。
 

@@ -657,9 +657,9 @@ function openRoomSettingsModal(info, opts = {}) {
             ${isOwner ? `
             <div class="clasp" aria-hidden="true"><i></i></div>
             <div>
-                <div style="font-weight:bold; margin-bottom:6px;">参加コード <span style="font-weight:normal; color:var(--ui-sub);">(${info.requires_code ? '設定済み' : '未設定'})</span></div>
+                <div style="font-weight:bold; margin-bottom:6px;">参加コード <span id="rs-code-state" style="font-weight:normal; color:var(--ui-sub);"></span></div>
                 <button id="rs-set-code" class="btn-set" type="button" style="margin-right:6px;">設定 / 再発行</button>
-                <button id="rs-clear-code" class="btn-set is-danger" type="button" ${info.requires_code ? '' : 'disabled'}>失効</button>
+                <button id="rs-clear-code" class="btn-set is-danger" type="button">失効</button>
             </div>` : ''}
             <div id="rs-message" class="auth-message" style="margin-top:10px;"></div>
             <div style="margin-top:14px; text-align:right;">
@@ -698,6 +698,12 @@ function openRoomSettingsModal(info, opts = {}) {
     });
 
     if (isOwner) {
+        const setRequiresCode = (requiresCode) => {
+            info.requires_code = requiresCode;
+            backdrop.querySelector('#rs-code-state').textContent = requiresCode ? '(設定済み)' : '(未設定)';
+            backdrop.querySelector('#rs-clear-code').disabled = !requiresCode;
+        };
+        setRequiresCode(!!info.requires_code);
         backdrop.querySelector('#rs-set-code').addEventListener('click', async () => {
             const pin = await showAppPrompt('参加コードを入力してください（空欄なら自動生成）。', {
                 title: '参加コード設定', placeholder: '4〜32文字 / 空欄で自動', confirmText: '設定',
@@ -711,7 +717,7 @@ function openRoomSettingsModal(info, opts = {}) {
                 });
                 const d = await r.json();
                 if (!r.ok) { setMsg(d.error || 'コード設定に失敗しました'); return; }
-                info.requires_code = true;
+                setRequiresCode(true);
                 await showRoomJoinCode(d.join_code);
                 setMsg('参加コードを設定しました', true);
             } catch (e) { setMsg(e.message); }
@@ -723,8 +729,7 @@ function openRoomSettingsModal(info, opts = {}) {
                 });
                 const d = await r.json();
                 if (!r.ok) { setMsg(d.error || '失効に失敗しました'); return; }
-                info.requires_code = false;
-                backdrop.querySelector('#rs-clear-code').disabled = true;
+                setRequiresCode(false);
                 setMsg('参加コードを失効しました', true);
             } catch (e) { setMsg(e.message); }
         });
