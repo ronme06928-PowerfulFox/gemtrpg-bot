@@ -104,7 +104,7 @@ function openAppDialog({ title = '確認', message = '', mode = 'confirm', defau
                     input?.focus();
                     return;
                 }
-                cleanup(value || null);
+                cleanup(value);
                 return;
             }
             cleanup(true);

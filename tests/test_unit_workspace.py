@@ -248,6 +248,13 @@ assert.ok(!overlay.closed);
 input.value = '  text ';
 key('Enter');
 assert.equal(await result,'text');
+// 空欄でもよい窓は、空欄の確定（空文字）とキャンセル（null）を区別する。
+result = showAppPrompt('optional');
+key('Enter');
+assert.equal(await result,'');
+result = showAppPrompt('optional');
+key('Escape');
+assert.equal(await result,null);
 result = showAppConfirm('escape');
 key('Escape');
 assert.equal(await result,false);
