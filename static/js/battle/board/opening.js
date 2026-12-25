@@ -2,7 +2,7 @@
 
 import { store } from '../core/BattleStore.js';
 import { eventBus } from '../core/EventBus.js';
-import { LEVEL } from '../duel/sounds.js';
+import { sound } from '../duel/sounds.js';
 import { renderBoard } from './board.js';
 import { OpeningCues } from './opening_cues.js';
 
@@ -12,8 +12,6 @@ const TOOLS = { '#action-dock': '-105% 0', '#battle-bar': '0 105%', '#battle-han
 
 let running = [], layer = null;
 
-/** 節目の音。1つの出来事に1回鳴らす。軽めでも鳴らす。 */
-const sound = name => window.SoundFx?.playNamed?.(name, performance.now(), { gain: LEVEL[name] });
 const light = () => window.Fx?.getLevel?.() === 'light';
 const all = selector => [...document.querySelectorAll(`#map-token-layer .map-token[data-id] ${selector}`)];
 

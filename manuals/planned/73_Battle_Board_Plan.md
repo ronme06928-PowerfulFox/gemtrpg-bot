@@ -15,8 +15,7 @@
 
 ## 残り
 
-1. **緩急の長さ**　音源が決まってから見直す。候補は、下の「仮の音」の最後にある3か所。値は `static/js/battle/duel/pace.js` と `timeline.js`。
-2. **試作の片付け**　音の試聴は、2026-12-25 に専用のページ（`scripts/sound_lab/listen/`）へ移り、盤面の試作（`scripts/battle_board_proto/`、`戦闘盤面の試遊.cmd`、8773番のサーバー）を使わなくなった。本人と相談してから、次をまとめて消す。
+1. **試作の片付け**　音の試聴は、2026-12-25 に専用のページ（`scripts/sound_lab/listen/`）へ移り、盤面の試作（`scripts/battle_board_proto/`、`戦闘盤面の試遊.cmd`、8773番のサーバー）を使わなくなった。本人と相談してから、次をまとめて消す。
    - `scripts/battle_board_proto/`、`scripts/battle_prep_proto/`、`戦闘盤面の試遊.cmd`、`_local/battle_board_proto/`、`_local/battle_prep_proto/`
    - `scripts/session_feel_proto/` の、盤面の試作に重ねる版（`build_tempo.mjs`・`serve_tempo.py`・`tempo.mjs`・`digest.mjs`）
    - `AGENTS.md` の試作の項
@@ -37,7 +36,7 @@
 | 目が決まる | 宝石を置くような短い音 |
 | 使う出目を威力へ足す | 結晶の響き。連撃は打ごとに高くする |
 | 最後の打・とどめの溜め | 命中へ向けて強くなる音 |
-| 斬撃 | [計画55 §12](55_Battle_Sound_Effects_Plan.md#attack-sound) の斬撃C（通常）。接近・接触・振り抜きの3つを絵の時刻に合わせる |
+| 斬撃 | [計画55 §12](55_Battle_Sound_Effects_Plan.md#attack-sound) の斬撃C（通常）。本番は作り直した版（計画55 §14.13）。接近・接触・振り抜きの3つを絵の時刻に合わせる |
 | 命中 | 斬撃の音に任せる（打撃の印象が混ざるため、計画55 §11）。最後の打・とどめだけ低い響きを重ねる。全て吸収は硬い音 |
 | 回避 | 接触の音を鳴らさず、体を逃がす風 |
 | マッチ進行 | 刃の衝突。決着の時は押し合う音を重ねる |

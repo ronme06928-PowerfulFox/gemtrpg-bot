@@ -12,7 +12,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from bench import (  # noqa: E402
     BLADE, BODY, Bench, C6, C7, F4, F6, HZ, Layer, fit, load_blessing, load_sources, measure, publish, shimmer, weight)
-from edges import glint, pierce, slash, swell, sweep  # noqa: E402
+from edges import sweep  # noqa: E402
 from magic import compose, refine  # noqa: E402
 from mix import design  # noqa: E402
 
@@ -45,32 +45,18 @@ def level(track):
     return min(10**((LOUD - loud) / 20), .8 / peak)
 
 
-def rung(bank, kind, key, strong, track, under):
-    """標準の「キン」を、主音より under だけ小さく足す（計画55 §12）。"""
-    ring = glint(bank, kind, key, strong)
-    frame = track[-1][0]
-    relative = measure(track)[0] - measure([(frame, ring)])[0]
-    return track + [(frame, ring * 10**((relative - under) / 20))]
-
-
 def drift(b, x, low, high):
     """上がって落ちるまでの間を、薄い風でつなぐ。発射から命中の手前まで。"""
     x.add(b.noise(x, low, high)[:490 * 48], .07, 150, 0, 120, 60)
 
 
 def strong(bank):
-    """近接の強力な版。本人が採用した斬撃C・打撃B・貫通A の、止まる長さだけを盤面に合わせる。"""
-    cut = rung(bank, 'slash', 'C', True, swell(slash(bank, 'C', True, STOP)), 9)
-    thrust = rung(bank, 'pierce', 'A', True, pierce(bank, 'A', True, STOP), 14)
+    """近接の強力な打撃。本人が採用した打撃B の、止まる長さだけを盤面に合わせる。通常より1だけ大きく感じる所に揃える。"""
     near, touch, hit, wave = design(bank, 'B', True)
-    blow = [near, touch, (114 + STOP, hit[1]), (114 + STOP + 4, wave[1])]
-    out = {}
-    for name, track in (('cutStrong', cut), ('blowStrong', blow), ('thrustStrong', thrust)):
-        loud, peak = measure(track)
-        # 通常より1だけ大きく感じる所に揃える。
-        gain = min(10**((LOUD + 1 - loud) / 20), .82 / peak)
-        out[name] = join([(frame - 114, pcm * gain) for frame, pcm in track if frame >= 114])
-    return out
+    track = [near, touch, (114 + STOP, hit[1]), (114 + STOP + 4, wave[1])]
+    loud, peak = measure(track)
+    gain = min(10**((LOUD + 1 - loud) / 20), .82 / peak)
+    return {'blowStrong': join([(frame - 114, pcm * gain) for frame, pcm in track[1:]])}
 
 
 def circle(bank):

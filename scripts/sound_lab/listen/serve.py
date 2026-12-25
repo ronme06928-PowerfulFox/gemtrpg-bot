@@ -15,11 +15,10 @@ from urllib.parse import quote, unquote, urlsplit
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 PLANS = ROOT / "_local/sound_lab/plans"
-# 配る場所。盤面のコードが読む data/ は1ファイルだけにする。
+# 配る場所。盤面のコードが読む data/ は2ファイルだけにする。
 PLACES = {"/static/": ROOT / "static", "/plans/": PLANS, "/": HERE}
-DATA = "/data/skill_tag_names.json"
+DATA = ("/data/skill_tag_names.json", "/data/skill_no_correction_notes.json")
 TYPES = {".js": "text/javascript", ".json": "application/json", ".wav": "audio/wav", ".mp3": "audio/mpeg", ".svg": "image/svg+xml", ".webp": "image/webp"}
-
 
 def plans():
     """案の名前 → 音の名前 → URLの並び。set-2 は set の2種類目。書き出し直した音をすぐ聴けるよう、更新時刻を付ける。"""
@@ -37,18 +36,22 @@ class Handler(SimpleHTTPRequestHandler):
 
     def translate_path(self, path):
         path = unquote(urlsplit(path).path)
-        if path == DATA:
-            return str(ROOT / DATA[1:])
+        if path in DATA:
+            return str(ROOT / path[1:])
         prefix = next(key for key in PLACES if path.startswith(key))
         target = (PLACES[prefix] / path[len(prefix):]).resolve()
         return str(target if target.is_relative_to(PLACES[prefix]) else HERE / "none")
 
     def do_GET(self):
-        if urlsplit(self.path).path != "/plans.json":
-            return super().do_GET()
-        body = json.dumps(plans(), ensure_ascii=False).encode()
+        path = urlsplit(self.path).path
+        if path == "/plans.json":
+            return self.reply("application/json", json.dumps(plans(), ensure_ascii=False))
+        return super().do_GET()
+
+    def reply(self, kind, text):
+        body = text.encode()
         self.send_response(200)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)

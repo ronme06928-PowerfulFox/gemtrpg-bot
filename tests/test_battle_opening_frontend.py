@@ -84,8 +84,14 @@ def test_each_moment_is_heard_once_with_its_picture():
     for head, name in ((r"nameRound\(round\)", "round"), (r"enter\(\)", "enter")):
         body = re.search(rf"function {head} \{{(.*?)\n\}}", source, re.S)[1]
         assert body.count(f"sound('{name}')") == 1 and body.index("sound(") < body.index("if (light()) return")   # 軽めでも鳴らす
-    assert source.count("playNamed") == 1
+    assert "playNamed" not in source   # 鳴らし方は sounds.js の sound に1つだけ
     _run("const { LEVEL } = await import('./static/js/battle/duel/sounds.js'); for (const name of ['round', 'enter', 'ready', 'victory', 'defeat']) assert.ok(LEVEL[name] > 0);")
+    _run(r"""
+const { LEVEL, sound } = await import('./static/js/battle/duel/sounds.js');
+globalThis.window = {}; sound('ready');   // 音の仕組みがまだ無くても止まらない
+const heard = []; window.SoundFx = { playNamed: (name, at, how) => heard.push([name, how]) };
+sound('ready'); assert.deepEqual(heard, [['ready', { gain: LEVEL.ready }]]);
+""")
 
 
 def test_ready_is_heard_only_when_the_server_says_everyone_has_declared():

@@ -258,7 +258,7 @@
     "src": "https://cdn.freesound.org/previews/456/456772_9514571-hq.mp3",
     "size": 223920,
     "sha256": "872a78403a7d138e6220bc90041536b0333908f51cd0c816c8af42ee991e4b83",
-    "use": false
+    "use": true
   },
   {
     "page": "https://freesound.org/people/ittou/sounds/465450/",
@@ -276,7 +276,7 @@
     "src": "https://cdn.freesound.org/previews/566/566199_11785387-hq.mp3",
     "size": 25488,
     "sha256": "4a0868d64edf8fcaf3da78ad0bc89278c366c347646c5375b80a818532cbd169",
-    "use": false
+    "use": true
   },
   {
     "page": "https://freesound.org/people/ValentinPetiteau/sounds/627626/",
