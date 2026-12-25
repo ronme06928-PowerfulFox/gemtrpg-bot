@@ -22,8 +22,14 @@ FRONT = {"long": [
     [(516, 335), (513, 355), (508, 375), (502, 395), (496, 415), (490, 435), (486, 455), (483, 475), (485, 497), (491, 516),
      (517, 523), (511, 495), (512, 475), (517, 455), (523, 435), (529, 415), (535, 395), (542, 375), (548, 355), (552, 335)]]}
 FACES = ["calm", "stern"]
-# 塗り替える布の、元の色。
-OUTFITS = {"mage": (96, 64, 106), "leather": (66, 88, 69)}
+# 塗り替える布の、元の色と見分け方。s=1 ははっきりした色だけ、s=-1 は線に混ざった淡い色まで。
+OUTFITS = {
+    "mage": ((96, 64, 106), lambda r, g, b, s: (b > g + 8 + 6 * s) & (r > g + 6 + 2 * s)),
+    "leather": ((66, 88, 69), lambda r, g, b, s: (g > r + 5 + 8 * s) & (g > b + 3 + 6 * s)),
+    "priest": ((39, 107, 215), lambda r, g, b, s: (b > g + 25 + 15 * s) & (b > r + 35 + 15 * s)),
+    "armor": ((129, 50, 56), lambda r, g, b, s: (r > g + 25 + 15 * s) & ((b > g - 4 + 4 * s) | (r > g * 2.2) & (r > 80))),
+    "scout": ((49, 60, 84), lambda r, g, b, s: (b > g + 10 + 6 * s) & (b > r + 14 + 8 * s)),
+}
 EARS = ["fox"]
 CARD = (840, 1200)
 LINE = np.array([33., 25., 18.])
@@ -170,7 +176,8 @@ def build_face(name, base):
     save(f"iris-{name}", shade(a, np.percentile(values, 2), np.percentile(values, 55), np.percentile(values, 99)), iris * 1.)
 
 
-def build_outfit(name, colour, body):
+def build_outfit(name, body):
+    colour, is_cloth = OUTFITS[name]
     a = load(f"outfit-{name}-{body}")
     rgb, alpha = key(a)
     alpha[:380] = 0
@@ -178,16 +185,16 @@ def build_outfit(name, colour, body):
     if name == "leather" and body == "male":
         alpha[380:395, :383] = alpha[380:395, 482:] = 0
     # 顎の下に重なる頭の絵は、共用の頭で隠れる。
-    r, g, b = (ndimage.uniform_filter(rgb[..., i], 3) for i in range(3))
-    dye = ((b > g + 8) & (r > g + 6) if name == "mage" else (g > r + 5) & (g > b + 3)) & (alpha > 0)
+    dye = is_cloth(*(ndimage.uniform_filter(rgb[..., i], 3) for i in range(3)), 0) & (alpha > 0)
     # 刺繍に囲まれた細い布は、ならすと消えるので、色のはっきりした画素を元の絵から拾う。
-    r, g, b = (rgb[..., i] for i in range(3))
-    clear = ((b > g + 14) & (r > g + 8) if name == "mage" else (g > r + 13) & (g > b + 9)) & (alpha > 0)
+    clear = is_cloth(*(rgb[..., i] for i in range(3)), 1) & (alpha > 0)
     dye[:384] = clear[:384] = False
     dye = big(dye, 90) | big(clear, 5)
     values = light(rgb)[dye & (alpha == 1)]
     # 金の縁と布が直に混ざった画素は、金と布の割合に分け、体の側は金だけにする。
     gold = (rgb[..., 0] > rgb[..., 1] + 15) & (rgb[..., 1] > rgb[..., 2] + 25) & (light(rgb) > 125)
+    if name == "scout":  # 金の縁がなく、生成りのシャツを金と取り違える。
+        gold[:] = False
     trim = gold[..., None] * rgb
     count = ndimage.uniform_filter(gold.astype(float), 7)
     pure = np.stack([ndimage.uniform_filter(trim[..., i], 7) for i in range(3)], 2) / np.maximum(count, 1e-6)[..., None]
@@ -195,7 +202,11 @@ def build_outfit(name, colour, body):
     span = cloth - pure
     share = np.clip(((rgb - pure) * span).sum(2) / np.maximum((span ** 2).sum(2), 1), 0, 1)
     mixed = (count > .02) & (light(rgb) > light(cloth) + 6) & ndimage.binary_dilation(dye, ALL, iterations=2) & (alpha == 1)
-    gray = shade(rgb, 28, np.median(values[values > 65]), 110)
+    main = np.median(values[values > 65])
+    gray = shade(rgb, 28, main, max(110, main + 30))
+    # 布の際の暗い線に残る元の色を抜く。
+    stain = ndimage.binary_dilation(dye | mixed, ALL, iterations=4) & ~dye & ~mixed & (light(rgb) < 85) & is_cloth(*(rgb[..., i] for i in range(3)), -1)
+    rgb = np.where(stain[..., None], np.minimum(light(rgb), 45)[..., None], rgb)
     gray, cover = np.where(mixed, 150, gray), np.where(mixed, share, dye * alpha)
     rgb = np.where(mixed[..., None], pure, rgb)
     save(f"outfit-{name}-{body}", rgb, alpha)
@@ -234,9 +245,9 @@ def build():
         build_hair(name, body)
     for name in FACES:
         build_face(name, base)
-    for name, colour in OUTFITS.items():
+    for name in OUTFITS:
         for body in ("female", "male"):
-            build_outfit(name, colour, body)
+            build_outfit(name, body)
     for name in EARS:
         build_ears(name, load("base-female"))
     build_scene()

@@ -5,7 +5,8 @@ const [WIDTH,HEIGHT]=[864,1152]
 // 選ぶ項目。options は選択肢の名前と素材の名前（衣装は元の色、背中へ下ろす髪は back が続く）、palette は色。'' は元の色（獣耳は髪の色）に従う。
 const fields={
   body:{title:'体',group:'outfit',options:[['女性','female'],['男性','male']]},
-  outfit:{title:'衣装',group:'outfit',options:[['魔術師','mage','#60406a'],['革鎧','leather','#425845']]},
+  outfit:{title:'衣装',group:'outfit',options:[['魔術師','mage','#60406a'],['革鎧','leather','#425845'],
+    ['神官','priest','#276bd7'],['重鎧','armor','#813238'],['軽装','scout','#313c54']]},
   cloth:{title:'衣装の色',group:'outfit',none:'元の色',palette:{紫:'#60406a',藍:'#34487e',青緑:'#2c6670',深緑:'#42603f',深紅:'#84303b',茶:'#74543a',墨:'#3d3f4b',生成り:'#c9bb9d'}},
   hair:{title:'髪型',group:'hair',options:[['ボブ','short-bob'],['ロング','long','back'],['ポニーテール','ponytail'],['ツインテール','twintails'],['ショート','short'],['無造作','medium']]},
   dye:{title:'髪の色',group:'hair',palette:{栗:'#b2593a',金:'#d9ab52',茶:'#76503b',黒:'#373c52',銀:'#b4bcce',紅:'#b33842',桜:'#dc8fa4',藤:'#8d76b8',青:'#4d74ac',緑:'#5a8a62'}},

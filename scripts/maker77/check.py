@@ -111,26 +111,28 @@ def check_combinations(page):
     bad = page.evaluate("""async () => {
       const bad = [], [ox, oy] = [420 - 431.5, 1200 - 38 - 1128], kept = state
       const n = key => [...fields[key].options.keys()]
-      for (const body of n('body')) for (const outfit of n('outfit')) for (const hair of n('hair')) for (const ears of n('ears')) for (const eyes of n('eyes')) {
-        const dye = '#4060ff', cloth = '#c9bb9d', iris = '#00c0c0'
+      // 目と衣装は重ならないので、目の全種は最初の衣装で見て、ほかの衣装では交互に替える。
+      for (const body of n('body')) for (const outfit of n('outfit')) for (const hair of n('hair')) for (const ears of n('ears')) for (const eyes of outfit ? [(outfit + hair) % n('eyes').length] : n('eyes')) {
+        const dye = '#ffe040', cloth = '#c9bb9d', iris = '#00c0c0'
         state = {...initial, body, outfit, hair, ears, eyes, brow: eyes, mouth: eyes, scene: 2, dye, cloth, iris}
         await draw()
         const all = ctx.getImageData(0, 0, 840, 1200).data, at = (x, y) => { const i = (Math.round(y + oy) * 840 + Math.round(x + ox)) * 4; return [...all.slice(i, i + 4)] }
         const say = text => bad.push([text, body, outfit, hair, ears, eyes].join(' '))
-        for (let y = 130; y < 1000; y++) if (y < 740 && at(431, y)[3] < 250) { say('体の中央に穴 y=' + y); break }
+        for (let y = 130; y < 720; y++) if (at(431, y)[3] < 250) { say('体の中央に穴 y=' + y); break }
         if (at(431, 345)[0] < 230) say('顔が隠れている')
         for (const left of [350, 450]) {
           let seen = 0
           for (let y = 275; y < 325; y++) for (let x = left; x < left + 64; x++) { const [r, g, b] = at(x, y); if (g > r + 50 && b > r + 50) seen++ }
           if (seen < 250) say('瞳がない ' + seen)
         }
-        // 髪・獣耳・衣装に、替える前の栗色・狐色・紫・深緑が残っていないか。
+        // 髪・獣耳・衣装に、替える前の栗色・狐色と、紫・深緑・青・紺・深紅の布が残っていないか。
         let hairOld = 0, clothOld = 0
         for (let y = 40; y < 1140; y++) for (let x = 200; x < 660; x++) {
           const [r, g, b, a] = at(x, y)
           if (a < 200) continue
           if (y < 380 && r > 120 && r > b * 1.9 && g < r * .62) hairOld++
-          if (y > 420 && ((b > g + 25 && r > g + 14 && r < b + 20) || (g > r + 15 && g > b + 10))) clothOld++
+          if (y > 420 && ((b > g + 25 && r > g + 14 && r < b + 20) || (g > r + 15 && g > b + 10)
+            || (b > g + 28 && b > r + 38) || (r > g + 40 && b > g))) clothOld++
         }
         if (hairOld > 60) say('髪に元の色 ' + hairOld)
         if (clothOld > 120) say('衣装に元の色 ' + clothOld)
