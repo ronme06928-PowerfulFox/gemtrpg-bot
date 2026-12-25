@@ -140,6 +140,7 @@ class SocketClient {
 
         this._bindCore('battle_resolve_ready', (payload) => {
             store.setResolveReady(payload || { ready: true });
+            eventBus.emit('battle:resolve:ready');
         });
 
         this._bindCore('battle_phase_changed', (payload) => {

@@ -187,8 +187,8 @@ export class ResolveFlow {
     hear(index, f) {
         const from = this.heard?.index === index ? this.heard.f : -Infinity;
         this.heard = { index, f };
-        for (const { at, name, gain, rate, pan } of this.reel.cues.get(index) ?? []) {
-            if (this.frozenAt === null && at > from && at <= f && f - at < LATE) window.SoundFx?.playNamed?.(name, performance.now(), { gain, rate, pan });
+        for (const { at, name, ...how } of this.reel.cues.get(index) ?? []) {
+            if (this.frozenAt === null && at > from && at <= f && f - at < LATE) window.SoundFx?.playNamed?.(name, performance.now(), how);
         }
     }
 

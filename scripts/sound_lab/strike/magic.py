@@ -124,6 +124,77 @@ def compose(bank, name, revised=False):
     return cues + {'blade': blade, 'needle': needle, 'hammer': hammer}[name](bank, rng, revised)
 
 
+def refine(bank, name, cues):
+    """前回版の各音を編集。盤面と比較用の音には手を加えない。"""
+    parts = dict(cues)
+    gate = Layer(460)
+    # 鈴の打ち始めを避け、響きが内側へ集まってから広がる形にする。
+    gate.add(texture(bank, 614832, 33, 260, .42, 440, 2500)[::-1],
+             .074, 0, -.41, 178, 98)
+    gate.add(texture(bank, 447808, 14115, 330, 1.31, 245, 1550),
+             .083, 0, -.27, 139, 182)
+    swell = np.interp(gate.t, [0, .06, .18, .31, .46], [.08, .24, .95, .64, 0])
+    parts[75] = parts[75] * swell[:, None] + gate.x * (.72 if name == 'needle' else 1)
+
+    if name == 'blade':
+        # 斜めに広がる光に、擦れの後の柔らかい響きだけを残す。
+        trail = Layer(510)
+        trail.add(texture(bank, 614832, 47, 360, .36, 490, 2200),
+                  .119, 113, .62, 138, 166)
+        trail.add(texture(bank, 581594, 672, 314, .49, 630, 2350),
+                  .091, 151, -.36, 105, 158)
+        parts[116] = parts[116] + trail.x
+    elif name == 'hammer':
+        # 129コマの接触はそのまま。137コマの小石をガラスの短い反射に置き換える。
+        shards = Layer(368)
+        for rate, gain, delay, pan in [(.57, .14, 0, .28), (.76, .089, 37, -.45),
+                                      (.49, .081, 84, .57)]:
+            shards.add(texture(bank, 614832, 0, 268, rate, 800, 5000),
+                       gain, delay, pan, 5, 147)
+        shards.add(texture(bank, 707339, 174, 140, .58, 1200, 4600), .11, 0, .18, 9, 93)
+        shards.add(texture(bank, 614832, 56, 252, .37, 560, 2190), .037, 104, .07, 32, 138)
+        parts[137] = shards.x
+    else:
+        # 針の速さは上昇音よりも、風が左から右へ寄って強まる動きで示す。
+        flight = Layer(268)
+        flight.add(texture(bank, 683101, 168, 167, 1.08, 490, 3600),
+                   .18, 0, -.53, 16, 89)
+        flight.add(texture(bank, 855840, 25413, 177, 1.18, 450, 2870),
+                   .19, 49, -.14, 69, 55)
+        flight.add(texture(bank, 855840, 18886, 145, 1.35, 380, 2200)[::-1],
+                   .25, 103, .14, 92, 16)
+        flight.add(texture(bank, 707339, 152, 125, .59, 920, 4180),
+                   .31, 130, .34, 88, 19)
+        # 飛翔の中盤で二つの風の谷が重なる箇所を補い、命中までつなげる。
+        bridge = np.interp(flight.t, [0, .115, .16, .195, .227], [1, 1, 1.82, 1.82, 1])
+        parts[99] = flight.x * bridge[:, None] + parts[99] * .07
+    return list(parts.items())
+
+
+def pass_through(bank, cues):
+    """針の風を命中の前後で重ね、打点を作らず背後へ抜く。"""
+    parts = dict(cues)
+    flight = Layer(284)
+    flight.x[:len(parts[99])] = parts[99]
+    flight.add(texture(bank, 683101, 168, 104, 1.62, 480, 4300)[::-1],
+               .33, 180, .05, 56, 33)
+    parts[99] = flight.x
+
+    out = Layer(311)
+    out.add(texture(bank, 683101, 188, 125, 1.58, 520, 4650),
+            .63, 0, .28, 13, 73)
+    out.add(texture(bank, 581594, 427, 106, .82, 1400, 4900),
+            .30, 0, .38, 9, 71)
+    out.add(texture(bank, 855840, 25413, 121, 1.39, 430, 2880),
+            .31, 11, .73, 19, 85)
+    out.add(texture(bank, 683101, 176, 151, 1.24, 570, 3650),
+            .24, 40, .76, 31, 106)
+    # 前回の短い金属の余韻を残し、冒頭の硬い共鳴を抑える。
+    tail = np.interp(out.t, [0, .015, .048, .094], [0, .09, .31, .48])
+    parts[114] = out.x + parts[114] * tail[:, None]
+    return list(parts.items())
+
+
 def render(cues, speed=None):
     out = np.zeros((240000, 2))
     for frame, pcm in cues:
@@ -153,7 +224,7 @@ def write_preview(sounds):
         preview.setparams((2, 2, 48000, 0, 'NONE', 'NONE'))
         for name in ('blade', 'hammer', 'needle'):
             cues = [(cue['frame'], np.frombuffer(base64.b64decode(cue['pcm']), '<i2').reshape(-1, 2))
-                    for cue in sounds[name]['revised']]
+                    for cue in sounds[name]['current']]
             mix = render(cues)
             if np.any(mix[91200:]) or np.max(np.abs(mix)) >= 32768:
                 raise ValueError(name)
@@ -180,8 +251,12 @@ def build():
     bank = load_sources()
     sounds = {}
     for name in CONTACT:
-        sounds[name] = {key: encode(compose(bank, name, key == 'revised'))
-                        for key in ('draft', 'revised')}
+        previous = compose(bank, name, True)
+        current = refine(bank, name, previous)
+        if name == 'needle':
+            previous, current = current, pass_through(bank, current)
+        sounds[name] = dict(draft=encode(compose(bank, name)), revised=encode(previous),
+                            current=encode(current))
     page = page.replace('__SPELL_AUDIO__', json.dumps(sounds, separators=(',', ':')))
     write_preview(sounds)
     (LAB / 'magic.html').write_text(page, encoding='utf-8', newline='\n')

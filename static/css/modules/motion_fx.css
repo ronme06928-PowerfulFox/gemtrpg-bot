@@ -70,8 +70,9 @@
   font-size: calc(14px * var(--fx-scale));
 }
 
-/* アクションドックの ✨ から開く、演出の強さの3択 */
-.fx-level-menu {
+/* アクションドックから開く、演出の強さの3択と、効果音の入り切り・音量 */
+.fx-level-menu,
+.dock-sound-menu {
   position: fixed;
   z-index: 5000;
   display: flex;
@@ -79,24 +80,33 @@
   gap: 4px;
   padding: 6px;
   border-radius: 8px;
+  color: var(--ui-fx-black);
   background: var(--ui-fx-white);
   box-shadow: 0 4px 16px color-mix(in srgb, var(--ui-fx-black) 25%, transparent);
 }
 
-.fx-level-menu button {
+.fx-level-menu button,
+.dock-sound-menu button {
   min-width: 72px;
   padding: 6px 12px;
   border: 1px solid var(--ui-fx-menu-border);
   border-radius: 6px;
+  color: inherit;
   background: var(--ui-fx-white);
   cursor: pointer;
 }
 
-.fx-level-menu button.active {
+.fx-level-menu button.active,
+.dock-sound-menu button[aria-pressed="true"] {
   border-color: var(--ui-fx-menu-active);
   background: var(--ui-fx-menu-text);
   font-weight: bold;
 }
+
+.dock-sound-menu { flex-direction: row; align-items: center; gap: 10px; }
+.dock-sound-menu button { min-width: 44px; }
+.dock-sound-menu input { width: 140px; margin: 0; }
+.dock-sound-menu output { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
 
 .fx-gem-dim { position: absolute; inset: 0; background: var(--gem-fx-shade); }
 .fx-gem-b-figure { position: absolute; transform: translateX(-50%); }

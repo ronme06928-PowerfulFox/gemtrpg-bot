@@ -71,7 +71,7 @@ def test_action_dock_groups_keep_the_same_buttons_and_titles():
         "参照・設定": [
             ("dock-glossary-icon", "図鑑"),
             ("dock-arrow-toggle-icon", "敵の狙い"),
-            ("dock-sound-toggle-icon", "SE切替"),
+            ("dock-sound-toggle-icon", "効果音"),
             ("dock-motion-fx-icon", "演出の強さ"),
         ],
     }
@@ -130,6 +130,10 @@ import vm from 'node:vm';
 
 const createElement = tag => ({
   tag, children: [], attributes: {}, style: {},
+  getBoundingClientRect: () => ({ right: 40, top: 300 }),
+  contains(node) { return node === this || this.children.some(child => child.contains(node)); },
+  focus() { focused = this; },
+  remove() { body.children = body.children.filter(child => child !== this); },
   append(...children) { this.children.push(...children); },
   appendChild(child) { this.append(child); },
   replaceChildren(...children) { this.children = children; },
@@ -142,20 +146,22 @@ const createElement = tag => ({
     return null;
   },
 });
-const dock = createElement('div');
-let enabled = true;
+const dock = createElement('div'), body = createElement('body'), pressed = {};
+let enabled = true, volume = 0.55, focused = null;
 let samples = 0;
 const emitted = [];
 const context = {
-  document: { createElement, getElementById: id => id === 'action-dock' ? dock : dock.querySelector(`#${id}`) },
+  document: { createElement, body, addEventListener: (name, fn) => { pressed[name] = fn; }, removeEventListener: name => { delete pressed[name]; },
+    getElementById: id => id === 'action-dock' ? dock : dock.querySelector(`#${id}`) },
   battleState: { characters: [] },
   currentUserAttribute: 'GM',
   currentRoomName: 'test-room',
   socket: { emit: (...args) => emitted.push(args) },
   openCharLoadModal() {}, toggleStagingAreaOverlay() {}, openRoomEncyclopedia() {},
   SoundFx: {
-    getSettings: () => ({ enabled }),
-    setEnabled: value => { enabled = value; },
+    getSettings: () => ({ enabled, volume }),
+    setEnabled: value => (enabled = value),
+    setVolume: value => { volume = value; },
     playDiceRoll: () => { samples++; },
   },
   showAppConfirm: async () => true,
@@ -186,8 +192,13 @@ assert.equal(JSON.stringify(emitted), JSON.stringify([['request_change_mode', {r
 
 const sound = reference.children[1];
 assert.equal(sound.attributes['aria-pressed'], 'true');
+assert(sound.title.includes('55%'));
 sound.onclick();
+const [menu] = body.children, [power, slider, amount] = menu.children;
+assert.deepEqual([slider.value, amount.textContent, focused], ['55', '55%', slider]);
+power.onclick();
 assert.equal(sound.attributes['aria-pressed'], 'false');
+assert.equal(power.textContent, '切');
 assert.equal(sound.style.opacity, undefined);
 assert.equal(sound.disabled, undefined);
 assert.equal(samples, 0);
@@ -205,9 +216,27 @@ assert.equal(dock.children.length, 3);
 assert.deepEqual(dock.children[0].children.map(button => button.id), ['dock-exploration-roll-icon']);
 const playerSound = dock.querySelector('#dock-sound-toggle-icon');
 assert.equal(playerSound.attributes['aria-pressed'], 'false');
-playerSound.onclick();
-assert.equal(playerSound.attributes['aria-pressed'], 'true');
+// 切の時に音量を動かすと入に戻り、離した時に1回だけ鳴る。
+slider.value = '30';
+slider.oninput();
+assert.deepEqual([enabled, volume, samples, amount.textContent], [true, 0.3, 0, '30%']);
+slider.onchange();
 assert.equal(samples, 1);
+// 窓の中を押しても閉じず、外を押すと閉じる。
+pressed.pointerdown({ target: slider });
+assert.equal(body.children.length, 1);
+pressed.pointerdown({ target: dock });
+assert.equal(body.children.length, 0);
+assert.equal(pressed.pointerdown, undefined);
+// 開いたボタンをもう一度押すか Esc で閉じる。Esc は解決のスキップへ伝えない。
+playerSound.onclick();
+pressed.pointerdown({ target: playerSound });
+playerSound.onclick();
+assert.equal(body.children.length, 0);
+playerSound.onclick();
+let stopped = false;
+body.children[0].onkeydown({ key: 'Escape', stopPropagation() { stopped = true; } });
+assert.deepEqual([stopped, body.children.length, focused], [true, 0, playerSound]);
 """)
 
 

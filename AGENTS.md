@@ -62,6 +62,7 @@
 26. 間隔の段階（現行・8段階・8段階＋強弱）の試作は `node scripts/ui_spacing_proto/build.mjs` で `/_local/ui_spacing_proto/index.html` を作る（UI 基盤計画 §7.7）。本番のバンドルには入らない。
 27. 効果文を①②ごとに括る表示の試作は `node scripts/skill_effect_proto/build.mjs` で `/_local/skill_effect_proto/index.html` を作る（計画74）。本番のバンドルには入らない。
 28. GMとプレイヤーの戦闘準備の画面の試作は `node scripts/battle_prep_proto/build.mjs` で `/_local/battle_prep_proto/index.html` を作る（計画73 第47回）。陣形・駒・行動チャートの編集画面は本物のコードを組み込む。本番のバンドルには入らない。
+29. 戦闘の音の試聴は `python scripts/sound_lab/listen/serve.py` を動かして `http://127.0.0.1:8774/` で行う（計画55）。記録した1ラウンドを本番のコードで流し、`_local/sound_lab/plans/<案>/` の音と切り替える。本番のバンドルには入らない。
 
 ```bash
 # JS 編集後

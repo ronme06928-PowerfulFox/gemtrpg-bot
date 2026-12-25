@@ -1,4 +1,4 @@
-"""盤面の試遊に当てる仮の音を書き出す（計画73 第39回・第40回）。
+"""試聴ページと盤面の試遊に当てる「仮の音」を書き出す（計画73 第39回・第40回）。
 
 python scripts/sound_lab/board/build.py
 
@@ -18,7 +18,7 @@ from edges import glint, pierce, slash, swell, sweep  # noqa: E402
 from magic import blade, circle, crystal, hammer, needle  # noqa: E402
 from mix import HZ, Layer, design, load_sources, texture, weight  # noqa: E402
 
-OUT = ROOT / '_local/battle_board_proto/sounds'
+OUT = ROOT / '_local/sound_lab/plans/仮の音'
 TARGET = -20
 
 

@@ -52,7 +52,7 @@ def swell(track):
             (release, follow * accent[:, None])]
 
 
-def slash(bank, key, strong):
+def slash(bank, key, strong, stop=15):
     rng = np.random.default_rng(251 + ord(key) + strong)
     rate = {'A': .37, 'B': .48, 'C': .54}[key]
 
@@ -61,8 +61,8 @@ def slash(bank, key, strong):
     arc.add(texture(bank, 683101, 159, 119, .93, 310, 4600), .28, 88, -.19, 63, 33)
 
     # 停止中は同じ金属の擦れが途切れず、振り抜きで録音の最も鋭い部分へ移る。
-    cut = Layer(283 if strong else 166)
-    duration = 273 if strong else 159
+    duration = round(stop * 50 / 3) + 23 if strong else 159
+    cut = Layer(duration + (10 if strong else 7))
     cut.add(texture(bank, 581594, 379, duration, .16 if strong else .27, 490, 4300),
             .36, 0, -.09, 3, 33)
     cut.add(texture(bank, 727551, 312, duration, 1.19, 295, 1700),
@@ -77,7 +77,7 @@ def slash(bank, key, strong):
     follow.add(texture(bank, 683101, 176, 192, 1.06, 310, 4500), .53, 6, .39, 15, 95)
     follow.add(texture(bank, 447808, 14115, 217, 1.15, 345, 1500), .17, 7, .51, 51, 111)
     return [(104, arc.finish(rng)), (114, cut.finish(rng, .026) * (.68 if strong else .8)),
-            (129 if strong else 122, follow.finish(rng, .086 if key == 'C' else .043))]
+            (114 + stop if strong else 122, follow.finish(rng, .086 if key == 'C' else .043))]
 
 
 def exit_sound(bank, rng, key, strong):
@@ -97,7 +97,7 @@ def exit_sound(bank, rng, key, strong):
     return out.finish(rng, .036 if key == 'C' else .018)
 
 
-def pierce(bank, key, strong):
+def pierce(bank, key, strong, stop=15):
     rng = np.random.default_rng(507 + ord(key) + strong)
 
     # 細い風が一点に集まる。強力の停止中は接触を小さく、出口だけを際立たせる。
@@ -106,13 +106,14 @@ def pierce(bank, key, strong):
     rush.add(ramp * (rush.t[:len(ramp)] / .101)**4, .29 if strong else .44, 1, -.12, 9, 11)
     cues = [(108, rush.finish(rng))]
     if strong:
-        squeeze = Layer(254)
+        hold = stop * 50 / 3
+        squeeze, length = Layer(round(hold) + 4), round(hold * .764)
         squeeze.add(texture(bank, 727551, 312, 135, 1.29, 330, 1850), .18, 0, 0, 4, 99)
         squeeze.add(texture(bank, 788532, 202, 75, .43, 710, 4110), .13, 0, 0, 3, 60)
-        inward = sweep(squeeze, rng, 760, 2490, 1.26, 191)
-        squeeze.add(inward * (squeeze.t[:len(inward)] / .191)**3, .18, 57, 0, 13, 14)
+        inward = sweep(squeeze, rng, 760, 2490, 1.26, length)
+        squeeze.add(inward * (squeeze.t[:len(inward)] / (length / 1000))**3, .18, round(hold * .228), 0, 13, 14)
         cues.append((114, squeeze.finish(rng)))
 
     out = exit_sound(bank, rng, key, strong)
-    cues.append((129 if strong else 114, out))
+    cues.append((114 + stop if strong else 114, out))
     return cues

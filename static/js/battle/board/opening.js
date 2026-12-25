@@ -2,6 +2,7 @@
 
 import { store } from '../core/BattleStore.js';
 import { eventBus } from '../core/EventBus.js';
+import { LEVEL } from '../duel/sounds.js';
 import { renderBoard } from './board.js';
 import { OpeningCues } from './opening_cues.js';
 
@@ -11,6 +12,8 @@ const TOOLS = { '#action-dock': '-105% 0', '#battle-bar': '0 105%', '#battle-han
 
 let running = [], layer = null;
 
+/** 節目の音。1つの出来事に1回鳴らす。軽めでも鳴らす。 */
+const sound = name => window.SoundFx?.playNamed?.(name, performance.now(), { gain: LEVEL[name] });
 const light = () => window.Fx?.getLevel?.() === 'light';
 const all = selector => [...document.querySelectorAll(`#map-token-layer .map-token[data-id] ${selector}`)];
 
@@ -71,6 +74,7 @@ function emerge(portrait, delay, duration) {
 
 function enter() {
     title('戦闘突入', 'battle', light() ? 0 : 150, 1750);
+    sound('enter');
     if (light()) return;
     const veil = document.createElement('div');
     veil.className = 'opening-veil';
@@ -95,6 +99,7 @@ function enter() {
 
 function nameRound(round) {
     title(`ROUND ${round}`, 'round', light() ? 0 : 120, NAMED);
+    sound('round');
     if (light()) return;
     // 速い順に降りる。順番がそのまま行動の順になる。
     const speed = badge => Number(store.state.slots?.[badge.dataset.slotId]?.initiative) || 0;
@@ -133,10 +138,11 @@ export function initializeOpening() {
     };
     store.subscribe(state => cues.follow(state));
     eventBus.on('battle:round:started', ({ round }) => { if (round) cues.start(Number(round)); });
+    eventBus.on('battle:resolve:ready', () => sound('ready'));
     eventBus.on('battle:room:changed', reset);
     eventBus.on('battle:connection:lost', reset);
     eventBus.on('battle:resolve:start:requested', skip);
     eventBus.on('battle:phase:will-change', skip);
-    // 地図の幕が開いた時に、待たせていた分を流す。
-    window.BattleOpening = { play: () => cues.play() };
+    // play は、地図の幕が開いた時に、待たせていた分を流す。
+    window.BattleOpening = { play: () => cues.play(), sound };
 }

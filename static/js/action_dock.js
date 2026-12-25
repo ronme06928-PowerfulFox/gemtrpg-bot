@@ -13,6 +13,7 @@ const dockWindowTargets = [
     ['dock-staging-icon', '#staging-overlay'],
     ['dock-quick-edit-icon', '#quick-edit-modal-backdrop'],
     ['dock-glossary-icon', '.encyclopedia-room'],
+    ['dock-sound-toggle-icon', '.dock-sound-menu'],
     ['dock-motion-fx-icon', '.fx-level-menu'],
     ['dock-hollow-party', '#hollow-party-window'],
     ['dock-hollow-relic', '.hr-dialog'],
@@ -91,29 +92,72 @@ function isSelectableCharacterForQuickEdit(char) {
     return true;
 }
 
-function isSoundFxEnabled() {
-    if (!window.SoundFx || typeof window.SoundFx.getSettings !== 'function') return true;
-    const settings = window.SoundFx.getSettings();
-    return Boolean(settings && settings.enabled);
-}
-
 function refreshSoundDockIcon(icon) {
-    if (!icon) return;
-    const enabled = isSoundFxEnabled();
-    icon.title = enabled ? 'SE: ON（クリックでOFF）' : 'SE: OFF（クリックでON）';
+    if (!icon || !window.SoundFx) return;
+    const { enabled, volume } = window.SoundFx.getSettings();
+    icon.title = `効果音: ${enabled ? `${Math.round(volume * 100)}%` : '切'}（クリックで調整）`;
     icon.setAttribute('aria-pressed', String(enabled));
 }
 
-function toggleSoundFxFromDock(icon) {
-    if (!window.SoundFx || typeof window.SoundFx.setEnabled !== 'function') return;
-    const enabled = isSoundFxEnabled();
-    const nextEnabled = !enabled;
-    window.SoundFx.setEnabled(nextEnabled);
-    if (typeof window.SoundFx.unlock === 'function') window.SoundFx.unlock();
-    if (nextEnabled && typeof window.SoundFx.playDiceRoll === 'function') {
-        void window.SoundFx.playDiceRoll({ force: true, bypassThrottle: true });
-    }
-    refreshSoundDockIcon(icon);
+let closeSoundMenu = null;
+
+// 効果音の入り切りと音量。自分の画面だけに効く。
+function toggleSoundMenu(icon) {
+    if (closeSoundMenu) return closeSoundMenu();
+    const sound = window.SoundFx;
+    const menu = document.createElement('div');
+    const power = document.createElement('button');
+    const slider = document.createElement('input');
+    const amount = document.createElement('output');
+    const refresh = () => {
+        const { enabled, volume } = sound.getSettings();
+        power.textContent = enabled ? '入' : '切';
+        power.setAttribute('aria-pressed', String(enabled));
+        amount.textContent = `${Math.round(volume * 100)}%`;
+        refreshSoundDockIcon(icon);
+    };
+    const sample = () => void sound.playDiceRoll({ bypassThrottle: true });
+    menu.className = 'dock-sound-menu';
+    menu.setAttribute('role', 'group');
+    menu.setAttribute('aria-label', '効果音');
+    power.type = 'button';
+    power.setAttribute('aria-label', '効果音の入り切り');
+    power.onclick = () => {
+        if (sound.setEnabled(!sound.getSettings().enabled)) sample();
+        refresh();
+    };
+    Object.assign(slider, { type: 'range', min: '0', max: '100', step: '5' });
+    slider.value = String(Math.round(sound.getSettings().volume * 100));
+    slider.setAttribute('aria-label', '音量');
+    slider.oninput = () => {
+        sound.setVolume(Number(slider.value) / 100);
+        sound.setEnabled(true);
+        refresh();
+    };
+    slider.onchange = sample;
+    menu.append(power, slider, amount);
+
+    const outside = (event) => {
+        if (!menu.contains(event.target) && !icon.contains(event.target)) closeSoundMenu();
+    };
+    closeSoundMenu = () => {
+        closeSoundMenu = null;
+        document.removeEventListener('pointerdown', outside, true);
+        menu.remove();
+    };
+    menu.onkeydown = (event) => {
+        if (event.key !== 'Escape') return;
+        event.stopPropagation(); // 解決のスキップへ伝えない
+        closeSoundMenu();
+        icon.focus();
+    };
+    const rect = icon.getBoundingClientRect();
+    menu.style.left = `${rect.right + 8}px`;
+    menu.style.top = `${rect.top}px`;
+    document.addEventListener('pointerdown', outside, true);
+    document.body.append(menu);
+    refresh();
+    slider.focus();
 }
 
 function updateActionDock() {
@@ -1166,7 +1210,7 @@ function initializeActionDock() {
     if (soundToggleIcon) {
         refreshSoundDockIcon(soundToggleIcon);
         soundToggleIcon.onclick = () => {
-            toggleSoundFxFromDock(soundToggleIcon);
+            toggleSoundMenu(soundToggleIcon);
         };
     }
 

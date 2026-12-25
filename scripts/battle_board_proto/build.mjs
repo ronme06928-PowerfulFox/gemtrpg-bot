@@ -44,7 +44,7 @@ writeFileSync(new URL('declare.html', output), docked('declare.html')
 console.log('宣言と手札の試作を生成しました。_local/battle_board_proto/declare.html')
 
 // 音は scripts/sound_lab/board/build.py の書き出し。無い時は絵だけの試遊にする。
-const soundPath = new URL('sounds/', output)
+const soundPath = new URL('../sound_lab/plans/仮の音/', output)
 const sounds = Object.fromEntries((existsSync(soundPath) ? readdirSync(soundPath) : []).map(file =>
   [file.replace('.wav',''),'data:audio/wav;base64,' + readFileSync(new URL(file,soundPath)).toString('base64')]))
 if (!Object.keys(sounds).length) console.log('音なしで生成します。音を付ける時は先に python scripts/sound_lab/board/build.py を実行してください。')

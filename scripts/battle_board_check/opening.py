@@ -19,7 +19,7 @@ WATCH = """() => { window.titles = []; window.sounds = [];
     .observe(document.getElementById('map-viewport'), {childList: true, subtree: true});
   const play = SoundFx.playNamed;
   SoundFx.playNamed = (name, at, how) => { const stop = play(name, at, how);
-    sounds.push([name, ResolveFlow.current.index, Math.round(at), !!stop]); return stop; }; }"""
+    sounds.push([name, ResolveFlow.playing ? ResolveFlow.current.index : null, Math.round(at), !!stop]); return stop; }; }"""
 # 動きを止めて、始まってからの時刻を決めて撮る。
 SEEK = """ms => { window.held ??= document.getAnimations().filter(a => !(a instanceof CSSTransition) && !(a instanceof CSSAnimation));
   for (const a of held) { a.pause(); a.currentTime = ms; } }"""

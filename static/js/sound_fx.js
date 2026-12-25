@@ -13,19 +13,51 @@
     const DEFAULT_DICE_SOURCES = [
         '/static/audio/dice-roll.mp3'
     ];
-    const EFFECT_SOURCES = Object.freeze({
-        roll: '/static/audio/dice-roll.mp3',
-        reroll: '/static/audio/dice-reroll.mp3',
-        rise: '/static/audio/rise.mp3',
-        cut: '/static/audio/cut.mp3',
-        sweep: '/static/audio/sweep.mp3',
-        swing: '/static/audio/swing.mp3',
-        blow: '/static/audio/blow.mp3',
-        rush: '/static/audio/rush.mp3',
-        thrust: '/static/audio/thrust.mp3',
-        'gem-blessing': '/static/audio/gem-blessing.mp3'
-    });
-    const effectSources = new Set(Object.values(EFFECT_SOURCES));
+    // 名前と素材の対応。何種類かある素材は、順に鳴らし分ける。試聴ページは、この表を書き換えて音の案を鳴らす。
+    const EFFECT_SOURCES = {
+        roll: ['/static/audio/dice-roll.mp3'],
+        reroll: ['/static/audio/dice-reroll.mp3'],
+        clash: ['/static/audio/clash.mp3', '/static/audio/clash-2.mp3', '/static/audio/clash-3.mp3'],
+        flash: ['/static/audio/flash.mp3'],
+        guard: ['/static/audio/guard.mp3'],
+        chip: ['/static/audio/chip.mp3'],
+        shatter: ['/static/audio/shatter.mp3'],
+        evade: ['/static/audio/evade.mp3'],
+        soak: ['/static/audio/soak.mp3'],
+        round: ['/static/audio/round.mp3'],
+        enter: ['/static/audio/enter.mp3'],
+        ready: ['/static/audio/ready.mp3'],
+        victory: ['/static/audio/victory.mp3'],
+        defeat: ['/static/audio/defeat.mp3'],
+        rise: ['/static/audio/rise.mp3'],
+        cut: ['/static/audio/cut.mp3'],
+        sweep: ['/static/audio/sweep.mp3'],
+        swing: ['/static/audio/swing.mp3'],
+        blow: ['/static/audio/blow.mp3'],
+        rush: ['/static/audio/rush.mp3'],
+        thrust: ['/static/audio/thrust.mp3'],
+        cutStrong: ['/static/audio/cutStrong.mp3'],
+        blowStrong: ['/static/audio/blowStrong.mp3'],
+        thrustStrong: ['/static/audio/thrustStrong.mp3'],
+        circle: ['/static/audio/circle.mp3'],
+        bladeFly: ['/static/audio/bladeFly.mp3'],
+        bladeBolt: ['/static/audio/bladeBolt.mp3'],
+        hammerFly: ['/static/audio/hammerFly.mp3'],
+        hammerBolt: ['/static/audio/hammerBolt.mp3'],
+        needleFly: ['/static/audio/needleFly.mp3'],
+        needleBolt: ['/static/audio/needleBolt.mp3'],
+        slashFly: ['/static/audio/slashFly.mp3'],
+        slashBolt: ['/static/audio/slashBolt.mp3'],
+        strikeFly: ['/static/audio/strikeFly.mp3'],
+        strikeBolt: ['/static/audio/strikeBolt.mp3'],
+        pierceFly: ['/static/audio/pierceFly.mp3'],
+        pierceBolt: ['/static/audio/pierceBolt.mp3'],
+        charge: ['/static/audio/charge.mp3'],
+        heavy: ['/static/audio/heavy.mp3'],
+        fall: ['/static/audio/fall.mp3'],
+        run: ['/static/audio/run.mp3'],
+        'gem-blessing': ['/static/audio/gem-blessing.mp3']
+    };
     const LEGACY_DEFAULT_DICE_SOURCES = new Set([
         '/audio/dice-roll.mp3',
         '/audio/dice-roll.ogg',
@@ -44,7 +76,10 @@
     const MIN_INTERVAL_MS = 90;
     const MAX_TRACKED_LOG_KEYS = 2500;
     const PRUNE_TARGET = 1800;
-    const POOL_SIZE_PER_SOURCE = 2;
+    const POOL_SIZE_PER_SOURCE = 2; // 同じ素材を重ねる数
+    const MAX_VOICES = 8; // 全部で重ねる数
+    const PEAK = 0.7; // 重なった山を丸め始める高さ。1音では届かない
+    const HEADROOM = 4; // 丸めが受け止める高さ
 
     const playedLogKeys = new Set();
     let lastSignature = '';
@@ -56,6 +91,7 @@
     let unlocked = false;
     let unlockListenerAttached = false;
     let audioContext = null;
+    let mixer = null;
     let lastFailure = null;
     const sourceAudioPool = new Map();
     const effectBuffers = new Map();
@@ -183,12 +219,6 @@
         return false;
     }
 
-    function effectiveVolume() {
-        const v = clamp(Number(volume), 0, 1);
-        if (v <= 0) return 0.55;
-        return v;
-    }
-
     function parseError(err) {
         return {
             name: String(err?.name || ''),
@@ -210,7 +240,7 @@
     function createPooledAudio(src) {
         const audio = new Audio(src);
         audio.preload = 'auto';
-        audio.volume = effectiveVolume();
+        audio.volume = volume;
         audio.playsInline = true;
         try {
             audio.load();
@@ -237,11 +267,11 @@
     }
 
     function updateAllPoolVolumes() {
-        sourceAudioPool.forEach((pool, src) => {
+        sourceAudioPool.forEach((pool) => {
             if (!Array.isArray(pool)) return;
             pool.forEach((audio) => {
                 if (!audio) return;
-                audio.volume = effectSources.has(src) ? volume : effectiveVolume();
+                audio.volume = volume;
             });
         });
     }
@@ -283,7 +313,7 @@
             audio = createPooledAudio(src);
             pool.push(audio);
         }
-        await restartHtmlAudio(audio, effectiveVolume());
+        await restartHtmlAudio(audio, volume);
         return true;
     }
 
@@ -303,22 +333,50 @@
         }
     }
 
-    function scheduleNamedBuffer(src, buffer, at, { gain: level, rate, pan }) {
+    // 全ての音をまとめ、重なった山だけを丸めてから、音量を掛ける。
+    function openMixer() {
+        const entry = audioContext.createGain();
+        const limit = audioContext.createWaveShaper();
+        const master = audioContext.createGain();
+        entry.gain.value = 1 / HEADROOM;
+        limit.curve = Float32Array.from({ length: 4097 }, (_, i) => {
+            const x = (i / 2048 - 1) * HEADROOM;
+            const over = Math.abs(x) - PEAK;
+            return over <= 0 ? x : Math.sign(x) * (PEAK + (1 - PEAK) * Math.tanh(over / (1 - PEAK)));
+        });
+        master.gain.value = volume;
+        entry.connect(limit);
+        limit.connect(master);
+        master.connect(audioContext.destination);
+        return { entry, master };
+    }
+
+    // 鳴らす余地を作る。いっぱいなら、いちばん小さい音が譲る。
+    function makeRoom(src, when, end, level) {
+        const together = [...namedVoices].filter(v => v.when < end && v.end > when);
+        if (together.filter(v => v.src === src).length >= POOL_SIZE_PER_SOURCE) return false;
+        if (together.length < MAX_VOICES) return true;
+        const quietest = together.reduce((a, b) => (b.level < a.level ? b : a));
+        if (quietest.level >= level) return false;
+        quietest.cancel();
+        return true;
+    }
+
+    function scheduleNamedBuffer(src, buffer, at, { gain: level, pan }) {
         const stamp = audioContext.getOutputTimestamp?.();
         const now = audioContext.currentTime;
         const when = Math.max(now, stamp?.performanceTime > 0
             ? stamp.contextTime + (at - stamp.performanceTime) / 1000
             : now + (at - performance.now()) / 1000);
-        const end = when + buffer.duration / rate;
-        const overlaps = [...namedVoices].filter(v => v.src === src && v.when < end && v.end > when);
-        if (overlaps.length >= POOL_SIZE_PER_SOURCE) return null;
+        const end = when + buffer.duration;
+        if (!makeRoom(src, when, end, level)) return null;
 
+        mixer ??= openMixer();
         const source = audioContext.createBufferSource();
         const gain = audioContext.createGain();
         const place = audioContext.createStereoPanner();
         source.buffer = buffer;
-        source.playbackRate.value = rate;
-        gain.gain.value = volume * level;
+        gain.gain.value = level;
         place.pan.value = pan;
         const release = () => {
             if (!namedVoices.delete(voice)) return;
@@ -326,7 +384,7 @@
             gain.disconnect();
             place.disconnect();
         };
-        const voice = { src, when, end, gain, level, cancel() {
+        const voice = { src, when, end, level, cancel() {
             if (!namedVoices.has(voice)) return;
             source.stop();
             release();
@@ -336,7 +394,7 @@
         try {
             source.connect(gain);
             gain.connect(place);
-            place.connect(audioContext.destination);
+            place.connect(mixer.entry);
             source.start(when);
         } catch (error) {
             release();
@@ -345,7 +403,7 @@
         return voice.cancel;
     }
 
-    function scheduleNamedHtml(src, at, { gain, rate }) {
+    function scheduleNamedHtml(src, at, gain) {
         const pool = ensureSourcePool(src);
         let audio;
         const release = () => {
@@ -364,7 +422,6 @@
                 audio = availableAudio(pool);
                 if (!audio) return release();
                 audio.addEventListener('ended', release, { once: true });
-                audio.playbackRate = rate;
                 await restartHtmlAudio(audio, Math.min(1, volume * gain));
             } catch (_error) {
                 release();
@@ -374,19 +431,19 @@
         return voice.cancel;
     }
 
-    /** gain は音量設定への倍率、rate は速さと高さ、pan は左右（−1〜1）。素材のない名前は鳴らさない。 */
-    function playNamed(name, at, { gain = 1, rate = 1, pan = 0 } = {}) {
+    /** gain は音量設定への倍率、pan は左右（−1〜1）、take は何種類かある素材の番号。素材のない名前は鳴らさない。 */
+    function playNamed(name, at, { gain = 1, pan = 0, take = 0 } = {}) {
         if (!canPlayEffect() || !Object.prototype.hasOwnProperty.call(EFFECT_SOURCES, name)) return null;
-        const src = EFFECT_SOURCES[name];
+        const src = EFFECT_SOURCES[name][take % EFFECT_SOURCES[name].length];
         const buffer = effectBuffers.get(src);
         if (buffer && audioContext.state === 'running') {
             try {
-                return scheduleNamedBuffer(src, buffer, at, { gain, rate, pan });
+                return scheduleNamedBuffer(src, buffer, at, { gain, pan });
             } catch (_error) {
                 // A browser can reject Web Audio even after decoding.
             }
         }
-        return scheduleNamedHtml(src, at, { gain, rate });
+        return scheduleNamedHtml(src, at, gain);
     }
 
     function stopNamedSounds() {
@@ -455,7 +512,7 @@
         oscA.frequency.setValueAtTime(680, now);
         oscB.frequency.setValueAtTime(1120, now);
 
-        const g = Math.max(0.02, Math.min(0.22, effectiveVolume() * 0.32));
+        const g = Math.max(0.02, Math.min(0.22, volume * 0.32));
         gain.gain.setValueAtTime(0.0001, now);
         gain.gain.exponentialRampToValueAtTime(g, now + 0.01);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
@@ -476,7 +533,7 @@
         const opts = options || {};
         const force = Boolean(opts.force);
 
-        if (!enabled && !force) return false;
+        if ((!enabled && !force) || volume <= 0) return false;
         if (!unlocked && !force) return false;
 
         const now = Date.now();
@@ -535,9 +592,7 @@
             volume = clamp(parsed, 0, 1);
             persist(STORAGE_KEYS.volume, String(volume));
             updateAllPoolVolumes();
-            namedVoices.forEach(voice => {
-                if (voice.gain) voice.gain.gain.value = volume * voice.level;
-            });
+            if (mixer) mixer.master.gain.value = volume;
         }
         return volume;
     }
@@ -576,7 +631,7 @@
         unlocked = true;
         warmupSources();
         void ensureAudioContextReady(true);
-        effectSources.forEach(src => void prepareNamedBuffer(src));
+        Object.values(EFFECT_SOURCES).flat().forEach(src => void prepareNamedBuffer(src));
         return unlocked;
     }
 

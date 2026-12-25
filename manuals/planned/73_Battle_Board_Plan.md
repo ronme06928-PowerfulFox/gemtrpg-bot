@@ -16,10 +16,9 @@
 ## 残り
 
 1. **緩急の長さ**　音源が決まってから見直す。候補は、下の「仮の音」の最後にある3か所。値は `static/js/battle/duel/pace.js` と `timeline.js`。
-2. **試作の片付け**　音源の試作が、盤面の試作（`scripts/battle_board_proto/`、`戦闘盤面の試遊.cmd`、8773番のサーバー）を使っている。終わったら、次をまとめて消す。
+2. **試作の片付け**　音の試聴は、2026-12-25 に専用のページ（`scripts/sound_lab/listen/`）へ移り、盤面の試作（`scripts/battle_board_proto/`、`戦闘盤面の試遊.cmd`、8773番のサーバー）を使わなくなった。本人と相談してから、次をまとめて消す。
    - `scripts/battle_board_proto/`、`scripts/battle_prep_proto/`、`戦闘盤面の試遊.cmd`、`_local/battle_board_proto/`、`_local/battle_prep_proto/`
    - `scripts/session_feel_proto/` の、盤面の試作に重ねる版（`build_tempo.mjs`・`serve_tempo.py`・`tempo.mjs`・`digest.mjs`）
-   - `scripts/sound_lab/board/build.py` の出力先（`_local/battle_board_proto/sounds`）は、本番の `static/audio/` へ移すか、別の置き場に替える
    - `AGENTS.md` の試作の項
 
 操作ガイド（typst）の戦闘の図と「ダブルクリックで詳細」の文は、[計画76](76_Manual_UI_Refinement_Plan.md)で直す。
@@ -48,7 +47,7 @@
 
 - **時刻と音量**　`sounds.mjs` が第38回の時間割から、鳴らす時刻・音の名前・大きさを求める。画面はそれを先読みして予約し、再生速度は時刻だけに効く。音の高さと長さは変えない。停止中は音も止まり、結果へ飛ぶと残さない。
 - **聴き比べ**　再生中の操作に「音」の欄を置き、切・小・標準・大を選ぶ。「連撃の見本」で比べる。
-- **作り方**　`python scripts/sound_lab/board/build.py` が、計画55 で取得済みの CC0 の録音と合成から `_local/battle_board_proto/sounds/` に書き出す。その後に `build.mjs` で `play.html` へ入れる。音が無い時は、欄を使えない状態にして絵だけを再生する。
+- **作り方**　`python scripts/sound_lab/board/build.py` が、計画55 で取得済みの CC0 の録音と合成から `_local/sound_lab/plans/仮の音/` に書き出す。その後に `build.mjs` で `play.html` へ入れる。音が無い時は、欄を使えない状態にして絵だけを再生する。
 - **範囲外**　広域・支援・編成変化だけの再生と、本番への接続。攻撃の種類ごとの音は、絵の描き分けを決めた後に足す。
 
 確認結果（2026-12-24）。`node --test` 107件、`check_sound`・`play`・`hand`・`special`・`prep`・`shift`・`exchange`、`check_encounters` の駒の見本と連撃の見本が合格。本人の試聴では「割といい感じに見られるようになった」。間を見る土台としてはこの仮の音を使い、音源は後でもっと良いものに替える（計画55 §10）。

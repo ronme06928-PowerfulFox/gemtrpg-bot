@@ -1,4 +1,5 @@
 """戦闘とラウンドの始まり（計画73 73-9）。題字は、その時を見た人に1回だけ流す。"""
+import re
 import subprocess
 from pathlib import Path
 
@@ -75,4 +76,40 @@ s.state({ combat_phase: 'active', round: 1 }); assert.deepEqual(s.shown, ['enter
 // 飛ばした時は、続きも流さない。
 const skip = screen(); skip.state(READY); skip.held.now = true; skip.round(1, 'ready'); skip.state({ combat_phase: 'active', round: 1 });
 skip.held.now = false; skip.cues.play(); skip.cues.drop(); skip.cues.play(); assert.deepEqual(skip.shown, ['enter']);
+""")
+
+
+def test_each_moment_is_heard_once_with_its_picture():
+    source = (ROOT / "static/js/battle/board/opening.js").read_text(encoding="utf-8")
+    for head, name in ((r"nameRound\(round\)", "round"), (r"enter\(\)", "enter")):
+        body = re.search(rf"function {head} \{{(.*?)\n\}}", source, re.S)[1]
+        assert body.count(f"sound('{name}')") == 1 and body.index("sound(") < body.index("if (light()) return")   # 軽めでも鳴らす
+    assert source.count("playNamed") == 1
+    _run("const { LEVEL } = await import('./static/js/battle/duel/sounds.js'); for (const name of ['round', 'enter', 'ready', 'victory', 'defeat']) assert.ok(LEVEL[name] > 0);")
+
+
+def test_ready_is_heard_only_when_the_server_says_everyone_has_declared():
+    _run(r"""
+globalThis.window = {}; globalThis.localStorage = { getItem: () => null };
+const { eventBus } = await import('./static/js/battle/core/EventBus.js');
+const { socketClient } = await import('./static/js/battle/core/SocketClient.js');
+const handlers = {}; window.socket = { on(name, run) { handlers[name] = run; } };
+socketClient.initialize();
+let heard = 0; eventBus.on('battle:resolve:ready', () => { heard += 1; });
+handlers.battle_state_updated({ resolve_ready: true }); assert.equal(heard, 0);   // 部屋に入った時や同期では鳴らさない
+handlers.battle_resolve_ready({ ready: true }); assert.equal(heard, 1);
+""")
+
+
+def test_only_a_decided_battle_is_heard():
+    _run(r"""
+const fs = await import('node:fs'), vm = await import('node:vm');
+const part = () => ({ setAttribute() {}, addEventListener() {}, remove() {}, querySelector: part });
+const heard = [];
+Object.assign(globalThis, { window: globalThis, document: { createElement: part, addEventListener() {}, removeEventListener() {}, body: { appendChild() {} } },
+  setTimeout() {}, BattleOpening: { sound: name => heard.push(name) } });
+vm.runInThisContext(fs.readFileSync('./static/js/visual/visual_combat_session.js', 'utf8'));
+['VICTORY', 'DEFEAT', 'RETREAT', 'INTERRUPTED'].forEach((outcome, id) => showCombatConclusionResult({ id: String(id + 1), outcome }));
+showCombatConclusionResult({ id: '1', outcome: 'VICTORY' });   // 同じ知らせがもう一度届いた
+assert.deepEqual(heard, ['victory', 'defeat']);
 """)

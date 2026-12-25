@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>戦闘の音の試聴</title>
+  <link rel="icon" href="/static/images/favicon-gem.svg">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@900&amp;family=Zen+Antique&amp;display=swap">
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="listen.css">
+</head>
+<body>
+  <div id="listen-tools">
+    <label>ラウンド <select id="listen-round"></select></label>
+    <button type="button" id="listen-start">最初から再生</button>
+    <label>件 <select id="listen-step" disabled></select></label>
+    <label><input type="checkbox" id="listen-loop"> この件を繰り返す</label>
+    <label>聴く音 <select id="listen-turn"><option value="">全部</option></select></label>
+    <div id="listen-plans" role="group" aria-label="音の案"></div>
+  </div>
+  <div id="listen-body">
+    <div id="main-content"></div>
+    <aside id="listen-sounds">
+      <table>
+        <thead><tr><th>音</th><th title="このラウンドで鳴る回数">回数</th><th>案</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </aside>
+  </div>
+  <script type="module" src="listen.js"></script>
+</body>
+</html>

@@ -258,6 +258,7 @@
         document.addEventListener('keydown', close);
         document.body.appendChild(overlay);
         if (['VICTORY', 'DEFEAT'].includes(outcome)) {
+            window.BattleOpening?.sound(outcome.toLowerCase());
             window.Fx?.play('combat-conclusion', { outcome: outcome.toLowerCase(),
                 cardEl: overlay.querySelector('.combat-conclusion-result__card'),
                 titleEl: overlay.querySelector('.combat-conclusion-result__title') }, { host: overlay });

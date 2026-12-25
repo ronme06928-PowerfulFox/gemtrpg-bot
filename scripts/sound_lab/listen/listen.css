@@ -1,0 +1,29 @@
+/* 試聴ページの操作だけ。盤面は本番の styles.css で描く。 */
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: #151823; color: #e8ecf4; font-family: "Yu Gothic UI", "Meiryo", sans-serif; }
+#listen-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 14px; }
+#listen-tools :is(button, select), #listen-sounds :is(button, select) {
+  min-height: 30px; padding: 2px 10px; color: inherit; background: #262c3d; border: 1px solid #59627a; border-radius: 6px; font: inherit; cursor: pointer;
+}
+#listen-tools :disabled { opacity: .5; cursor: default; }
+#listen-start { font-weight: 700; }
+#listen-step { max-width: 260px; }
+#listen-plans { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+#listen-plans button[aria-pressed="true"] { color: #1d1608; background: #f0d28a; border-color: #f0d28a; font-weight: 700; }
+#listen-body { display: flex; flex: 1; min-height: 0; }
+#main-content { flex: 1; min-width: 0; margin: 0; padding: 0; }
+#main-content > #visual-battle-container { height: 100%; }
+#listen-sounds { flex: 0 0 330px; overflow: auto; font-size: 13px; }
+#listen-sounds table { width: 100%; border-collapse: collapse; }
+#listen-sounds th { position: sticky; top: 0; z-index: 1; padding: 6px; background: #1c2030; text-align: left; font-weight: 600; white-space: nowrap; }
+#listen-sounds td { padding: 3px 6px; border-top: 1px solid #2b3145; }
+#listen-sounds td:nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; }
+#listen-sounds select { min-height: 26px; max-width: 120px; padding: 0 4px; }
+#listen-sounds select:disabled { border-color: transparent; background: none; appearance: none; opacity: 1; cursor: default; }
+#listen-sounds button { min-height: 26px; padding: 0 8px; }
+#listen-sounds tr.is-tried td:first-child { box-shadow: inset 3px 0 #f0d28a; font-weight: 700; }
+#listen-sounds tr.is-silent { color: #8d97ac; }
+#listen-sounds tr.is-unused { opacity: .5; }
+#listen-sounds tbody tr { transition: background-color .5s; }
+#listen-sounds tbody tr.is-heard { background-color: #6a5320; transition: none; }
+#listen-sounds tbody tr.is-heard.is-silent { background-color: #353c52; }

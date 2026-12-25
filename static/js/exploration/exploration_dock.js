@@ -27,7 +27,7 @@ if (!window.ExplorationDock) {
             );
 
             const reference = createDockGroup('参照・設定');
-            const sound = createDockButton('dock-sound-toggle-icon', 'SE切替', () => toggleSoundFxFromDock(sound));
+            const sound = createDockButton('dock-sound-toggle-icon', '効果音', () => toggleSoundMenu(sound));
             reference.append(createDockButton('dock-glossary-icon', '図鑑', () => openRoomEncyclopedia()), sound);
 
             dock.replaceChildren(explore, character, reference);

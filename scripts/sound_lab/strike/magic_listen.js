@@ -1,6 +1,7 @@
 const spells = __SPELL_AUDIO__
 const voices = new Set()
-let version = 'revised'
+const versions = ['draft', 'revised', 'current']
+let version = 'current'
 let impactOnly = false
 let context, master
 
@@ -31,7 +32,7 @@ function scheduleMagic(name, start, hits, clockAt = seconds) {
     master.connect(context.destination)
   }
   if (context.state === 'suspended') context.resume().catch(() => {
-    $('notice').textContent = '音を開始できません。初稿か修正版をもう一度選んでください。'
+    $('notice').textContent = '音を開始できません。聴きたい版をもう一度選んでください。'
   })
   const cues = spells[name][version]
   const contact = name === 'hammer' ? hammerContact : normalContact
@@ -64,6 +65,12 @@ function installMagic() {
   for (const option of Array.from(menu.options)) {
     if (!spells[option.value]) option.remove()
   }
+  menu.value = 'blade'
+  selectAttack()
+  $('power').value = '12'
+  selectAttack()
+  $('power').disabled = true
+  stop(108)
   const names = Object.keys(spells)
   const dialog = $('earDialog')
   const note = {
@@ -72,10 +79,9 @@ function installMagic() {
     needle: '射出から命中までの加速と、一瞬の通り抜け'
   }
   function update() {
-    mark('draft', version === 'draft')
-    mark('revised', version === 'revised')
+    for (const key of versions) mark(key, version === key)
     mark('impactOnly', impactOnly)
-    $('soundNote').textContent = '通常・威力12　／　' + note[menu.value] + '　｜　1・2 キーで再生'
+    $('soundNote').textContent = '通常・威力12　／　' + note[menu.value] + '　｜　1〜3 キーで再生'
   }
   function listen(key) {
     version = key
@@ -89,15 +95,15 @@ function installMagic() {
     menu.blur()
     listen(version)
   }
-  $('draft').onclick = () => listen('draft')
-  $('revised').onclick = () => listen('revised')
+  for (const key of versions) $(key).onclick = () => listen(key)
   $('impactOnly').onclick = () => { impactOnly = !impactOnly; listen(version) }
   $('volume').oninput = () => {
     if (master) master.gain.setTargetAtTime(Number($('volume').value) / 100, context.currentTime, .01)
   }
   window.addEventListener('keydown', e => {
     if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || dialog.open || e.target.tagName === 'SELECT') return
-    if (e.key === '1' || e.key === '2') listen(e.key === '1' ? 'draft' : 'revised')
+    const key = versions[Number(e.key) - 1]
+    if (key) listen(key)
   })
   let chosen
   function again() {
@@ -114,7 +120,7 @@ function installMagic() {
   }
   $('earTest').onclick = () => {
     stop()
-    $('testMode').textContent = (version === 'draft' ? '初稿' : '修正版') + (impactOnly ? '　命中だけ' : '　詠唱から')
+    $('testMode').textContent = $(version).textContent + (impactOnly ? '　命中だけ' : '　詠唱から')
     dialog.showModal()
     another()
   }

@@ -34,7 +34,7 @@ for (const { id, steps } of records) for (const { exchange } of steps) {
     const d = plan(exchange, sides), list = listOf(d);
     assert.ok(list.length, id);
     list.forEach((c, i) => {
-      assert.ok(c.name in LEVEL && c.at >= d.start && c.at < d.back && c.gain > 0 && c.rate > 0 && Math.abs(c.pan) <= 1, `${id} ${c.name} ${c.at}`);
+      assert.ok(c.name in LEVEL && c.at >= d.start && c.at < d.back && c.gain > 0 && Math.abs(c.pan) <= 1, `${id} ${c.name} ${c.at}`);
       assert.ok(!i || list[i - 1].at <= c.at);
     });
   }
@@ -48,17 +48,17 @@ const three = play('triple_free'), hits = three.beats.map(b => b.hit);
 assert.deepEqual(named(three, 'rise').map(c => c.at), hits.map(h => h - 10));
 assert.deepEqual(named(three, 'cut').map(c => c.at), hits);
 assert.deepEqual(named(three, 'sweep').map(c => c.at), hits.map(h => h + 8));
-const up = named(three, 'gather').map(c => c.rate);
-assert.ok(up[0] < up[1] && up[1] < up[2]);
-assert.equal(named(three, 'total')[0].at, three.total.at);
+// 出目が決まる時と、威力へ集まる時は鳴らさない。
+assert.deepEqual(listOf(three).filter(c => c.at < hits[0] - 10).map(c => c.name).filter(name => !['roll', 'reroll'].includes(name)), []);
+assert.ok(three.total && !listOf(three).some(c => c.at >= three.total.at));   // 合計の数字は、音なしで出す
 // 避けた打は、接触の音を出さない。
 const evade = play('evade_break');
 assert.equal(named(evade, 'evade').length, 1);
 assert.equal(named(evade, 'cut').length, evade.beats.length - 1);
-// 衝突は回数だけ。決着だけ押し合い、全て割れた時だけ砕ける。
+// 衝突は回数だけ。決着の溜めに音は足さず、全て割れた時だけ砕ける。
 const long = play('clash_longest'), clashes = long.beats.filter(b => b.type === 'clash');
 assert.deepEqual(named(long, 'clash').map(c => c.at), clashes.map(b => b.hit));
-assert.deepEqual(named(long, 'press').map(c => c.at), [clashes.at(-1).hit]);
+assert.deepEqual(listOf(long).filter(c => c.at === clashes.at(-1).hit).map(c => c.name).sort(), ['clash', 'shatter']);
 assert.deepEqual([named(long, 'shatter').length, named(long, 'chip').length], [1, clashes.length - 1]);
 assert.equal(named(play('guard_lose'), 'shatter')[0].at, play('guard_lose').beats[0].hit + 10);
 """)
@@ -68,8 +68,24 @@ def test_each_kind_of_attack_has_its_own_sound():
     _run(r"""
 for (const magic of [true, false]) for (const ranged of [true, false]) for (const form of ['slash', 'strike', 'pierce']) {
   const d = play('triple_free', [{ form, magic, ranged }, null]), hit = listOf(d).filter(c => c.at === d.beats[0].hit && !c.pan).map(c => c.name);
-  assert.ok(hit.includes(ranged ? `${form}Bolt` : { slash: 'cut', strike: 'blow', pierce: 'thrust' }[form]), `${form} ${hit}`);
+  const shot = magic ? { slash: 'blade', strike: 'hammer', pierce: 'needle' }[form] : form;
+  assert.ok(hit.includes(ranged ? `${shot}Bolt` : { slash: 'cut', strike: 'blow', pierce: 'thrust' }[form]), `${form} ${hit}`);
   assert.equal(named(d, 'circle').length > 0, ranged && magic);
+  // 飛ぶ音は、弾の形ができ始める発射の9コマ前から。
+  if (ranged) assert.equal(named(d, `${shot}Fly`)[0].at, d.beats[0].hit - (form === 'strike' ? 30 : 18) - 9);
+}
+""")
+
+
+def test_strong_melee_uses_its_own_version_instead_of_a_louder_one():
+    _run(r"""
+const strong = structuredClone(records.find(r => r.id === 'triple_free').steps[0].exchange);
+for (const e of strong.events) if (e.type === 'blow') e.power = 20;
+for (const [form, touch] of [['slash', 'cut'], ['strike', 'blow'], ['pierce', 'thrust']]) {
+  const d = plan(strong, [0, 1], [{ form, magic: false, ranged: false }, null]);
+  assert.deepEqual(named(d, `${touch}Strong`).map(c => c.at), d.beats.map(b => b.hit));
+  assert.equal(named(d, `${touch}Strong`)[0].gain, LEVEL[`${touch}Strong`]);
+  assert.deepEqual([named(d, touch).length, named(d, 'sweep').length], [0, 0]);   // 解放までを1本にしてある
 }
 """)
 
@@ -89,14 +105,25 @@ assert.ok(!list.get(2).some(c => c.name === 'gem-blessing') && !list.has(3));
 """)
 
 
+def test_repeated_sounds_take_turns_through_the_whole_round():
+    _run(r"""
+const matches = [1, 2].map(step => ({ ...still, step, scene: 'duel', play: play('clash_longest') }));
+const takes = name => [...soundsOf({ matches, gems: [] }).values()].flat().filter(c => c.name === name).map(c => c.take);
+const clashes = takes('clash');
+assert.ok(clashes.length > 3);
+assert.deepEqual(clashes, clashes.map((_, i) => i));   // 段が替わっても続きから数える
+""")
+
+
 def test_every_material_exists_and_is_small():
     source = (ROOT / "static/js/sound_fx.js").read_text(encoding="utf-8")
     levels = (ROOT / "static/js/battle/duel/sounds.js").read_text(encoding="utf-8")
-    table = re.search(r"EFFECT_SOURCES = Object\.freeze\(\{(.*?)\}\)", source, re.S)[1]
-    files = dict(re.findall(r"'?([\w-]+)'?: '(/static/audio/[\w-]+\.mp3)'", table))
-    assert {"roll", "reroll", "rise", "cut", "sweep", "swing", "blow", "rush", "thrust", "gem-blessing"} == set(files)
+    table = re.search(r"EFFECT_SOURCES = \{(.*?)\n    \}", source, re.S)[1]
+    files = {name: re.findall(r"'(/static/audio/[\w-]+\.mp3)'", paths) for name, paths in re.findall(r"'?([\w-]+)'?: \[(.*?)\]", table)}
+    level = re.search(r"LEVEL = \{(.*?)\n\};", levels, re.S)[1]
+    assert set(files) == set(re.findall(r"'?([\w-]+)'?: [\d.]+", level))   # 大きさを決めた名前は、全て素材を持つ
+    assert {name: len(paths) for name, paths in files.items() if len(paths) > 1} == {"clash": 3}   # 何度も鳴る音
     readme = (ROOT / "static/audio/README.txt").read_text(encoding="utf-8")
-    for name, path in files.items():
+    for name, path in [(name, path) for name, paths in files.items() for path in paths]:
         assert (ROOT / path.lstrip("/")).stat().st_size < 60_000, name
         assert path.rsplit("/", 1)[1] in readme, name
-        assert name in levels, name

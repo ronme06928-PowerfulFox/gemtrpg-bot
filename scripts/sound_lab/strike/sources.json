@@ -475,5 +475,86 @@
     "size": 106548,
     "sha256": "1af470fac91296a7ee3da845fe7d201dec37020b85aae046dee676d55c7f7232",
     "use": false
+  },
+  {
+    "page": "https://freesound.org/people/alegemaate/sounds/364711/",
+    "title": "Freesound - Stone dropping by alegemaate",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/364/364711_2531187-hq.mp3",
+    "size": 17120,
+    "sha256": "5241244d5c3688370b7105722a2d5b3faad711225c7dfb7d3a2451b49b4e9a38",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/CamoMano/sounds/431019/",
+    "title": "Freesound - Stone hit by CamoMano",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/431/431019_5635287-hq.mp3",
+    "size": 9360,
+    "sha256": "4931b810647c8254bc1310bcbbb02fe148c6b31d4abf0d47fa6a841ffa019057",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/Scottrex05/sounds/593486/",
+    "title": "Freesound - Marble hitting marble.wav by Scottrex05",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/593/593486_12595642-hq.mp3",
+    "size": 204336,
+    "sha256": "9cfb965fbc694556aab42ad0e447ed3d13d50a4b4cca3c231f0ac9789a54b094",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/KaleidacousticsAudio/sounds/628997/",
+    "title": "Freesound - Marbles_Hitting each other.wav by KaleidacousticsAudio",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/628/628997_13875907-hq.mp3",
+    "size": 598896,
+    "sha256": "a500684abdbde23137eaacfcc89dc2214640c0d43b77dce30f3f81334b724369",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/simone_ds/sounds/366065/",
+    "title": "Freesound - chess pieces.wav by simone_ds",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/366/366065_6040409-hq.mp3",
+    "size": 543696,
+    "sha256": "4ea4585c3a13884cca243660f1fc2796809a2b5f2f02a8921bf21d9bc0f0d187",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/el_boss/sounds/546119/",
+    "title": "Freesound - Piece Placement.mp3 by el_boss",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/546/546119_9129912-hq.mp3",
+    "size": 4320,
+    "sha256": "f7f22fb32c610b525813ac5fc913f2da5d2548eb68c949cac1c4ed79c17880e3",
+    "use": false
+  },
+  {
+    "page": "https://freesound.org/people/mh2o/sounds/351518/",
+    "title": "Freesound - chess_move_on_alabaster.wav by mh2o",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/351/351518_4502687-hq.mp3",
+    "size": 1944,
+    "sha256": "c13803890bd531fee08b167e780b0a7bab2c4e21b1b232366b8df3860792b25b",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/sgossner/sounds/375255/",
+    "title": "Freesound - Bass drum (bdrum3_p_1.wav) by sgossner",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/375/375255_2475994-hq.mp3",
+    "size": 163873,
+    "sha256": "95978b74a3bd04d1374085506108da3a18f292a61b2426ad258c3efd113a4999",
+    "use": true
+  },
+  {
+    "page": "https://freesound.org/people/cabled_mess/sounds/345622/",
+    "title": "Freesound - Frame drum_oneshot_RAW_01.wav by cabled_mess",
+    "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "src": "https://cdn.freesound.org/previews/345/345622_5450487-hq.mp3",
+    "size": 57024,
+    "sha256": "ea4ebca9af670682a2f6435896c3610f8bb87be86f7de92d130bb2ac880ff1cf",
+    "use": true
   }
 ]

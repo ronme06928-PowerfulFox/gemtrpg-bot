@@ -36,7 +36,7 @@ def texture(bank, number, start, duration, rate, low, high):
     # 音の高さと長さを一緒に変える。端の無音は録音ごとに除く。
     first = start * 48
     data = bank[number][first:first + int(duration * 48 * rate)]
-    data = signal.resample_poly(data, 100, round(rate * 100))
+    data = signal.resample_poly(data, 1000, round(rate * 1000))
     return band(data, low, high)
 
 
