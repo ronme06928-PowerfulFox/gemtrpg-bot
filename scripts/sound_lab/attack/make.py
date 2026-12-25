@@ -11,13 +11,13 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from bench import (  # noqa: E402
-    BLADE, BODY, Bench, C6, C7, F4, F6, HZ, Layer, fit, load_blessing, load_sources, measure, publish, shimmer, weight)
+    BLADE, BODY, Bench, C6, C7, F4, F6, HZ, Layer, fit, load_blessing, load_sources, fall, measure, publish, shimmer, soften, weight)
 from edges import sweep  # noqa: E402
 from magic import compose, refine  # noqa: E402
 from mix import design  # noqa: E402
 
 LOUD = -20  # 1つの攻撃を通した、聞こえる大きさの上限（LUFS-M）
-SINGLE = dict(charge=-24, heavy=-21, fall=-20, run=-24, circle=-37.3)
+SINGLE = dict(charge=-24, heavy=-21, fall=-20, run=-24, circle=-37.3, slashFly=-28.21, slashBolt=-21)
 FRAME = 1000 / 60
 STOP = 10  # 強力な攻撃が当たって止まるコマ数（pace.js の stopOf）
 # 飛ぶ音は発射の9コマ前から鳴る。そこから命中までのコマ数。
@@ -123,6 +123,19 @@ def spells(bank, blessing):
     return out
 
 
+def tear(bank):
+    """遠隔の斬撃の命中。近接（../near/）と同じく、風と鞘走りを主役にする。"""
+    b, x = Bench(bank, 1761), Layer(400)
+    x.add(b.cut(431019, 40, 60, 1, 260, 2600), .3, 0, 0, .3, 34)
+    x.add(weight(x.t, 118, .03), .22, 0)
+    x.add(fall(sweep(x, b.rng, 1725, 644, 1.7, 220), 1.2), .52, 22, .2, 10, 120)
+    x.add(b.cut(683101, 176, 200, .86, 260, 2185), .5, 26, .35, 12, 110)
+    x.add(b.cut(447808, 14115, 217, 1.15, 260, 1725), .3, 30, .45, 40, 111)
+    x.add(b.cut(581594, 418, 190, .24, 300, 1955), .3, 24, .2, 8, 110)
+    x.add(b.cut(707339, 179, 60, .3, 450, 1725), .13, 24, .25, 3, 46)
+    return soften(x.finish(b.rng, .05))
+
+
 def shots(bank):
     """遠隔の物理。飛んでくる鉄の動きを、そのまま聞かせる。名前 → 飛ぶ音, 命中。"""
     b, out = Bench(bank, 1491), {}
@@ -136,14 +149,8 @@ def shots(bank):
     x.add(sheen[:len(spin)] * spin[:len(sheen)], .16, 150, .1, 40, 12)
     x.add(b.cut(495390, 128, 150, 1, 160, 2400), .18, 10, -.25, 60, 60)
     fly = x.finish(b.rng, .02)
-    x = Layer(400)
-    x.add(b.cut(431019, 40, 60, 1, 300, 4600), .3, 0, 0, .3, 34)
-    x.add(b.cut(788532, 214, 230, 1760 / BLADE, 700, 2900), .46, 0, .05, .5, 180)
-    x.add(b.cut(581594, 418, 200, .6, 540, 4400), .56, 26, .2, 14, 110)
-    x.add(b.cut(707339, 179, 110, .6, 1000, 4800), .28, 26, .25, 6, 70)
-    x.add(b.cut(683101, 176, 180, 1, 280, 3600), .36, 40, .4, 20, 110)
-    x.add(weight(x.t, 118, .03), .26, 0)
-    out['slash'] = (fly, x.finish(b.rng, .05))
+    b.skip(400)
+    out['slash'] = (fly, tear(bank))
     # 打撃。鉄の塊が落ちて、低く響く。
     x = Layer(at(FLY['strike']) + 16)
     x.add(b.cut(447808, 14115, 300, .7, 90, 1000), .36, 120, -.15, 80, 170)
@@ -217,10 +224,13 @@ def moves(bank):
 def decided(bank):
     """名前 → 大きさを揃えた波形。"""
     out = strong(bank)
-    for name, (fly, bolt) in (spells(bank, load_blessing()) | shots(bank)).items():
+    pairs = spells(bank, load_blessing()) | shots(bank)
+    # 遠隔の斬撃は、命中だけを後から作り直した（§14.14）。飛ぶ音の大きさが動かないよう、別々に揃える。
+    single = dict(zip(('slashFly', 'slashBolt'), pairs.pop('slash')))
+    for name, (fly, bolt) in pairs.items():
         gain = level([(-FLY[name], fly), (0, bolt)])
         out |= {name + 'Fly': fly * gain, name + 'Bolt': bolt * gain}
-    for name, pcm in (moves(bank) | {'circle': circle(bank)}).items():
+    for name, pcm in (moves(bank) | single | {'circle': circle(bank)}).items():
         out[name] = fit(SINGLE[name], [pcm])[1][0]
     return out
 

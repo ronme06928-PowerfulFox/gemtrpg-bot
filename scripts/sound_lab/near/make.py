@@ -8,23 +8,14 @@ from pathlib import Path
 import sys
 
 import numpy as np
-from scipy import signal
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from bench import HZ, Bench, Layer, fall, load_sources, measure, publish  # noqa: E402
+from bench import Bench, Layer, fall, load_sources, measure, publish, soften  # noqa: E402
 from edges import swell, sweep  # noqa: E402
 
 STOP = 10  # 強力な攻撃が当たって止まるコマ数（pace.js の stopOf）
 BLADE, EDGE, SHEEN, BODY = 581594, 707339, 683101, 727551  # 刃の滑り・鋭い擦れ・鞘走り・中低域の共鳴
 WHOOSH, CAPE, STEEL = 855840, 447808, 788532
-
-
-def finishing():
-    """仕上げ。こもって聞こえる500Hz前後を6dB引き、3.2kHzから上をなだらかに丸める。"""
-    root, turn = 10**(-6 / 40), 2 * np.pi * 500 / HZ
-    wide, mid = np.sin(turn) / 1.4, -2 * np.cos(turn)
-    bell = np.array([1 + wide * root, mid, 1 - wide * root, 1 + wide / root, mid, 1 - wide / root])
-    return np.vstack([bell / bell[3], signal.butter(1, 3200, fs=HZ, output='sos')])
 
 
 def slash(b, strong):
@@ -89,11 +80,11 @@ def join(track):
 
 def decided(bank):
     """名前 → 波形。1打を通して、通常は −20、強力は −19 LUFS-M に揃える。"""
-    finish, out = finishing(), {}
+    out = {}
     for seed, render, parts, heavy in ((1701, slash, dict(rise=104, cut=114, sweep=122), 'cutStrong'),
                                        (1741, pierce, dict(rush=108, thrust=114), 'thrustStrong')):
         for strong in (False, True):
-            track = [(frame, signal.sosfilt(finish, pcm, axis=0)) for frame, pcm in render(Bench(bank, seed + strong), strong)]
+            track = [(frame, soften(pcm)) for frame, pcm in render(Bench(bank, seed + strong), strong)]
             loud, peak = measure(track)
             gain = min(10**((-20 + strong - loud) / 20), .82 / peak)
             # 強力な版は、命中から抜けるまでを1本にする。踏み込みは通常と同じ音。
