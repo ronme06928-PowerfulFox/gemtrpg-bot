@@ -1,17 +1,20 @@
 # 計画77　立ち絵の工房｜作業引き継ぎ
 
-## 現在地（2026-12-25・第1段階 第35回まで）
+## 現在地（2026-12-25・最初の版 段階4まで完了）
 
-プレイヤーが男女の素体と画像パーツを組み合わせ、絵を描かずに立ち絵を作る。素材制作時に画像生成を使い、利用時はブラウザ内で合成する。[試作本体](index.html) を直接開く。本番未接続。サーバーの起動や本番用ビルドは不要。同じ作業フォルダで再開する。第35回時点の試作一式は未コミットで、別のチェックアウトには含まれない。
+プレイヤーが男女の素体と画像パーツを組み合わせ、絵を描かずに立ち絵を作る。素材制作時に画像生成を使い、利用時はブラウザ内で合成する。本体は `static/portrait_maker/`（`index.html`・`maker.css`・`maker.js`・`parts/*.webp`）。アプリでは画像を選ぶ窓の「工房で作る」から枠で開く（`static/js/image_picker.js` の `setupPortraitMaker`。枠に付けた `onPortrait` へ絵を渡す。仕様は E02 §6）。画素を読むためファイルを直接開くと動かない。`python scripts/maker77/page.py` を動かして `http://127.0.0.1:8777/index.html` を開く。素材を分ける前（第35回）は 697e4f67 にコミット済み。選んだパーツの記録は画像と一緒に `image_registry.build` へ保存し、ギャラリーの「作り直す」で開く（F01「画像の送信と切り抜き」）。段階1〜4はコミット済み・未push。
 
 - 前髪7種 × 後ろ髪5種、横髪2種。第34回に「流し前髪」、第35回に「真ん中分け」を追加。頭・前髪・横髪は男女共通。横髪は「ぱっつん」「無造作」で選べる。後ろ髪の「ボブ」は、男性では追加なし、女性では専用の絵を使い、横髪の選択欄を隠す。結び髪は後ろ髪に含む。
 - 目・眉・口・頬を個別に選べる。第22回から「笑顔」は通常目、「含み笑い」は第21回の笑み目、「喜び」は閉じ目。下まぶたを持ち上げた目は含みがあると本人が感じたため、「笑顔」から分けた。
 - 衣装9種（街着・礼服などを含む）、左右の手は各17択、耳と尾は狐・猫・狼・兎・犬・なしを別々に選択。色替え、固定と再抽選、直前の抽選取消、編集用ファイルの保存・復元、1254×1254の透過画像出力あり。
-- 第33回の見本は手元の `_local/maker77-female33.png`（女性4体の前後比較）、`_local/maker77-female34.png`（流し前髪と全後ろ髪）、`_local/maker77-female35.png`（真ん中分けと全後ろ髪）、`_local/maker77-random33.png`（固定12体）。男性の目13種は `_local/maker77-eyes31.png`。第29回の見本は [02・06・10・12の前後比較](https://chatgpt.com/library?file_id=libfile_28713e1c8cb881918d426027f5398227&account_id=personal) と [固定12体](https://chatgpt.com/library?file_id=libfile_aac418a6ffbc81918006bdfb2d3e8d31&account_id=personal)。手元は `_local/maker77-head29.png`、`_local/maker77-random29.png`。第27回の基準画像は従来の保存先に残した。実戦画面は未確認。
+- 見本は手元の `_local/maker77-battle.png`（戦闘画面の2対2と6対6）と `_local/maker77-finish.png`（色替えの前後）。
 
-## 次の候補
+## 次の作業
 
-- 未定。
+- 最初の版の4段階は完了。次は本人の試遊と、コミット・本番反映の指示を待つ。本物の Cloudinary への送信は未確認。
+- `maker.js`・`maker.css` を直したら `npm run build` を実行する。版の印（`?v=`）が付き、ブラウザに古いコードが残らない。`parts/` の画像には印が無く、最長1日残る。
+- `state` の項目を増減すると、それより前の記録は `validBuild` で読めなくなり、初期の姿で開く。
+- 段階4で直したこと：髪は前後とも `dyeHair` の1つの式で塗る（紫のリボンだけ残す）。立ち耳と尾は `tintFur` で毛と淡い毛の割合を求め、毛の分だけ替える。衣装は `dye` で布を塗った後、境目の画素を周りの2色の割合に分けて布の分だけ替える。`materials` の `dark` は線と見なす暗さ。検査は `check_finish`。
 - 第27回の無造作＋外はねは本人承認済み。形・色・配置を維持する。パーツ追加は保留。
 
 第33回は女性の頭を男性と共通にした（`paintHead`）。ボブは `hasBob` のときだけ描き、横髪まで一体の「流し前髪」「真ん中分け」以外では `paintBobSides` が `bobOpening` の外側を横髪として敷く。横髪まで一体の前髪と素材の対応は `wholeHair`。魔術師の衣装は `prepareRobe` が襟から下を切り出す。
@@ -43,20 +46,19 @@
 ### 外部で髪素材を作る手順
 
 1. 基準の男性の絵 `hair_sources/maker77-gemini-input.png` を外部の画像生成に渡し、髪だけを描き直させる。
-2. 描き直した絵から髪だけを抜き出し、1024×1024の透過画像にする。元の絵と抜き出した素材を `hair_sources/` に保存する。
-   女性の髪は `hair_sources/maker77-female-input.png` を渡す。ボブは `maker77-hair-bob.png`。頭の輪郭と横髪を保って前髪だけを替えるときは `maker77-female-bob-input.png` を渡す（真ん中分けは `maker77-hair-mannaka.png`）。
+2. 描き直した絵から髪だけを抜き出し、1024×1024の透過画像にする。元の絵を `hair_sources/`、抜き出した素材を `parts/` に保存する。
+   女性の髪は `hair_sources/maker77-female-input.png` を渡す。ボブは `parts/hair-bob.png`。頭の輪郭と横髪を保って前髪だけを替えるときは `maker77-female-bob-input.png` を渡す（真ん中分けは `parts/hair-mannaka.png`）。
 3. 1254角の描画領域の (242, 0) に760×760で配置する。額出し・中央の毛束・斜め流しは横髪まで一体で、従来の頭髪・横髪を重ねない。額出しでは人の耳が見えてよい。色替えと肌だけに重ねる額の影は合成時に処理する。
 
-リポジトリ直下から実行する。約23メガバイトの `index.html` には画像が文字列で入っている。次は閲覧用。省略後の内容をファイルに書き戻さない。
+### 素材を替える手順
+
+原画（PNG）は `parts/` に置く。替えたら次を実行し、`static/portrait_maker/parts/` の WebP を作り直す。色を見分けて塗り替える4枚は `LOSSLESS` で可逆にしている。
 
 ```powershell
-$source = Get-Content scripts/maker77/index.html -Encoding utf8 |
-  Where-Object { $_ -notmatch 'data:image/[^;]+;base64,' }
-$source | Select-String 'function (paintHead|drawFringe|paintTies)\(' -Context 0,12
-git status --short -uall -- scripts/maker77 manuals/planned/77* manuals/planned/maker77
+python scripts/maker77/build_parts.py
 ```
 
-| 目的 | 本体内の検索語 |
+| 目的 | `maker.js` の検索語 |
 |---|---|
 | 合成順・素体 | `draw`、`prepareRobe`、`drawBody`、`paintHead`、`paintFace` |
 | 髪 | `hairstyles`、`hairSheet`、`extraHair`、`externalHair`、`colorBack`、`hasBob`、`paintBobSides`、`paintSides`、`drawFringe`、`paintTies` |

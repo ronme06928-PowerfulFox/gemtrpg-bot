@@ -6,6 +6,8 @@ import sys
 from review_quality import ROOT, SETUP, cases
 from playwright.sync_api import sync_playwright
 
+from page import serve
+
 BASE = ROOT / "_local/maker77-round28-before.json"
 TARGETS = [6, 9, 11]
 APPLY = """async ({hair,iris,face,...parts})=>{
@@ -23,10 +25,10 @@ def png(path, data):
 def review(baseline=False, round_number=28):
     base = BASE if round_number == 28 else ROOT / f"_local/maker77-round{round_number}-before.json"
     targets = TARGETS if round_number == 28 else [1, 5, 9, 11]
-    with sync_playwright() as p:
+    with serve() as url, sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome")
         page = browser.new_page()
-        page.goto((ROOT / "scripts/maker77/index.html").as_uri())
+        page.goto(url)
         page.wait_for_selector("body.ready")
         page.evaluate(SETUP)
         reference = page.evaluate("canvas.toDataURL()")

@@ -3,6 +3,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from page import serve
+
 ROOT = Path(__file__).resolve().parents[2]
 SETUP = """() => {
   Object.assign(state,initial,{bodyType:1,outfit:8,front:3,back:3,ears:5,tail:5,
@@ -13,10 +15,10 @@ SETUP = """() => {
 
 
 def review():
-    with sync_playwright() as p:
+    with serve() as url, sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome")
         page = browser.new_page()
-        page.goto((Path(__file__).parent / "index.html").resolve().as_uri())
+        page.goto(url)
         page.wait_for_selector("body.ready")
         page.evaluate(SETUP)
         page.evaluate("""async()=>{

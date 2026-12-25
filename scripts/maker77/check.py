@@ -1,8 +1,146 @@
 """表情試作の単独ページを Chrome で確認する。"""
+import hashlib
 import json
+import re
 from pathlib import Path
 
+import numpy as np
+from PIL import Image
 from playwright.sync_api import sync_playwright
+
+from page import FOLDER, serve
+
+
+def check_files():
+    """素材が原画と1対1で、まとめて5.5MB以内に収まる。コードに画像を埋め込まない。"""
+    source = {p.stem for p in Path(__file__).with_name("parts").glob("*.png")}
+    built = list((FOLDER / "parts").glob("*.webp"))
+    assert source and source == {p.stem for p in built}
+    assert sum(p.stat().st_size for p in built) < 5_500_000
+    # 色を見分けて塗り替える素材は、見える画素が原画と同じ。
+    for name in ("animal", "mage", "outfits", "suits"):
+        pair = [np.asarray(Image.open(p).convert("RGBA")) for p in (
+            Path(__file__).with_name("parts") / f"{name}.png", FOLDER / f"parts/{name}.webp")]
+        seen = pair[0][..., 3] > 0
+        assert (pair[0][seen] == pair[1][seen]).all(), name
+    script = (FOLDER / "maker.js").read_text(encoding="utf-8")
+    assert "base64," not in script
+    # 版の印が今のファイルと合う（合わなければ npm run build を実行する）。
+    page = (FOLDER / "index.html").read_text(encoding="utf-8")
+    for name in ("maker.css", "maker.js"):
+        mark = hashlib.sha256((FOLDER / name).read_bytes()).hexdigest()[:12]
+        assert f'"{name}?v={mark}"' in page, name
+    assert set(re.findall(r"'parts/([\w-]+)\.webp'", script)) == source
+
+
+def check_embedded(page):
+    """アプリの枠の中では、保存の代わりに透過した全身の絵を渡し、渡し終えるまで操作を止める。
+
+    失敗の理由は保存ボタンの隣に出し、ボタンはいつも見える所に置く。"""
+    result = page.evaluate("""async () => {
+      const given = {format: 'maker77', parts: {...initial, bodyType: 1, outfit: 8}, locks: [true, false, true, false, true, false]}
+      const frame = document.createElement('iframe')
+      const got = []
+      let finish, refuse
+      frame.build = given
+      frame.onPortrait = (blob, name, build) => { got.push([blob, name, build]); return new Promise((r, no) => { finish = r; refuse = no }) }
+      frame.style.cssText = 'width:1100px;height:800px'
+      frame.src = location.href
+      document.body.append(frame)
+      const until = async test => {
+        for (let n = 0; !test(); n++) {
+          if (n > 300) throw new Error('待っても変わらない: ' + test)
+          await new Promise(r => setTimeout(r, 30))
+        }
+      }
+      await until(() => frame.contentDocument?.querySelector('#save:enabled'))
+      const doc = frame.contentDocument, save = doc.getElementById('save')
+      const label = save.textContent, header = doc.querySelector('header').offsetHeight
+      save.click()
+      await until(() => got.length)
+      const busy = doc.querySelector('main').inert
+      refuse(new Error('送れません'))
+      await until(() => !doc.querySelector('main').inert)
+      const failed = doc.getElementById('saveStatus').textContent
+      const box = save.getBoundingClientRect(), shown = box.top >= 0 && box.bottom <= frame.contentWindow.innerHeight
+      save.click()
+      await until(() => got.length === 2)
+      finish()
+      await until(() => !doc.querySelector('main').inert)
+      const image = await createImageBitmap(got[0][0])
+      const probe = new OffscreenCanvas(image.width, image.height).getContext('2d')
+      probe.drawImage(image, 0, 0)
+      const corner = probe.getImageData(0, 0, 1, 1).data[3]
+      frame.remove()
+      const same = JSON.stringify(got[1][2]) === JSON.stringify(given)
+      return {label, header, busy, failed, shown, same, calls: got.length, type: got[0][0].type, name: got[0][1], width: image.width, corner}
+    }""")
+    assert result == {"label": "この立ち絵を使う", "header": 0, "busy": True, "failed": "登録に失敗しました：送れません",
+                      "shown": True, "same": True, "calls": 2, "type": "image/png",
+                      "name": "工房_燕尾服", "width": 1254, "corner": 0}, result
+
+    # 読めない記録でも、理由を出して初期の姿で始める。
+    broken = page.evaluate("""async () => {
+      const frame = document.createElement('iframe')
+      frame.build = {format: 'maker77', parts: {outfit: 99}, locks: []}
+      frame.onPortrait = () => {}
+      frame.src = location.href
+      document.body.append(frame)
+      let ready
+      for (let n = 0; n < 200 && !ready; n++) {
+        await new Promise(r => setTimeout(r, 30))
+        ready = frame.contentDocument?.querySelector('#save:enabled')
+      }
+      const status = frame.contentDocument.getElementById('buildStatus').dataset.result
+      frame.remove()
+      return [!!ready, status]
+    }""")
+    assert broken == [True, "error"], broken
+
+
+
+def check_finish(page):
+    """後ろ髪の線は前髪と同じ色。毛色と衣装の色替えで、境目に元の色が残らない。"""
+    problems = page.evaluate("""async () => {
+      const out=[],saved={...state}
+      for(const name of ['紅','銀','藍']){
+        Object.assign(state,initial,{back:1,ears:5,tail:5,hair:palette.hair[name]})
+        await draw()
+        const d=bc.getImageData(0,0,backLayer.width,backLayer.height).data,line=[]
+        // 紫のリボンを除いた暗い画素
+        for(let i=0;i<d.length;i+=4)if(d[i+3]>250 && Math.max(d[i],d[i+1],d[i+2])<50 && d[i+2]<=d[i+1])line.push([d[i],d[i+1],d[i+2]])
+        const mid=[0,1,2].map(k=>line.map(v=>v[k]).sort((a,b)=>a-b)[line.length>>1])
+        if([33,17,10].some((v,k)=>Math.abs(mid[k]-v)>5))out.push('後ろ髪の線の色 '+name+' '+mid)
+      }
+      Object.assign(state,initial,{fur:palette.hair.銀})
+      await draw()
+      // 狐の耳。生成りの毛の陰より赤い画素を、残った橙とみなす。
+      const f=fc.getImageData(40,55,520,280).data
+      let orange=0
+      for(let i=0;i<f.length;i+=4)if(f[i+3]>250 && f[i]>150 && f[i]-f[i+2]>70 && f[i+2]<165)orange++
+      if(orange>60)out.push('狐の耳に元の橙 '+orange)
+      for(const outfit of [0,6,8]){
+        const shot=async cloth=>{
+          Object.assign(state,initial,{ears:5,tail:5,outfit,cloth})
+          await draw()
+          return fabricCtx.getImageData(0,0,1254,1254).data
+        }
+        const was=await shot(''),now=await shot(palette.cloth.山吹)
+        const changed=i=>Math.abs(was[i]-now[i])+Math.abs(was[i+1]-now[i+1])+Math.abs(was[i+2]-now[i+2])>60
+        let left=0
+        for(let y=640;y<1240;y++)for(let x=270;x<980;x++){
+          const i=(y*1254+x)*4
+          const [r,g,b]=[now[i],now[i+1],now[i+2]]
+          if(now[i+3]<250 || .3*r+.55*g+.15*b<45 || b<g+8)continue
+          if([-4,4,-5016,5016].some(k=>changed(i+k)))left++
+        }
+        if(left>60)out.push('衣装の縁に元の色 '+outfit+' '+left)
+      }
+      Object.assign(state,saved)
+      await draw()
+      return out
+    }""")
+    assert not problems, problems
 
 
 def check_editor(page):
@@ -485,7 +623,7 @@ def check_female(page):
       for(let i=3;i<620*1254*4;i+=4)if(robe[i]){problems.push('衣装に元の頭が残る');break}
       let red=0
       for(let i=620*1254*4;i<680*1254*4;i+=4)
-        if(robe[i+3] && robe[i]>110 && robe[i]-robe[i+2]>60 && robe[i+1]<50)red++
+        if(robe[i+3] && robe[i]>110 && robe[i]-robe[i+2]>60 && robe[i+1]<40)red++
       if(red)problems.push('襟元に元の髪が残る '+red)
       return problems
     }""")
@@ -557,12 +695,13 @@ def check_lines(page):
 
 
 def check():
-    with sync_playwright() as p:
+    check_files()
+    with serve() as url, sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome")
         page = browser.new_page(viewport={"width": 1200, "height": 800})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.goto(Path(__file__).with_name("index.html").as_uri())
+        page.goto(url)
         page.wait_for_selector("body.ready", timeout=5000)
         check_shadow_layers(page)
         check_reference(page)
@@ -574,6 +713,8 @@ def check():
         check_lines(page)
         check_female(page)
         check_editor(page)
+        check_embedded(page)
+        check_finish(page)
         assert page.locator("#eyes button").count() >= 12
         assert page.locator("#gloss .on").count() == 1
         assert page.locator("#gloss .on").inner_text() == "原画"

@@ -6,6 +6,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from page import serve
+
 ROOT = Path(__file__).resolve().parents[2]
 HEAD = ROOT / "_local/maker77-head27.png"
 PARTY = ROOT / "manuals/planned/maker77/party.png"
@@ -40,10 +42,10 @@ def uri(path):
 
 
 def review(baseline=False):
-    with sync_playwright() as p:
+    with serve() as url, sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome")
         page = browser.new_page()
-        page.goto(Path(__file__).with_name("index.html").as_uri())
+        page.goto(url)
         page.wait_for_selector("body.ready")
         page.evaluate(SETUP)
         if baseline and HEAD.exists():

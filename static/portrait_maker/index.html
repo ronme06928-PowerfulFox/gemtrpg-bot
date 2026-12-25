@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ジェムリア ｜ 立ち絵の工房</title>
+<link rel="stylesheet" href="maker.css?v=25fb0568cf4b">
+<main>
+<header><h1>✦ ジェムリア　立ち絵の工房</h1><small id="wearing"></small></header>
+<article>
+<aside>
+<div id="stage"><canvas width="1254" height="1254"></canvas></div>
+<div class="row"><button id="zoom">顔を拡大</button><button id="dice">表情をおまかせ</button></div>
+<div id="controls">
+  <small>再抽選で残す部分にチェック</small>
+  <div id="locks">
+    <label><input type="checkbox" id="lockFace" checked>顔</label>
+    <label><input type="checkbox" id="lockHair" checked>髪・髪飾り</label>
+    <label><input type="checkbox" id="lockAnimal">獣耳・尾</label>
+    <label><input type="checkbox" id="lockOutfit">衣装・宝石</label>
+    <label><input type="checkbox" id="lockRight">右手</label>
+    <label><input type="checkbox" id="lockLeft">左手</label>
+  </div>
+  <div class="row"><button id="reroll">再抽選</button><button id="undoRoll" disabled>抽選を取り消す</button></div>
+  <div class="row"><button id="exportBuild">編集データを保存 ↓</button><button id="importBuild">編集データを開く</button></div>
+  <input id="buildFile" type="file" accept=".json,application/json" hidden>
+  <small id="buildStatus" role="status">編集データを開くと、保存した姿から再開できます。</small>
+</div>
+</aside>
+<section>
+<h2>素体</h2><div id="bodyType" class="options"></div>
+<h2>衣装</h2>
+<div class="options" id="outfit"></div>
+<details open>
+  <summary id="holdings">持ち物</summary>
+  <h2>右手（画面左）</h2><div id="right" class="options"></div>
+  <h2>左手（画面右）</h2><div id="left" class="options"></div>
+  <div class="row"><button id="swapHands">左右を入れ替え</button><button id="emptyHands">両手を空にする</button></div>
+</details>
+<h2 id="area">衣装の色</h2>
+<div class="options" id="cloth"><button id="original" value="">元の色</button></div>
+<h2>胸元の宝石</h2>
+<div class="options" id="gem"></div>
+<div class="options" id="stone" style="margin-top:10px"></div>
+<h2>髪飾り</h2><div class="options" id="clip"></div>
+<h2>表情を選ぶ</h2><div id="presets" class="options"></div>
+<h2>目</h2><div id="eyes" class="options"></div>
+<div class="adjust">
+  <label>目の高さ<output id="eyeHeightValue"></output><input id="eyeHeight" type="range" min="-14" max="12" value="0"></label>
+  <label>口の高さ<output id="mouthHeightValue"></output><input id="mouthHeight" type="range" min="-10" max="12" value="0"></label>
+  <label>目の間隔<output id="spacingValue"></output><input id="spacing" type="range" min="-16" max="12" value="0"></label>
+  <label>目の大きさ<output id="sizeValue"></output><input id="size" type="range" min="85" max="110" value="100"></label>
+</div>
+<h2>眉</h2><div id="brow" class="options"></div>
+<h2>口</h2><div id="mouth" class="options"></div>
+<h2>頬</h2><div id="cheek" class="options"></div>
+<h2>前髪</h2><div class="options" id="front"></div>
+<div id="sidePicker" hidden>
+  <h2>横髪</h2><div class="options" id="side"></div>
+</div>
+<small id="sideHint" hidden>横髪は「ぱっつん」「無造作」で選べます。</small>
+<h2>後ろ髪</h2><div class="options" id="back"></div>
+<h2>髪色</h2><div class="options" id="hair"></div>
+<div id="glossPicker"><h2>目の絵柄</h2><div class="options" id="gloss"></div></div>
+<h2>瞳の色</h2><div class="options" id="iris"></div>
+<h2>獣耳</h2><div class="options" id="ears"></div>
+<h2>尻尾</h2><div class="options" id="tail"></div>
+<h2>毛色　<label><input type="checkbox" id="sync" style="width:18px;height:18px;vertical-align:middle;accent-color:#ffdc93"> 髪色に合わせる</label></h2>
+<div class="options" id="fur"></div>
+</section>
+</article>
+<footer><button id="reset">初期状態に戻す</button><small id="saveStatus" role="status">拡大中も背景を透過した全身を保存します。</small><button id="save" disabled>立ち絵を保存 ↓</button></footer>
+</main>
+<script src="maker.js?v=dba5eb3c8567"></script>
+</html>

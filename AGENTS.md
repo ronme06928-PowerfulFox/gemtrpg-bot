@@ -19,7 +19,7 @@
 
 ## 計画77　立ち絵の工房（キャラメーカー）
 
-この作業を再開するときは [作業引き継ぎ](scripts/maker77/README.md) を先に読む。過去の会話や計画書の通読は不要。画像を埋め込んだ `scripts/maker77/index.html` は全文を出力しない。区切りごとに引き継ぎの現在地・検証結果・次の作業を更新する。
+この作業を再開するときは [作業引き継ぎ](scripts/maker77/README.md) を先に読む。過去の会話や計画書の通読は不要。工房の本体は `static/portrait_maker/`、原画と検査は `scripts/maker77/`。原画を替えたら `python scripts/maker77/build_parts.py` で配布用の画像を作り直す。工房の JS・CSS を直したら `npm run build` で版の印を付ける。区切りごとに引き継ぎの現在地・検証結果・次の作業を更新する。
 
 ## プロジェクト概要
 

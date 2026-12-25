@@ -3,6 +3,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from page import serve
+
 
 ROOT = Path(__file__).resolve().parents[2]
 CASES = [
@@ -53,10 +55,10 @@ REVIEW = """async cases=>{
 
 
 def review():
-    with sync_playwright() as p:
+    with serve() as url, sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome")
         page = browser.new_page(viewport={"width": 1120, "height": 1740})
-        page.goto(Path(__file__).with_name("index.html").as_uri())
+        page.goto(url)
         page.wait_for_selector("body.ready")
         page.evaluate(REVIEW, CASES)
         page.locator("#review").screenshot(path=ROOT / "_local" / "maker77-round20.png")

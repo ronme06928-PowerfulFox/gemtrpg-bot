@@ -13,6 +13,7 @@
  *
  * ビルド後、static/index.html の `?v=` を成果物のコンテンツハッシュで書き換える
  * (キャッシュバスティング)。Render は Python 環境で Node を持たないため、
+ * 立ち絵の工房 (static/portrait_maker/) にも同じ印を付ける。
  * 成果物 (static/dist/*) はリポジトリにコミットして運用する。
  */
 import { build, transform } from 'esbuild';
@@ -139,10 +140,23 @@ function shortHash(content) {
   return createHash('sha256').update(content).digest('hex').slice(0, 12);
 }
 
-async function buildClassicBundle() {
+// 立ち絵の工房（独立ページ）は束ねず、キャッシュを切るための版の印だけ付ける。
+async function markPortraitMaker() {
+  const dir = path.join(STATIC, 'portrait_maker');
+  let html = await readFile(path.join(dir, 'index.html'), 'utf8');
+  for (const name of ['maker.css', 'maker.js']) {
+    const hash = shortHash(await readFile(path.join(dir, name)));
+    html = html.replace(new RegExp(`${name}\\?v=[^"]*`), `${name}?v=${hash}`);
+  }
+  await writeFile(path.join(dir, 'index.html'), html, 'utf8');
+  return shortHash(html);
+}
+
+async function buildClassicBundle(makerHash) {
   const notes = await readFile(path.join(ROOT, 'data/skill_no_correction_notes.json'), 'utf8');
   const tagNames = await readFile(path.join(ROOT, 'data/skill_tag_names.json'), 'utf8');
-  const parts = [`const catalogNoCorrectionNotes = ${notes};`, `const skillTagNames = ${tagNames};`];
+  const parts = [`const catalogNoCorrectionNotes = ${notes};`, `const skillTagNames = ${tagNames};`,
+    `const portraitMakerVersion = '${makerHash}';`];
   for (const rel of CLASSIC_SCRIPTS) {
     const abs = path.join(STATIC, rel);
     const src = await readFile(abs, 'utf8');
@@ -221,7 +235,7 @@ async function updateIndexHtmlVersions(appHash, battleHash, cssHash) {
 
 async function main() {
   await mkdir(DIST, { recursive: true });
-  const appHash = await buildClassicBundle();
+  const appHash = await buildClassicBundle(await markPortraitMaker());
   const battleHash = await buildBattleBundle();
   const cssHash = await buildCssBundle();
   await updateIndexHtmlVersions(appHash, battleHash, cssHash);

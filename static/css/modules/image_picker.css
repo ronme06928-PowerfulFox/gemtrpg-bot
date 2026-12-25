@@ -38,3 +38,44 @@
     transform: translateY(-2px);
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
 }
+
+/* 立ち絵の工房 */
+.image-card-remake {
+    display: block;
+    margin: 0 auto 6px;
+    padding: 3px 12px;
+    font-size: 0.85em;
+}
+
+.image-picker-maker {
+    margin-left: auto;
+}
+
+.portrait-maker-window {
+    display: flex;
+    flex-direction: column;
+    width: min(1120px, 96vw);
+    max-width: none;
+    height: 94vh;
+    max-height: none;
+    padding: 0;
+    overflow: hidden;
+}
+
+.portrait-maker-window .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 0;
+    padding: 10px 20px;
+}
+
+.portrait-maker-window .modal-header h3 {
+    margin: 0;
+}
+
+.portrait-maker-window iframe {
+    flex: 1;
+    width: 100%;
+    border: 0;
+}

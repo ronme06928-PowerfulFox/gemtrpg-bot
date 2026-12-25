@@ -42,6 +42,7 @@ function openImagePicker(onSelect, pickType = 'character') {
                     <button class="tab-btn active" data-tab="gallery">📚 ギャラリー</button>
                     <button class="tab-btn" data-tab="upload">⬆️ 新規アップロード</button>
                     <button class="tab-btn" data-tab="defaults">✨ デフォルト素材</button>
+                    ${pickType === 'background' ? '' : '<button class="btn-set is-primary image-picker-maker">🧵 工房で作る</button>'}
                 </div>
 
                 <!-- タブコンテンツ -->
@@ -142,8 +143,12 @@ function openImagePicker(onSelect, pickType = 'character') {
         };
     });
 
+    const openMaker = setupPortraitMaker(modal, onSelect);
+    const makerBtn = modal.querySelector('.image-picker-maker');
+    if (makerBtn) makerBtn.onclick = () => openMaker();
+
     // ギャラリータブの初期化 (pickTypeを渡す)
-    loadGalleryImages(modal, onSelect, '', pickType);
+    loadGalleryImages(modal, onSelect, '', pickType, openMaker);
 
     // アップロードタブの初期化
     setupUploadTab(modal, onSelect, pickType);
@@ -157,7 +162,7 @@ function openImagePicker(onSelect, pickType = 'character') {
     searchInput.oninput = () => {
         clearTimeout(searchTimeout);
         searchTimeout = setTimeout(() => {
-            loadGalleryImages(modal, onSelect, searchInput.value, pickType);
+            loadGalleryImages(modal, onSelect, searchInput.value, pickType, openMaker);
         }, 300);
     };
 }
@@ -198,18 +203,62 @@ async function preparePickerUpload(file, type) {
     }
 }
 
-async function uploadPickerImage(file, {name, type, visibility}) {
+async function uploadPickerImage(file, {name, type, visibility, build}) {
     const formData = new FormData();
     formData.append('file', file, file.name || 'image.webp');
     formData.append('name', name);
     formData.append('type', type);
     if (visibility === 'gm') formData.append('visibility', visibility);
+    if (build) formData.append('build', JSON.stringify(build));
     const response = await fetch('/api/upload_image', {
         method: 'POST', body: formData, credentials: 'include'
     });
     const data = await response.json();
     if (!response.ok || !data.url) throw new Error(data.error || '画像を送信できません');
     return data;
+}
+
+/**
+ * 立ち絵の工房を開く関数を返す。閉じても、画像を選ぶ窓がある間は作りかけの姿を残す。
+ * 記録（build）を渡すと、その姿から始める。
+ * 工房は短いグローバル名を使う独立ページなので、枠で開く（static/portrait_maker/）。
+ */
+function setupPortraitMaker(modal, onSelect) {
+    let layer = null;
+    return build => {
+        const opening = !layer;
+        if (opening) {
+            layer = document.createElement('div');
+            layer.className = 'modal-backdrop portrait-maker-layer';
+            layer.innerHTML = `
+                <div class="modal-content portrait-maker-window">
+                    <div class="modal-header">
+                        <h3>🧵 立ち絵の工房</h3>
+                        <button class="modal-close-btn btn-set" aria-label="画像の選択に戻る">×</button>
+                    </div>
+                    <iframe title="立ち絵の工房"></iframe>
+                </div>
+            `;
+            applySystemWindow(layer.querySelector('.portrait-maker-window'));
+            layer.querySelector('.modal-close-btn').onclick = () => { layer.style.display = 'none'; };
+            layer.querySelector('iframe').onPortrait = async (blob, name, build) => {
+                // 失敗は工房へ投げ返し、保存ボタンの隣に理由を出す。
+                const file = await preparePickerUpload(blob, 'character');
+                const uploaded = await uploadPickerImage(file, {name, type: 'character', build});
+                if (!modal.isConnected) return;
+                // 透過した全身の絵なので、切り抜かずにそのまま使う。
+                onSelect({...uploaded, originalUrl: uploaded.url, croppedUrl: uploaded.url});
+                modal.remove();
+            };
+            modal.appendChild(layer);
+        }
+        if (opening || build) {
+            const frame = layer.querySelector('iframe');
+            frame.build = build;
+            frame.src = `/static/portrait_maker/index.html?v=${portraitMakerVersion}`;
+        }
+        layer.style.display = 'flex';
+    };
 }
 
 async function maybeCropImageSelection(imageData, pickType) {
@@ -445,7 +494,7 @@ function openImageCropperModal(imageData) {
 /**
  * ギャラリー画像を読み込んで表示
  */
-async function loadGalleryImages(modal, onSelect, query = '', pickType = 'character') {
+async function loadGalleryImages(modal, onSelect, query, pickType, openMaker) {
     const container = modal.querySelector('#gallery-images');
     container.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; padding: 20px; color: var(--ui-sub);">読み込み中...</div>';
 
@@ -476,6 +525,16 @@ async function loadGalleryImages(modal, onSelect, query = '', pickType = 'charac
                 onSelect(selected);
                 modal.remove();
             }, true); // ★ 削除ボタン有効
+            if (img.build && pickType === 'character') {
+                const remakeBtn = document.createElement('button');
+                remakeBtn.className = 'btn-set image-card-remake';
+                remakeBtn.textContent = '作り直す';
+                remakeBtn.onclick = event => {
+                    event.stopPropagation(); // 選択イベントを阻止
+                    openMaker(img.build);
+                };
+                card.appendChild(remakeBtn);
+            }
             container.appendChild(card);
         });
 

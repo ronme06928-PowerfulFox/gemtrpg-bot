@@ -572,6 +572,12 @@ def upload_image():
         return jsonify({'error': validation.error}), 400
     file.stream.seek(0)
 
+    from manager.image_manager import read_portrait_build, register_image
+    try:
+        build = read_portrait_build(request.form['build']) if 'build' in request.form else None
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
+
     upload_type = request.form.get('type', 'character') # 'character' or 'background'
 
     cloudinary_folder = "gemtrpg/characters"
@@ -589,7 +595,6 @@ def upload_image():
         logging.info(f"[Cloudinary] Image uploaded: {secure_url} (Type: {upload_type})")
 
         # ★ 画像レジストリに登録
-        from manager.image_manager import register_image
         user_id = session.get('username', 'unknown')
 
         db_image_type = upload_type if upload_type in ('background', 'crop') else 'user'
@@ -603,7 +608,8 @@ def upload_image():
             name=image_name,
             uploader=user_id,
             image_type=db_image_type,
-            visibility=image_visibility
+            visibility=image_visibility,
+            build=build
         )
 
         logging.info(f"[ImageRegistry] Registered image: {registered_image['id']}")
