@@ -59,9 +59,19 @@ function setCharacterSkillPublic(char, skillId, open) {
         changes: { hidden_skills: open ? hidden : [...hidden, skillId] } });
 }
 
+const _stackCount = buff => parseInt(buff.count ?? buff.data?.count, 10) || 0;
+const _isActiveStack = buff => ['凝魔', '蓄力'].includes(String(buff.name || '').trim())
+    && !(parseInt(buff.delay, 10) > 0) && _stackCount(buff) > 0;
+
+/** 状態の数。発動中の凝魔・蓄力はバフだが、ここで数え、バフの説明を付ける（status は絵と色の名前）。 */
 function characterStates(char) {
-    return (char.states || []).map(state => ({ name: normalizeCharacterStateName(state.name), value: state.value }))
+    const states = (char.states || []).map(state => ({ name: normalizeCharacterStateName(state.name), value: state.value }))
         .filter(({ name, value }) => value !== 0 && !['HP', 'MP', 'FP'].includes(name));
+    const stacks = (char.special_buffs || []).filter(_isActiveStack).map(buff => {
+        const row = _buffRow(buff);
+        return { ...row, value: _stackCount(buff), badges: row.badges.filter(({ kind }) => kind === 'duration') };
+    });
+    return [...states, ...stacks];
 }
 
 // 表示専用の集計。状態値を正とし、期限別データが矛盾しても状態を書き換えない。
@@ -140,6 +150,7 @@ function _buffRow(buff) {
     if (['Bu-11', 'Bu-12'].includes(id)) badge(delay > 0 ? 'waiting' : 'active', delay > 0 ? `予約中(${delay}R)` : '適用中');
     if (delay > 0) badge('delay', `発動まで${delay}R`);
     return {
+        status: derived || String(buff.name || '').trim(),
         name: (!derived && own) || catalog.display_name || catalog.name || derived || buff.name,
         badges,
         description: _fillBuffText(catalog.description || buff.description, buff) || '説明なし',
@@ -147,7 +158,7 @@ function _buffRow(buff) {
     };
 }
 
-/** 特殊効果とバフ。亀裂は1行にまとめ（fissure に内訳）、パッシブの欄に出る物は除く。 */
+/** 特殊効果とバフ。亀裂は1行にまとめ（fissure に内訳）、状態とパッシブの欄に出る物は除く。 */
 function characterBuffs(char) {
     const rows = [], plain = value => String(value || '').trim().replace(/_.+$/, '');
     const left = parseInt(char.remaining_summon_rounds, 10);
@@ -161,7 +172,7 @@ function characterBuffs(char) {
     for (const buff of char.special_buffs || []) {
         if (buff.buff_id === 'Bu-Fissure') {
             if (view.visible && !rows.includes(fissure)) rows.push(fissure);
-        } else if (!passives.has(String(buff.skill_id || '').trim()) && !passives.has(buff.passive_id) && !names.has(plain(buff.name))) {
+        } else if (!_isActiveStack(buff) && !passives.has(String(buff.skill_id || '').trim()) && !passives.has(buff.passive_id) && !names.has(plain(buff.name))) {
             rows.push(_buffRow(buff));
         }
     }

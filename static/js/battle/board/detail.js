@@ -82,16 +82,17 @@ export function stateList(char) {
     const all = window.characterBuffs(char), fissure = all.find(row => row.fissure)?.fissure, buffs = all.filter(row => !row.fissure);
     const states = window.characterStates(char);
     if (fissure && !states.some(row => row.name === '亀裂')) states.push({ name: '亀裂', value: fissure.total });
-    const rows = states.map(({ name, value }) => {
-        const icon = STATUS_CONFIG[name]?.icon;
-        return `<li>${icon ? `<img src="/static/images/${icon}" alt="">` : ''}<b>${esc(name)}</b><em>${esc(value)}</em>
-            ${explain(name)}${name === '亀裂' && fissure ? window.renderFissureTable(fissure) : ''}</li>`;
+    const badgeList = badges => badges.filter(row => row.kind !== 'source').map(({ kind, text }) => `<i data-kind="${kind}">${esc(text)}</i>`).join('');
+    const texts = ({ description, flavor }) => `<p>${window.markupToHtml(description)}</p>${flavor ? `<p class="flavor">${window.markupToHtml(flavor)}</p>` : ''}`;
+    const rows = states.map(row => {
+        const { name, value } = row, icon = STATUS_CONFIG[row.status ?? name]?.icon;
+        return `<li>${icon ? `<img src="/static/images/${icon}" alt="">` : ''}<b>${esc(name)}</b><em>${esc(value)}</em>${badgeList(row.badges ?? [])}
+            ${row.description ? texts(row) : explain(name)}${name === '亀裂' && fissure ? window.renderFissureTable(fissure) : ''}</li>`;
     });
-    const effects = buffs.map(({ name, badges, description, flavor }) => {
-        const source = badges.find(row => row.kind === 'source')?.text ?? '';
-        return `<li title="${esc(source)}"><b>${esc(name)}</b>${badges.filter(row => row.kind !== 'source')
-            .map(({ kind, text }) => `<i data-kind="${kind}">${esc(text)}</i>`).join('')}
-            <p>${window.markupToHtml(description)}</p>${flavor ? `<p class="flavor">${window.markupToHtml(flavor)}</p>` : ''}</li>`;
+    const effects = buffs.map(row => {
+        const source = row.badges.find(({ kind }) => kind === 'source')?.text ?? '';
+        return `<li title="${esc(source)}"><b>${esc(row.name)}</b>${badgeList(row.badges)}
+            ${texts(row)}</li>`;
     });
     return `<h3>${esc(char.name)}の状態</h3>${rows.length ? `<ul>${rows.join('')}</ul>` : '<p class="detail-none">状態はありません</p>'}
         <h3>バフ</h3>${effects.length ? `<ul>${effects.join('')}</ul>` : '<p class="detail-none">バフはありません</p>'}`;

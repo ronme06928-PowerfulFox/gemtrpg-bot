@@ -248,18 +248,8 @@
   white-space: nowrap;
 }
 
-.piece-state { position: relative; display: inline-flex; align-items: center; gap: 1px; }
+.piece-state { display: inline-flex; align-items: center; gap: 1px; }
 .piece-state img { width: 13px; height: 13px; border-radius: 50%; }
 .piece-state i { font-style: normal; }
 .piece-state .is-up { color: var(--ui-piece-up); }
 .piece-state .is-down { color: var(--ui-piece-down); }
-
-.piece-state em {
-  position: absolute;
-  bottom: -3px;
-  left: 0;
-  padding: 0 1px;
-  background: var(--ui-piece-mark);
-  font: bold 8px/9px sans-serif;
-  text-shadow: none;
-}

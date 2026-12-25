@@ -6,9 +6,9 @@ const read = name => readFileSync(here(name), 'utf8')
 const output = here('../../_local/battle_board_proto/')
 const root = '../../static/images/'
 const assets = ['backgrounds/暗い遺跡洞窟.webp', 'characters/男冒険者.png', 'characters/人狼型シュラーカー.png',
-  'characters/女冒険者.png', 'characters/小人型シュラーカー.png', 'bleed.png',
-  'chikuryoku.png', 'fissure.png', 'rupture.png', 'thorns.png', 'gyoma.png', 'fear.png']
-const embedded = assets.map(path => 'data:image/' + path.split('.').at(-1) + ';base64,' + readFileSync(here(root + path)).toString('base64'))
+  'characters/女冒険者.png', 'characters/小人型シュラーカー.png', 'bleed.svg',
+  'chikuryoku.svg', 'fissure.svg', 'rupture.svg', 'thorns.svg', 'gyoma.svg', 'fear.svg']
+const embedded = assets.map(path => 'data:image/' + path.split('.').at(-1).replace('svg', 'svg+xml') + ';base64,' + readFileSync(here(root + path)).toString('base64'))
 
 const common = {
   bundle: true, write: false, format: 'iife',

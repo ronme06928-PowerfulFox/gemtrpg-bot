@@ -32,7 +32,7 @@ Gem_DiceBotTool に置く。隣の CharaCreator はキャラ作成、gemria-temp
 
 - 既存の npm run gallery は部品一覧。斬撃などの個別案と解決パネルの比較用の道具は、計画73の73-8でなくなった。試写室は対峙から復帰まで同じ時計で再生し、連撃のつながりを評価する。
 - [68](68_Resolve_Tempo_Plan.md) のルーム共通3速・不発のログ化は未適用。試写用の区間倍率と区別し、統合時に共通倍率を最後に掛ける。盤面の時計（`duel/clock.js`）と二重に速度補正しない。
-- [55](55_Battle_Sound_Effects_Plan.md) の音の予約と [59](59_Status_Icon_Variants_Plan.md) の描き分けを引き継ぐ。斬撃は原本の音、打撃・貫通は試写用の合成音。状態と立ち絵は、本番の盤面（`static/js/battle/board/piece.js`）に合わせる。試写には埋め込み画像を使い、Cloudinary へアクセスしない。
+- [55](55_Battle_Sound_Effects_Plan.md) の音の予約と 状態アイコンの描き分け（[E01 §4.4](../implemented/E01_Visual_Battle_Architecture.md)）を引き継ぐ。斬撃は原本の音、打撃・貫通は試写用の合成音。状態と立ち絵は、本番の盤面（`static/js/battle/board/piece.js`）に合わせる。試写には埋め込み画像を使い、Cloudinary へアクセスしない。
 
 ## 原本と初回の契約
 

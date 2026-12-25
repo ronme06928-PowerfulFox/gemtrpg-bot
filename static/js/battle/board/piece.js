@@ -2,16 +2,12 @@
  * 盤面の駒1つ。人物の状態から表示データを作り、変わった所だけを直す。
  */
 
-import { STATUS_CONFIG } from '../utils/Constants.js';
+import { STATUS_CONFIG, VARIANT_NAMES } from '../utils/Constants.js';
 import { flashPiece } from './arrivals.js';
 import { portraitOf } from './portrait.js';
 
 const STATUS_ORDER = Object.keys(STATUS_CONFIG);
 const RESOURCES = ['凝魔', '蓄力'];
-const VARIANT_MARKS = {
-    '凝魔': { blood_plasma: '血' },
-    '蓄力': { burst_guidance: '爆', explosion_guidance: '爆', induce_burst: '爆', induced_burst: '爆' },
-};
 const CANNOT_ACT = ['Bu-02', 'Bu-03', 'Bu-04', 'Bu-Immobilize'];
 const SHOWN_STATUSES = 4;
 
@@ -46,7 +42,7 @@ function statusesOf(char) {
         if (count <= 0) continue;
         const row = rows.get(name) || { name, value: 0 };
         row.value += count;
-        row.mark ||= VARIANT_MARKS[name][String(buff.variant || buff.data?.variant || '').trim().toLowerCase()];
+        row.label ||= VARIANT_NAMES[name][String(buff.variant || buff.data?.variant || '').trim().toLowerCase()];
         rows.set(name, row);
     }
     const order = row => (STATUS_ORDER.indexOf(row.name) + 1) || STATUS_ORDER.length + 1;
@@ -120,10 +116,13 @@ function moveNumber(number, name) {
     number.classList.add(name);
 }
 
-function statusChip({ name, value, mark }) {
+const titleOf = ({ name, value, label }) => `${label || name} ${value}`;
+
+function statusChip(status) {
+    const { value } = status, name = status.label || status.name;
     const config = STATUS_CONFIG[name];
     const chip = element('span', 'piece-state');
-    chip.title = `${name} ${value}`;
+    chip.title = titleOf(status);
     if (config) {
         const icon = element('img', '');
         icon.src = `/static/images/${config.icon}`;
@@ -133,11 +132,6 @@ function statusChip({ name, value, mark }) {
         const arrow = element('i', value > 0 ? 'is-up' : 'is-down');
         arrow.textContent = value > 0 ? '▲' : '▼';
         chip.append(arrow);
-    }
-    if (mark) {
-        const label = element('em', '');
-        label.textContent = mark;
-        chip.append(label);
     }
     const count = element('b', '');
     count.textContent = String(value);
@@ -151,7 +145,7 @@ function drawStatuses(row, statuses) {
     if (rest.length) {
         const more = element('span', 'piece-state-more');
         more.textContent = `＋${rest.length}`;
-        more.title = rest.map(status => `${status.name} ${status.value}`).join('\n');
+        more.title = rest.map(titleOf).join('\n');
         chips.push(more);
     }
     row.replaceChildren(...chips);

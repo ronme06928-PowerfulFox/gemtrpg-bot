@@ -52,12 +52,27 @@ const rows = characterBuffs(char({ is_summoned: true, summon_duration_mode: 'dur
   { name: '亀裂_R1', buff_id: 'Bu-Fissure', lasting: 1, count: 2 }, { name: '亀裂_R2', buff_id: 'Bu-Fissure', lasting: 2, count: 1 },
   { name: '不屈_x', passive_id: 'Pa-01' }, { name: '凝魔', buff_id: 'Bu-31', variant: 'blood_plasma', count: 5, lasting: -1 }],
   states: [{ name: '亀裂', value: 3 }] }));
-assert.deepEqual(rows.map(row => row.name), ['召喚継続', '剛力', '亀裂', '凝魔-血漿']);
+assert.deepEqual(rows.map(row => row.name), ['召喚継続', '剛力', '亀裂']);
 assert.deepEqual(rows[0].badges.map(row => row.text), ['残り2R']);
 assert.deepEqual(rows[1].badges.filter(row => row.kind !== 'source').map(row => row.text), ['残り3R', '残2回', '発動まで1R']);
 assert.equal(rows[1].description, '威力+4');
 assert.deepEqual([rows[2].fissure.total, rows[2].fissure.rows.length], [3, 2]);
-assert.deepEqual(rows[3].badges.filter(row => row.kind !== 'source').map(row => row.text), ['残5回']);
+""")
+
+
+def test_active_gyoma_and_chikuryoku_are_counted_with_the_states():
+    run(r"""
+const { stateList } = await import('./static/js/battle/board/detail.js');
+const who = char({ states: [{ name: '出血', value: 4 }], special_buffs: [
+  { name: '凝魔', buff_id: 'Bu-31', variant: 'blood_plasma', count: 5, lasting: -1, description: '血になる' },
+  { name: '蓄力', buff_id: 'Bu-30', data: { count: 3 }, lasting: 2 },
+  { name: '蓄力', buff_id: 'Bu-30', count: 2, delay: 1 }, { name: '剛力', lasting: 2 }] });
+assert.deepEqual(characterStates(who).map(row => [row.name, row.value]), [['出血', 4], ['凝魔-血漿', 5], ['蓄力', 3]]);
+assert.deepEqual(characterStates(who)[2].badges.map(row => row.text), ['残り2R']);
+assert.deepEqual(characterBuffs(who).map(row => row.name), ['蓄力', '剛力'], '発動を待っている分はバフの欄に残す');
+const [states, buffs] = stateList(who).split('<h3>バフ</h3>');
+for (const text of ['凝魔-血漿', '/static/images/gyoma-plasma.svg', '<em>5</em>', '血になる', '/static/images/chikuryoku.svg', '残り2R']) assert.ok(states.includes(text), text);
+assert.ok(!buffs.includes('凝魔') && buffs.includes('発動まで1R'));
 """)
 
 

@@ -375,16 +375,11 @@ function renderCharacterCard(char) {
     const characterTagsHtml = tags.length ? `<div class="character-detail-tags">${tags.map(({ id, disabled }) =>
         `<span class="character-detail-tag${disabled ? ' is-disabled" title="無効化中' : ''}">${escapeDetailHtml(id)}</span>`).join('')}</div>` : '';
 
-    const statesHtml = characterStates(char).map(({ name, value }) => {
-        const config = (typeof STATUS_CONFIG !== 'undefined') ? STATUS_CONFIG[name] : null;
-        return `<div class="detail-buff-item" style="${config ? `color: ${config.color}; font-weight:bold;` : ''}">${escapeDetailHtml(name)}: ${escapeDetailHtml(value)}</div>`;
-    }).join('') || '<span style="color:var(--ui-sub); font-size:0.9em;">なし</span>';
-
-    const specialBuffsHtml = characterBuffs(char).map(row => (row.fissure ? renderFissureDetail(row.fissure) : `
+    const accordion = (row, title = escapeDetailHtml(row.name)) => `
         <details class="buff-accordion">
             <summary class="buff-summary">
                 <div class="buff-summary-body">
-                    <span class="buff-name">${escapeDetailHtml(row.name)}</span>
+                    <span class="buff-name">${title}</span>
                     ${row.badges.length ? `<div class="buff-meta">${row.badges.map(({ kind, text }) =>
                         `<span class="buff-badge" data-kind="${kind}">${escapeDetailHtml(text)}</span>`).join('')}</div>` : ''}
                 </div>
@@ -394,7 +389,16 @@ function renderCharacterCard(char) {
                 <div class="buff-desc-row">${markupToHtml(row.description)}</div>
                 ${row.flavor ? `<div class="buff-flavor-row">${markupToHtml(row.flavor)}</div>` : ''}
             </div>
-        </details>`)).join('');
+        </details>`;
+
+    const statesHtml = characterStates(char).map(row => {
+        const { name, value } = row;
+        const config = (typeof STATUS_CONFIG !== 'undefined') ? STATUS_CONFIG[row.status ?? name] : null;
+        if (row.description) return accordion(row, `<span style="${config ? `color: ${config.color};` : ''}">${escapeDetailHtml(name)}: ${escapeDetailHtml(value)}</span>`);
+        return `<div class="detail-buff-item" style="${config ? `color: ${config.color}; font-weight:bold;` : ''}">${escapeDetailHtml(name)}: ${escapeDetailHtml(value)}</div>`;
+    }).join('') || '<span style="color:var(--ui-sub); font-size:0.9em;">なし</span>';
+
+    const specialBuffsHtml = characterBuffs(char).map(row => (row.fissure ? renderFissureDetail(row.fissure) : accordion(row))).join('');
 
     const state = typeof battleState !== 'undefined' ? battleState : null;
     const newPassiveIds = window.HiddenPassiveFx?.newThisRound(char, state) ? (char.passive_revealed_ids || []) : [];
@@ -684,7 +688,7 @@ function renderCharacterCard(char) {
             </div>
 
             <div class="detail-section" style="margin-bottom:20px;">
-                <h4 class="detail-section-title">状態異常</h4>
+                <h4 class="detail-section-title">状態</h4>
                 <div class="detail-buff-list">${statesHtml}</div>
             </div>
 

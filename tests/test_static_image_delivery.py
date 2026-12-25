@@ -43,7 +43,7 @@ def test_bundled_image_urls_and_cache_headers(monkeypatch):
             assert images and all(image['url'].startswith('/static/images/') for image in images)
         assert CAVE in {image['url'] for image in images}
 
-        for url in ('/static/images/bleed.png', '/images/bleed.png'):
+        for url in ('/static/images/bleed.svg', '/images/bleed.svg'):
             response = client.get(url)
             assert response.status_code == 200
             assert response.cache_control.public
@@ -51,6 +51,7 @@ def test_bundled_image_urls_and_cache_headers(monkeypatch):
             cached = client.get(url, headers={'If-None-Match': response.headers['ETag']})
             assert cached.status_code == 304
             assert cached.data == b''
+            assert response.mimetype == 'image/svg+xml'
 
         cave = client.get(CAVE)
         assert cave.status_code == 200
@@ -62,3 +63,12 @@ def test_status_icon_templates_generate_canonical_image_urls():
     source = (ROOT / 'static/js/battle/board/piece.js').read_text(encoding='utf-8')
     prefixes = re.findall(r'((?:[\w-]+/|/)*images/)\$\{[^}]*icon[^}]*\}', source)
     assert prefixes == ['/static/images/']
+
+
+def test_every_status_has_its_own_icon_file():
+    source = (ROOT / 'static/js/battle/utils/Constants.js').read_text(encoding='utf-8')
+    icons = dict(re.findall(r"'([^']+)': \{ icon: '([^']+)'", source))
+    assert len(icons) == 10, '状態8種と、凝魔・蓄力の派生2種'
+    assert len(set(icons.values())) == len(icons), '同じアイコンの状態は札の上で見分けられない'
+    for name, icon in icons.items():
+        assert (ROOT / 'static/images' / icon).read_text(encoding='utf-8').startswith('<svg'), name

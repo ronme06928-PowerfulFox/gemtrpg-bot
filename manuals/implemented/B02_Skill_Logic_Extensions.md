@@ -539,6 +539,7 @@
 
 ## 5. UI表示仕様（スタックVariant）
 
+- キャラ詳細では、発動中の凝魔・蓄力をバフの欄でなく状態の欄に数として出す（[E02 Part 1 §4](E02_UI_Component_Specs.md)）。データと計算はバフのまま
 - `Bu-31 + blood_plasma` は表示上 `Bu-48`（凝魔-血漿）として扱う
 - `Bu-30 + burst_guidance系` は表示上 `Bu-49`（蓄力-誘爆）として扱う
 - 対象実装: `static/js/common/character_parts.js`

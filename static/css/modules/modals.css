@@ -502,6 +502,8 @@
     gap: 5px;
 }
 
+.detail-buff-list .buff-accordion { flex: 0 0 100%; }
+
 .detail-buff-accordion-list {
     display: flex;
     flex-direction: column;

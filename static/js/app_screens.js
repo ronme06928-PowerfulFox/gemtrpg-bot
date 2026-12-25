@@ -75,9 +75,11 @@
   }
 
   function helpHtml() {
+    const credit = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
     const rows = HELP_LINKS.map(([href, title, kind]) =>
       `<li><a class="help-link" href="${href}" target="_blank" rel="noopener"><strong>${title}</strong><span>${kind}</span></a></li>`).join('');
-    return `${backBar()}<section class="main-menu help-screen"><h1>使い方</h1><ul class="help-list">${rows}</ul></section>`;
+    return `${backBar()}<section class="main-menu help-screen"><h1>使い方</h1><ul class="help-list">${rows}</ul>
+      <h2>素材の出典</h2><p class="help-credit">状態アイコン：${credit('https://lorcblog.blogspot.com/', 'Lorc')} 作、${credit('https://game-icons.net/', 'game-icons.net')}、${credit('https://creativecommons.org/licenses/by/3.0/', 'CC BY 3.0')}（色と線の太さを加工）</p></section>`;
   }
 
   const portal = () => document.getElementById('menu-portal');

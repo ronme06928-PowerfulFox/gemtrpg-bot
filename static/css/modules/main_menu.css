@@ -165,6 +165,9 @@
 }
 .help-link strong { font-size: 1.1rem; }
 .help-link span { color: var(--ui-sub); }
+.help-screen h2 { margin: 28px 0 6px; font-size: 1rem; }
+.help-credit { margin: 0; color: var(--ui-sub); }
+.help-credit a { color: inherit; }
 
 /* メニューの下の全幅の画面（マイキャラクター・ユニット管理・マスターデータ） */
 #menu-portal .screen-workspace { width: min(100%, 1500px); margin: 0 auto; }

@@ -41,6 +41,12 @@ const help = s.helpHtml();
 for (const href of ['/manuals/rulebook.pdf', '/manuals/guide.pdf', '/static/help/master_data.html']) {
   assert.match(help, new RegExp(`href="${href.replace(/[/.]/g, '\\$&')}"[^>]*target="_blank"`));
 }
+assert.match(help, /素材の出典/);
+assert.match(help, /Lorc/);
+assert.match(help, /加工/);
+for (const href of ['https://lorcblog.blogspot.com/', 'https://game-icons.net/', 'https://creativecommons.org/licenses/by/3.0/']) {
+  assert.ok(help.includes(`href="${href}" target="_blank" rel="noopener"`), href);
+}
 """
     result = subprocess.run(["node", "--input-type=module", "-e", script],
                             cwd=ROOT, capture_output=True, text=True, encoding="utf-8")

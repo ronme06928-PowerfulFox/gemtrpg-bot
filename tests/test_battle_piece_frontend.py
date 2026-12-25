@@ -184,15 +184,18 @@ const view = pieceView({ ...base, states, special_buffs: [
   { name: '凝魔', count: 2, variant: 'blood_plasma' }, { name: '凝魔', count: 1 },
   { name: '蓄力', data: { count: 4, variant: 'burst_guidance' } }] }, 'enemy');
 assert.equal(view.fp, 3);
-assert.deepEqual(view.statuses.map(s => [s.name, s.value, s.mark || '']),
-  [['出血', 5, ''], ['戦慄', 1, ''], ['荊棘', 2, ''], ['凝魔', 3, '血'], ['蓄力', 4, '爆'], ['謎の弱体', -2, '']]);
+assert.deepEqual(view.statuses.map(s => [s.name, s.value, s.label || '']),
+  [['出血', 5, ''], ['戦慄', 1, ''], ['荊棘', 2, ''], ['凝魔', 3, '凝魔-血漿'], ['蓄力', 4, '蓄力-誘爆'], ['謎の弱体', -2, '']]);
 const el = createPiece('a');
 updatePiece(el, view);
 const row = el.querySelector('.piece-states');
 assert.equal(row.children.length, 5);
 assert.equal(row.children[4].textContent, '＋2');
-assert.match(row.children[4].title, /蓄力 4[\s\S]*謎の弱体 -2/);
-assert.equal(row.children[0].querySelector('img').src, '/static/images/bleed.png');
+assert.match(row.children[4].title, /蓄力-誘爆 4[\s\S]*謎の弱体 -2/);
+assert.equal(row.children[0].querySelector('img').src, '/static/images/bleed.svg');
+assert.equal(row.children[3].querySelector('img').src, '/static/images/gyoma-plasma.svg');
+assert.equal(row.children[3].title, '凝魔-血漿 3');
+assert.equal(row.children[3].querySelector('img').alt, '凝魔-血漿');
 assert.equal(el.dataset.side, 'enemy');
 assert.equal(el.querySelector('.piece-hp').textContent, '40', '最大値は出さない');
 assert.equal(el.querySelector('.piece-mp').textContent, '20');
