@@ -6,14 +6,21 @@
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage
 
 from page import FOLDER
 
 SOURCE = Path(__file__).with_name("sources")
 SCENE = FOLDER.parent / "images/backgrounds/暗い遺跡洞窟.webp"
-HAIRS = ["short-bob", "short"]
+# 髪の名前と、描いてもらった素体。
+HAIRS = {"short-bob": "male", "long": "female", "ponytail": "female", "twintails": "female", "short": "male", "medium": "male"}
+# 背中へ下ろす髪で、胸の前に垂れる毛束の範囲。ここと顔の横（335行より上）のほかは体の奥に置く。
+FRONT = {"long": [
+    [(312, 335), (317, 350), (321, 365), (328, 385), (337, 410), (344, 435), (351, 455), (355, 475), (356, 495), (348, 523),
+     (362, 523), (374, 516), (380, 500), (383, 480), (381, 460), (376, 440), (369, 420), (363, 400), (357, 375), (351, 355), (347, 335)],
+    [(516, 335), (513, 355), (508, 375), (502, 395), (496, 415), (490, 435), (486, 455), (483, 475), (485, 497), (491, 516),
+     (517, 523), (511, 495), (512, 475), (517, 455), (523, 435), (529, 415), (535, 395), (542, 375), (548, 355), (552, 335)]]}
 FACES = ["calm", "stern"]
 # 塗り替える布の、元の色。
 OUTFITS = {"mage": (96, 64, 106), "leather": (66, 88, 69)}
@@ -37,9 +44,13 @@ def key(a):
     back = np.median(a[:40].reshape(-1, 3), 0)
     alpha = np.clip(1.1 - green / np.median(green[:40]) * 1.15, 0, 1)
     alpha[alpha > .75] = 1
+    # 人物の外周は暗い線なので、明るいままの混ざりは緑の背景のにじみとして消す。
+    rim = alpha < 1
+    alpha = np.where(rim, np.minimum(alpha, np.clip(1 - a[..., 1] / back[1], 0, 1)), alpha)
     rgb = (a - back * (1 - alpha[..., None])) / np.maximum(alpha[..., None], .05)
     edge = ndimage.binary_dilation(alpha < 1, iterations=4)
     rgb[..., 1] = np.where(edge, np.minimum(rgb[..., 1], np.maximum(rgb[..., 0], rgb[..., 2])), rgb[..., 1])
+    rgb = np.where(rim[..., None], np.minimum(rgb, 60), rgb)
     return np.clip(rgb, 0, 255), alpha
 
 
@@ -83,31 +94,52 @@ def build_heads(base):
     save("head-animal", rgb, head)
 
 
-def build_hair(name, base):
+def build_hair(name, body):
+    base = load(f"base-{body}")
     a = load(f"hair-{name}")
-    still(name, a, base, slice(450, None))
+    still(name, a, base, slice(700, None))
     rgb, alpha = key(a)
     skin = np.median(base[200:240, 400:460].reshape(-1, 3), 0)
     hair = (np.abs(a - base).max(2) > 45) & (alpha > .05)
-    hair[450:] = False
+    hair[700:] = False
     hair = ndimage.binary_closing(hair, iterations=2)
-    # 前髪の際に残る肌色（影の付いた肌も含む）は髪から外す。
+    # 前髪の際に残る肌色（影の付いた肌も含む）は髪から外す。肌は茶色の髪より青みが残る。
     near = ndimage.binary_dilation(~hair & (np.abs(a - skin).max(2) < 30), iterations=14)
-    hair &= ~(near & (a[..., 0] > 140) & (a[..., 1] > a[..., 0] * .67) & (a[..., 0] > a[..., 2] + 15))
+    hair &= ~(near & (a[..., 0] > 140) & (a[..., 2] > a[..., 0] * .6) & (a[..., 0] > a[..., 2] + 15))
+    # 素体の耳や頬の線と重なって差が出ない暗い画素を、髪に戻す。
+    gap = ndimage.binary_closing(hair, ALL, iterations=5) & (light(a) < 130) & (alpha == 1)
+    gap[345:] = False
+    hair |= gap
+    # 素体の輪郭線のわずかなずれは、髪ではない。
+    edge = ndimage.binary_dilation(key(base)[1] < 1, iterations=4) & ndimage.binary_dilation(light(base) < 70, iterations=2)
+    edge[:400] = False
+    hair &= ~edge | ndimage.binary_opening(hair, ALL, iterations=3)
     hair = big(hair, 400)
-    # 肌に接する縁は、輪郭線と肌の混ざり具合を求めて線だけを残す。
-    rim = (np.abs(base - skin).max(2) < 30) & ndimage.binary_dilation(~hair, iterations=3) & ndimage.binary_dilation(hair, iterations=2)
-    mix = np.clip(((skin - a) @ (skin - LINE)) / ((skin - LINE) @ (skin - LINE)), 0, 1)
+    # 肌や服に接する縁は、輪郭線との混ざり具合を求めて線だけを残す。
+    rim = (light(base) > 100) & (key(base)[1] == 1) & ndimage.binary_dilation(~hair, iterations=3) & ndimage.binary_dilation(hair, iterations=2)
+    mix = np.clip(((base - a) * (base - LINE)).sum(2) / np.maximum(((base - LINE) ** 2).sum(2), 1), 0, 1)
     rgb = np.where((rim & (mix < .97))[..., None], LINE, rgb)
     values = light(rgb)[hair & (alpha == 1)]
     gray = shade(rgb, np.percentile(values, 3), np.median(values), np.percentile(values, 99))
     cover = np.where(rim, mix, np.where(hair, alpha, 0))
+    back = np.zeros(cover.shape)
+    if name in FRONT:
+        area = Image.new("L", (864, 1152))
+        for lock in FRONT[name]:
+            ImageDraw.Draw(area).polygon(lock, fill=1)
+        front = np.asarray(area) > 0
+        front[:335] = True
+        back, cover = cover * ~front, cover * front
+        # 体に隠れていた所を暗い髪で埋め、体つきや衣装が違っても隙間を出さない。
+        fill = ndimage.binary_dilation(back > .5, ALL, iterations=14) & (key(base)[1] > .02) & ~(back > .9)
+        fill[:335] = fill[640:] = False
+        save(f"hair-{name}-back", np.where(fill, 70 * (1 - back) + gray * back, gray), np.where(fill, 1, back))
     save(f"hair-{name}", gray, cover)
     # 獣耳を付けると人の耳が消えるので、耳のあった所を影の濃さの髪でふさぐ。
     skull = key(load("ears-fox"))[1]
     rows, columns = np.indices(hair.shape)
     hole = (key(base)[1] > .5) & (skull < .5) & (rows > 236) & (rows < 380)
-    hole = ndimage.binary_erosion(ndimage.binary_dilation(hole, ALL, iterations=6), ALL, iterations=6) & (np.abs(columns - 431.5) > 75)
+    hole = ndimage.binary_erosion(ndimage.binary_dilation(hole, ALL, iterations=6), ALL, iterations=6) & (np.abs(columns - 431.5) > 75) & (back < .5)
     inner = ndimage.binary_erosion(hole | (skull > .5) | (cover > .5), ALL, iterations=4)
     under = np.where(hole, np.where(inner, 95, 0), 0)
     total = cover + (1 - cover) * hole
@@ -198,8 +230,8 @@ def build():
         old.unlink()
     base = load("base-male")
     build_heads(base)
-    for name in HAIRS:
-        build_hair(name, base)
+    for name, body in HAIRS.items():
+        build_hair(name, body)
     for name in FACES:
         build_face(name, base)
     for name, colour in OUTFITS.items():

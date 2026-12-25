@@ -2,12 +2,12 @@ const $=id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
 const [WIDTH,HEIGHT]=[864,1152]
 
-// 選ぶ項目。options は選択肢の名前と素材の名前、palette は色。'' は元の色（獣耳は髪の色）に従う。
+// 選ぶ項目。options は選択肢の名前と素材の名前（衣装は元の色、背中へ下ろす髪は back が続く）、palette は色。'' は元の色（獣耳は髪の色）に従う。
 const fields={
   body:{title:'体',group:'outfit',options:[['女性','female'],['男性','male']]},
   outfit:{title:'衣装',group:'outfit',options:[['魔術師','mage','#60406a'],['革鎧','leather','#425845']]},
   cloth:{title:'衣装の色',group:'outfit',none:'元の色',palette:{紫:'#60406a',藍:'#34487e',青緑:'#2c6670',深緑:'#42603f',深紅:'#84303b',茶:'#74543a',墨:'#3d3f4b',生成り:'#c9bb9d'}},
-  hair:{title:'髪型',group:'hair',options:[['ボブ','short-bob'],['ショート','short']]},
+  hair:{title:'髪型',group:'hair',options:[['ボブ','short-bob'],['ロング','long','back'],['ポニーテール','ponytail'],['ツインテール','twintails'],['ショート','short'],['無造作','medium']]},
   dye:{title:'髪の色',group:'hair',palette:{栗:'#b2593a',金:'#d9ab52',茶:'#76503b',黒:'#373c52',銀:'#b4bcce',紅:'#b33842',桜:'#dc8fa4',藤:'#8d76b8',青:'#4d74ac',緑:'#5a8a62'}},
   eyes:{title:'目',group:'face',options:[['まつ毛あり','calm'],['切れ長','stern']]},
   iris:{title:'瞳の色',group:'face',palette:{翠:'#2f8a76',青:'#3a6c9c',鋼:'#46637a',琥珀:'#bd8132',紅:'#b0404c',紫:'#7d59a8',茶:'#80573c',灰:'#75798a'}},
@@ -15,8 +15,8 @@ const fields={
   mouth:{title:'口',group:'face',options:[['微笑み','calm'],['一文字','stern']]},
   ears:{title:'獣耳',group:'animal',options:[['なし',''],['狐','fox']]},
   fur:{title:'獣耳の色',group:'animal',none:'髪に合わせる',palette:{狐色:'#b45a30',茶:'#76503b',黒:'#373c52',灰:'#8d909c',白:'#e2dccf'}},
-  scene:{title:'背景',group:'scene',options:[['光','light'],['遺跡','ruins'],['なし','']]},
-  tone:{title:'光の色',group:'scene',palette:{紫:'#563a8c',青:'#465c96',青緑:'#346c70',緑:'#30684c',金:'#80682c',茶:'#785434',紅:'#8c343c',桜:'#96486e'}},
+  scene:{title:'背景',group:'scene',options:[['紋章','sigil'],['遺跡','ruins'],['なし','']]},
+  tone:{title:'紋章の色',group:'scene',palette:{紫:'#563a8c',青:'#465c96',青緑:'#346c70',緑:'#30684c',金:'#80682c',茶:'#785434',紅:'#8c343c',桜:'#96486e'}},
 }
 const groups={face:'顔',hair:'髪',animal:'獣耳',outfit:'体・衣装',scene:'背景'}
 const initial={
@@ -57,33 +57,70 @@ async function tint(name,color){
   return tints.get(key)
 }
 
-function light(c){
-  const {width:w,height:h}=canvas,tone=state.tone
-  c.fillStyle=tone
-  c.fillRect(0,0,w,h)
-  const glow=c.createRadialGradient(w/2,h*.42,60,w/2,h*.42,h*.66)
-  glow.addColorStop(0,'#ffffff8c')
-  glow.addColorStop(.45,'#ffffff2e')
-  glow.addColorStop(1,'#000000a8')
-  c.fillStyle=glow
-  c.fillRect(0,0,w,h)
-  c.fillStyle='#ffffff14'
-  for(let i=0;i<24;i++){
-    c.beginPath()
-    c.moveTo(w/2,h*.75)
-    c.arc(w/2,h*.75,h,i*Math.PI/12-.045,i*Math.PI/12+.045)
-    c.fill()
+// 紋章の背景。頭の後ろに金の輪と宝石、足元に光を置く。
+function sigil(c){
+  const {width:w,height:h}=canvas,x=w/2,y=400,turn=Math.PI*2,gold='#d9b56a'
+  const rgb=[1,3,5].map(i=>parseInt(state.tone.slice(i,i+2),16))
+  // k が負なら暗く、正なら明るくする。
+  const shade=(k,a=1)=>`rgba(${rgb.map(v=>Math.round(k<0?v*(1+k):v+(255-v)*k))},${a})`
+  const at=(r,a,cx=x,cy=y)=>[cx+r*Math.cos(a),cy+r*Math.sin(a)]
+  const glow=(cx,cy,r,stops)=>{
+    const g=c.createRadialGradient(cx,cy,0,cx,cy,r)
+    stops.forEach(([stop,color])=>g.addColorStop(stop,color))
+    c.fillStyle=g
+    c.fillRect(0,-h,w,h*2)
   }
+  const line=(width,alpha,path)=>{
+    c.globalAlpha=alpha
+    c.lineWidth=width
+    c.beginPath()
+    path()
+    c.stroke()
+    c.globalAlpha=1
+  }
+  const diamond=points=>{
+    points.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p))
+    c.closePath()
+  }
+  c.save()
+  c.fillStyle=shade(-.72)
+  c.fillRect(0,0,w,h)
+  glow(x,y,640,[[0,shade(.36,.95)],[.45,shade(-.1,.8)],[1,shade(-.6,0)]])
+  glow(x,520,860,[[.55,'#04040e00'],[1,'#04040e8c']])
+  c.strokeStyle=gold
+  for(const [r,width,alpha] of [[345,12,1],[316,4,.8],[262,4,.55]])line(width,alpha,()=>c.arc(x,y,r,0,turn))
+  line(4,.7,()=>{
+    for(let i=0;i<48;i++){
+      c.moveTo(...at(316,i*turn/48))
+      c.lineTo(...at(i%2?302:290,i*turn/48))
+    }
+  })
+  for(const tilt of [0,turn/8])line(4,.5,()=>diamond([0,1,2,3].map(i=>at(316,tilt+i*turn/4))))
+  for(let i=0;i<8;i++){
+    const a=i*turn/8,size=i%2?24:40
+    line(7,1,()=>{
+      diamond([0,1,2,3].map(k=>at(k%2?size*.6:size,a+k*turn/4,...at(345,a))))
+      c.fillStyle=shade(.5)
+      c.fill()
+    })
+  }
+  c.translate(0,h-38)
+  c.scale(1,.2)
+  glow(x,0,420,[[0,shade(.35,.7)],[1,shade(0,0)]])
+  line(8,.6,()=>c.arc(x,0,330,0,turn))
+  c.restore()
 }
 
 async function layers(){
   const outfit=`outfit-${part('outfit')}-${part('body')}`,ears=part('ears')
+  const [,hair,back]=fields.hair.options[state.hair]
   return Promise.all([
+    back && tint(`hair-${hair}-back`,state.dye),
     image(outfit),tint(outfit+'-dye',state.cloth||fields.outfit.options[state.outfit][2]),
     ears && image(`ears-${ears}`),ears && tint(`ears-${ears}-dye`,state.fur||state.dye),
     image(ears?'head-animal':'head'),
     image('eyes-'+part('eyes')),tint('iris-'+part('eyes'),state.iris),
-    image('mouth-'+part('mouth')),tint('brow-'+part('brow'),state.dye),tint(`hair-${part('hair')}${ears && '-animal'}`,state.dye),
+    image('mouth-'+part('mouth')),tint('brow-'+part('brow'),state.dye),tint(`hair-${hair}${ears && '-animal'}`,state.dye),
   ])
 }
 
@@ -96,7 +133,7 @@ async function draw(){
   if(mine!==turn)return   // 後から選んだ姿を先に描いた
   const {width:w,height:h}=canvas
   ctx.clearRect(0,0,w,h)
-  if(scene==='light')light(ctx)
+  if(scene==='sigil')sigil(ctx)
   if(ruins)ctx.drawImage(ruins,0,0)
   if(scene){
     const shadow=ctx.createRadialGradient(0,0,0,0,0,1)
@@ -121,7 +158,7 @@ function show(){
   }
   for(const key in fields)if(fields[key].palette)$(key).querySelector('input').value=state[key]||'#808080'
   $('fur').parentElement.hidden=!part('ears')
-  $('tone').parentElement.hidden=part('scene')!=='light'
+  $('tone').parentElement.hidden=part('scene')!=='sigil'
 }
 function choose(key,value){
   state[key]=value

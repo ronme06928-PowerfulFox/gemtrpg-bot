@@ -3,6 +3,8 @@ import hashlib
 import json
 import re
 
+import numpy as np
+from PIL import Image
 from playwright.sync_api import sync_playwright
 
 from page import FOLDER, serve
@@ -16,6 +18,12 @@ def check_files():
         assert stamp == hashlib.sha256((FOLDER / name).read_bytes()).hexdigest()[:12], f"{name}: npm run build を実行する"
     size = sum(p.stat().st_size for p in (FOLDER / "parts").iterdir())
     assert size < 5_000_000, size
+    # 暗い背景に置いても、人物の縁が白く光らない。
+    for path in (FOLDER / "parts").glob("outfit-*male.webp"):
+        a = np.asarray(Image.open(path)).astype(int)
+        rim = (a[..., 3] > 12) & (a[..., 3] < 200)
+        rim[:400] = False
+        assert (a[..., :3].mean(2)[rim] > 90).mean() < .02, path.name
 
 
 def check_embedded(page):
@@ -91,6 +99,7 @@ def check_parts(page):
       for (const e of names('ears')) out.push('ears-' + e, `ears-${e}-dye`)
       for (const e of names('eyes')) out.push('eyes-' + e, 'iris-' + e)
       for (const h of names('hair')) out.push(`hair-${h}-animal`)
+      for (const o of fields.hair.options) if (o[2]) out.push(`hair-${o[1]}-back`)
       for (const key of ['hair', 'brow', 'mouth']) for (const n of names(key)) out.push(key + '-' + n)
       return out
     }""")
@@ -126,6 +135,27 @@ def check_combinations(page):
         if (hairOld > 60) say('髪に元の色 ' + hairOld)
         if (clothOld > 120) say('衣装に元の色 ' + clothOld)
         if (at(0, 0)[3] || at(700, 200)[3]) say('背景が透けていない')
+      }
+      state = kept
+      await draw()
+      return bad
+    }""")
+    assert not bad, "\n".join(bad)
+
+
+def check_long_hair(page):
+    """背中側の髪は衣装の奥、胸の前の毛束は手前に出る。"""
+    bad = page.evaluate("""async () => {
+      const bad = [], kept = state, long = fields.hair.options.findIndex(o => o[1] === 'long')
+      for (const body of [0, 1]) for (const outfit of fields.outfit.options.keys()) {
+        const shot = async (hair, dye) => { state = {...initial, body, outfit, hair, dye, ears: 0, scene: 2}; await draw(); return ctx.getImageData(0, 0, 840, 1200).data }
+        const [red, blue] = [await shot(long, '#ff0000'), await shot(long, '#0000ff')]
+        // 髪の色で変わる画素が、髪。
+        const hair = (x, y) => { const i = ((y + 34) * 840 + x - 12) * 4; return Math.abs(red[i] - blue[i]) > 60 }
+        const count = (x0, x1, y0, y1) => { let n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) n += hair(x, y); return n }
+        if (count(355, 380, 450, 500) < 400 || count(485, 512, 450, 500) < 400) bad.push(`胸の前の毛束がない ${body} ${outfit}`)
+        if (count(220, 290, 480, 600) < 400) bad.push(`背中の髪が見えない ${body} ${outfit}`)
+        if (count(400, 465, 440, 700) > 20) bad.push(`髪が衣装の前に出ている ${body} ${outfit}`)
       }
       state = kept
       await draw()
@@ -187,6 +217,16 @@ def check_screen(page):
     page.locator("#scene").get_by_text("遺跡").click()
     page.wait_for_selector("#save:enabled")
     assert page.evaluate("ctx.getImageData(5, 5, 1, 1).data[3]") == 255
+    # 紋章は選んだ色で描かれ、頭の後ろが足元より明るい。
+    page.locator("#scene").get_by_text("紋章").click()
+    red, blue = (page.evaluate("""async tone => {
+      await choose('tone', tone)
+      return [[250, 330], [100, 1100]].map(([x, y]) => [...ctx.getImageData(x, y, 1, 1).data])
+    }""", tone) for tone in ("#c02020", "#2020c0"))
+    assert red[0][0] > red[0][2] + 30 and blue[0][2] > blue[0][0] + 30, (red, blue)
+    assert sum(red[0][:3]) > sum(red[1][:3]) + 100
+    page.locator("#scene").get_by_text("遺跡").click()
+    page.wait_for_selector("#save:enabled")
     page.locator("#zoom").click()
     assert page.locator(".zoom").count() == 1
     with page.expect_download() as download:
@@ -216,7 +256,7 @@ def check():
         page.on("requestfailed", lambda r: errors.append(r.url))
         page.goto(url)
         page.wait_for_selector("#save:enabled")
-        for step in (check_parts, check_combinations, check_editor, check_embedded, check_screen):
+        for step in (check_parts, check_combinations, check_long_hair, check_editor, check_embedded, check_screen):
             step(page)
             print(step.__name__, "合格")
         assert not errors, errors
