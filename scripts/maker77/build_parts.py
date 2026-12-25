@@ -1,30 +1,215 @@
-"""parts/ の原画（PNG）から、配布用の WebP を static/portrait_maker/parts/ に作る。
+"""sources/ の原画（緑の背景）から、重ねて使う部品を static/portrait_maker/parts/ に作る。
 
-品質90は、固定12体を拡大して原画と見比べて決めた。画素の色を見分けて塗り替える素材は、
-圧縮で境目がざらつくので可逆にする。
+原画はどれも共用の素体に描き足した 864×1152 の絵。素体との差で、描き足した分だけを切り出す。
+色を替える層は明るさだけの灰色にする。0 が線、150 が地の色、255 が光沢（maker.js の tint が色を当てる）。
 """
 from pathlib import Path
 
-from PIL import Image
+import numpy as np
+from PIL import Image, ImageFilter
+from scipy import ndimage
 
 from page import FOLDER
 
-SOURCE = Path(__file__).with_name("parts")
-LOSSLESS = {"animal", "mage", "outfits", "suits"}
+SOURCE = Path(__file__).with_name("sources")
+SCENE = FOLDER.parent / "images/backgrounds/暗い遺跡洞窟.webp"
+HAIRS = ["short-bob", "short"]
+FACES = ["calm", "stern"]
+# 塗り替える布の、元の色。
+OUTFITS = {"mage": (96, 64, 106), "leather": (66, 88, 69)}
+EARS = ["fox"]
+CARD = (840, 1200)
+LINE = np.array([33., 25., 18.])
+ALL = np.ones((3, 3))
+
+
+def load(name):
+    return np.asarray(Image.open(SOURCE / f"{name}.png").convert("RGB")).astype(float)
+
+
+def light(rgb):
+    return rgb @ np.array([.3, .59, .11])
+
+
+def key(a):
+    """緑の背景を抜き、縁に混ざった緑を引く。"""
+    green = a[..., 1] - np.maximum(a[..., 0], a[..., 2])
+    back = np.median(a[:40].reshape(-1, 3), 0)
+    alpha = np.clip(1.1 - green / np.median(green[:40]) * 1.15, 0, 1)
+    alpha[alpha > .75] = 1
+    rgb = (a - back * (1 - alpha[..., None])) / np.maximum(alpha[..., None], .05)
+    edge = ndimage.binary_dilation(alpha < 1, iterations=4)
+    rgb[..., 1] = np.where(edge, np.minimum(rgb[..., 1], np.maximum(rgb[..., 0], rgb[..., 2])), rgb[..., 1])
+    return np.clip(rgb, 0, 255), alpha
+
+
+def save(name, rgb, alpha):
+    if rgb.ndim == 2:
+        rgb = np.repeat(rgb[..., None], 3, 2)
+    pixels = np.dstack([rgb, np.clip(alpha, 0, 1) * 255])
+    pixels[pixels[..., 3] < 1] = 0
+    out = Image.fromarray(np.clip(pixels, 0, 255).round().astype("uint8"), "RGBA")
+    out.save(FOLDER / f"parts/{name}.webp", method=6, lossless=True)
+
+
+def shade(rgb, dark, main, shine):
+    return np.interp(light(rgb), [dark, main, max(shine, main + 12)], [0, 150, 255])
+
+
+def still(name, a, base, rows):
+    moved = int((np.abs(a - base).max(2)[rows] > 60).sum())
+    if moved > 300:
+        raise ValueError(f"{name}: 素体が動いている（{moved} 画素）")
+
+
+def big(mask, size):
+    names, count = ndimage.label(mask, ALL)
+    sizes = ndimage.sum(mask, names, range(1, count + 1))
+    return np.isin(names, [i + 1 for i, n in enumerate(sizes) if n > size])
+
+
+def build_heads(base):
+    """顎の線より上だけを残す。首は衣装の側にある。"""
+    rgb, alpha = key(base)
+    dark = light(base) < 90
+    jaw = np.full(base.shape[1], 392)
+    for x in range(385, 480):
+        jaw[x] = 368 + np.where(dark[368:399, x])[0].min() + 5
+    head = np.where(np.arange(len(base))[:, None] < jaw, alpha, 0)
+    save("head", rgb, head)
+    # 獣耳の絵の素体には人の耳がない。獣耳の下端（y 232）より下だけを使う。
+    other, cover = key(load("ears-fox"))
+    rgb[236:], head[236:] = other[236:], np.where(np.arange(236, len(base))[:, None] < jaw, cover[236:], 0)
+    save("head-animal", rgb, head)
+
+
+def build_hair(name, base):
+    a = load(f"hair-{name}")
+    still(name, a, base, slice(450, None))
+    rgb, alpha = key(a)
+    skin = np.median(base[200:240, 400:460].reshape(-1, 3), 0)
+    hair = (np.abs(a - base).max(2) > 45) & (alpha > .05)
+    hair[450:] = False
+    hair = ndimage.binary_closing(hair, iterations=2)
+    # 前髪の際に残る肌色（影の付いた肌も含む）は髪から外す。
+    near = ndimage.binary_dilation(~hair & (np.abs(a - skin).max(2) < 30), iterations=14)
+    hair &= ~(near & (a[..., 0] > 140) & (a[..., 1] > a[..., 0] * .67) & (a[..., 0] > a[..., 2] + 15))
+    hair = big(hair, 400)
+    # 肌に接する縁は、輪郭線と肌の混ざり具合を求めて線だけを残す。
+    rim = (np.abs(base - skin).max(2) < 30) & ndimage.binary_dilation(~hair, iterations=3) & ndimage.binary_dilation(hair, iterations=2)
+    mix = np.clip(((skin - a) @ (skin - LINE)) / ((skin - LINE) @ (skin - LINE)), 0, 1)
+    rgb = np.where((rim & (mix < .97))[..., None], LINE, rgb)
+    values = light(rgb)[hair & (alpha == 1)]
+    gray = shade(rgb, np.percentile(values, 3), np.median(values), np.percentile(values, 99))
+    cover = np.where(rim, mix, np.where(hair, alpha, 0))
+    save(f"hair-{name}", gray, cover)
+    # 獣耳を付けると人の耳が消えるので、耳のあった所を影の濃さの髪でふさぐ。
+    skull = key(load("ears-fox"))[1]
+    rows, columns = np.indices(hair.shape)
+    hole = (key(base)[1] > .5) & (skull < .5) & (rows > 236) & (rows < 380)
+    hole = ndimage.binary_erosion(ndimage.binary_dilation(hole, ALL, iterations=6), ALL, iterations=6) & (np.abs(columns - 431.5) > 75)
+    inner = ndimage.binary_erosion(hole | (skull > .5) | (cover > .5), ALL, iterations=4)
+    under = np.where(hole, np.where(inner, 95, 0), 0)
+    total = cover + (1 - cover) * hole
+    save(f"hair-{name}-animal", (gray * cover + under * (1 - cover) * hole) / np.maximum(total, .01), total)
+
+
+def build_face(name, base):
+    a = load(f"face-{name}")
+    still(name, a, base, slice(400, None))
+    skin = np.median(base[200:240, 400:460].reshape(-1, 3), 0)
+    diff = np.abs(a - base).max(2)
+    inside = ndimage.binary_erosion(np.abs(base - skin).max(2) < 40, iterations=3)
+    # はっきりした画素の塊を芯にし、縁の淡い画素は一番近い芯に付ける。
+    core, count = ndimage.label(big((diff > 110) & inside, 12), ALL)
+    nearest = core[tuple(ndimage.distance_transform_edt(core == 0, return_distances=False, return_indices=True))]
+    middle = ndimage.center_of_mass(core > 0, core, range(1, count + 1))
+    alpha = np.clip((diff - 8) / 24, 0, 1) * ndimage.binary_dilation(core > 0, ALL, iterations=9) * inside
+    group = np.array([""] + ["brow" if y < 271 else "eyes" if y < 325 else "mouth" for y, _ in middle])[nearest]
+    if any((group[core > 0] == part).sum() < 20 for part in ("brow", "eyes", "mouth")):
+        raise ValueError(f"{name}: 眉・目・口を見分けられない")
+    # 眉と口は細い線なので、肌との混ざり具合を不透明度にする。
+    thin = np.clip((light(skin) - light(a)) / (light(skin) - 110), 0, 1) * (alpha > 0)
+    save(f"brow-{name}", np.minimum(shade(a, 20, 110, 200), 150), thin * (group == "brow"))
+    save(f"mouth-{name}", np.minimum(a, [120, 75, 55]), thin * (group == "mouth"))
+    iris = big((group == "eyes") & (a[..., 2] > a[..., 0] + 8) & (a[..., 1] > a[..., 0] + 2), 150)
+    values = light(a)[iris]
+    save(f"eyes-{name}", a, alpha * (group == "eyes"))
+    save(f"iris-{name}", shade(a, np.percentile(values, 2), np.percentile(values, 55), np.percentile(values, 99)), iris * 1.)
+
+
+def build_outfit(name, colour, body):
+    a = load(f"outfit-{name}-{body}")
+    rgb, alpha = key(a)
+    alpha[:380] = 0
+    # 剣士の見本は後ろ髪が襟の外に垂れているので、襟の幅だけを残す。
+    if name == "leather" and body == "male":
+        alpha[380:395, :383] = alpha[380:395, 482:] = 0
+    # 顎の下に重なる頭の絵は、共用の頭で隠れる。
+    r, g, b = (ndimage.uniform_filter(rgb[..., i], 3) for i in range(3))
+    dye = ((b > g + 8) & (r > g + 6) if name == "mage" else (g > r + 5) & (g > b + 3)) & (alpha > 0)
+    # 刺繍に囲まれた細い布は、ならすと消えるので、色のはっきりした画素を元の絵から拾う。
+    r, g, b = (rgb[..., i] for i in range(3))
+    clear = ((b > g + 14) & (r > g + 8) if name == "mage" else (g > r + 13) & (g > b + 9)) & (alpha > 0)
+    dye[:384] = clear[:384] = False
+    dye = big(dye, 90) | big(clear, 5)
+    values = light(rgb)[dye & (alpha == 1)]
+    # 金の縁と布が直に混ざった画素は、金と布の割合に分け、体の側は金だけにする。
+    gold = (rgb[..., 0] > rgb[..., 1] + 15) & (rgb[..., 1] > rgb[..., 2] + 25) & (light(rgb) > 125)
+    trim = gold[..., None] * rgb
+    count = ndimage.uniform_filter(gold.astype(float), 7)
+    pure = np.stack([ndimage.uniform_filter(trim[..., i], 7) for i in range(3)], 2) / np.maximum(count, 1e-6)[..., None]
+    cloth = np.array(colour, float)
+    span = cloth - pure
+    share = np.clip(((rgb - pure) * span).sum(2) / np.maximum((span ** 2).sum(2), 1), 0, 1)
+    mixed = (count > .02) & (light(rgb) > light(cloth) + 6) & ndimage.binary_dilation(dye, ALL, iterations=2) & (alpha == 1)
+    gray = shade(rgb, 28, np.median(values[values > 65]), 110)
+    gray, cover = np.where(mixed, 150, gray), np.where(mixed, share, dye * alpha)
+    rgb = np.where(mixed[..., None], pure, rgb)
+    save(f"outfit-{name}-{body}", rgb, alpha)
+    save(f"outfit-{name}-{body}-dye", gray, cover)
+
+
+def build_ears(name, base):
+    a = load(f"ears-{name}")
+    still(name, a, base, slice(1000, None))
+    rgb, alpha = key(a)
+    ear = big((np.abs(a - base).max(2) > 45) & (alpha > .05) & (np.arange(len(a))[:, None] < 236), 400)
+    ear = ndimage.binary_closing(ear, iterations=2)
+    save(f"ears-{name}", rgb, ear * alpha)
+    fur = ear & (rgb[..., 0] - rgb[..., 2] > 12) & ~((rgb[..., 0] > 150) & (rgb[..., 2] > 85))
+    fur = np.clip(ndimage.gaussian_filter(big(fur, 60).astype(float), .8), 0, 1) * ear
+    save(f"ears-{name}-dye", shade(rgb, 28, 105, 190), fur * alpha)
+
+
+def build_scene():
+    im = Image.open(SCENE).convert("RGB")
+    scale = max(CARD[0] / im.width, CARD[1] / im.height)
+    im = im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS)
+    left = (im.width - CARD[0]) // 2
+    im = im.crop((left, 0, left + CARD[0], CARD[1])).filter(ImageFilter.GaussianBlur(5))
+    im.point(lambda v: min(255, int(v * 1.6 + 20))).save(FOLDER / "parts/scene-ruins.webp", quality=80, method=6)
 
 
 def build():
     out = FOLDER / "parts"
     out.mkdir(parents=True, exist_ok=True)
-    names = sorted(p.stem for p in SOURCE.glob("*.png"))
     for old in out.glob("*.webp"):
-        if old.stem not in names:
-            old.unlink()
-    for name in names:
-        with Image.open(SOURCE / f"{name}.png") as im:
-            options = {"lossless": True} if name in LOSSLESS else {"quality": 90, "alpha_quality": 100}
-            im.convert("RGBA").save(out / f"{name}.webp", method=6, **options)
-    print(len(names), "枚", round(sum(p.stat().st_size for p in out.glob("*.webp")) / 1e6, 2), "MB")
+        old.unlink()
+    base = load("base-male")
+    build_heads(base)
+    for name in HAIRS:
+        build_hair(name, base)
+    for name in FACES:
+        build_face(name, base)
+    for name, colour in OUTFITS.items():
+        for body in ("female", "male"):
+            build_outfit(name, colour, body)
+    for name in EARS:
+        build_ears(name, load("base-female"))
+    build_scene()
+    files = list(out.glob("*.webp"))
+    print(len(files), "枚", round(sum(p.stat().st_size for p in files) / 1e6, 2), "MB")
 
 
 if __name__ == "__main__":
