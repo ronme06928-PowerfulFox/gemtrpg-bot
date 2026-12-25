@@ -6,6 +6,7 @@ import re
 import time
 
 from extensions import all_skill_data
+from manager.battle.lineup import deploy, has_room
 from manager.character_tags import normalize_character_tag_state
 from manager.logs import setup_logger
 from manager.summons.loader import get_summon_template
@@ -91,16 +92,6 @@ def _ensure_default_states(states):
         if name not in existing:
             states.append({"name": name, "value": 0})
     return states
-
-
-def _resolve_spawn_xy(actor, payload, template):
-    default_x = _safe_int(actor.get("x", -1), -1)
-    default_y = _safe_int(actor.get("y", -1), -1)
-    offset_x = _safe_int(payload.get("offset_x", template.get("offset_x", 0)), 0)
-    offset_y = _safe_int(payload.get("offset_y", template.get("offset_y", 0)), 0)
-    x = _safe_int(payload.get("x", default_x + offset_x), default_x + offset_x)
-    y = _safe_int(payload.get("y", default_y + offset_y), default_y + offset_y)
-    return x, y
 
 
 def _resolve_summon_duration(payload, template):
@@ -237,12 +228,14 @@ def apply_summon_change(room, state, summoner, payload, *, run_battle_start=True
             "char": None,
         }
 
+    if not has_room(room_state, summon_team):
+        return {"ok": False, "message": "盤面に空きがないため、召喚できませんでした。", "char": None}
+
     now_ms = int(time.time() * 1000)
     new_char_id = f"char_sm_{now_ms}_{random.randint(1000, 9999)}"
     base_name = payload.get("base_name") or template.get("baseName") or template.get("name") or "召喚体"
     display_name = payload.get("name") or template.get("name") or base_name
     current_round = _safe_int(room_state.get("round", 0), 0)
-    x, y = _resolve_spawn_xy(summoner, payload, template)
 
     skill_ids = payload.get("initial_skill_ids", template.get("initial_skill_ids", []))
     custom_skill_names = payload.get("custom_skill_names", template.get("custom_skill_names", {}))
@@ -283,8 +276,6 @@ def apply_summon_change(room, state, summoner, payload, *, run_battle_start=True
         "maxHp": max_hp,
         "mp": mp,
         "maxMp": max_mp,
-        "x": x,
-        "y": y,
         "params": params,
         "states": states,
         "commands": commands,
@@ -331,6 +322,7 @@ def apply_summon_change(room, state, summoner, payload, *, run_battle_start=True
     from manager.encounters import hide_enemy_skills, record_arrivals
     hide_enemy_skills(new_char)
     room_state.setdefault("characters", []).append(new_char)
+    deploy(room_state, new_char)
     owners = room_state.setdefault("character_owners", {})
     if isinstance(owners, dict):
         owners[new_char_id] = owner_name

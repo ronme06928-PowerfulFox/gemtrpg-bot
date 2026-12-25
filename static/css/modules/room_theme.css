@@ -4,6 +4,9 @@
 }
 
 #main-app-container > header {
+  box-sizing: border-box;
+  height: 60px;
+  padding-block: 0;
   color: var(--ui-text);
   background: var(--ui-tex) var(--ui-bg);
   border-bottom: 1px solid var(--ui-gold);
@@ -26,12 +29,8 @@
   background: var(--ui-primary-soft);
 }
 
-:is(#visual-battle-container, #map-viewport, #exploration-viewport, #exploration-background) {
+:is(#visual-battle-container, #exploration-viewport, #exploration-background) {
   background-color: var(--ui-page);
-}
-
-#map-viewport {
-  border-right: 2px solid var(--ui-gold);
 }
 
 .action-dock {
@@ -58,14 +57,11 @@
 .combat-session-status__label { color: var(--ui-text); }
 .combat-session-status__description { color: var(--ui-sub); }
 
-.room-round-actions,
 #visual-room-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
 }
-
-.room-round-actions > button { flex: 1; }
 
 #visual-room-actions {
   padding: 8px;
@@ -116,7 +112,7 @@
   background: var(--ui-primary-soft);
 }
 
-.dock-icon:is(.active, .minimized):not(.room-op, .disabled),
+.dock-icon.active:not(.room-op, .disabled),
 .filter-btn.active {
   color: var(--ui-focus);
   background: var(--ui-primary-soft);
@@ -126,20 +122,6 @@
 .dock-icon.disabled:not(.room-op) { border-style: dotted; }
 .dock-icon.room-op { font-size: 24px; padding: 0; }
 .map-btn.room-op { font-size: 20px; padding: 0; }
-
-#visual-timeline-area {
-  background: var(--ui-bg);
-  border: 1px solid var(--ui-gold);
-  box-shadow: var(--ui-shadow-panel);
-}
-
-#visual-timeline-area .sidebar-header {
-  color: var(--ui-text);
-  background: var(--ui-soft);
-  border-bottom: 1px solid var(--ui-line);
-}
-
-#visual-timeline-area .sidebar-header:hover { background: var(--ui-primary-soft); }
 
 #visual-chat-area .log-header {
   display: flex;
@@ -189,14 +171,12 @@
 }
 
 #visual-log-area .log-line { border-color: var(--ui-line); }
-#visual-log-area :is(.info, .state-change, .resolve-log-entry .resolve-log-entry-body, .visual-log-empty) {
+#visual-log-area :is(.info, .state-change, .visual-log-empty) {
   color: var(--ui-sub);
 }
 #visual-log-area .visual-log-empty { padding: 10px; }
 #visual-log-area :is(.round, .chat-user) { color: var(--ui-primary); }
-#visual-log-area :is(.round, details.resolve-log-entry) { background: var(--ui-soft); }
-#visual-log-area details.resolve-log-entry { border-color: var(--ui-line); }
-#visual-log-area details.resolve-log-entry > summary::before { color: var(--ui-sub); }
+#visual-log-area .round { background: var(--ui-soft); }
 #visual-log-area :is(.dice, .roll) { color: var(--ui-add); }
 
 .room-chat-compose {

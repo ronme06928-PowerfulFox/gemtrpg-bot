@@ -21,8 +21,7 @@ def actor(index, ally, owner, user_id):
         "type": "ally" if ally else "enemy",
         "owner": owner,
         "owner_id": user_id,
-        "x": 2 + index % 2 if ally else 5,
-        "y": 1 + 2 * (index // 2) if ally else 1 + 2 * index,
+        "post": index if ally else None,
         "image": ART + f"characters/{portraits[index % 2]}.png",
         "hp": 31 - index * 4, "maxHp": 42,
         "mp": 15 + index, "maxMp": 24,
@@ -58,7 +57,7 @@ def prepare_room(page, base, queue_only=False):
     created = post(page, "/create_room", {"room_name": room, "gm_pin": "5219"})
     if not queue_only:
         pcs = [actor(i, True, player, user["user_id"]) for i in range(4)]
-        enemies = [actor(i, False, player, user["user_id"]) | {"x": -1, "y": -1} for i in range(2)]
+        enemies = [actor(i, False, player, user["user_id"]) for i in range(2)]
         actors = pcs + enemies
         state = created["state"] | {
             "characters": actors, "character_owners": {char["id"]: player for char in actors},
@@ -93,16 +92,6 @@ def capture_queue(page, directory):
         dialog.locator("input").first.fill("遺跡の番兵")
         screenshot(page, directory, "queue", width)
         dialog.get_by_role("button", name="閉じる").click()
-        page.evaluate("""() => {
-          const pilot = openEncounterPlacement({
-            placement: {width: 20, height: 15}, removed_ids: [],
-            new_tokens: [{side: 'enemy', name: '遺跡の番兵'}]
-          }, {confirm() {}, cancel() { pilot.close(); }});
-        }""")
-        expect(page.locator(".rq-ghost")).to_be_visible()
-        screenshot(page, directory, "placement", width)
-        page.locator(".rq-placement").get_by_role("button", name="取り消し").click()
-
 
 
 def set_theme(page, mode, *, tokens=False, gems=False, wear="none"):
@@ -199,22 +188,9 @@ def capture_wear(page, directory, name):
     set_theme(page, "current")
 
 
-def frame_board(page):
-    page.evaluate("""() => {
-        const viewport = document.querySelector('#map-viewport');
-        visualScale = Math.min(1.18, viewport.clientWidth / (4 * GRID_SIZE));
-        visualOffsetX = viewport.clientWidth / 2 - GRID_SIZE * 3.5 * visualScale;
-        visualOffsetY = viewport.clientHeight / 2 - GRID_SIZE * 2.5 * visualScale;
-        window.visualViewNeedsCenter = false;
-        updateMapTransform();
-    }""")
-
-
 def capture_pair(page, directory, name, *, variant=None):
     for width in WIDTHS:
         page.set_viewport_size({"width": width, "height": HEIGHT})
-        if name in ("b-board", "b-declare"):
-            frame_board(page)
         modes = ("night",) if name in ("b-board", "c-title") else ("current", "night")
         for mode in modes:
             set_theme(page, mode)
@@ -233,8 +209,8 @@ def begin_round(page):
     emit(page, "request_change_mode", {"mode": "battle"})
     expect(page.locator("#map-viewport")).to_be_visible()
     for i in range(2):
-        emit(page, "request_move_character", {"character_id": f"npc-{i}", "x": 4, "y": 1 + 2 * i})
-    expect(page.locator(".map-token.Enemy")).to_have_count(2)
+        emit(page, "request_deploy_character", {"character_id": f"npc-{i}", "deployed": True})
+    expect(page.locator(".map-token[data-side=\"enemy\"]")).to_have_count(2)
     emit(page, "request_combat_enter", {})
     emit(page, "request_new_round", {})
     page.wait_for_function("window.BattleStore?.state?.timeline.length >= 6")
@@ -252,11 +228,11 @@ def capture_battle(page, directory, room):
     allies = [slot["slot_id"] for slot in slots if slot["team"] == "ally"]
     enemies = [slot["slot_id"] for slot in slots if slot["team"] == "enemy"]
     page.evaluate("""([sourceSlotId, targetSlotId]) => BattleStore.setDeclare({
-        sourceSlotId, targetSlotId, skillId: 'Ps-01', mode: 'editing',
+        sourceSlotId, targetSlotId, skillId: 'Ps-01', editing: true,
     })""", [allies[0], enemies[0]])
-    expect(page.locator("#select-resolve-declare-panel-left")).to_be_visible()
+    expect(page.locator("#battle-hand .skill-card").first).to_be_visible()
     capture_pair(page, directory, "b-declare")
-    page.evaluate("BattleStore.resetDeclare()")
+    page.evaluate("BattleStore.setDeclare({sourceSlotId: null, targetSlotId: null, skillId: null, editing: false, sent: false, notice: ''})")
     for src, target in [(slot, enemies[i % len(enemies)]) for i, slot in enumerate(allies)] + [
         (slot, allies[i % len(allies)]) for i, slot in enumerate(enemies)
     ]:
@@ -266,13 +242,12 @@ def capture_battle(page, directory, room):
         })
     page.wait_for_function("Object.values(BattleStore.state.intents).filter(intent => intent.committed).length >= 6")
     emit(page, "battle_resolve_start", {"room_id": room, "battle_id": battle["battle_id"]})
-    expect(page.locator(".resolve-flow-next-btn")).to_be_visible(timeout=20000)
-    expect(page.locator(".resolve-flow-next-btn")).to_be_enabled(timeout=20000)
+    expect(page.locator('#battle-replay [name="next"]')).to_be_enabled(timeout=20000)
     capture_pair(page, directory, "b-resolve")
     for _ in range(len(slots) + 1):
         if page.evaluate("BattleStore.state.resolvePresentation?.status === 'completed'"):
             break
-        next_button = page.locator(".resolve-flow-next-btn")
+        next_button = page.locator('#battle-replay [name="next"]')
         expect(next_button).to_be_enabled(timeout=20000)
         next_button.click()
         page.wait_for_timeout(500)
@@ -369,7 +344,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", default="http://127.0.0.1:5000")
     parser.add_argument("--out", type=Path, default=ROOT / "_local/ui_room_night_proto/shots")
-    parser.add_argument("--queue-only", type=Path, help="待機列と登場位置の比較用写真の出力先")
+    parser.add_argument("--queue-only", type=Path, help="待機列の比較用写真の出力先")
     args = parser.parse_args()
     output = args.queue_only or args.out
     output.mkdir(parents=True, exist_ok=True)

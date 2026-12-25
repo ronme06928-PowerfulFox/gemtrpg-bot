@@ -1,0 +1,45 @@
+@font-face { font-family:Cinzel; font-weight:900; src:url(font-file:Cinzel-wght.woff2) }
+@font-face { font-family:"Zen Antique"; src:url(font-file:ZenAntique-Regular.ttf) }
+.stats{display:grid!important;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:15px 7px 11px 12px!important;column-gap:4px;position:relative}
+.stats .name,.stats .gauge{display:contents!important}
+.stats .name>span{grid-area:1/1;font:13px/15px "Zen Antique","Yu Mincho",serif!important;text-align:left;white-space:nowrap}
+.stats .name::before{position:absolute;left:-11px;top:0}
+.stats .hp>i{grid-area:2/1;width:100%;height:6px!important}
+.stats .mp>i{grid-area:3/1;width:100%;height:4px!important}
+.stats .name>small{grid-area:3/3;font:bold 11px/11px Cinzel,Georgia!important;color:#ffdc8c!important}
+.stats .name>small::before{content:"◆"!important;font-size:8px!important;margin-right:1px}
+.stats .states{grid-area:4/1/5/4}
+.stats .gauge span{font-family:Cinzel,Cambria,serif!important;font-weight:900!important;text-shadow:none!important;position:relative;z-index:0;text-align:right}
+.stats .hp>span{grid-area:1/2/3/4;align-self:center;font-size:20px!important;line-height:21px!important;letter-spacing:-.01em}
+.stats .mp>span{grid-area:3/2;font-size:11px!important;line-height:11px!important;color:#b9dcff!important}
+.slot{font-family:Cinzel,Georgia!important;font-weight:900!important}
+/* 金細工。同じ数字を縁と塗りの2枚で重ねる */
+.stats .hp>span{--fill:linear-gradient(#fffbe2 18%,#ffe08a 42%,#b8741f 54%,#ffd571 62%,#fff0b8 82%);--edge:#2a1606;--halo:#ffbf4a77;color:var(--edge)!important;-webkit-text-stroke:3px var(--edge);filter:drop-shadow(0 0 3px var(--halo))}
+.low .hp>span{--fill:linear-gradient(#ffe9d8 18%,#ff9d73 42%,#a32a18 54%,#ff7a52 62%,#ffd0b0 82%)!important;--edge:#2b0806!important;--halo:#ff4b2b99!important}
+.stats .hp>span::before{content:attr(data-n);position:absolute;inset:0;-webkit-text-stroke:0;color:transparent;background:linear-gradient(112deg,#fff0 42%,#fff 49%,#fff 52%,#fff0 59%) 130% 0/320% 100% no-repeat,var(--fill);-webkit-background-clip:text;background-clip:text}
+.stats .hp>span::after{content:"";position:absolute;right:-4px;top:-2px;width:11px;height:11px;opacity:0;background:#fff;clip-path:polygon(50% 0,57% 43%,100% 50%,57% 57%,50% 100%,43% 57%,0 50%,43% 43%)}
+.chosen .hp>span::before{animation:shine 4s ease-out infinite}.chosen .hp>span::after{animation:star 4s .2s ease-out infinite}
+.unit .hp>span.flash::before{animation:shine1 .55s ease-out}.unit .hp>span.flash::after{animation:star1 .6s .22s ease-out}
+@keyframes shine{0%{background-position:130% 0,0 0}22%,100%{background-position:-60% 0,0 0}}
+@keyframes star{0%{opacity:0;transform:scale(.2)}8%{opacity:1;transform:scale(1.7) rotate(25deg)}20%,100%{opacity:0;transform:scale(.3) rotate(70deg)}}
+@keyframes shine1{from{background-position:130% 0,0 0}to{background-position:-60% 0,0 0}}
+@keyframes star1{0%,100%{opacity:0;transform:scale(.2)}40%{opacity:1;transform:scale(1.9) rotate(30deg)}}
+@media (prefers-reduced-motion:reduce){.stats .hp>span,.stats .hp>span::before,.stats .hp>span::after{animation:none!important}}
+
+#units .stats { padding:1px 2px 0; height:46px; width:min(112px,var(--info-w)); row-gap:0 }
+#units .stats b,#units .stats small i { display:none }
+#units .stats .gauge i { position:relative; align-self:center }
+#units .stats .mp i { background:linear-gradient(to right,#6caeff var(--fill),var(--cost,#ffce75) var(--fill) var(--before,var(--fill)),#364256 var(--before,var(--fill))) }
+#units .stats .mp.spending span { color:#ffdc8c!important }
+#units .stats .mp.short span { color:#ff8770!important }
+#units .low .stats .hp i { background:linear-gradient(90deg,#ff7a62 var(--fill),#364256 0) }
+#units .low .hp i::before { background:#ff7a62 }
+#units .low .portrait:not(.impact) img { filter:brightness(.77) }
+#units .low .portrait::before { opacity:.28 }
+#units .disabled .portrait:not(.impact) img { filter:grayscale(1) brightness(.78) }
+#units .disabled .portrait::before { animation:none; opacity:.2 }
+#units .portrait.braced::before { opacity:1; box-shadow:0 0 28px var(--team), inset 0 0 18px var(--team) }
+@keyframes low-life { from {opacity:.14} to {opacity:.42} }
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.resolving) #units .unit.low:not(.disabled) .portrait::before { animation:low-life 1s infinite alternate ease-in-out }
+}

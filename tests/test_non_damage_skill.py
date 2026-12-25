@@ -70,7 +70,7 @@ def test_one_sided_non_damage_skill_does_not_reduce_hp(monkeypatch):
     assert result["ok"] is True
     assert defender["hp"] == 100
     assert on_damage_called["value"] is False
-    assert result["summary"]["rolls"]["deals_damage"] is False
+    assert not any(event["type"] == "damage" for event in result["summary"]["exchange"]["events"])
 
 
 def test_one_sided_defense_skill_does_not_reduce_hp(monkeypatch):
@@ -104,7 +104,7 @@ def test_one_sided_defense_skill_does_not_reduce_hp(monkeypatch):
 
     assert result["ok"] is True
     assert defender["hp"] == 100
-    assert result["summary"]["rolls"]["deals_damage"] is False
+    assert not any(event["type"] == "damage" for event in result["summary"]["exchange"]["events"])
 
 
 def test_one_sided_evade_skill_does_not_reduce_hp(monkeypatch):
@@ -138,4 +138,4 @@ def test_one_sided_evade_skill_does_not_reduce_hp(monkeypatch):
 
     assert result["ok"] is True
     assert defender["hp"] == 100
-    assert result["summary"]["rolls"]["deals_damage"] is False
+    assert not any(event["type"] == "damage" for event in result["summary"]["exchange"]["events"])

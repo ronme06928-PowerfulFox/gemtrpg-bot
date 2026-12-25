@@ -36,7 +36,7 @@ npm run build
 
 `static/index.html`は `static/dist/` のバンドルを読みます。成果物・source map・参照ハッシュはビルドで更新し、成果物もGit管理します。既存の成果物でローカル起動するだけならNode.jsは不要です。バンドル順やモバイル版の扱いは[AGENTS.md](AGENTS.md)を確認してください。
 
-演出一覧は `npm run gallery`、解決パネルの比較は `npm run resolve-preview` で生成します。出力先は `_local/` です。
+演出一覧は `npm run gallery` で生成します。出力先は `_local/` です。
 
 ## 変更を確認する
 

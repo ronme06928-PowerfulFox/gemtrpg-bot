@@ -182,13 +182,7 @@ if (!window.ExplorationView) {
         const locs = (state.exploration && state.exploration.tachie_locations) || {};
         const currentIds = new Set();
 
-        // ★ Placed characters only (Sync with Battle Mode placement)
-        // Hardened check: Ensure numeric comparison
-        const validChars = state.characters.filter(c => {
-            const cx = parseFloat(c.x);
-            const cy = parseFloat(c.y);
-            return !isNaN(cx) && !isNaN(cy) && cx >= 0 && cy >= 0;
-        });
+        const validChars = state.characters.filter(isPlacedCharacter);
 
         console.log(`[ExplorationView] UpdateTachies. Total: ${state.characters.length}, Valid(Placed): ${validChars.length}`);
 
@@ -201,9 +195,8 @@ if (!window.ExplorationView) {
             // ロケーション取得 (または自動配置)
             let loc = locs[char.id];
 
-            // ★ Sync Position Logic: If Battle Grid Position exists but no Exploration Position, translate Grid -> Pixel
             if (!loc) {
-                // Option 3: Place at the CENTER of the current view (User Viewport)
+                // Place at the CENTER of the current view (User Viewport)
                 // This ensures the token is always visible to the user, regardless of background size or pan.
                 const viewport = document.getElementById('exploration-viewport');
                 if (viewport) {
@@ -226,10 +219,7 @@ if (!window.ExplorationView) {
                     };
                     console.log(`[ExplorationView] New placement for ${char.name} at View Center: (${loc.x}, ${loc.y})`);
                 } else {
-                    // Fallback if viewport missing (shouldn't happen)
-                    const gridX = parseFloat(char.x);
-                    const gridY = parseFloat(char.y);
-                    loc = { x: gridX * 64, y: gridY * 64, scale: 1.0 };
+                    loc = { x: 0, y: 0, scale: 1.0 };
                 }
 
                 // ★ Auto-Save this position to Backend (Idempotent: only if missing)

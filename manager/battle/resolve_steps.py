@@ -100,8 +100,6 @@ class ResolveSteps:
         done = [slot for slot in (slot_id, partner) if slot and not (mass and mass.more() and slot == slot_id)]
         entry = self.emit_step(
             mass.kind if mass else manner, slot_id, target_slot, summary, ok=ok, target_id=defender.get('id'),
-            log_slot=partner or next(filter(None, reacted), target_slot),
-            log_kind='clash' if summary.get('match_log') else 'one_sided',
             outcome=delegated.get('outcome', 'attacker_win') if ok else 'no_effect',
             notes=None if ok else delegated.get('reason'),
             display_label=label, exchange=exchange, auto_defense=None in reacted,
@@ -132,13 +130,11 @@ class ResolveSteps:
 
     # ---- 記録 ----
     def emit_fizzle(self, slot_id, partner, target_id, reason):
-        self.emit_step('fizzle', slot_id, partner, {'rolls': {}, 'logs': []}, ok=False, log_slot=partner,
-                       log_kind='fizzle', outcome='no_effect', notes=reason, target_id=target_id,
+        self.emit_step('fizzle', slot_id, partner, {}, ok=False, outcome='no_effect', notes=reason, target_id=target_id,
                        display_label=reuse_label(self.intents.get(slot_id)),
                        **({'resolution_kind': 'cancelled_clash'} if partner else {}))
 
-    def emit_step(self, kind, slot_id, target_slot, summary, *, ok, log_slot, log_kind, outcome, notes,
-                  target_id=None, **fields):
+    def emit_step(self, kind, slot_id, target_slot, summary, *, ok, outcome, notes, target_id=None, **fields):
         target_id = target_id or self.actor_id(target_slot)
         payload = {
             'attacker_id': self.actor_id(slot_id), 'target_id': target_id, 'skill_id': self.skill_id(slot_id),
@@ -147,20 +143,10 @@ class ResolveSteps:
         applied = _apply_outcome_to_state(payload, self.characters_by_id, room=self.room)
         if ok:
             _emit_stat_updates_from_applied(self.room, applied, self.characters_by_id, source=f'resolve_{kind}')
-        rows = to_legacy_duel_log_input(outcome_payload=payload, state=self.state, intents=self.intents,
-                                        attacker_slot=slot_id, defender_slot=log_slot, applied=applied,
-                                        kind=log_kind, outcome=outcome, notes=notes)
-        lines = format_duel_result_lines(
-            rows['actor_name_a'], rows['skill_display_a'], rows['total_a'],
-            rows['actor_name_d'], rows['skill_display_d'], rows['total_d'],
-            rows['winner_message'], damage_report=rows['damage_report'], extra_lines=rows.get('extra_lines'))
-        _log_match_result(lines)
-        for holder in (payload, applied):
-            holder['lines'] = holder['log_lines'] = lines
         cost = applied.get('cost') or {}
         return _append_trace(
             self.room, self.battle_id, self.battle_state, kind, slot_id, defender_slot=target_slot,
-            target_actor_id=target_id, notes=notes, outcome=outcome, rolls=summary.get('rolls') or {},
+            target_actor_id=target_id, notes=notes, outcome=outcome,
             cost={name: int(cost.get(name, 0)) for name in ('mp', 'hp', 'fp')},
-            extra_fields={**fields, 'outcome_payload': payload, 'applied': applied, 'lines': lines, 'log_lines': lines},
+            extra_fields={**fields, 'outcome_payload': payload, 'applied': applied},
         ) or {}

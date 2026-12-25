@@ -180,8 +180,7 @@
     overflow-wrap: anywhere;
 }
 
-.spt-effect .fx-effect,
-.resolve-trace-skill-card .fx-effect {
+.prep-skill .fx-effect {
     --fx-edge: #59607a;
     --fx-num: #d8b76c;
     --fx-num-ink: #1d1708;

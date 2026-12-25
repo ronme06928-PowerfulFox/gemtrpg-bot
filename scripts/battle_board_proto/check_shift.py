@@ -3,7 +3,9 @@ import datetime as dt
 
 from playwright.sync_api import sync_playwright
 
-URL = "http://127.0.0.1:8773/?party=shift"
+from board_url import URL as BASE
+
+URL = BASE + "?party=shift&review=1"
 
 
 def exercise(page, width, height):
@@ -16,6 +18,7 @@ def exercise(page, width, height):
     page.goto(URL)
     loc = page.locator
     page.wait_for_selector(".boss .slot")
+    page.keyboard.press("Shift")  # 始まりの演出を飛ばす
     page.wait_for_timeout(350)
     home = loc('.ally .portrait').nth(2).bounding_box()
     for n in (1, 2):
@@ -39,7 +42,7 @@ def exercise(page, width, height):
               return {
                 caption: !!document.querySelector('.change-title'),
                 kinds: shown.map(m => m.classList[1]),
-                red: getComputedStyle(document.querySelector('.boss .portrait canvas')).filter.includes('sepia'),
+                red: getComputedStyle(document.querySelector('.boss .portrait img')).filter.includes('sepia'),
               }
             }""")
             assert not marks['caption']
@@ -56,8 +59,8 @@ def exercise(page, width, height):
         page.wait_for_function("n => document.querySelector('.round').textContent.includes(' '+n+' ')", arg=n+1)
         page.wait_for_timeout(400)
         assert calls == [200] * n and not errors, (calls, errors)
-        assert loc(".unit .portrait canvas.spirit").count() == (1 if n == 1 else 0)
-        assert loc(".unit .portrait canvas.awakened").count() == 1
+        assert loc(".unit .portrait img.spirit").count() == (1 if n == 1 else 0)
+        assert loc(".unit .portrait img.awakened").count() == 1
         after = loc('.ally .portrait').nth(2).bounding_box()
         assert abs(after['x'] - home['x']) < 1 and abs(after['y'] - home['y']) < 1
         assert "ユナ" in loc('.ally .name').nth(2).inner_text()

@@ -1071,7 +1071,6 @@ function initializeSocketIO() {
         if (inRoom) rememberReconnectRoom(currentRoomName, currentUserAttribute);
         window.AppLoading.begin({title: inRoom ? currentRoomName : 'ジェムリアTRPG', step: '再接続しています…'});
     });
-    // match_error is handled in tab_visual_battle.js
     window.HollowPlaytest?.listen(registerAppSocketHandler);
     registerAppSocketHandler('state_updated', (newState) => {
         const previousState = battleState;
@@ -1093,13 +1092,8 @@ function initializeSocketIO() {
         // ★ Mode Switching Logic
         const mode = newState.mode || 'battle';
         battleDebugLog(`[Main] state_updated received. Mode: ${mode}`);
-        const mapViewport = document.getElementById('map-viewport');
-        const expViewport = document.getElementById('exploration-viewport');
-
+        window.setBattleView(mode);
         if (mode === 'exploration') {
-            if (mapViewport) mapViewport.style.display = 'none';
-            if (expViewport) expViewport.style.display = 'block';
-
             // Render Exploration View
             if (window.ExplorationView && typeof window.ExplorationView.render === 'function') {
                 // Check if setup is needed
@@ -1111,9 +1105,6 @@ function initializeSocketIO() {
 
             // Render Exploration Dock via action_dock.js hook or direct call
             // We'll trust updateActionDock to handle this via mode check
-        } else {
-            if (mapViewport) mapViewport.style.display = 'block';
-            if (expViewport) expViewport.style.display = 'none';
         }
 
         // Trigger Dock Update
@@ -1134,12 +1125,7 @@ function initializeSocketIO() {
             || (battleState && battleState.phase)
             || ''
         );
-        const hasResolvePanel = !!document.getElementById('resolve-flow-panel');
-        const inResolvePlayback = (
-            phaseNow === 'resolve_mass'
-            || phaseNow === 'resolve_single'
-            || (phaseNow === 'round_end' && hasResolvePanel)
-        );
+        const inResolvePlayback = phaseNow === 'resolve_mass' || phaseNow === 'resolve_single' || !!window.ResolveFlow?.playing;
         const logType = String(logData?.type || '').toLowerCase();
         const shouldPlayFromLog = !(inResolvePlayback && logType !== 'chat');
         if (shouldPlayFromLog && window.SoundFx && typeof window.SoundFx.maybePlayForLog === 'function') {

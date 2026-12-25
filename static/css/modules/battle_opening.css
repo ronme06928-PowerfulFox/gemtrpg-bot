@@ -1,0 +1,54 @@
+/* 戦闘突入と「ROUND N」の題字。盤面の上に重ね、操作は通す。 */
+.battle-opening {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: start center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.opening-veil { position: absolute; inset: 0; background: var(--ui-opening-veil); }
+
+.opening-title {
+  position: relative;
+  display: grid;
+  grid-area: 1 / 1;
+  gap: 4px;
+  justify-items: center;
+  margin-top: 6vh;
+  padding: 18px 15vw 26px;
+  background: radial-gradient(ellipse 50% 50%, var(--ui-opening-shade) 30%, transparent);
+}
+
+.opening-title strong {
+  color: transparent;
+  background: var(--ui-opening-gold);
+  -webkit-background-clip: text;
+  background-clip: text;
+  font: 66px/1.2 "Zen Antique", "Yu Mincho", serif;
+  letter-spacing: .32em;
+  text-indent: .32em;
+  white-space: nowrap;
+  filter: drop-shadow(0 2px 1px var(--ui-piece-ink));
+}
+
+.opening-title i {
+  width: min(560px, 46vw);
+  height: 9px;
+  background: linear-gradient(90deg, transparent, var(--ui-gold-strong) 22% 78%, transparent) center / 100% 1px no-repeat;
+}
+
+.opening-title i::before {
+  content: "";
+  display: block;
+  width: 9px;
+  height: 9px;
+  margin: auto;
+  background: var(--ui-piece-fp);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.opening-title.is-round { padding-block: 16px 18px; }
+.opening-title.is-round strong { font: 900 46px/1.2 Cinzel, Cambria, serif; }

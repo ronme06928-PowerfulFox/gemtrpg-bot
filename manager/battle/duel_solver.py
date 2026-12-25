@@ -9,7 +9,7 @@ from manager.room_manager import (
 )
 from manager.skill_tag_names import Tag
 from manager.game_logic import get_status_value, remove_buff, apply_buff, process_skill_effects
-from manager.battle.core import format_skill_name_for_log
+from manager.battle.runtime_actions import format_skill_name_for_log
 from manager.battle.skill_rules import _has_skill_tag, _extract_rule_data_from_skill
 from manager.summons.service import apply_summon_change
 from manager.granted_skills.service import apply_grant_skill_change, consume_granted_skill_use

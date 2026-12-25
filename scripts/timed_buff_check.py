@@ -51,9 +51,9 @@ def seed_buffs():
             )
 
 
-def fighter(key, side, skill, hp, x):
+def fighter(key, side, skill, hp, post):
     return {
-        "id": key, "name": key, "type": side, "x": x, "y": 0, "size": 1,
+        "id": key, "name": key, "type": side, "post": post, "size": 1,
         "hp": hp, "maxHp": hp + 20, "mp": 50, "maxMp": 50, "maxFp": 50,
         "params": [{"label": "物理補正", "value": 30 if side == "ally" else 1}],
         "states": [{"name": "FP", "value": 40}],
@@ -83,8 +83,8 @@ def resolve_round(page, get_state, room, number):
         presentation = battle["resolve"]["presentation"]
         if presentation["status"] == "completed":
             break
-        socket_call(page, "battle_resolve_flow_advance_request", {
-            "room_id": room, "battle_id": battle["battle_id"], "round": number,
+        socket_call(page, "battle_resolve_flow_control", {
+            "action": "next", "room_id": room, "battle_id": battle["battle_id"], "round": number,
             "expected_step_index": presentation["current_step_index"],
             "expected_revision": presentation["revision"],
         })
@@ -108,8 +108,8 @@ def exercise(browser):
     for name, buff_id in BUFF_IDS.items():
         assert catalog.get(buff_id, {}).get("effect", {}).get("effects") == BUFFS[name], buff_id
     chars = [fighter("owner", "ally", skills["Ps-01"], 200, 0),
-             fighter("enemy", "enemy", skills["E-00"], 150, 1),
-             {**fighter("observer", "enemy", skills["E-00"], 300, 2), "action_slot_mode": "none"}]
+             fighter("enemy", "enemy", skills["E-00"], 150, 0),
+             {**fighter("observer", "enemy", skills["E-00"], 300, 1), "action_slot_mode": "none"}]
     api(page, "POST", "/save_room", room_name=room, state={
         "characters": chars, "combat_phase": "ready", "round": 0, "timeline": [], "logs": [],
     })

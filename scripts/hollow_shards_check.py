@@ -136,8 +136,8 @@ def battle(socket, state, room, floor):
                 break
             presentation = current["battle_state"]["resolve"]["presentation"]
             last_revision = presentation["revision"]
-            socket.emit("battle_resolve_flow_advance_request", {
-                "room_id": room, "battle_id": battle["battle_id"], "round": ready["round"],
+            socket.emit("battle_resolve_flow_control", {
+                "action": "next", "room_id": room, "battle_id": battle["battle_id"], "round": ready["round"],
                 "expected_step_index": presentation["current_step_index"], "expected_revision": last_revision,
             })
     raise AssertionError("戦闘が7ラウンド以内に終わりません")

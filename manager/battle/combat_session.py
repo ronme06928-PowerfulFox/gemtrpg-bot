@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from manager.battle.barrier import BARRIER
+from manager.battle.lineup import arrange, is_deployed
 
 
 OUTCOMES = {"VICTORY", "DEFEAT", "RETREAT", "INTERRUPTED"}
@@ -26,11 +27,6 @@ def _as_int(value, default=0):
 
 def _is_summon(char):
     return isinstance(char, dict) and bool(char.get("is_summoned", False))
-
-
-def _is_deployed(char):
-    """Return whether a character occupies a battlefield coordinate."""
-    return _as_int((char or {}).get("x"), -1) >= 0 and _as_int((char or {}).get("y"), -1) >= 0
 
 
 def _participant(participants, char):
@@ -70,7 +66,7 @@ def _find_character(state, char_id):
 def _new_session(state, username, *, legacy_migrated=False):
     participants = {}
     for char in state.get("characters", []):
-        if isinstance(char, dict) and not _is_summon(char) and _is_deployed(char):
+        if isinstance(char, dict) and not _is_summon(char) and is_deployed(char):
             _participant(participants, char)
     return {
         "id": f"combat_{uuid4()}",
@@ -91,6 +87,7 @@ def ensure_combat_session_defaults(state, *, new_room=False):
         return state
     if not isinstance(state.get("combat_history"), list):
         state["combat_history"] = []
+    state.setdefault("battle_prep", None)
     if "combat_phase" not in state:
         state["combat_phase"] = "ready" if new_room else "active"
     if state.get("combat_phase") == "ready":
@@ -149,6 +146,7 @@ def clear_combat_transients(state):
         if isinstance(char, dict):
             _clear_character_combat_state(char)
     state.update({"round": 0, "is_round_ended": False, "timeline": []})
+    state["post_counts"] = None
     battle_state = state.get("battle_state")
     if isinstance(battle_state, dict):
         battle_state['pending_gem_blessings'] = []
@@ -163,6 +161,8 @@ def start_combat_session(state, username):
     if not isinstance(state, dict) or state.get("combat_phase") != "ready":
         return None
     clear_combat_transients(state)
+    arrange(state)
+    state["battle_prep"] = None
     session = _new_session(state, username)
     state["combat_session"] = session
     state["combat_phase"] = "active"

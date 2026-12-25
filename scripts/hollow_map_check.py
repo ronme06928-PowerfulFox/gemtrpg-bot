@@ -97,8 +97,8 @@ def verify(browser, *, seeded=False):
         expect(player.get_by_role("heading", name=title)).to_be_visible()
         choices = host.locator(".hollow-choice-card")
         expect(choices).to_have_count(2 if tier == 1 else 1)
-        expect(player.locator(".hollow-choice-card:disabled")).to_have_count(choices.count())
-        expect(player_map).to_contain_text("ホストがマップを選んでいます")
+        expect(player.locator(".hollow-choice-card[data-pin]")).to_have_count(choices.count())
+        expect(player_map).to_contain_text("決めるのはホスト")
         expect(host.locator(".hollow-ribbon")).to_contain_text("ラン中 · マップ選択待ち")
         expect(host.locator("#dock-hollow-add")).to_be_disabled()
         assert state()["logs"][-1]["message"] == f"T{tier} のマップを選んでください"
@@ -118,7 +118,6 @@ def verify(browser, *, seeded=False):
             if seeded:
                 spec += [[".hollow-category", None], [".hollow-category", "borderTopColor"]]
             ratios.extend(host.evaluate(CONTRAST, spec))
-            assert player.locator(".hollow-choice-card:disabled").first.evaluate("el => getComputedStyle(el).opacity") == "1"
             ratios.extend(player.evaluate(CONTRAST, spec))
         else:
             expect(host_map).to_contain_text("10F")
@@ -128,7 +127,7 @@ def verify(browser, *, seeded=False):
         name = choice.locator("strong").inner_text()
         if seeded and tier == 1:
             expect(choice.locator(".hollow-choice-art img")).to_be_visible()
-            expect(choice.locator(".hollow-category")).to_have_text(["亀裂", "凝魔", "貫通"])
+            expect(choice.locator(".hollow-category")).to_have_text(["出血"])
         choice.focus()
         choice.press("Enter")
         expect(host.locator("#app-dialog-title")).to_have_text("このマップへ進む")
@@ -154,8 +153,8 @@ def verify(browser, *, seeded=False):
     expect(host_map.get_by_role("heading", name="入穴")).to_be_visible()
     expect(player_map).to_contain_text("ホストが次のマスを選ぶ")
     assert len(state()["hollow"]["run"]["map"]["rows"]) == 3
-    expect(player_map.get_by_role("button", name="撤退")).to_have_count(0)
-    expect(player.locator(".hollow-node.is-next").first).to_have_attribute("aria-disabled", "true")
+    expect(player_map.locator("[data-route-action]")).to_have_count(0)
+    expect(player.locator(".hollow-node.is-next[data-pin]").first).to_be_visible()
     chips = {char["owned_character_id"]: char["id"] for char in state()["characters"]}
     host.locator(f'[data-chip="{chips[owned["岩牙"]]}"]').click()
     host.locator(f'[data-chip="{chips[owned["銀針"]]}"]').click()
@@ -189,7 +188,7 @@ def verify(browser, *, seeded=False):
             expect(host_curtain).to_contain_text("1F")
             expect(player_curtain).to_contain_text(host_curtain.inner_text().splitlines()[-1])
             expect(player_curtain).to_be_visible()
-            expect(player.locator(".fx-round-banner")).to_have_count(0)
+            expect(player.locator(".battle-opening")).to_have_count(0)
         expect(host.locator("#map-viewport")).to_be_visible()
         expect(player.locator("#map-viewport")).to_be_visible()
         for _ in range(5):
@@ -200,11 +199,12 @@ def verify(browser, *, seeded=False):
         assert event["outcome"] == "VICTORY"
         if resolved["hollow"]["run"].get("reward"):
             command(host, "hollow_choose_reward", floor=floor, relic_id=None)
+        else:   # 通常戦闘の後は、制圧と核片の画面を1人ずつ閉じる
+            for page in (host, player):
+                expect(page.locator(".hollow-victory-banner")).to_contain_text(f"{floor}F 制圧")
+                page.locator('[data-route-action="close-victory"]').click()
         if floor == 9:
             command(host, "hollow_shop", floor=floor, action="leave")
-        if floor == 1:
-            expect(host_curtain).to_contain_text("制圧")
-            expect(player_curtain).to_contain_text("制圧")
         if floor == 10:
             assert event["type"] == "boss" and (not seeded or "晶殻の群れ" in event["boss_name"])
             select_map(2)

@@ -25,7 +25,7 @@
     : next.has(node.id) ? (manage ? '押して入場' : pins.canPin(state) ? '押してピンを立てる' : '選べるマス')
     : node.floor <= run.floor ? '選ばなかったマス' : '先のマス';
   let mount, view, curtain, dialog, resize, state, room, snapshot, markup;
-  let enterNode, picked, busy, timer, leavingTimer, pendingRound;
+  let enterNode, picked, busy, timer, leavingTimer;
   let frame = 0, scrollKey, fogToReveal, cancelSeal;
   let eventKey, shownEvent, selectedChoice, selectedMember;
   let victory;
@@ -229,7 +229,7 @@
     view.hidden = screen === 'battle';
     if (screen !== 'map') finish.stopFog();
     if (view.hidden) {
-      if (changed) requestAnimationFrame(() => window.renderVisualMap?.());
+      if (changed) requestAnimationFrame(() => { window.renderVisualMap?.(); window.BattleOpening?.play(); });
       return;
     }
     const run = state.hollow.run;
@@ -279,10 +279,7 @@
       leavingTimer = setTimeout(() => {
         curtain.hidden = true;
         if (after) { timer = null; after(); }
-        const round = pendingRound;
-        pendingRound = null;
-        if (round && panelFor(state) === 'battle') window.showRoundStartBanner?.(round);
-        else if (round) window.EventBus?.emit('battle:round:banner:finished', {round});
+        window.BattleOpening?.play();
       }, reduced ? 65 : 380);
     }, reduced ? 230 : 1150);
   }
@@ -441,7 +438,6 @@
     eventKey = shownEvent = selectedChoice = selectedMember = victory = null;
     clearTimeout(timer);
     clearTimeout(leavingTimer);
-    if (pendingRound) window.EventBus?.emit('battle:round:banner:finished', {round: pendingRound});
     cancelAnimationFrame(frame);
     if (mount) {
       delete mount.dataset.hollowScreen;
@@ -452,7 +448,6 @@
     dialog?.remove();
     resize?.disconnect();
     mount = view = curtain = dialog = resize = state = room = snapshot = markup = enterNode = picked = timer = scrollKey = null;
-    pendingRound = null;
     busy = false;
     frame = 0;
   }
@@ -542,11 +537,8 @@
     } else if (!timer) paint();
   }
 
-  function deferRoundBanner(round) {
-    if (!mount || round !== 1 || (mount.dataset.hollowScreen !== 'map' && curtain.hidden)) return false;
-    pendingRound = round;
-    return true;
-  }
+  // 地図・幕・ほかの画面が、戦闘の盤面を覆っているか。
+  const covering = () => !!mount && (mount.dataset.hollowScreen !== 'battle' || !curtain.hidden);
 
-  window.HollowMap = {sync, close, deferRoundBanner};
+  window.HollowMap = {sync, close, covering};
 })();

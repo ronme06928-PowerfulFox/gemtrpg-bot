@@ -7,7 +7,7 @@ from manager.constants import DamageSource
 
 
 def _char(hp=20, value=0):
-    return {"id": "a", "name": "A", "type": "ally", "hp": hp, "maxHp": 20, "mp": 5, "maxMp": 5, "x": 0, "y": 0,
+    return {"id": "a", "name": "A", "type": "ally", "hp": hp, "maxHp": 20, "mp": 5, "maxMp": 5, "post": 0,
             "params": [], "states": [{"name": "バリア", "value": value}] if value else [], "special_buffs": [],
             "flags": {}}
 
@@ -32,7 +32,7 @@ def test_barrier_absorbs_before_hp():
 def test_barrier_absorbs_damage_beyond_remaining_hp():
     char = _char(hp=4, value=10)
     assert _hit(char, 12, damage_context={"actor": None}) == (2, 0)
-    assert char["x"] == 0
+    assert char["post"] == 0
 
 
 @pytest.mark.parametrize("damage", [3, 25])

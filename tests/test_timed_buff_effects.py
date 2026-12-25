@@ -5,9 +5,9 @@ from manager.catalog.kinds import inspect_buff_effect
 from manager.game_logic import process_skill_effects
 
 
-def fighter(key, side="ally", *, hp=20, x=0, effects=()):
+def fighter(key, side="ally", *, hp=20, post=0, effects=()):
     return {"id": key, "name": key, "type": side, "hp": hp, "maxHp": 20, "mp": 0,
-            "maxMp": 20, "x": x, "y": 0, "states": [],
+            "maxMp": 20, "post": post, "states": [],
             "special_buffs": [{"name": "獣の爪飾り", "data": {"effects": list(effects)}}]}
 
 
@@ -65,7 +65,7 @@ def test_round_owner_eligibility_and_entry_uses_real_application():
 
     effects = [row("START_ROUND", value=-2), row("END_ROUND", state_name="FP", value=2),
                row("BATTLE_START", target="ALL_ENEMIES")]
-    actor, reserve, down = fighter("actor", effects=effects), fighter("reserve", x=-1, effects=effects), fighter(
+    actor, reserve, down = fighter("actor", effects=effects), fighter("reserve", post=None, effects=effects), fighter(
         "down", hp=0, effects=effects)
     enemy = fighter("enemy", "enemy")
     state = {"characters": [actor, reserve, down, enemy]}

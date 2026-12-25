@@ -2,15 +2,14 @@ from manager.battle import scheduled_effects
 from manager.game_logic import process_skill_effects
 
 
-def _char(char_id, team, *, tags=None, hp=30, x=0):
+def _char(char_id, team, *, tags=None, hp=30):
     return {
         "id": char_id,
         "name": char_id,
         "type": team,
         "hp": hp,
         "maxHp": 30,
-        "x": x,
-        "y": 0,
+        "post": 0,
         "tag_ids": list(tags or []),
         "states": [],
         "params": [],

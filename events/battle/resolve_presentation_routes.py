@@ -1,5 +1,3 @@
-import time
-
 from manager.battle.progress_authority import can_claim_resolve
 
 
@@ -8,7 +6,7 @@ def room_name(data):
     return data.get('room_id') or data.get('room') or data.get('room_name')
 
 
-def handle_advance(data, ctx):
+def handle_control(data, ctx):
     data = data or {}
     request = ctx['request']
     emit = ctx['emit']
@@ -49,24 +47,18 @@ def handle_advance(data, ctx):
     )
     if not valid:
         ctx['logger'].info(
-            '[FLOW] resolve_flow_advance_stale room=%s battle=%s user=%s round=%s step=%s revision=%s',
+            '[FLOW] resolve_flow_control_stale room=%s battle=%s user=%s round=%s step=%s revision=%s',
             room_id, battle_id, username, expected_round, expected_step, expected_revision,
         )
         ctx['_emit_resolve_presentation'](room_id, battle_id, battle_state, to=request.sid)
         return
 
-    presentation, changed = ctx['advance_resolve_presentation'](battle_state)
+    presentation, changed = ctx['control_resolve_presentation'](battle_state, data.get('action'))
     if not changed:
         ctx['_emit_resolve_presentation'](room_id, battle_id, battle_state, to=request.sid)
         return
     ctx['save_specific_room_state'](room_id)
-    payload = ctx['_emit_resolve_presentation'](room_id, battle_id, battle_state)
-    payload.update({
-        'expected_step_index': expected_step,
-        'requested_by': username,
-        'server_ts': int(time.time()),
-    })
-    ctx['socketio'].emit('battle_resolve_flow_advance', payload, to=room_id)
+    ctx['_emit_resolve_presentation'](room_id, battle_id, battle_state)
 
     if presentation.get('status') == 'completed':
         try:

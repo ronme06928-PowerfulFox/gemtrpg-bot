@@ -8,7 +8,7 @@
   - `manager/battle/skill_rules.py`（タグ/判定ルール）
   - `manager/battle/resolve_match_runtime.py`（clash/one-sided時の適用）
   - `manager/battle/resolve_auto_single_phase.py`（single phase分岐の整合）
-  - `manager/battle/resolve_legacy_log_adapter.py`（ログ表示整形）
+  - `manager/battle/exchange_log.py`（ログ表示整形）
 - 影響責務:
   - `manager/battle/resolve_effect_runtime.py`（状態適用と差分反映）
   - `manager/battle/resolve_trace_runtime.py`（trace detail整合）

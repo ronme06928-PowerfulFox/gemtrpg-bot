@@ -2,6 +2,7 @@
 import math
 
 from .base import BaseEffect
+from manager.battle.lineup import is_deployed
 from manager.buffs.bleed import resolve_bleed_tick
 from manager.status import get_status_value, set_status_value
 
@@ -116,7 +117,7 @@ class ThornsScatterEffect(BaseEffect):
             for char in context["characters"]:
                 if char.get("hp", 0) <= 0:
                     continue
-                if char.get("x") is None:
+                if not is_deployed(char):
                     continue
                 if target_side is not None and _char_side(char) != target_side:
                     continue

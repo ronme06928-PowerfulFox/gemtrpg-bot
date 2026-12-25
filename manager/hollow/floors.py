@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 from random import Random
 
-from manager.battle.action_slot_mode import is_character_deployed
+from manager.battle.lineup import deploy, is_deployed, set_boss, withdraw
 from manager.battle.combat_session import mark_combat_arrival, start_combat_session
 from manager.hollow.map import build_map, weighted_choice
 from manager.hollow.resources import DRAW_CATEGORIES
@@ -128,34 +128,13 @@ def alive(char):
     return char is not None and char.get("hp", 0) > 0
 
 
-def _board(state):
-    board = state.get("map_data") or {}
-    return (max(1, min(100, int(board.get("width") or 20))),
-            max(1, min(100, int(board.get("height") or 15))))
-
-
-def line_up(chars, width, height, side):
-    """Every other cell, centred vertically, so the badges above and names below never overlap."""
-    usable = max(1, height - 2)
-    per_column = (usable + 1) // 2
-    ally_x = width // 2 - 4
-    for column in range(0, len(chars), per_column):
-        group = chars[column:column + per_column]
-        x = ally_x - column // per_column * 2
-        if side == "enemy":
-            x = width - 1 - x
-        if not 0 <= x < width:
-            raise ValueError("戦闘のキャラを配置する場所が足りません")
-        top = 1 + (usable - (2 * len(group) - 1)) // 2
-        for index, char in enumerate(group):
-            char.update(x=x, y=top + 2 * index)
-
-
 def place_party(state, active):
     roster = _roster(state)
     for char in roster.values():
-        char.update(x=-1, y=-1)
-    line_up([roster[char_id] for char_id in active if char_id in roster], *_board(state), "ally")
+        withdraw(char)
+    for char_id in active:
+        if char_id in roster:
+            deploy(state, roster[char_id])
 
 
 def _reserve_order(run):
@@ -170,19 +149,17 @@ def replace_fallen(state, run):
         char = roster.get(char_id)
         if alive(char):
             continue
-        position = ([char["x"], char["y"]] if is_character_deployed(char)
-                    else run["positions"].get(char_id))
-        if position is None:
+        if char_id not in run["positions"]:
             continue
-        reserve = next(reserves, None)
         if char is not None:
-            char.update(x=-1, y=-1)
-        if reserve is None:
+            withdraw(char)
+        reserve = next(reserves, None)
+        # 倒れた後に召喚体が入っていれば、空いた別の場所へ出る。
+        if reserve is None or not (deploy(state, reserve, run["positions"][char_id]) or deploy(state, reserve)):
             continue
-        reserve.update(x=position[0], y=position[1])
         run["active"][index] = reserve["id"]
-        run["positions"].pop(char_id, None)
-        run["positions"][reserve["id"]] = position
+        del run["positions"][char_id]
+        run["positions"][reserve["id"]] = reserve["post"]
         mark_combat_arrival(state, reserve)
         replacements.append(reserve)
     return replacements
@@ -201,7 +178,7 @@ def battle_outcome(state, run):
 
     participants = set(run["party_order"])
     characters = [c for c in state["characters"]
-                  if c["id"] in participants or (c.get("type") == "enemy" and is_character_deployed(c))]
+                  if c["id"] in participants or (c.get("type") == "enemy" and is_deployed(c))]
     estimated = estimate_battle_result({"characters": characters})
     return {"ally_win": "VICTORY", "enemy_win": "DEFEAT", "draw": "DEFEAT"}.get(estimated)
 
@@ -246,14 +223,14 @@ def prepare_battle(state, run, node, resources, username, *, formation_id=None):
     summary, logs = apply_deployment(state, request, resources.store, room_role="owner")
     if summary["placement"]["unplaced"]:
         raise ValueError("敵を配置する場所が足りません")
-    line_up([char for char in state["characters"] if char.get("type") == "enemy" and is_character_deployed(char)],
-            *_board(state), "enemy")
+    if node["type"] == "boss":
+        set_boss(state, next(char for char in state["characters"] if char.get("type") == "enemy" and char["post"] == 0))
     if not start_combat_session(state, username):
         raise ValueError("戦闘を開始できません")
     # Deployment replaces the room's nested state with its own candidate.
     run = state["hollow"]["run"]
-    run["positions"] = {char["id"]: [char["x"], char["y"]] for char in state["characters"]
-                        if char["id"] in run["active"] and is_character_deployed(char)}
+    run["positions"] = {char["id"]: char["post"] for char in state["characters"]
+                        if char["id"] in run["active"] and is_deployed(char)}
     replace_fallen(state, run)
     enemies = [char for char in state["characters"] if char.get("type") == "enemy"]
     scaling = scale_enemies(enemies, tier, len(run["party_order"]))
@@ -262,7 +239,7 @@ def prepare_battle(state, run, node, resources, username, *, formation_id=None):
     sync_expedition_buffs(state, run)
     # Combat entry effects use the scaled enemy HP.
     logs += process_battle_start(None, [char for char in state["characters"]
-                                       if alive(char) and is_character_deployed(char)], state=state)
+                                       if alive(char) and is_deployed(char)], state=state)
     encounter = {"formation_id": formation_id, "stage_id": stage_id, **scaling}
     if node["type"] == "boss":
         encounter["boss_name"] = get_record(resources.store, "enemy_formation", formation_id)["name"]

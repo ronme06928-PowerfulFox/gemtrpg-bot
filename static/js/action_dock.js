@@ -9,8 +9,6 @@ const battleDockGroups = new WeakMap();
 const dockWindowTargets = [
     ['dock-background-icon', '#image-picker-modal[data-pick-type="background"]'],
     ['dock-exploration-roll-icon', '#exp-roll-modal'],
-    ['dock-immediate-icon', '#immediate-modal-backdrop', true],
-    ['dock-item-icon', '#item-modal-backdrop', true],
     ['dock-add-char-icon', '#char-load-modal-backdrop'],
     ['dock-staging-icon', '#staging-overlay'],
     ['dock-quick-edit-icon', '#quick-edit-modal-backdrop'],
@@ -22,13 +20,10 @@ const dockWindowTargets = [
 ];
 let dockWindowObserver;
 
-function syncDockWindow(icon, selector, minimizable = false) {
+function syncDockWindow(icon, selector) {
     const panel = document.querySelector(selector);
     const hidden = panel && (panel.style?.display === 'none' || panel.classList?.contains('collapsed'));
-    let state = 'closed';
-    if (panel && panel.open !== false) {
-        state = hidden ? (minimizable ? 'minimized' : 'closed') : 'open';
-    }
+    const state = panel && panel.open !== false && !hidden ? 'open' : 'closed';
     icon.dataset.windowState = state;
     icon.setAttribute('aria-expanded', String(state === 'open'));
     return panel;
@@ -40,10 +35,10 @@ function watchDockWindows() {
     dockWindowObserver ??= new MutationObserver(watchDockWindows);
     // Windows are mounted on the body. Watch their own visibility attributes only.
     dockWindowObserver.observe(document.body, { childList: true });
-    for (const [id, selector, minimizable] of dockWindowTargets) {
+    for (const [id, selector] of dockWindowTargets) {
         const icon = document.getElementById(id);
         if (!icon) continue;
-        const panel = syncDockWindow(icon, selector, minimizable);
+        const panel = syncDockWindow(icon, selector);
         if (panel) dockWindowObserver.observe(panel, {
             attributes: true,
             attributeFilter: ['class', 'open', 'style'],
@@ -52,7 +47,8 @@ function watchDockWindows() {
 }
 
 function immediateSkillsFor(char) {
-    return Array.from((char.commands || '').matchAll(/【(.*?)\s+(.*?)】/g), ([, id, name]) => ({
+    const listed = new Map(Array.from((char.commands || '').matchAll(/【(.*?)\s+(.*?)】/g), ([, id, name]) => [id, name]));
+    return Array.from(listed, ([id, name]) => ({
         id, name, tags: window.allSkillData?.[id]?.tags,
     })).filter(skill => Array.isArray(skill.tags) && skill.tags.includes(skillTagNames.automatic.INSTANT));
 }
@@ -75,10 +71,7 @@ function setDockUsed(icon, used) {
 
 // アクションドックの更新関数
 function isPlacedCharacter(char) {
-    if (!char) return false;
-    const x = Number(char.x);
-    const y = Number(char.y);
-    return Number.isFinite(x) && Number.isFinite(y) && x >= 0 && y >= 0;
+    return Number.isInteger(char?.post) && char.post >= 0;
 }
 
 function isExpiredSummonCharacter(char) {
@@ -140,11 +133,6 @@ function updateActionDock() {
 
     // Force Exploration Dock if mode is exploration
     if (mode === 'exploration') {
-        const rStartBtn = document.getElementById('visual-round-start-btn');
-        const rEndBtn = document.getElementById('visual-round-end-btn');
-        if (rStartBtn) rStartBtn.style.display = 'none';
-        if (rEndBtn) rEndBtn.style.display = 'none';
-
         const dock = document.getElementById('action-dock');
         if (!dock) return;
 
@@ -180,8 +168,8 @@ function updateActionDock() {
     const rStartBtn = document.getElementById('visual-round-start-btn');
     const rEndBtn = document.getElementById('visual-round-end-btn');
     const canShowRoundButtons = window.canShowRoundControls(battleState, isGMUser);
-    if (rStartBtn) rStartBtn.style.display = canShowRoundButtons ? 'inline-block' : 'none';
-    if (rEndBtn) rEndBtn.style.display = canShowRoundButtons ? 'inline-block' : 'none';
+    if (rStartBtn) rStartBtn.hidden = !canShowRoundButtons;
+    if (rEndBtn) rEndBtn.hidden = !canShowRoundButtons;
 
     // Reset to Battle Dock (if switching back)
     const dock = document.getElementById('action-dock');
@@ -234,8 +222,6 @@ function updateActionDock() {
             skills.some(skill => !isGemSkillSpent(char, skill)));
         immediateIcon.disabled = !inCombat || !hasSkills;
         setDockUsed(immediateIcon, inCombat && hasSkills && !canUse);
-        if (inCombat) refreshImmediateSkillList();
-        else document.getElementById('immediate-modal-backdrop')?.remove();
     }
     if (itemIcon) {
         const hasItems = myLivingChars.some(char => Object.values(char.inventory || {}).some(count => Number(count) > 0));
@@ -243,202 +229,6 @@ function updateActionDock() {
     }
     if (quickEditIcon) quickEditIcon.disabled = characters.length === 0;
     if (dock) watchDockWindows();
-}
-
-// 即時発動モーダルを開く
-function openImmediateSkillModal() {
-    const immediateIcon = document.getElementById('dock-immediate-icon');
-
-    // 非活性状態ならクリック無効
-    if (immediateIcon?.disabled) return;
-
-    // 既存のモーダルがあれば表示を切り替え
-    let backdrop = document.getElementById('immediate-modal-backdrop');
-    if (backdrop) {
-        if (backdrop.style.display === 'none') {
-            backdrop.style.display = 'flex';
-            return;
-        } else {
-            backdrop.style.display = 'none';
-            return;
-        }
-    }
-
-    // モーダルを新規作成
-    backdrop = document.createElement('div');
-    backdrop.id = 'immediate-modal-backdrop';
-    backdrop.className = 'modal-backdrop';
-    backdrop.style.display = 'flex';
-
-    const modalContent = document.createElement('div');
-    modalContent.className = 'modal-content immediate-modal';
-
-    // ヘッダー
-    const header = document.createElement('div');
-    header.className = 'modal-header';
-    header.innerHTML = `
-            <h3>${dockIconMarkup('dock-immediate-icon')}即時発動スキル</h3>
-            <div class="modal-controls">
-                <button class="window-control-btn minimize-btn" title="最小化">_</button>
-                <button class="window-control-btn close-btn" title="閉じる">×</button>
-            </div>
-        `;
-
-    // ボディ
-    const body = document.createElement('div');
-    body.className = 'modal-body';
-    body.id = 'immediate-skill-list';
-
-    modalContent.appendChild(header);
-    modalContent.appendChild(body);
-    backdrop.appendChild(modalContent);
-    applySystemWindow(modalContent);
-    document.body.appendChild(backdrop);
-    refreshImmediateSkillList();
-
-    // イベントリスナー
-    header.querySelector('.minimize-btn').onclick = () => {
-        backdrop.style.display = 'none';
-    };
-
-    header.querySelector('.close-btn').onclick = () => {
-        backdrop.remove();
-    };
-
-    backdrop.addEventListener('click', (e) => {
-        if (e.target === backdrop) {
-            backdrop.remove();
-        }
-    });
-}
-
-function refreshImmediateSkillList() {
-    const list = document.getElementById('immediate-skill-list');
-    if (!list) return;
-    const characters = (battleState?.characters || []).filter(isOwnPlacedDockCharacter);
-    const rows = characters.map(char => [char, immediateSkillsFor(char)]);
-    const key = JSON.stringify(rows.map(([char, skills]) => [
-        char.id, char.name, char.hp > 0, char.flags?.immediate_action_used, char.used_gem_protect_this_battle, skills,
-    ]));
-    if (list.dataset.rows === key) return;
-    list.dataset.rows = key;
-    if (!rows.length) {
-        list.innerHTML = '<div class="qe-empty-notice">あなたのキャラクターがいません</div>';
-        return;
-    }
-    const selections = new Map([...list.children]
-        .map(row => [row.dataset.characterId, row.querySelector('select')?.value]));
-    list.replaceChildren(...rows.map(([char, skills]) => {
-        const row = createImmediateCharRow(char, skills);
-        const select = row.querySelector('select');
-        const previous = selections.get(char.id);
-        if ([...select.options].some(option => option.value === previous)) select.value = previous;
-        select.onchange();
-        return row;
-    }));
-}
-
-// キャラクターの行を作成
-function createImmediateCharRow(char, skills = immediateSkillsFor(char)) {
-    const row = document.createElement('div');
-    row.className = 'immediate-char-row';
-    row.dataset.characterId = char.id;
-
-    const immediateSkills = skills.filter(skill => !isGemSkillSpent(char, skill));
-    const isUsed = char.flags?.immediate_action_used || (skills.length > 0 && immediateSkills.length === 0);
-    const isDead = char.hp <= 0;
-
-    // キャラクター名
-    const nameDiv = document.createElement('div');
-    nameDiv.className = 'immediate-char-name';
-    nameDiv.textContent = char.name;
-
-    if (isUsed) {
-        const status = document.createElement('div');
-        status.className = 'immediate-char-status used';
-        status.textContent = '✔ 使用済み';
-        nameDiv.appendChild(status);
-    } else if (isDead) {
-        const status = document.createElement('div');
-        status.className = 'immediate-char-status used';
-        status.textContent = '✖ 戦闘不能';
-        nameDiv.appendChild(status);
-    }
-
-    // スキル選択プルダウン
-    const select = document.createElement('select');
-    select.className = 'immediate-skill-select';
-    select.disabled = isUsed || isDead;
-
-    if (immediateSkills.length === 0) {
-        const option = document.createElement('option');
-        option.textContent = '(即時発動スキルなし)';
-        select.appendChild(option);
-        select.disabled = true;
-    } else {
-        const defaultOption = document.createElement('option');
-        defaultOption.value = '';
-        defaultOption.textContent = 'スキルを選択...';
-        select.appendChild(defaultOption);
-
-        immediateSkills.forEach(skill => {
-            const option = document.createElement('option');
-            option.value = skill.id;
-            option.textContent = `${skill.id} ${skill.name} `;
-            select.appendChild(option);
-        });
-    }
-
-    // 選んだスキルの説明（コマンドの【ID 名前】はキャラが付けた名前にそろえる）
-    const detail = document.createElement('div');
-    detail.className = 'immediate-skill-detail';
-    select.onchange = () => {
-        const skill = immediateSkills.find(item => item.id === select.value);
-        const data = skill && window.allSkillData?.[skill.id];
-        const palette = data?.['チャットパレット'];
-        detail.innerHTML = data ? window.formatSkillDetailHTML(palette
-            ? { ...data, 'チャットパレット': String(palette).replace(/【[^】]*】/, `【${skill.id} ${skill.name}】`) }
-            : data) : '';
-        detail.hidden = !detail.innerHTML;
-    };
-    select.onchange();
-
-    // 実行ボタン
-    const executeBtn = document.createElement('button');
-    executeBtn.className = 'immediate-execute-btn';
-    executeBtn.textContent = '実行';
-    executeBtn.disabled = isUsed || isDead || immediateSkills.length === 0;
-
-    executeBtn.onclick = () => {
-        const selectedSkillId = select.value;
-        if (!selectedSkillId) {
-            window.showAppNotice('スキルを選択してください', {kind: 'error'});
-            return;
-        }
-
-        // スキル実行リクエストを送信
-        executeBtn.disabled = true;
-        executeBtn.textContent = '処理中...';
-
-        socket.emit('request_skill_declaration', {
-            room: currentRoomName,
-            actor_id: char.id,
-            target_id: char.id, // 即時発動スキルは自身がターゲット
-            skill_id: selectedSkillId,
-            commit: true,
-            prefix: `immediate_${char.id} `
-        });
-
-        const backdrop = row.closest('#immediate-modal-backdrop');
-        setTimeout(() => backdrop?.remove(), 500);
-    };
-
-    row.appendChild(nameDiv);
-    row.appendChild(select);
-    row.appendChild(executeBtn);
-    row.appendChild(detail);
-
-    return row;
 }
 
 function logDockMissingElement(message) {
@@ -1320,31 +1110,10 @@ function initializeActionDock() {
 
 
     // ★ 修正: 個別にチェックして設定（1つがなくても他は設定する）
-    if (arrowIcon) {
-        arrowIcon.setAttribute('aria-pressed', String(window.VISUAL_SHOW_ARROWS !== false));
-
-        arrowIcon.onclick = () => {
-            if (typeof window.VISUAL_SHOW_ARROWS === 'undefined') window.VISUAL_SHOW_ARROWS = true;
-            window.VISUAL_SHOW_ARROWS = !window.VISUAL_SHOW_ARROWS;
-
-            arrowIcon.setAttribute('aria-pressed', String(window.VISUAL_SHOW_ARROWS));
-
-            // Redraw
-            if (typeof window.renderArrows === 'function') {
-                window.renderArrows();
-            } else {
-                // If renderArrows not globally available yet, force map update
-                if (typeof window.renderVisualMap === 'function') window.renderVisualMap();
-            }
-        };
-    }
+    if (arrowIcon) window.bindArrowButton?.(arrowIcon);
 
     if (immediateIcon) {
-        immediateIcon.onclick = function (e) {
-
-            openImmediateSkillModal();
-        };
-
+        immediateIcon.onclick = () => window.BattleHand.toggle('instant');
     } else {
         logDockMissingElement('dock-immediate-icon not found in DOM');
     }
@@ -1383,13 +1152,7 @@ function initializeActionDock() {
 
     // ★ Phase 5: アイテムアイコン
     if (itemIcon) {
-        itemIcon.onclick = () => {
-            if (typeof openItemModal === 'function') {
-                openItemModal();
-            } else {
-                console.warn('openItemModal is not defined');
-            }
-        };
+        itemIcon.onclick = () => window.BattleHand.toggle('items');
     } else {
         logDockMissingElement('dock-item-icon not found in DOM');
     }
@@ -1503,8 +1266,7 @@ function renderStagingOverlayList(container) {
     }
 
     const unplacedChars = battleState.characters.filter(c => {
-        const isUnplaced = c.x < 0 || c.y < 0;
-        if (!isUnplaced) return false;
+        if (isPlacedCharacter(c)) return false;
 
         // 期限切れ/戦闘不能になった召喚物は未配置モーダルに出さない
         const isSummoned = !!c.is_summoned;
@@ -1604,7 +1366,9 @@ function renderStagingOverlayList(container) {
             placeBtn.disabled = true;
             placeBtn.title = "HPが0のため配置できません";
         } else {
-            placeBtn.onclick = () => placeCharacterToDefaultPosition(char);
+            placeBtn.onclick = () => socket.emit('request_deploy_character', {
+                room: currentRoomName, character_id: char.id, deployed: true,
+            });
         }
 
         buttonContainer.appendChild(deleteBtn);
@@ -1638,123 +1402,6 @@ function renderStagingOverlayList(container) {
         container.appendChild(header);
         deadChars.forEach(c => container.appendChild(createCharRow(c, true)));
     }
-}
-
-// キャラクターをデフォルト位置に配置
-// キャラクターをデフォルト位置に配置
-function placeCharacterToDefaultPosition(char) {
-
-
-    // フィールドの中央をグリッド座標で指定（25x25の中央 = 12, 12）
-    const defaultX = 12;
-    const defaultY = 12;
-
-    // 空き位置を探す（グリッド座標）
-    const position = findEmptyPosition(defaultX, defaultY);
-
-
-    // socketオブジェクトの確認
-    const socketToUse = window.socket || socket;
-    if (!socketToUse) {
-        console.error('[ERROR] socket is not initialized!');
-        window.showAppNotice('サーバーとの接続エラーです。ページをリロードしてください。', {kind: 'error'});
-        return;
-    }
-
-    // サーバーに移動を通知（グリッド座標）
-
-    socketToUse.emit('request_move_character', {
-        room: currentRoomName,
-        character_id: char.id,
-        x: position.x,
-        y: position.y
-    });
-
-
-}
-
-// 空き位置を探す（螺旋状に探索）
-function findEmptyPosition(startX, startY) {
-    if (!battleState || !battleState.characters) {
-        return { x: startX, y: startY };
-    }
-
-    // 指定位置が空いているか確認
-    const isOccupied = (x, y) => {
-        return battleState.characters.some(c => c.x === x && c.y === y);
-    };
-
-    // まず指定位置をチェック
-    if (!isOccupied(startX, startY)) {
-        return { x: startX, y: startY };
-    }
-
-    // 周囲を螺旋状に探索
-    const directions = [
-        [1, 0], [0, 1], [-1, 0], [0, -1],  // 右、下、左、上
-        [1, 1], [1, -1], [-1, 1], [-1, -1] // 斜め
-    ];
-
-    for (let radius = 1; radius <= 5; radius++) {
-        for (const [dx, dy] of directions) {
-            const x = startX + dx * radius;
-            const y = startY + dy * radius;
-
-            // マップの範囲内かチェック（25x25グリッド）
-            if (x >= 0 && x < 25 && y >= 0 && y < 25 && !isOccupied(x, y)) {
-                return { x, y };
-            }
-        }
-    }
-
-    // 見つからなければデフォルト位置を返す
-    return { x: startX, y: startY };
-}
-
-// ピクセル座標用の空き位置を探す（螺旋状に探索）
-function findEmptyPositionPixel(startX, startY) {
-    if (!battleState || !battleState.characters) {
-        return { x: startX, y: startY };
-    }
-
-    const tokenSize = 90; // 駒のサイズ（余裕を持たせる）
-
-    // 指定位置が空いているか確認（ピクセル座標で判定）
-    const isOccupied = (x, y) => {
-        return battleState.characters.some(c => {
-            // 駒が配置済み（x, y >= 0）かつ重なっているか判定
-            if (c.x < 0 || c.y < 0) return false;
-            const dx = Math.abs(c.x - x);
-            const dy = Math.abs(c.y - y);
-            return dx < tokenSize && dy < tokenSize;
-        });
-    };
-
-    // まず指定位置をチェック
-    if (!isOccupied(startX, startY)) {
-        return { x: startX, y: startY };
-    }
-
-    // 周囲を螺旋状に探索（ピクセル単位）
-    const directions = [
-        [1, 0], [0, 1], [-1, 0], [0, -1],  // 右、下、左、上
-        [1, 1], [1, -1], [-1, 1], [-1, -1] // 斜め
-    ];
-
-    for (let radius = 1; radius <= 10; radius++) {
-        for (const [dx, dy] of directions) {
-            const x = startX + dx * tokenSize;
-            const y = startY + dy * tokenSize;
-
-            // マップの範囲内かチェック（2250px以内）
-            if (x >= 0 && x < 2250 && y >= 0 && y < 2250 && !isOccupied(x, y)) {
-                return { x, y };
-            }
-        }
-    }
-
-    // 見つからなければデフォルト位置を返す
-    return { x: startX, y: startY };
 }
 
 // === ▲▲▲ Staging Area Overlay ▲▲▲ ===

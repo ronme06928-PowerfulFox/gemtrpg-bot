@@ -256,48 +256,4 @@
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     },
   });
-
-  // ---- ラウンド開始のバナー（今のround-bannerに重ねる飾り、1.8秒）----
-  // mode 'sweep'＝字の上を光の帯が走る。'sparkle'＝枠の縁から宝石の色の粒がはじけて漂う。
-  Fx.define('proto-banner-shine', {
-    duration: 1.8,
-    mount(root, params) {
-      this.mode = params.mode; this.box = params.box; this.pad = 160;
-      const { x, y, w, h } = this.box;
-      this.cv = canvasOn(root, w + this.pad * 2, h + this.pad * 2, x - this.pad, y - this.pad);
-      this.label = { text: params.text, font: params.font, spacing: params.letterSpacing || '0px' };
-      this.textBox = params.textBox;
-      this.mask = textMask(root, this.textBox, this.cv.dpr);
-    },
-    render(t) {
-      const ctx = begin(this.cv);
-      if (t <= 0 || t >= this.duration) return;
-      ctx.translate(this.pad - this.box.x, this.pad - this.box.y);
-      ctx.globalCompositeOperation = 'lighter';
-      const b = this.box, out = 1 - Fx.prog(t, 1.404, 0.396);
-      if (this.mode === 'sweep') {
-        // バナーが落ち着いた0.36秒から、字の上を金の光が1本走る（白い字なので金で染め、外にも光をにじませる）。
-        const p = lin(t, 0.36, 0.6);
-        if (p > 0 && p < 1) {
-          const x = textShine(ctx, this.mask, this.cv.dpr, this.textBox, this.label, p, 46, 1, '255,196,70');
-          glow(ctx, this.textBox.x + x, this.textBox.y + this.textBox.h / 2, this.textBox.h * 1.6, GOLD, 0.45 * Math.sin(Math.PI * p));
-        }
-      } else {
-        // 出た瞬間に枠の縁から宝石の色の粒がはじけ、ゆっくり漂って消える。四隅に光の点。
-        for (let i = 0; i < 40; i++) {
-          const born = 0.12 + rnd(i, 51) * 0.18, life = 0.7 + rnd(i, 52) * 0.6, age = t - born;
-          if (age < 0 || age > life) continue;
-          const along = rnd(i, 53), top = i % 2;
-          const x0 = b.x + along * b.w, y0 = top ? b.y : b.y + b.h;
-          const vx = (along - 0.5) * 120, vy = (top ? -1 : 1) * (40 + rnd(i, 54) * 70);
-          const drag = 1 - Math.min(1, age * 0.9), e = age / life;
-          sparkle(ctx, x0 + vx * age * drag, y0 + vy * age * drag - 14 * age, (2.8 + rnd(i, 55) * 3.4) * (1 - e * 0.5), GEMS[i % 5],
-            Math.min(1, (1 - e) * 1.6) * (0.65 + 0.35 * Math.sin(age * 20 + i)) * out);
-        }
-        const corner = Math.sin(Math.PI * lin(t, 0.2, 0.7));
-        for (const [cx, cy] of [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]]) sparkle(ctx, cx, cy, 6, GEMS[1], corner * out);
-      }
-      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    },
-  });
 }());

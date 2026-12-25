@@ -1,21 +1,5 @@
 // --- モーダル関連の関数 ---
 
-/**
- * ユーザー設定モーダルを開く
- */
-const _MODAL_STATE_NAME_ALIASES = {
-    '\u8703\uff7a\u9666\u0080': '出血',
-    '\u9050\uff74\u966c\u30fb': '亀裂',
-    '\u83a0\u0080\u966c\u30fb': '破裂',
-    '\u8b0c\uff66\u8af7\u30fb': '戦慄',
-    '\u95d5\u9811\uff63\u30fb': '荊棘',
-};
-
-function normalizeModalStateName(name) {
-    const key = String(name || '').trim();
-    return _MODAL_STATE_NAME_ALIASES[key] || key;
-}
-
 function escapeUserSettingsText(value) {
     return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
         '&': '&amp;',
@@ -26,6 +10,7 @@ function escapeUserSettingsText(value) {
     }[ch]));
 }
 
+/** ユーザー設定モーダルを開く */
 function openUserSettingsModal(allowAttributeChange = false) {
     const oldName = currentUsername;
     const oldAttr = currentUserAttribute;
@@ -270,57 +255,8 @@ function closeCharacterModal() {
     }
 }
 
-// 表示専用の集計。状態値を正とし、期限別データが矛盾しても状態を書き換えない。
-function buildFissureDetailView(char) {
-  const states = Array.isArray(char.states) ? char.states : [];
-  const state = states.find(s => normalizeModalStateName(s.name) === '亀裂');
-  const stateValue = Number(state ? state.value : 0);
-  const total = Number.isSafeInteger(stateValue) && stateValue >= 0 ? stateValue : 0;
-  const buckets = (Array.isArray(char.special_buffs) ? char.special_buffs : [])
-    .filter(b => b && b.buff_id === 'Bu-Fissure');
-  const groups = new Map();
-  let bucketTotal = 0;
-  let inconsistent = total !== stateValue;
-  for (const b of buckets) {
-    const count = Number(b.count);
-    const lasting = Number(b.lasting);
-    const delay = Number(b.delay ?? 0);
-    if (!Number.isSafeInteger(count) || count < 0
-      || !Number.isSafeInteger(lasting) || lasting <= 0
-      || !Number.isSafeInteger(delay) || delay < 0) {
-      inconsistent = true;
-      continue;
-    }
-    bucketTotal += count;
-    if (count === 0) continue;
-    const key = `${delay}:${lasting}`;
-    const group = groups.get(key) || {delay, lasting, count: 0};
-    group.count += count;
-    groups.set(key, group);
-  }
-  inconsistent ||= bucketTotal > total || !Number.isSafeInteger(bucketTotal);
-  const rows = [];
-  if (!inconsistent) {
-    const sorted = [...groups.values()].sort((a, b) => a.delay - b.delay || a.lasting - b.lasting);
-    sorted.forEach(g => rows.push({
-      label: g.delay > 0
-        ? `発動まで${g.delay}ラウンド / 持続${g.lasting}ラウンド`
-        : `${g.lasting}ラウンド`,
-      count: g.count,
-    }));
-    if (total > bucketTotal) rows.push({label: '期限なし', count: total - bucketTotal});
-  }
-  return {total, visible: total > 0 || buckets.length > 0, inconsistent, rows};
-}
-
 function renderFissureDetail(view) {
   if (!view.visible) return '';
-  const breakdown = view.inconsistent
-    ? '<p class="fissure-detail-unavailable">残りラウンドの内訳を確認できません</p>'
-    : `<table class="fissure-detail-table">
-        <thead><tr><th scope="col">残りラウンド</th><th scope="col">重数</th></tr></thead>
-        <tbody>${view.rows.map(row => `<tr><td>${row.label}</td><td>${row.count}重</td></tr>`).join('')}</tbody>
-      </table>`;
   return `<details class="buff-accordion" data-fissure-detail>
     <summary class="buff-summary">
       <div class="buff-summary-body fissure-detail-summary">
@@ -330,7 +266,7 @@ function renderFissureDetail(view) {
     </summary>
     <div class="buff-body">
       <div class="buff-desc-row">スキルで受けるダメージに、亀裂の重数を加算する。各重は、それぞれの残りラウンドが尽きると消失する。期限なしの分は、ラウンド経過では消失しない。</div>
-      ${breakdown}
+      ${renderFissureTable(view)}
     </div>
   </details>`;
 }
@@ -344,133 +280,22 @@ function renderFissureDetail(view) {
  *    (Gouged Wound等が動的定義のデフォルトテキストに上書きされないようにする)
  */
 function renderCharacterSkills(char) {
-    let skillsHtml = '';
-    const hiddenSkills = char.hidden_skills || [];
-    const isGM = (typeof currentUserAttribute !== 'undefined' && currentUserAttribute === 'GM');
-
-    const grantedSkillRows = Array.isArray(char.granted_skills) ? char.granted_skills : [];
-    const grantedBySkillId = {};
-    grantedSkillRows.forEach((row) => {
-        if (!row || typeof row !== 'object') return;
-        const sid = String(row.skill_id || '').trim();
-        if (!sid) return;
-        grantedBySkillId[sid] = row;
-    });
-
-    if (char.commands) {
-        const regex = /【(.*?)\s+(.*?)】/g;
-        let match;
-        let skillItems = [];
-        const escAttr = (value) => String(value ?? '').replace(/"/g, '&quot;');
-
-        while ((match = regex.exec(char.commands)) !== null) {
-            const skillId = match[1];
-            const skillName = match[2];
-            const isHidden = hiddenSkills.includes(skillId);
-            const granted = grantedBySkillId[skillId] || null;
-            const isGranted = !!granted;
-            const grantMode = isGranted ? String(granted.mode || '').trim() : '';
-            const remainingRounds = isGranted && granted.remaining_rounds != null ? parseInt(granted.remaining_rounds, 10) : NaN;
-            const remainingUses = isGranted && granted.remaining_uses != null ? parseInt(granted.remaining_uses, 10) : NaN;
-
-            if (!isGM && isHidden) continue;
-
-            let toggleHtml = '';
-            if (isGM) {
-                const checked = !isHidden ? 'checked' : '';
-                toggleHtml = `
-                    <label class="skill-visibility-checkbox" onclick="event.stopPropagation();" style="font-size:0.8em; display:flex; align-items:center; cursor:pointer; margin-left:auto;">
-                        <input type="checkbox" class="skill-public-toggle" data-skill-id="${skillId}" ${checked}>
-                        <span style="margin-left:2px; font-weight:normal; color:var(--ui-text);">公開</span>
-                    </label>
-                `;
-            }
-
-            let itemClass = 'char-skill-item skill-item';
-            if (isGM && isHidden) itemClass += ' hidden';
-            if (isGranted) itemClass += ' granted';
-
-            skillItems.push(`
-                <div class="${itemClass}" data-skill-id="${escAttr(skillId)}" data-skill-name="${escAttr(skillName)}" data-is-granted="${isGranted ? '1' : '0'}" data-grant-mode="${escAttr(grantMode)}" data-grant-rounds="${Number.isFinite(remainingRounds) ? remainingRounds : ''}" data-grant-uses="${Number.isFinite(remainingUses) ? remainingUses : ''}">
-                    <div style="display:flex; flex-direction:column; overflow:hidden;">
-                        <span style="font-size:0.75em; color:var(--ui-sub);">${skillId}</span>
-                        <span style="font-weight:bold; font-size:0.9em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${skillName}</span>
-                    </div>
-                    ${isGranted ? '<span style="background:#ffe08a; color:#5a4300; border:1px solid #f3c34a; border-radius:10px; font-size:0.72em; padding:1px 6px; margin-right:6px; white-space:nowrap;">付与</span>' : ''}
-                    ${toggleHtml}
-                </div>
-            `);
-        }
-        if (skillItems.length > 0) {
-            skillsHtml = `<div class="char-skills-grid">${skillItems.join('')}</div>`;
-        } else {
-            skillsHtml = `<div style="color:var(--ui-sub); font-size:0.9em;">なし</div>`;
-        }
-    }
-    return skillsHtml;
-}
-
-function escapeDetailHtml(value) {
-    if (window.Glossary && typeof window.Glossary.escapeHtml === 'function') {
-        return window.Glossary.escapeHtml(value);
-    }
-    return String(value ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-}
-
-function markupToHtml(value) {
-    if (typeof window.formatGlossaryMarkupToHTML === 'function') {
-        return window.formatGlossaryMarkupToHTML(value);
-    }
-    return escapeDetailHtml(value).replace(/\n/g, '<br>');
-}
-
-function renderCharacterPassives(char, breakingIds = []) {
-    const effects = window.HiddenPassiveFx;
-    const active = (Array.isArray(char.SPassive) ? char.SPassive : []).map(pid => {
-        const passive = window.allPassiveData?.[pid] || char.special_buffs?.find(buff => buff.passive_id === pid);
-        const radiance = window.radianceSkillData?.[pid];
-        const data = passive || radiance;
-        const name = escapeDetailHtml(data?.name || pid);
-        const label = passive ? 'パッシブ' : radiance ? '輝化' : '特殊';
-        const color = passive ? '#6a1b9a' : radiance ? '#0b7285' : 'var(--ui-sub)';
-        const room = typeof currentRoomName === 'undefined' ? '' : currentRoomName;
-        const cover = breakingIds.includes(pid)
-            ? effects?.cover(true, JSON.stringify([room, char.id, char.passive_revealed_round, pid])) : '';
-        return `<div class="character-passive-row" style="--passive-color:${color}">
-            <details class="character-passive">
-                <summary class="character-passive-heading">
-                    <span aria-hidden="true">★</span>
-                    <span class="character-passive-name" title="${name}">${name}</span>
-                    <span class="character-passive-kind">${label}</span>
-                    <span class="character-passive-chevron" aria-hidden="true">▼</span>
-                    ${cover || ''}
-                </summary>
-                <div class="character-passive-body">
-                    <div class="buff-desc-row">${markupToHtml(data?.description || '詳細情報なし')}</div>
-                    ${data?.flavor ? `<div class="buff-flavor-row">${markupToHtml(data.flavor)}</div>` : ''}
-                </div>
-            </details></div>`;
-    });
-    const hidden = Array.isArray(char.hidden_passives)
-        ? char.hidden_passives.map(({passive_id: id, reveal_when: condition}) => {
-            const conditions = [];
-            if (condition?.hp_percent_lte != null) conditions.push(`HP ${condition.hp_percent_lte}% 以下`);
-            if (condition?.round_gte != null) conditions.push(`${condition.round_gte} ラウンド目以降`);
-            const name = window.allPassiveData?.[id]?.name || id;
-            return `<div class="hidden-passive-cover"><span>伏せ札 · ${escapeDetailHtml(name)}</span>${conditions.length
-                ? `<small>${escapeDetailHtml(conditions.join(' かつ '))}</small>` : ''}</div>`;
-        })
-        : Array.from({length: Number(char.hidden_passive_count) || 0}, () => effects?.cover() || '');
-    return active.concat(hidden).join('');
-}
-
-function passiveDetailSignature(char) {
-    return JSON.stringify([char?.SPassive, char?.hidden_passives, char?.hidden_passive_count]);
+    if (!char.commands) return '';
+    const isGM = typeof currentUserAttribute !== 'undefined' && currentUserAttribute === 'GM';
+    const items = characterSkills(char).map(({ id, name, hidden, granted }) => `
+        <div class="char-skill-item skill-item${hidden ? ' hidden' : ''}${granted ? ' granted' : ''}" data-skill-id="${escapeDetailHtml(id)}" data-skill-name="${escapeDetailHtml(name)}">
+            <div style="display:flex; flex-direction:column; overflow:hidden;">
+                <span style="font-size:0.75em; color:var(--ui-sub);">${escapeDetailHtml(id)}</span>
+                <span style="font-weight:bold; font-size:0.9em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeDetailHtml(name)}</span>
+            </div>
+            ${granted ? '<span style="background:#ffe08a; color:#5a4300; border:1px solid #f3c34a; border-radius:10px; font-size:0.72em; padding:1px 6px; margin-right:6px; white-space:nowrap;">付与</span>' : ''}
+            ${isGM ? `<label class="skill-visibility-checkbox" style="font-size:0.8em; display:flex; align-items:center; cursor:pointer; margin-left:auto;">
+                <input type="checkbox" class="skill-public-toggle" data-skill-id="${escapeDetailHtml(id)}" ${hidden ? '' : 'checked'}>
+                <span style="margin-left:2px; font-weight:normal; color:var(--ui-text);">公開</span>
+            </label>` : ''}
+        </div>`);
+    return items.length ? `<div class="char-skills-grid">${items.join('')}</div>`
+        : '<div style="color:var(--ui-sub); font-size:0.9em;">なし</div>';
 }
 
 async function refreshOpenCharacterPassives(previousState, nextState) {
@@ -479,6 +304,7 @@ async function refreshOpenCharacterPassives(previousState, nextState) {
         if (nextState?.characters?.some(char => char.passive_revealed_ids?.some(id => !window.allPassiveData?.[id])
                 && window.HiddenPassiveFx?.newThisRound(char, nextState))) {
             await reloadResourceCatalogData('passive', currentRoomName);
+            window.BattleDetail?.refresh();
         }
         return;
     }
@@ -505,39 +331,17 @@ async function refreshOpenCharacterPassives(previousState, nextState) {
 }
 
 function renderCharacterCard(char) {
-    const ownerName = char.owner || '不明';
     const fpState = char.states.find(s => s.name === 'FP');
     const fpVal = fpState ? fpState.value : 0;
 
-    // --- Params ---
-    const coreStats = ['筋力', '生命力', '体格', '精神力', '敏捷', '直感', '経験', '物理補正', '魔法補正'];
-    const explorationStats = ['五感', '採取', '本能', '鑑定', '対話', '尋問', '諜報', '窃取', '隠密', '運動', '制作', '回避'];
-
-    // Normalize params to array of objects
-    let charParams = [];
-    if (Array.isArray(char.params)) {
-        charParams = char.params;
-    } else if (char.params && typeof char.params === 'object') {
-        charParams = Object.entries(char.params).map(([k, v]) => ({ label: k, value: v }));
-    }
-
-    // 旧ラベル -> 正規ラベル。サーバ側 STATUS_NAME_ALIASES と揃える。
-    // 正規化を通らない経路のデータが来ても 0 表示にならないようにする。
-    const statusNameAliases = { '速度': '敏捷' };
-    const canonicalLabel = (label) => statusNameAliases[label] || label;
-
+    const param = characterParam(char);
     // Helper to generate grid HTML
     const renderParamsGrid = (labels) => {
-        const items = labels.map(stat => {
-            const p = charParams.find(cp => canonicalLabel(cp.label) === stat);
-            const val = p ? p.value : 0;
-            return `
-                <div class="char-param-item">
-                    <span class="param-label">${stat}</span>
-                    <span class="param-value">${val}</span>
-                </div>
-            `;
-        });
+        const items = labels.map(stat => `
+            <div class="char-param-item">
+                <span class="param-label">${stat}</span>
+                <span class="param-value">${escapeDetailHtml(param(stat))}</span>
+            </div>`);
         return `<div class="char-params-grid">${items.join('')}</div>`;
     };
 
@@ -558,262 +362,39 @@ function renderCharacterCard(char) {
              </button>
         </div>
         <div class="params-container params-battle" style="display:${displayBattle};">
-            ${renderParamsGrid(coreStats)}
-            <p class="character-speed-range">${SpeedRange.describe(SpeedRange.calculate(charParams))}</p>
+            ${renderParamsGrid(CORE_PARAMS)}
+            <p class="character-speed-range">${SpeedRange.describe(SpeedRange.calculate(char.params))}</p>
         </div>
         <div class="params-container params-exploration" style="display:${displayExploration};">
-            ${renderParamsGrid(explorationStats)}
+            ${renderParamsGrid(EXPLORATION_PARAMS)}
         </div>
     `;
 
-    // ... (rest of renderCharacterCard) ...
-
-    /* Note: Ideally we shouldn't have to duplicate the logic, but since we are modifying lines far apart,
-       we will handle the event listener replacement in a separate chunk within this same tool call or if needed separately.
-       Wait, I can't modify multiple non-contiguous blocks in one 'replace_file_content'.
-       Ill use this block for the HTML generation part first.
-    */
-
-    const applyBuffTemplateText = (text, buff) => {
-        if (text === null || text === undefined) return text;
-        const source = String(text);
-        const data = (buff && typeof buff === 'object' && buff.data && typeof buff.data === 'object')
-            ? buff.data
-            : {};
-
-        const value = (buff && buff.value !== undefined && buff.value !== null)
-            ? String(buff.value)
-            : ((data.value !== undefined && data.value !== null) ? String(data.value) : '');
-        const count = (buff && buff.count !== undefined && buff.count !== null)
-            ? String(buff.count)
-            : ((data.count !== undefined && data.count !== null) ? String(data.count) : '');
-
-        let duration = '';
-        let durationVal = buff ? buff.lasting : undefined;
-        if (durationVal === undefined && buff) durationVal = buff.round;
-        if (durationVal === undefined && buff) durationVal = buff.duration;
-        if (durationVal !== undefined && durationVal !== null && !Number.isNaN(Number(durationVal))) {
-            duration = String(durationVal);
-        }
-
-        return source
-            .replace(/{{\s*value\s*}}/gi, value)
-            .replace(/{{\s*count\s*}}/gi, count)
-            .replace(/{{\s*duration\s*}}/gi, duration);
-    };
     const charIdAttr = escapeDetailHtml((char && char.id != null) ? char.id : '');
-    const normalizeDetailTagIds = (values) => {
-        if (!Array.isArray(values)) return [];
-        const seen = new Set();
-        return values.map((value) => String(value).trim()).filter((value) => {
-            if (!value || seen.has(value)) return false;
-            seen.add(value);
-            return true;
-        });
-    };
-    const detailTagIds = normalizeDetailTagIds(char.tag_ids);
-    const knownDetailTagIds = new Set(detailTagIds);
-    const disabledDetailTagIds = new Set(
-        normalizeDetailTagIds(char.disabled_tag_ids).filter((tagId) => knownDetailTagIds.has(tagId))
-    );
-    const characterTagsHtml = detailTagIds.length > 0
-        ? `<div class="character-detail-tags">${detailTagIds.map((tagId) => {
-            const disabledClass = disabledDetailTagIds.has(tagId) ? ' is-disabled' : '';
-            const title = disabledDetailTagIds.has(tagId) ? ' title="無効化中"' : '';
-            return `<span class="character-detail-tag${disabledClass}"${title}>${escapeDetailHtml(tagId)}</span>`;
-        }).join('')}</div>`
-        : '';
+    const tags = characterTags(char);
+    const characterTagsHtml = tags.length ? `<div class="character-detail-tags">${tags.map(({ id, disabled }) =>
+        `<span class="character-detail-tag${disabled ? ' is-disabled" title="無効化中' : ''}">${escapeDetailHtml(id)}</span>`).join('')}</div>` : '';
 
-    // --- States (Stack) ---
-    let statesHtml = '';
-    char.states.forEach(s => {
-        const normalizedName = normalizeModalStateName(s.name);
-        if (['HP', 'MP', 'FP'].includes(normalizedName)) return;
-        if (s.value === 0) return;
-        const config = (typeof STATUS_CONFIG !== 'undefined') ? STATUS_CONFIG[normalizedName] : null;
-        const colorStyle = config ? `color: ${config.color}; font-weight:bold;` : '';
-        statesHtml += `<div class="detail-buff-item" style="${colorStyle}">${normalizedName}: ${s.value}</div>`;
-    });
-    if (!statesHtml) statesHtml = '<span style="color:var(--ui-sub); font-size:0.9em;">なし</span>';
+    const statesHtml = characterStates(char).map(({ name, value }) => {
+        const config = (typeof STATUS_CONFIG !== 'undefined') ? STATUS_CONFIG[name] : null;
+        return `<div class="detail-buff-item" style="${config ? `color: ${config.color}; font-weight:bold;` : ''}">${escapeDetailHtml(name)}: ${escapeDetailHtml(value)}</div>`;
+    }).join('') || '<span style="color:var(--ui-sub); font-size:0.9em;">なし</span>';
 
-    // --- Buffs (Flavor Text Handling Fix) ---
-    const fissureView = buildFissureDetailView(char);
-    let specialBuffsHtml = '';
-    let fissureRendered = false;
-    const summonDurationMode = String(char.summon_duration_mode || '').toLowerCase();
-    const summonRemainingRounds = parseInt(char.remaining_summon_rounds, 10);
-    if (
-        char.is_summoned
-        && summonDurationMode === 'duration_rounds'
-        && Number.isFinite(summonRemainingRounds)
-        && summonRemainingRounds > 0
-    ) {
-        specialBuffsHtml += `
-            <details class="detail-buff-item" style="border: 1px solid #ffc078; border-radius: 4px; margin-bottom: 5px; overflow: hidden; background: var(--ui-bg);">
-                <summary style="background: #fff3bf; padding: 8px 10px; cursor: pointer; font-weight: bold; font-size: 0.95em; display: flex; align-items: center; justify-content: space-between; outline: none;">
-                    <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 5px;">
-                        <span>召喚継続</span>
-                        <span class="buff-duration-badge" style="background:var(--ui-sub); color:var(--ui-bg); padding:1px 6px; border-radius:10px; font-size:0.8em; margin-left:8px; white-space: nowrap;">残り${summonRemainingRounds}R</span>
-                    </div>
-                    <span style="font-size: 0.8em; color: var(--ui-sub);">▼</span>
-                </summary>
-                <div style="padding: 10px; background: var(--ui-bg); border-top: 1px solid #ffe8a1;">
-                    <div class="buff-desc-row" style="font-weight: bold; color: #212529; font-size: 0.9em; margin-bottom: 5px; line-height: 1.5; white-space: pre-wrap; word-wrap: break-word;">この召喚体はラウンド終了時に残り継続ラウンドが減少し、0で消滅します。</div>
+    const specialBuffsHtml = characterBuffs(char).map(row => (row.fissure ? renderFissureDetail(row.fissure) : `
+        <details class="buff-accordion">
+            <summary class="buff-summary">
+                <div class="buff-summary-body">
+                    <span class="buff-name">${escapeDetailHtml(row.name)}</span>
+                    ${row.badges.length ? `<div class="buff-meta">${row.badges.map(({ kind, text }) =>
+                        `<span class="buff-badge" data-kind="${kind}">${escapeDetailHtml(text)}</span>`).join('')}</div>` : ''}
                 </div>
-            </details>
-        `;
-    }
-    const sPassiveIds = new Set();
-    const sPassiveNames = new Set();
-    const normalizePassiveName = (value) => String(value || '').trim().replace(/_.+$/, '');
-    if (char.SPassive && Array.isArray(char.SPassive)) {
-        char.SPassive.forEach((pid) => {
-            const key = String(pid || '').trim();
-            if (!key) return;
-            sPassiveIds.add(key);
-            const pData = (window.allPassiveData && window.allPassiveData[key]) ? window.allPassiveData[key] : null;
-            const pName = normalizePassiveName(pData && pData.name);
-            if (pName) sPassiveNames.add(pName);
-            const rData = (window.radianceSkillData && window.radianceSkillData[key]) ? window.radianceSkillData[key] : null;
-            const rName = normalizePassiveName(rData && rData.name);
-            if (rName) sPassiveNames.add(rName);
-        });
-    }
-
-    if (char.special_buffs && char.special_buffs.length > 0) {
-        char.special_buffs.forEach((b) => {
-            if (b.buff_id === 'Bu-Fissure') {
-                if (!fissureRendered) {
-                    specialBuffsHtml += renderFissureDetail(fissureView);
-                    fissureRendered = true;
-                }
-                return;
-            }
-            const buffSkillId = String(b.skill_id || '').trim();
-            const buffName = normalizePassiveName(b.name);
-            const duplicatedBySPassive = (
-                (buffSkillId && sPassiveIds.has(buffSkillId))
-                || (buffName && sPassiveNames.has(buffName))
-                || (b.passive_id && sPassiveIds.has(b.passive_id))
-            );
-            if (duplicatedBySPassive) {
-                return;
-            }
-
-            const rawBuffCatalogId = b.buff_id || (b.data && b.data.buff_id) || null;
-            const stackVariant = String(b.variant || (b.data && b.data.variant) || '').trim().toLowerCase();
-            // 凝魔-血漿variant時は、表示用の参照ソースをBu-48へ切り替える。
-            const buffCatalogId = (
-                String(rawBuffCatalogId || '').trim() === 'Bu-31'
-                && stackVariant === 'blood_plasma'
-            ) ? 'Bu-48' : (
-                String(rawBuffCatalogId || '').trim() === 'Bu-30'
-                && ['burst_guidance', 'explosion_guidance', 'induce_burst', 'induced_burst'].includes(stackVariant)
-            ) ? 'Bu-49' : rawBuffCatalogId;
-            let descriptionText = b.description;
-            let flavorText = b.flavor;
-            const explicitDisplayName = String(
-                (b.display_name || (b.data && b.data.display_name) || '')
-            ).trim();
-            let nameDisplay = explicitDisplayName || b.name;
-            const hasExplicitDisplayName = !!explicitDisplayName;
-            const isBloodPlasmaView = String(buffCatalogId || '').trim() === 'Bu-48';
-            if (isBloodPlasmaView) {
-                nameDisplay = '凝魔-血漿';
-            }
-            const isBurstGuidanceView = String(buffCatalogId || '').trim() === 'Bu-49';
-            if (isBurstGuidanceView) {
-                nameDisplay = '蓄力-誘爆';
-            }
-
-            // バフ図鑑が引けるならそちらを正として使う
-            if (typeof BUFF_DATA !== 'undefined' && typeof BUFF_DATA.get === 'function') {
-                const foundById = BUFF_DATA.get(b.name, buffCatalogId);
-                if (foundById) {
-                    if (!hasExplicitDisplayName) {
-                        if (foundById.display_name) {
-                            nameDisplay = foundById.display_name;
-                        } else if (foundById.name) {
-                            nameDisplay = foundById.name;
-                        }
-                    }
-                    if (foundById.description) descriptionText = foundById.description;
-                    if (typeof foundById.flavor === 'string') flavorText = foundById.flavor;
-                }
-            }
-
-            // If description/flavor not present in instance, look up in BUFF_DATA
-            if (!descriptionText || !flavorText) {
-                if (typeof BUFF_DATA !== 'undefined' && typeof BUFF_DATA.get === 'function') {
-                    const found = BUFF_DATA.get(b.name, buffCatalogId);
-                    if (!descriptionText) descriptionText = found.description;
-                    if (!flavorText) flavorText = found.flavor;
-                }
-            }
-
-            descriptionText = applyBuffTemplateText(descriptionText, b);
-            flavorText = applyBuffTemplateText(flavorText, b);
-
-            if (!descriptionText) descriptionText = "説明なし";
-            if (!flavorText) flavorText = "";
-
-            let durationVal = b.lasting;
-            if (durationVal === undefined) durationVal = b.round;
-            if (durationVal === undefined) durationVal = b.duration;
-
-            let durationHtml = "";
-            const sourceBadgeId = String(buffCatalogId || '').trim();
-            if (sourceBadgeId) {
-                durationHtml += `<span class="buff-source-badge" style="background:#495057; color:var(--ui-bg); padding:1px 6px; border-radius:10px; font-size:0.72em; margin-left:4px; white-space: nowrap;">src:${sourceBadgeId}</span>`;
-            }
-
-            // 1. 持続ラウンド表示 (無限(-1)の場合は非表示)
-            if (durationVal !== null && durationVal !== undefined && !isNaN(durationVal)) {
-                if (durationVal > 0 && durationVal < 99) {
-                    durationHtml += `<span class="buff-duration-badge" style="background:var(--ui-sub); color:var(--ui-bg); padding:1px 6px; border-radius:10px; font-size:0.8em; margin-left:8px; white-space: nowrap;">残り${durationVal}R</span>`;
-                }
-                // -1 (無限) の場合は何も追加しない
-            }
-
-            // 2. 残り回数表示 (count > 0 なら表示)
-            const countVal = b.count;
-            if (countVal !== undefined && countVal !== null && countVal > 0) {
-                durationHtml += `<span class="buff-count-badge" style="background:#0dcaf0; color:#000; padding:1px 6px; border-radius:10px; font-size:0.8em; margin-left:4px; white-space: nowrap; font-weight:bold;">残${countVal}回</span>`;
-            }
-
-            const delayVal = parseInt(b.delay, 10) || 0;
-            const speedBuffId = String(b.buff_id || (b.data && b.data.buff_id) || '').trim();
-            const isSpeedModBuff = (speedBuffId === 'Bu-11' || speedBuffId === 'Bu-12');
-            if (isSpeedModBuff) {
-                if (delayVal > 0) {
-                    durationHtml += `<span class="buff-speed-state-badge" style="background:#d63384; color:var(--ui-bg); padding:1px 6px; border-radius:10px; font-size:0.8em; margin-left:4px; white-space: nowrap;">予約中(${delayVal}R)</span>`;
-                } else {
-                    durationHtml += `<span class="buff-speed-state-badge" style="background:#198754; color:var(--ui-bg); padding:1px 6px; border-radius:10px; font-size:0.8em; margin-left:4px; white-space: nowrap;">適用中</span>`;
-                }
-            }
-            if (delayVal > 0) {
-                durationHtml += `<span class="buff-delay-badge" style="background:#d63384; color:var(--ui-bg); padding:1px 6px; border-radius:10px; font-size:0.8em; margin-left:4px; white-space: nowrap;">発動まで${delayVal}R</span>`;
-            }
-
-            specialBuffsHtml += `
-                <details class="buff-accordion">
-                    <summary class="buff-summary">
-                        <div class="buff-summary-body">
-                            <span class="buff-name">${nameDisplay}</span>
-                            ${durationHtml ? `<div class="buff-meta">${durationHtml}</div>` : ''}
-                        </div>
-                        <span class="buff-arrow">▼</span>
-                    </summary>
-                    <div class="buff-body">
-                        <div class="buff-desc-row">${markupToHtml(descriptionText)}</div>
-                        ${flavorText ? `<div class="buff-flavor-row">${markupToHtml(flavorText)}</div>` : ''}
-                    </div>
-                </details>
-            `;
-        });
-    }
-
-    if (!fissureRendered) specialBuffsHtml += renderFissureDetail(fissureView);
+                <span class="buff-arrow">▼</span>
+            </summary>
+            <div class="buff-body">
+                <div class="buff-desc-row">${markupToHtml(row.description)}</div>
+                ${row.flavor ? `<div class="buff-flavor-row">${markupToHtml(row.flavor)}</div>` : ''}
+            </div>
+        </details>`)).join('');
 
     const state = typeof battleState !== 'undefined' ? battleState : null;
     const newPassiveIds = window.HiddenPassiveFx?.newThisRound(char, state) ? (char.passive_revealed_ids || []) : [];
@@ -978,6 +559,18 @@ function renderCharacterCard(char) {
                 margin-top: 4px;
                 align-items: center;
             }
+            .buff-badge {
+                padding: 1px 6px;
+                border-radius: 10px;
+                background: var(--ui-sub);
+                color: var(--ui-bg);
+                font-size: 0.8em;
+                white-space: nowrap;
+            }
+            .buff-badge[data-kind="source"] { background: #495057; font-size: 0.72em; }
+            .buff-badge[data-kind="count"] { background: #0dcaf0; color: #000; font-weight: bold; }
+            .buff-badge[data-kind="active"] { background: #198754; }
+            .buff-badge:is([data-kind="waiting"], [data-kind="delay"]) { background: #d63384; }
             .fissure-detail-summary {
                 display: flex;
                 align-items: center;
@@ -1118,39 +711,17 @@ function renderCharacterCard(char) {
 }
 
 function bindCharacterSkills(region, char) {
-    const skillItems = region.querySelectorAll('.skill-item');
-    skillItems.forEach(item => {
+    const skillItems = region.querySelectorAll('.skill-item'), skills = characterSkills(char);
+    skillItems.forEach((item, index) => {
         item.addEventListener('click', (e) => {
-            if (e.target.closest('.skill-visibility-checkbox') || e.target.classList.contains('skill-public-toggle')) return;
-            skillItems.forEach(el => el.classList.remove('selected'));
-            item.classList.add('selected');
-            const skillId = item.dataset.skillId;
-            const isGranted = item.dataset.isGranted === '1';
-            const grantRoundsRaw = parseInt(item.dataset.grantRounds, 10);
-            const grantUsesRaw = parseInt(item.dataset.grantUses, 10);
-            const granted = isGranted ? {
-                mode: item.dataset.grantMode || '',
-                remaining_rounds: Number.isFinite(grantRoundsRaw) ? grantRoundsRaw : null,
-                remaining_uses: Number.isFinite(grantUsesRaw) ? grantUsesRaw : null,
-            } : null;
-            openSkillDetailModal(skillId, item.dataset.skillName, { granted, ownerCharId: char.id });
+            if (e.target.closest('.skill-visibility-checkbox')) return;
+            skillItems.forEach(el => el.classList.toggle('selected', el === item));
+            const { id, name, granted } = skills[index];
+            openSkillDetailModal(id, name, { granted, ownerCharId: char.id });
         });
     });
-
-    const skillToggles = region.querySelectorAll('.skill-public-toggle');
-    skillToggles.forEach(chk => {
-        chk.addEventListener('change', (e) => {
-            const skillId = chk.dataset.skillId;
-            const isPublic = chk.checked;
-
-            const hidden = char.hidden_skills || [];
-            const currentHidden = isPublic ? hidden.filter(id => id !== skillId) : [...new Set([...hidden, skillId])];
-            socket.emit('request_state_update', {
-                room: currentRoomName,
-                charId: char.id,
-                changes: { hidden_skills: currentHidden }
-            });
-        });
+    region.querySelectorAll('.skill-public-toggle').forEach(chk => {
+        chk.addEventListener('change', () => setCharacterSkillPublic(char, chk.dataset.skillId, chk.checked));
     });
 }
 
@@ -1292,7 +863,7 @@ function createSettingsContextMenu(triggerEl, char) {
     }
 
     const menuHtml = `
-        <div id="char-settings-context-menu" style="position:absolute; z-index:10000; background:#fff; border:1px solid #ced4da; box-shadow:0 4px 15px rgba(0,0,0,0.15); border-radius:6px; padding:15px; width:280px; font-size:0.95em; color: #333;">
+        <div id="char-settings-context-menu" style="position:fixed; box-sizing:border-box; max-height:calc(100vh - 16px); overflow-y:auto; z-index:10000; background:#fff; border:1px solid #ced4da; box-shadow:0 4px 15px rgba(0,0,0,0.15); border-radius:6px; padding:15px; width:310px; font-size:0.95em; color: #333;">
             <div style="font-weight:bold; border-bottom:2px solid #f8f9fa; padding-bottom:8px; margin-bottom:12px; color: #495057; font-size: 1.1em;">${char.name} 設定</div>
 
             <div style="margin-bottom:15px;">
@@ -1308,7 +879,7 @@ function createSettingsContextMenu(triggerEl, char) {
             </div>
 
             <div style="margin-bottom:15px;">
-                <label style="display:block; color:#6c757d; margin-bottom:4px; font-size: 0.85em; font-weight: bold;">駒サイズ: <span id="ctx-scale-val">${char.tokenScale || 1.0}</span>倍</label>
+                <label style="display:block; color:#6c757d; margin-bottom:4px; font-size: 0.85em; font-weight: bold;">探索の立ち絵の大きさ: <span id="ctx-scale-val">${char.tokenScale || 1.0}</span>倍</label>
                 <input type="range" id="ctx-scale-slider" class="settings-input" min="0.5" max="2.0" step="0.1" value="${char.tokenScale || 1.0}" style="width:100%;">
             </div>
 
@@ -1378,10 +949,10 @@ function createSettingsContextMenu(triggerEl, char) {
     }
 
     // Positioning (Near the trigger button)
+    // ボタンの下に出し、画面の端からはみ出す分だけ戻す。
     const rect = triggerEl.getBoundingClientRect();
-    const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-    menu.style.top = `${rect.bottom + scrollTop + 5}px`;
-    menu.style.left = `${rect.left - 200}px`; // Shift left to keep in viewport usually
+    menu.style.top = `${Math.max(8, Math.min(rect.bottom + 5, innerHeight - menu.offsetHeight - 8))}px`;
+    menu.style.left = `${Math.max(8, Math.min(rect.left - 200, innerWidth - menu.offsetWidth - 8))}px`;
 
     // Event Listeners
 
@@ -1452,7 +1023,7 @@ function createSettingsContextMenu(triggerEl, char) {
             title: '未配置に戻す',
             confirmText: '戻す',
         })) {
-            socket.emit('request_move_character', { room: currentRoomName, character_id: char.id, x: -1, y: -1 });
+            socket.emit('request_deploy_character', { room: currentRoomName, character_id: char.id, deployed: false });
             closeGameModal('char-modal-backdrop'); // Helper or manually remove
             const modal = document.getElementById('char-modal-backdrop');
             if (modal) modal.remove();
@@ -1681,16 +1252,6 @@ function openSkillDetailModal(skillId, skillName, options = {}) {
     overlay.addEventListener('click', (e) => {
         if (e.target === overlay) closeFunc();
     });
-}
-
-// 互換性のためのエイリアス
-// 過去のコードが renderBeautifulCharacterCard を呼んでいても、統合版が動くようにする
-function renderBeautifulCharacterCard(char) {
-    return renderCharacterCard(char);
-}
-// V2も同様
-function renderBeautifulCharacterCardV2(char) {
-    return renderCharacterCard(char);
 }
 
 function openCharLoadModal() {

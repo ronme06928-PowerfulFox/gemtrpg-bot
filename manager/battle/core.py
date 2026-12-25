@@ -12,7 +12,6 @@ from manager.dice_roller import roll_dice
 from manager.game_logic import (
     process_skill_effects, apply_buff, remove_buff, get_status_value,
     calculate_skill_preview, calculate_damage_multiplier, compute_damage_multipliers,
-    build_power_result_snapshot
 )
 from manager.battle.origin_effects import apply_origin_bonus_buffs, get_effective_origin_id, get_round_end_origin_recoveries
 from manager.buffs.stats import clear_newly_applied_flags
@@ -32,18 +31,7 @@ from manager.granted_skills.service import (
     consume_granted_skill_use,
 )
 from manager.buffs.bleed import consume_bleed_maintenance_stack
-from manager.battle.duel_log_utils import (
-    _resolve_actor_name,
-    _extract_skill_id_from_data,
-    _format_damage_lines,
-    _format_status_lines,
-    _build_match_log_lines,
-    _log_match_result,
-    _is_dice_damage_source,
-    _split_damage_entries_for_display,
-    _extract_damage_parts_from_legacy_lines,
-    format_duel_result_lines,
-)
+from manager.battle.skill_names import _extract_skill_id_from_data
 from manager.battle.skill_rules import (
     _extract_skill_cost_entries,
     _has_skill_tag,
@@ -60,27 +48,11 @@ from manager.battle.skill_rules import (
     _get_inherent_skill_cancel_reason,
 )
 
-from manager.battle.trace_helpers import (
-    _trace_kind_label,
-    _trace_outcome_label,
-    _trace_actor_name,
-    _trace_damage_total,
-    _format_power_snapshot_line,
-    _build_trace_compact_log_message_legacy,
-    _sanitize_power_snapshot,
-    _sanitize_power_breakdown,
-    _build_trace_compact_log_message,
-)
 from manager.battle.timeline_helpers import _is_actor_placed
-
-from manager.battle.resolve_snapshot_utils import (
-    _extract_step_aux_log_lines,
-)
 
 from manager.battle.runtime_actions import (
     extract_cost_from_text,
     format_skill_name_for_log,
-    format_skill_display_from_command,
     process_on_damage_buffs,
     process_on_hit_buffs,
     process_simple_round_end,
@@ -98,7 +70,6 @@ from manager.battle.resolve_queue_helpers import (
 )
 import manager.battle.resolve_trace_runtime as _resolve_trace_runtime_mod
 import manager.battle.resolve_effect_runtime as _resolve_effect_runtime_mod
-import manager.battle.resolve_legacy_log_adapter as _resolve_legacy_log_adapter_mod
 import manager.battle.clash_host as _clash_host_mod
 import manager.battle.resolve_auto_runtime as _resolve_auto_runtime_mod
 
@@ -111,17 +82,8 @@ COST_CONSUME_POLICY = "on_execute"
 def _sync_resolve_trace_runtime_deps():
     _resolve_trace_runtime_mod.logger = logger
     _resolve_trace_runtime_mod.socketio = socketio
-    _resolve_trace_runtime_mod.all_skill_data = all_skill_data
     _resolve_trace_runtime_mod.get_room_state = get_room_state
-    _resolve_trace_runtime_mod.save_specific_room_state = save_specific_room_state
-    _resolve_trace_runtime_mod._build_trace_compact_log_message = _build_trace_compact_log_message
-    _resolve_trace_runtime_mod._extract_step_aux_log_lines = _extract_step_aux_log_lines
-    _resolve_trace_runtime_mod._trace_kind_label = _trace_kind_label
-    _resolve_trace_runtime_mod._trace_outcome_label = _trace_outcome_label
-    _resolve_trace_runtime_mod._trace_actor_name = _trace_actor_name
-    _resolve_trace_runtime_mod._trace_damage_total = _trace_damage_total
-    _resolve_trace_runtime_mod._sanitize_power_snapshot = _sanitize_power_snapshot
-    _resolve_trace_runtime_mod._sanitize_power_breakdown = _sanitize_power_breakdown
+    _resolve_trace_runtime_mod.broadcast_log = broadcast_log
     _resolve_trace_runtime_mod._apply_step_end_timing_from_trace = _apply_step_end_timing_from_trace
 
 
@@ -147,15 +109,6 @@ def _sync_resolve_effect_runtime_deps():
     _resolve_effect_runtime_mod._safe_int = _safe_int
     _resolve_effect_runtime_mod.COST_CONSUME_POLICY = COST_CONSUME_POLICY
     _resolve_effect_runtime_mod.process_on_damage_buffs = process_on_damage_buffs
-
-
-def _sync_resolve_legacy_log_adapter_deps():
-    _resolve_legacy_log_adapter_mod.all_skill_data = all_skill_data
-    _resolve_legacy_log_adapter_mod.format_skill_name_for_log = format_skill_name_for_log
-    _resolve_legacy_log_adapter_mod.format_skill_display_from_command = format_skill_display_from_command
-    _resolve_legacy_log_adapter_mod._extract_damage_parts_from_legacy_lines = _extract_damage_parts_from_legacy_lines
-    _resolve_legacy_log_adapter_mod._is_dice_damage_source = _is_dice_damage_source
-    _resolve_legacy_log_adapter_mod._humanize_resolve_reason = _humanize_resolve_reason
 
 
 def _resolve_server_ts():
@@ -281,11 +234,6 @@ def _log_battle_emit(event_name, room_id, battle_id, payload):
     return _resolve_trace_runtime_mod._log_battle_emit(event_name, room_id, battle_id, payload)
 
 
-def _build_trace_popup_payload(trace_entry, room_state):
-    _sync_resolve_trace_runtime_deps()
-    return _resolve_trace_runtime_mod._build_trace_popup_payload(trace_entry, room_state)
-
-
 def _emit_battle_trace(room, battle_id, battle_state, trace_entry):
     _sync_resolve_trace_runtime_deps()
     return _resolve_trace_runtime_mod._emit_battle_trace(room, battle_id, battle_state, trace_entry)
@@ -302,7 +250,6 @@ def _append_trace(
     notes=None,
     outcome='no_effect',
     cost=None,
-    rolls=None,
     extra_fields=None
 ):
     _sync_resolve_trace_runtime_deps()
@@ -317,7 +264,6 @@ def _append_trace(
         notes=notes,
         outcome=outcome,
         cost=cost,
-        rolls=rolls,
         extra_fields=extra_fields,
     )
 def _apply_cost(attacker, skill, policy, room=None):
@@ -469,19 +415,8 @@ def _emit_stat_updates_from_applied(room, applied, characters_by_id, source='sel
         characters_by_id,
         source=source,
     )
-def to_legacy_duel_log_input(outcome_payload, state, intents, attacker_slot, defender_slot, applied=None, kind='one_sided', outcome='no_effect', notes=None):
-    _sync_resolve_legacy_log_adapter_deps()
-    return _resolve_legacy_log_adapter_mod.to_legacy_duel_log_input(
-        outcome_payload,
-        state,
-        intents,
-        attacker_slot,
-        defender_slot,
-        applied=applied,
-        kind=kind,
-        outcome=outcome,
-        notes=notes,
-    )
+
+
 def _snapshot_for_outcome(actor):
     _sync_resolve_effect_runtime_deps()
     return _resolve_effect_runtime_mod._snapshot_for_outcome(actor)

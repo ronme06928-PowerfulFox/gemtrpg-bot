@@ -2,7 +2,7 @@
 
 ## 責務範囲
 - `manager/battle/resolve_match_runtime.py`
-- `manager/battle/resolve_legacy_log_adapter.py`
+- `manager/battle/exchange_log.py`
 - `manager/battle/resolve_trace_runtime.py`
 - `manager/battle/resolve_effect_runtime.py`
 
@@ -17,7 +17,7 @@ pytest -q tests/test_skill_target_tags.py tests/test_clash_pre_match_breakdown.p
 
 ## 重点観点
 - 1対1の計算中に行動順と手番が書き換わらない
-- 解決パネルのログに威力・結果とスキル効果が残る
+- チャットの戦闘ログに威力・結果とスキル効果が残る
 - バフ付与/解除ログが欠落しない
 - AFTER_DAMAGE_APPLY タイミングが双方に適用される
 

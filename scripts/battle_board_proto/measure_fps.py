@@ -1,69 +1,44 @@
-"""試遊サーバー起動後、Chromeの同じ画面で固定記録を等速比較する。"""
+"""試遊サーバー起動後、見本や編成（6・swarm など）を実際の画面に近い条件で等速再生し、試遊内の計測を読む。"""
 import argparse
+
 from playwright.sync_api import sync_playwright
 
-URL = "http://127.0.0.1:8773/"
-PROBE = """async () => {
-  const dialog = document.querySelector('#cinema')
-  const intervals = []
-  let last
-  const complete = new Promise((resolve,reject) => {
-    function sample(now) {
-      if (document.hidden) return reject(Error('計測中に非表示になりました'))
-      if (!dialog.open && last !== undefined) return resolve()
-      if (dialog.open) {
-        if (last !== undefined) intervals.push(now-last)
-        last = now
-      }
-      requestAnimationFrame(sample)
-    }
-    requestAnimationFrame(sample)
-  })
-  document.querySelector('#fill').click()
-  document.querySelector('#resolve').click()
-  await Promise.race([complete, new Promise((_,reject)=>setTimeout(()=>reject(Error('再生タイムアウト')),45000))])
-  if (document.querySelector('#filmProgress').value < .95) throw Error('再生未完了')
-  return intervals
-}"""
+from board_url import URL
 
 
-def fixture(party):
-    actors = [p['id'] for p in party['people']]
-    steps = []
-    for a, b, lead in [(2, 3, 2), (2, 1, 1)]:
-        film = dict(pair=[actors[a], actors[b]], lead=actors[lead], winner=actors[lead],
-                    kind=None, slots=[6, 4], skills=[['横振り', 6, 10], ['叩く', 5, 9]],
-                    powers=[9, 7] if lead == a else [7, 9], damage=9)
-        steps.append(dict(kind='clash', lines=['速度計測'], film=film))
-    return dict(result='in_progress', steps=steps, changes=[], next=None)
-
-
-def run(page, size, modes):
-    party = page.request.post(URL+'new', data={'size': size}).json()
-    page.route('**/new', lambda r: r.fulfill(json=party))
-    page.route('**/resolve', lambda r: r.fulfill(json=fixture(party)))
-    for mode in modes:
-        page.goto(URL+'?v='+mode, timeout=20000)
+def run(browser, sample, seconds):
+    page = browser.new_page(viewport=dict(width=1536, height=730), device_scale_factor=1.25)
+    page.goto(URL + '?review=1&party=' + sample)
+    if sample not in ('dice', 'arts', 'range'):
         page.wait_for_selector('.unit .slot')
-        spans = sorted(page.evaluate(PROBE))
-        print(size, mode, 'FPS %.1f  p50 %.1f  p95 %.1f  max %.1f  >33.3ms %d/%d' % (
-            len(spans)*1000/sum(spans), spans[len(spans)//2], spans[int(.95*len(spans))],
-            max(spans), sum(x > 1000/30+.2 for x in spans), len(spans)), flush=True)
-        rows = page.locator('#frameStats tbody tr')
-        print(rows.evaluate_all("rows=>rows.map(r=>[...r.cells].map(x=>x.textContent).join(' ')).join(' / ')"), flush=True)
-    page.unroute('**/new')
-    page.unroute('**/resolve')
+        page.keyboard.press('Shift')
+        page.click('#fill')
+        page.click('#resolve')
+    page.wait_for_selector('body.resolving')
+    page.wait_for_timeout(seconds*1000)
+    assert not page.evaluate('document.hidden'), '計測中に非表示になりました'
+    if page.locator('body.resolving').count():
+        page.click('#skipFilm')
+    page.wait_for_selector('#report[open]')
+    rows = page.locator('#frameStats tbody tr')
+    total = rows.first.locator('td').all_text_contents()
+    print(sample, rows.evaluate_all("rows => rows.map(r => [...r.cells].map(x => x.textContent).join(' ')).join(' ｜ ')"), flush=True)
+    page.close()
+    return float(total[1])
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--sizes', nargs='+', type=int, choices=[2,6], default=[2,6])
-    parser.add_argument('--modes', nargs='+', choices=['20','21','22','23','24','25'], default=['24','25'])
+    parser.add_argument('samples', nargs='*', default=['dice', 'arts', 'range'])
+    parser.add_argument('--seconds', type=int, default=15, help='1つの見本を流す秒数')
+    parser.add_argument('--no-gpu', action='store_true', help='グラフィック アクセラレーションがオフの環境')
+    parser.add_argument('--least', type=float, default=50, help='許す平均FPSの下限')
     args = parser.parse_args()
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel='chrome')
-        page = browser.new_page(viewport=dict(width=1280, height=720), device_scale_factor=1)
-        print('Chrome', browser.version, '1280×720 DPR 1', flush=True)
-        for size in args.sizes:
-            run(page, size, args.modes)
+        browser = pw.chromium.launch(channel='chrome', headless=False, args=[
+            '--window-position=0,0', '--window-size=1536,820', *(['--disable-gpu'] if args.no_gpu else [])])
+        print('Chrome', browser.version, '1536×730 125%', 'GPUなし' if args.no_gpu else 'GPUあり')
+        print('区間 平均FPS 中央値ms 95%点ms 最長ms 33ms超/コマ数', flush=True)
+        speeds = [run(browser, s, args.seconds) for s in args.samples]
         browser.close()
+    assert min(speeds) >= args.least, speeds

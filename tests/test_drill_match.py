@@ -167,8 +167,8 @@ def test_excessive_work_is_rejected(masters,monkeypatch):
 
 def test_known_pair_origin_bonus_and_missing_peers_warning(masters,monkeypatch):
     monkeypatch.setitem(all_skill_data,'TEST-A',skill(category='回避',tags=['守備','回避']))
-    actor=character(type='ally',x=0,y=0,params=[{'label':'出身','value':14}])
-    target=character(type='enemy',x=0,y=0,params=[{'label':'出身','value':13}])
+    actor=character(type='ally',post=0,params=[{'label':'出身','value':14}])
+    target=character(type='enemy',post=0,params=[{'label':'出身','value':13}])
     result=calculate_match(actor,target,'TEST-A')
     # 面数2に自分と相手の出身で+2。相手の出身で基礎−1（0で止まる）。
     assert [row['value'] for row in calculate_match(actor,target,'TEST-A','TEST-D')['power_distributions']['actor']]==[1,2,3,4]

@@ -86,26 +86,28 @@ def test_effect_tag_conditions_read_whole_array_elements(source):
         assert check_condition(condition, {}, {}, actor_skill_data=skill, target_skill_data=skill) is expected
 
 
-def test_declare_panel_does_not_interpret_aliases_or_partial_tags():
+def test_hand_does_not_interpret_aliases_or_partial_tags():
     node = shutil.which("node")
     if not node:
         pytest.skip("Node.js が必要")
     result = subprocess.run([node, "--input-type=module", "-"], input="""
 import assert from 'node:assert/strict';
-import { declarePanel } from './static/js/battle/components/DeclarePanel.js';
 globalThis.window = { allSkillData: {
     similar: { tags: ['広域付与', 'ALLY_TARGET', '即時発動付与', ' 即時発動'] },
+    mate: { tags: ['同陣営指定'] },
     actual: { rule_data: { tags: ['広域', '同陣営指定', '即時発動'] } },
     sum: { '距離': '広域-合算', tags: ['広域'] },
 } };
+const { candidates, scopeName, targetTypeOf } = await import('./static/js/battle/core/declare_rules.js');
 for (const [id, scope, type, instant] of [
-    ['similar', 'enemy', 'single_slot', false],
-    ['actual', 'ally', 'mass_individual', true],
-    ['sum', 'enemy', 'mass_summation', false],
+    ['similar', '敵単体', 'single_slot', false],
+    ['mate', '味方単体', 'single_slot', false],
+    ['actual', '敵全体', 'mass_individual', true],
+    ['sum', '敵全体', 'mass_summation', false],
 ]) {
-    assert.equal(declarePanel._inferTargetScopeFromSkill(id), scope);
-    assert.equal(declarePanel._inferTargetTypeFromSkill(id), type);
-    assert.equal(declarePanel._isInstantSkillData(window.allSkillData[id]), instant);
+    assert.equal(scopeName(id), scope);
+    assert.equal(targetTypeOf(id), type);
+    assert.equal(candidates({ commands: `【${id} 技】` }).some(row => row.id === id), !instant);
 }
 """, text=True, encoding="utf-8", capture_output=True)
     assert result.returncode == 0, result.stderr

@@ -1,0 +1,22 @@
+{
+  "ui-fx-damage": "#ff4444",
+  "ui-fx-heal": "#44ff44",
+  "ui-fx-mp-cost": "#4488ff",
+  "ui-fx-mp-heal": "#00ccff",
+  "ui-fx-state": "#ff44ff",
+  "ui-fx-white": "#fff",
+  "gem-fx-gold": "#ffe08a",
+  "gem-fx-blue": "#bfe8ff",
+  "gem-fx-pink": "#ff9cc4",
+  "gem-fx-purple": "#c4b0ff",
+  "gem-fx-green": "#9ff3d0",
+  "gem-fx-deep": "#3a2a8a",
+  "gem-fx-shade": "#04060e",
+  "gem-fx-outline": "#0a0e1c",
+  "gem-fx-ally-team": "#007bff",
+  "gem-fx-enemy-team": "#dc3545",
+  "ui-fx-black": "#000",
+  "ui-fx-menu-border": "#ccc",
+  "ui-fx-menu-active": "#ff9800",
+  "ui-fx-menu-text": "#fff3e0"
+}

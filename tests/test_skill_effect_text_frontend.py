@@ -107,15 +107,3 @@ for(const form of [window.CatalogSkill.form(payload),window.CatalogSkillText.ren
  assert.deepEqual([...form.matchAll(/<textarea[^>]*data-catalog-dice="(\d+)" data-catalog-hard="2" data-catalog-curb[^>]*>/g)].map(match=>[match[1],/data-field="発動時効果"/.test(match[0])]),[['2',true]]);
 }
 """)
-
-
-def test_declare_tooltip_shows_the_whole_effect_without_links():
-    run_node(r"""
-globalThis.window=window;
-const {declarePanel:panel}=await import('./static/js/battle/components/DeclarePanel.js');
-Object.assign(panel,{_skillNameForActor:()=>'仮',_buildQuickPreviewFromSkill:()=>null});
-window.allSkillData={'Ps-00':{発動時効果:`(${hit}):${'あ'.repeat(200)}<b>`,チャットパレット:'3+1d6'}};
-const card=panel._buildTooltipHtml('Ps-00',{});
-assert.match(card,/fx-num"><b>1<\/b>/);assert.ok(card.includes('あ'.repeat(200)+'&lt;b&gt;'));
-assert.ok(card.includes('>的中時<'));assert.doesNotMatch(card,/\[\[/);
-""")

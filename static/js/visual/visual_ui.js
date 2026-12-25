@@ -2,13 +2,6 @@
 
 // --- Log Rendering ---
 
-const _escapeResolveLogHtml = (value) => String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-
 const _appendRichVisualSystemLogMessage = (parent, text) => {
     const template = document.createElement('template');
     template.innerHTML = String(text || '')
@@ -32,29 +25,6 @@ const _appendRichVisualSystemLogMessage = (parent, text) => {
     parent.appendChild(template.content.cloneNode(true));
 };
 
-const _toResolveNum = (value, fallback = 0) => {
-    const n = Number(value);
-    return Number.isFinite(n) ? n : fallback;
-};
-
-const _signedResolveNum = (value) => {
-    const n = _toResolveNum(value, 0);
-    return (n >= 0) ? `+${n}` : `${n}`;
-};
-
-const _isHiddenResolveTraceLog = (logData) => {
-    if (!logData || typeof logData !== 'object') return false;
-    if (String(logData.source || '') !== 'resolve_trace') return false;
-    const detail = (logData.resolve_trace_detail && typeof logData.resolve_trace_detail === 'object')
-        ? logData.resolve_trace_detail
-        : null;
-    if (!detail) return false;
-    const kind = String(detail.kind || '').trim();
-    const notes = String(detail.notes || '').trim();
-    const attackerSkillId = String(detail?.attacker?.skill_id || '').trim();
-    return kind === 'fizzle' && notes === 'no_intent' && !attackerSkillId;
-};
-
 const _normalizeVisualLogMessage = (logData) => {
     if (!logData || typeof logData !== 'object') return '';
     return String(logData.message || '').trim();
@@ -73,109 +43,45 @@ const _isDuplicateVisualBleedLog = (prevLog, nextLog) => {
     return prevMessage.startsWith('[\u51fa\u8840]:') && prevMessage.includes('\u51fa\u8840 (');
 };
 
-const _resolveSidePowerLines = (side) => {
-    const snapshot = (side && typeof side.power_snapshot === 'object') ? side.power_snapshot : {};
-    const breakdown = (side && typeof side.power_breakdown === 'object') ? side.power_breakdown : {};
-
-    const hasSnapshot = Object.keys(snapshot).length > 0;
-    const hasBreakdown = Object.keys(breakdown).length > 0;
-    if (!hasSnapshot && !hasBreakdown) {
-        return {
-            line1: '計算データなし',
-            line2: '補正: 基礎威力+0 / ダイス威力+0 / マッチ威力+0'
-        };
-    }
-
-    const base = _toResolveNum(snapshot.base_power_after_mod, 0);
-    const dice = _toResolveNum(snapshot.dice_power_after_roll, 0);
-    const flatBonus = _toResolveNum(snapshot.flat_power_bonus, 0);
-    const final = _toResolveNum(snapshot.final_power, 0);
-    const ruleBase = _toResolveNum(breakdown.rule_power_bonus, 0);
-
-    const baseShown = base + ruleBase;
-    const flatShown = flatBonus - ruleBase;
-    const baseMod = _toResolveNum(breakdown.base_power_mod, 0);
-    const diceMod = _toResolveNum(breakdown.dice_bonus_power, 0);
-    const matchPower = _toResolveNum(breakdown.match_power, 0);
-
-    return {
-        line1: `基礎${baseShown} + ダイス${dice} + 定数${_signedResolveNum(flatShown)} = 合計${final}`,
-        line2: `補正: 基礎威力${_signedResolveNum(baseMod)} / ダイス威力${_signedResolveNum(diceMod)} / マッチ威力${_signedResolveNum(matchPower)}`
+// マッチの記録。1行目を押すと、両者の技と全部の行を窓で見せる。
+function openMatchLog({ message, resolve_trace_detail: detail }) {
+    const make = (tag, className, ...children) => {
+        const el = document.createElement(tag);
+        el.className = className;
+        el.append(...children.filter(child => child !== null));
+        return el;
     };
-};
-
-window.openResolveTraceDetailModal = function (logData) {
-    const detail = (logData && typeof logData.resolve_trace_detail === 'object') ? logData.resolve_trace_detail : null;
-    if (!detail) return;
-
-    const existing = document.getElementById('resolve-trace-detail-modal');
-    if (existing) existing.remove();
-
-    const attacker = (detail.attacker && typeof detail.attacker === 'object') ? detail.attacker : {};
-    const defender = (detail.defender && typeof detail.defender === 'object') ? detail.defender : {};
-    const attackerLines = _resolveSidePowerLines(attacker);
-    const defenderLines = _resolveSidePowerLines(defender);
-    const oneSided = !!detail.one_sided;
-
-    const renderSide = (side, lines, roleClass) => {
-        const name = _escapeResolveLogHtml(side?.name || '-');
-        const command = _escapeResolveLogHtml(side?.command || '-');
-        return `
-            <div class="resolve-trace-side ${roleClass}">
-                <div class="resolve-trace-side-name">${name}</div>
-                <div class="resolve-trace-side-command">${command}</div>
-                <div class="resolve-trace-side-power-main">${_escapeResolveLogHtml(lines.line1)}</div>
-                <div class="resolve-trace-side-power-sub">${_escapeResolveLogHtml(lines.line2)}</div>
-            </div>
-        `;
+    const side = (role, { name, skill_id: id, skill_name: skillName, speed, base, dice, match_power: match }) => {
+        const card = make('section', `match-log-side is-${role}`, make('h3', '', name));
+        if (!id) return card;
+        const power = base === undefined ? null
+            : `威力 ${[base, ...dice.map(faces => `d${faces}`)].join('＋')}${match ? `　マッチ威力 ${match > 0 ? '+' : ''}${match}` : ''}`;
+        const note = [speed != null && `速度 ${speed}`, power].filter(Boolean).join('　');
+        card.append(make('p', 'match-log-skill', `「${skillName}」`), make('p', 'match-log-power', note));
+        const data = window.allSkillData?.[id];
+        if (data) card.append(make('div', 'match-log-effect'));
+        if (data) card.lastChild.innerHTML = window.formatSkillDetailHTML(data);
+        return card;
     };
-
-    const overlay = document.createElement('div');
-    overlay.id = 'resolve-trace-detail-modal';
-    overlay.className = 'resolve-trace-modal-backdrop';
-    overlay.innerHTML = `
-        <div class="resolve-trace-modal">
-            <div class="resolve-trace-modal-header">
-                <div class="resolve-trace-modal-title">${_escapeResolveLogHtml(detail.kind_label || '解決ログ詳細')}</div>
-                <button type="button" class="resolve-trace-modal-close">×</button>
-            </div>
-            <div class="resolve-trace-modal-meta">
-                <span>結果: ${_escapeResolveLogHtml(detail.outcome_label || '-')}</span>
-                <span>総ダメージ: ${_escapeResolveLogHtml(String(_toResolveNum(detail.total_damage, 0)))}</span>
-            </div>
-            <div class="resolve-trace-modal-body">
-                ${renderSide(attacker, attackerLines, 'attacker')}
-                <div class="resolve-trace-side-vs">VS</div>
-                ${oneSided
-            ? `<div class="resolve-trace-side defender"><div class="resolve-trace-side-name">${_escapeResolveLogHtml(defender?.name || '-')}</div><div class="resolve-trace-side-command">一方攻撃のため対抗ロールなし</div><div class="resolve-trace-side-power-main">-</div><div class="resolve-trace-side-power-sub">-</div></div>`
-            : renderSide(defender, defenderLines, 'defender')}
-            </div>
-        </div>
-    `;
-
-    document.body.appendChild(overlay);
-
-    const close = () => {
-        document.removeEventListener('keydown', onKeydown, true);
-        overlay.remove();
-    };
-    const onKeydown = (evt) => {
-        if (evt.key === 'Escape') close();
-    };
-    document.addEventListener('keydown', onKeydown, true);
-
-    overlay.addEventListener('click', (evt) => {
-        if (evt.target === overlay) close();
-    });
-    const closeBtn = overlay.querySelector('.resolve-trace-modal-close');
-    if (closeBtn) closeBtn.addEventListener('click', close);
-};
+    const dialog = make('dialog', 'paper-dialog match-log-dialog');
+    dialog.dataset.theme = 'paper';
+    const lines = make('div', 'match-log-lines');
+    _appendRichVisualSystemLogMessage(lines, message);
+    const close = make('button', 'match-log-close', '閉じる');
+    close.type = 'button';
+    close.onclick = () => dialog.close();
+    dialog.append(make('div', 'match-log-top', make('h2', '', detail.kind_label), close), lines,
+        make('div', 'match-log-sides', side('attacker', detail.attacker), side('defender', detail.defender)));
+    dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
+    dialog.onclose = () => dialog.remove();
+    document.body.append(dialog);
+    dialog.showModal();
+}
 
 window.appendVisualLogLine = function (container, logData, filterType, live = false) {
     const isChat = logData.type === 'chat';
     if (filterType === 'chat' && !isChat) return;
     if (filterType === 'system' && isChat) return;
-    if (_isHiddenResolveTraceLog(logData)) return;
     const isHistoryView = container && container.dataset && container.dataset.fullHistory === '1';
 
     const logLine = document.createElement('div');
@@ -241,29 +147,19 @@ window.appendVisualLogLine = function (container, logData, filterType, live = fa
             contentTarget.appendChild(document.createTextNode(' '));
             contentTarget.appendChild(message);
         }
-    } else if (!logData.secret && String(logData.source || '') === 'resolve_trace') {
-        const detail = (logData && typeof logData.resolve_trace_detail === 'object')
-            ? logData.resolve_trace_detail
-            : null;
-        const kindLabel = String(detail?.kind_label || '解決');
-        const attackerName = String(detail?.attacker?.name || '攻撃側');
-        const defenderName = String(detail?.defender?.name || (detail?.one_sided ? '対象' : '防御側'));
-        const matchupLabel = detail?.one_sided
-            ? `${attackerName} -> ${defenderName}`
-            : `${attackerName} vs ${defenderName}`;
-        const buttonLabel = `[${kindLabel}] ${matchupLabel} / 詳細を表示`;
-        contentTarget.innerHTML = `<button type="button" class="resolve-trace-log-btn">${_escapeResolveLogHtml(buttonLabel)}</button>`;
-        const btn = contentTarget.querySelector('.resolve-trace-log-btn');
-        if (btn) {
-            if (!detail) {
-                btn.disabled = true;
-            } else {
-                btn.addEventListener('click', () => {
-                    if (typeof window.openResolveTraceDetailModal === 'function') {
-                        window.openResolveTraceDetailModal(logData);
-                    }
-                });
-            }
+    } else if (logData.resolve_trace_detail) {
+        const [head, ...rest] = displayMessage.split('<br>');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'match-log-head';
+        _appendRichVisualSystemLogMessage(button, head);
+        button.onclick = () => openMatchLog(logData);
+        contentTarget.appendChild(button);
+        if (rest.length) {
+            const body = document.createElement('div');
+            body.className = 'match-log-rest';
+            _appendRichVisualSystemLogMessage(body, rest.join('<br>'));
+            contentTarget.appendChild(body);
         }
     } else {
         _appendRichVisualSystemLogMessage(contentTarget, displayMessage);
@@ -318,6 +214,7 @@ window.appendVisualLogBatch = function (logs, live = false) {
             return;
         }
         appendVisualLogLine(logArea, log, filter, live);
+        if (live) noticeBattleChat(log);
         previousRenderedLog = log;
     });
     window._lastLogCount = Number(window._lastLogCount || 0) + logs.length;
@@ -343,7 +240,6 @@ function _visualLogMatchesQuery(log, query, typeFilter) {
         log.type,
         log.user,
         log.source,
-        log.resolve_step_key,
     ].map(v => String(v || '').toLowerCase()).join('\n');
     return haystack.includes(needle);
 }
@@ -635,261 +531,6 @@ window.openVisualLogHistoryModal = function () {
     searchEl.focus();
 };
 
-// --- Resolve Trace Modal Enhancement ---
-;(() => {
-    const sidePower = (side) => {
-        const snapshot = (side && typeof side.power_snapshot === 'object') ? side.power_snapshot : {};
-        const breakdown = (side && typeof side.power_breakdown === 'object') ? side.power_breakdown : {};
-        const base = _toResolveNum(snapshot.base_power_after_mod, 0);
-        const dice = _toResolveNum(snapshot.dice_power_after_roll, 0);
-        const flatBonus = _toResolveNum(snapshot.flat_power_bonus, 0);
-        const final = _toResolveNum(snapshot.final_power, 0);
-        const ruleBase = _toResolveNum(breakdown.rule_power_bonus, 0);
-        const baseShown = base + ruleBase;
-        const flatShown = flatBonus - ruleBase;
-        const baseMod = _toResolveNum(breakdown.base_power_mod, 0);
-        const diceMod = _toResolveNum(breakdown.dice_bonus_power, 0);
-        const matchPower = _toResolveNum(breakdown.match_power, 0);
-        return {
-            final,
-            line1: `基礎${baseShown} + ダイス${dice} + 定数${_signedResolveNum(flatShown)} = 合計${final}`,
-            line2: `補正: 基礎威力${_signedResolveNum(baseMod)} / ダイス威力${_signedResolveNum(diceMod)} / マッチ威力${_signedResolveNum(matchPower)}`
-        };
-    };
-
-    const winnerRole = (detail) => {
-        const outcome = String(detail?.outcome || '');
-        if (outcome === 'attacker_win') return 'attacker';
-        if (outcome === 'defender_win') return 'defender';
-        return null;
-    };
-
-    const outcomeClass = (detail) => {
-        const outcome = String(detail?.outcome || '');
-        if (outcome === 'draw') return 'is-draw';
-        if (outcome === 'attacker_win' || outcome === 'defender_win') return 'is-win';
-        return 'is-neutral';
-    };
-
-    const skillMeta = (side) => {
-        const sideObj = (side && typeof side === 'object') ? side : {};
-        const meta = (sideObj.skill_meta && typeof sideObj.skill_meta === 'object') ? sideObj.skill_meta : {};
-        const all = (window.allSkillData && typeof window.allSkillData === 'object') ? window.allSkillData : {};
-        const skillId = String(sideObj.skill_id || meta.id || '').trim();
-        const fallback = (skillId && all[String(skillId)] && typeof all[String(skillId)] === 'object')
-            ? all[String(skillId)]
-            : {};
-
-        const pick = (...keys) => {
-            for (const key of keys) {
-                const raw = meta[key] ?? fallback[key] ?? '';
-                const s = String(raw || '').trim();
-                if (s) return s;
-            }
-            return '';
-        };
-
-        const effects = [];
-        const metaEffects = Array.isArray(meta.effects) ? meta.effects : [];
-        metaEffects.forEach((e) => {
-            if (!e || typeof e !== 'object') return;
-            const label = String(e.label || '').trim() || '効果';
-            const text = String(e.text || '').trim();
-            if (!text) return;
-            effects.push({ label, text });
-        });
-
-        if (effects.length <= 0) {
-            [
-                ['コスト', 'cost'],
-                ['発動条件', 'activation_cost'],
-                ['効果', 'effect'],
-                ['発動時効果', 'activation_effect'],
-                ['特殊', 'special']
-            ].forEach(([label, key]) => {
-                const text = String(fallback[key] || '').trim();
-                if (!text) return;
-                effects.push({ label, text });
-            });
-        }
-
-        return {
-            id: skillId,
-            name: String(sideObj.skill_name || pick('name') || '').trim(),
-            category: pick('category'),
-            distance: pick('distance', 'range'),
-            attribute: pick('attribute'),
-            effects,
-            raw: (fallback && typeof fallback === 'object' && Object.keys(fallback).length > 0) ? fallback : null
-        };
-    };
-
-    const formatGlossaryText = (value) => {
-        const text = String(value || '').trim();
-        if (!text) return '';
-        if (typeof window.formatGlossaryMarkupToHTML === 'function') {
-            return window.formatGlossaryMarkupToHTML(text);
-        }
-        return _escapeResolveLogHtml(text).replace(/\n/g, '<br>');
-    };
-
-    const renderSkill = (meta) => {
-        const hasMeta = !!meta?.id || !!meta?.name || !!meta?.category || !!meta?.distance || !!meta?.attribute || (Array.isArray(meta?.effects) && meta.effects.length > 0);
-        if (!hasMeta) return '<div class="resolve-trace-skill-empty">スキル詳細なし</div>';
-
-        const skillTitle = [meta.id ? `[${meta.id}]` : '', meta.name || ''].filter(Boolean).join(' ');
-
-        if (meta.raw && typeof window.formatSkillDetailHTML === 'function') {
-            const detailHtml = String(window.formatSkillDetailHTML(meta.raw) || '').trim();
-            if (detailHtml) {
-                return `
-                    <details class="resolve-trace-skill-details">
-                        <summary>スキル詳細: ${_escapeResolveLogHtml(skillTitle || '表示')}</summary>
-                        <div class="resolve-trace-skill-card">
-                            ${detailHtml}
-                        </div>
-                    </details>
-                `;
-            }
-        }
-
-        const chips = [];
-        if (meta.category) chips.push(`<span class="resolve-trace-chip">${_escapeResolveLogHtml(meta.category)}</span>`);
-        if (meta.distance) chips.push(`<span class="resolve-trace-chip">${_escapeResolveLogHtml(meta.distance)}</span>`);
-        if (meta.attribute) chips.push(`<span class="resolve-trace-chip">${_escapeResolveLogHtml(meta.attribute)}</span>`);
-        const effects = Array.isArray(meta.effects) ? meta.effects : [];
-        const effectsHtml = effects.length > 0
-            ? effects.map((e) => `<li><strong>${_escapeResolveLogHtml(e.label || '効果')}</strong>: ${formatGlossaryText(e.text || '')}</li>`).join('')
-            : '<li>効果説明なし</li>';
-
-        return `
-            <details class="resolve-trace-skill-details">
-                <summary>スキル詳細: ${_escapeResolveLogHtml(skillTitle || '表示')}</summary>
-                <div class="resolve-trace-skill-card">
-                    <div class="resolve-trace-skill-details-body">
-                        <div class="resolve-trace-skill-chips">${chips.join('')}</div>
-                        <ul class="resolve-trace-skill-effects">${effectsHtml}</ul>
-                    </div>
-                </div>
-            </details>
-        `;
-    };
-
-    const renderSide = (side, role, detail) => {
-        const power = sidePower(side);
-        const wRole = winnerRole(detail);
-        const sideClass = (wRole === role) ? 'is-winner' : (wRole ? 'is-loser' : 'is-neutral');
-        const sMeta = skillMeta(side);
-        const slotIndex = _toResolveNum(side?.slot_index_in_actor, NaN);
-        const spd = _toResolveNum(side?.slot_speed ?? side?.slot_initiative, NaN);
-        return `
-            <div class="resolve-trace-side ${role} ${sideClass}">
-                <div class="resolve-trace-side-name">${_escapeResolveLogHtml(side?.name || '-')}</div>
-                <div class="resolve-trace-side-meta">
-                    <span class="resolve-trace-chip strong">合計威力: ${_escapeResolveLogHtml(String(power.final))}</span>
-                    <span class="resolve-trace-chip">SPD: ${_escapeResolveLogHtml(Number.isFinite(spd) ? String(spd) : '-')}</span>
-                    ${Number.isFinite(slotIndex) ? `<span class="resolve-trace-chip">スロット: #${slotIndex + 1}</span>` : ''}
-                </div>
-                <div class="resolve-trace-side-command">${_escapeResolveLogHtml(side?.command || '-')}</div>
-                <div class="resolve-trace-side-power-main">${_escapeResolveLogHtml(power.line1)}</div>
-                <div class="resolve-trace-side-power-sub">${_escapeResolveLogHtml(power.line2)}</div>
-                ${renderSkill(sMeta)}
-            </div>
-        `;
-    };
-
-    window.openResolveTraceDetailModal = function (logData) {
-        const detail = (logData && typeof logData.resolve_trace_detail === 'object') ? logData.resolve_trace_detail : null;
-        if (!detail) return;
-
-        const existing = document.getElementById('resolve-trace-detail-modal');
-        if (existing) existing.remove();
-
-        const attacker = (detail.attacker && typeof detail.attacker === 'object') ? detail.attacker : {};
-        const defender = (detail.defender && typeof detail.defender === 'object') ? detail.defender : {};
-        const oneSided = !!detail.one_sided;
-        const attackerFinal = sidePower(attacker).final;
-        const defenderFinal = sidePower(defender).final;
-
-        const overlay = document.createElement('div');
-        overlay.id = 'resolve-trace-detail-modal';
-        overlay.className = 'resolve-trace-modal-backdrop';
-        overlay.innerHTML = `
-            <div class="resolve-trace-modal">
-                <div class="resolve-trace-modal-header">
-                    <div class="resolve-trace-modal-title">${_escapeResolveLogHtml(detail.kind_label || '解決ログ詳細')}</div>
-                    <button type="button" class="resolve-trace-modal-close">×</button>
-                </div>
-                <div class="resolve-trace-modal-meta">
-                    <span class="resolve-trace-pill ${outcomeClass(detail)}">結果: ${_escapeResolveLogHtml(detail.outcome_label || '-')}</span>
-                    <span class="resolve-trace-pill">総ダメージ: ${_escapeResolveLogHtml(String(_toResolveNum(detail.total_damage, 0)))}</span>
-                    <span class="resolve-trace-pill">攻撃側合計: ${_escapeResolveLogHtml(String(attackerFinal))}</span>
-                    <span class="resolve-trace-pill">防御側合計: ${_escapeResolveLogHtml(String(defenderFinal))}</span>
-                </div>
-                <div class="resolve-trace-modal-body">
-                    ${renderSide(attacker, 'attacker', detail)}
-                    <div class="resolve-trace-side-vs">VS</div>
-                    ${oneSided
-            ? `<div class="resolve-trace-side defender is-neutral"><div class="resolve-trace-side-name">${_escapeResolveLogHtml(defender?.name || '-')}</div><div class="resolve-trace-side-command">一方攻撃のため対抗ロールなし</div><div class="resolve-trace-side-power-main">-</div><div class="resolve-trace-side-power-sub">-</div></div>`
-            : renderSide(defender, 'defender', detail)}
-                </div>
-            </div>
-        `;
-
-        document.body.appendChild(overlay);
-
-        const skillPanels = Array.from(overlay.querySelectorAll('.resolve-trace-skill-details'));
-        if (skillPanels.length > 1) {
-            let syncing = false;
-            skillPanels.forEach((panel) => {
-                panel.addEventListener('toggle', () => {
-                    if (syncing) return;
-                    syncing = true;
-                    const nextOpen = !!panel.open;
-                    skillPanels.forEach((other) => {
-                        if (other !== panel) other.open = nextOpen;
-                    });
-                    syncing = false;
-                });
-            });
-        }
-
-        const close = () => {
-            document.removeEventListener('keydown', onKeydown, true);
-            overlay.remove();
-        };
-        const onKeydown = (evt) => {
-            if (evt.key === 'Escape') close();
-        };
-        document.addEventListener('keydown', onKeydown, true);
-        overlay.addEventListener('click', (evt) => {
-            if (evt.target === overlay) close();
-        });
-        const closeBtn = overlay.querySelector('.resolve-trace-modal-close');
-        if (closeBtn) closeBtn.addEventListener('click', close);
-    };
-})();
-
-// --- Round Display ---
-
-window.updateVisualRoundDisplay = function (round) {
-    const el = document.getElementById('visual-round-counter');
-    if (el) el.textContent = round || 0;
-}
-
-// --- Round Start Banner ---
-
-window.showRoundStartBanner = function (round) {
-    const container = document.getElementById('visual-battle-container');
-    if (window.EventBus) window.EventBus.emit('battle:round:banner:started', { round });
-    window.Fx.play('round-banner', { text: `ROUND ${round}` }, {
-        host: container,
-        onDone: () => {
-            if (window.EventBus) window.EventBus.emit('battle:round:banner:finished', { round });
-        },
-    });
-}
-
 // --- Sidebar Controls ---
 
 window.setupVisualSidebarControls = function () {
@@ -911,7 +552,7 @@ window.setupVisualSidebarControls = function () {
 
     if (window.canShowRoundControls(battleState, isGM)) {
         if (startRBtn) {
-            startRBtn.style.display = 'inline-block';
+            startRBtn.hidden = false;
             startRBtn.onclick = async () => {
                 if (await window.showAppConfirm("次ラウンドを開始しますか？", {
                     title: '次ラウンド開始',
@@ -920,7 +561,7 @@ window.setupVisualSidebarControls = function () {
             };
         }
         if (endRBtn) {
-            endRBtn.style.display = 'inline-block';
+            endRBtn.hidden = false;
             endRBtn.onclick = async () => {
                 if (await window.showAppConfirm("ラウンドを終了しますか？", {
                     title: 'ラウンド終了',
@@ -929,8 +570,8 @@ window.setupVisualSidebarControls = function () {
             };
         }
     } else {
-        if (startRBtn) startRBtn.style.display = 'none';
-        if (endRBtn) endRBtn.style.display = 'none';
+        if (startRBtn) startRBtn.hidden = true;
+        if (endRBtn) endRBtn.hidden = true;
     }
 
     if (typeof window.renderCombatSessionControls === 'function') {
@@ -1088,142 +729,6 @@ window.setupVisualSidebarControls = function () {
             }
         };
     }
-}
-
-// --- Timeline Controls ---
-
-const VISUAL_TIMELINE_COLLAPSED_KEY = 'visual-timeline-collapsed';
-const VISUAL_TIMELINE_USER_SET_KEY = 'visual-timeline-collapsed-user-set';
-
-window.initializeTimelineToggle = function () {
-    const timelineArea = document.getElementById('visual-timeline-area');
-    const header = timelineArea ? timelineArea.querySelector('.sidebar-header') : null;
-    const startRBtn = document.getElementById('visual-round-start-btn');
-    const endRBtn = document.getElementById('visual-round-end-btn');
-
-    if (!header) return;
-
-    const currentState = (window.BattleStore && window.BattleStore.state)
-        ? window.BattleStore.state
-        : (typeof battleState !== 'undefined' ? battleState : {});
-    const isSelectPhase = (currentState && currentState.phase === 'select');
-    const userSet = localStorage.getItem(VISUAL_TIMELINE_USER_SET_KEY) === '1';
-    let collapsedRaw = localStorage.getItem(VISUAL_TIMELINE_COLLAPSED_KEY);
-
-    // Default behavior for Select phase: collapsed unless user explicitly chose otherwise.
-    if (isSelectPhase && !userSet) {
-        collapsedRaw = 'true';
-        localStorage.setItem(VISUAL_TIMELINE_COLLAPSED_KEY, collapsedRaw);
-    } else {
-        if (startRBtn) startRBtn.style.display = 'none';
-        if (endRBtn) endRBtn.style.display = 'none';
-    }
-    if (collapsedRaw === null) {
-        collapsedRaw = 'true';
-        localStorage.setItem(VISUAL_TIMELINE_COLLAPSED_KEY, collapsedRaw);
-    }
-
-    const isCollapsed = collapsedRaw === 'true';
-    if (isCollapsed) {
-        timelineArea.classList.add('collapsed');
-    } else {
-        timelineArea.classList.remove('collapsed');
-    }
-
-    header.addEventListener('click', () => {
-        const nowCollapsed = timelineArea.classList.toggle('collapsed');
-        localStorage.setItem(VISUAL_TIMELINE_COLLAPSED_KEY, String(nowCollapsed));
-        localStorage.setItem(VISUAL_TIMELINE_USER_SET_KEY, '1');
-    });
-}
-
-
-/**
- * Timeline renderer used before the component is initialized
- */
-window.renderVisualTimeline = function () {
-    const timelineEl = document.getElementById('visual-timeline-list');
-    if (!timelineEl) return;
-
-    // If Timeline Component is active, let it handle rendering
-    if (window.TimelineComponent && typeof window.TimelineComponent.render === 'function') {
-        const componentCtn = document.getElementById('visual-timeline-list');
-        // Ensure component checks this container
-        if (window.TimelineComponent._containerEl === componentCtn) {
-            return;
-        }
-    }
-
-    timelineEl.innerHTML = '';
-    if (!battleState.timeline || battleState.timeline.length === 0) {
-        timelineEl.innerHTML = '<div style="color:#888; padding:5px;">データなし</div>';
-        return;
-    }
-    const slotMode = Array.isArray(battleState.timeline) &&
-        battleState.timeline.length > 0 &&
-        typeof battleState.timeline[0] === 'string' &&
-        battleState.slots &&
-        battleState.slots[battleState.timeline[0]];
-
-    if (slotMode) {
-        const selectedSlotId = battleState.selectedSlotId || null;
-        battleState.timeline.forEach(slotId => {
-            const slot = battleState.slots[slotId];
-            if (!slot) return;
-            const char = battleState.characters.find(c => String(c.id) === String(slot.actor_id));
-            const intent = (battleState.intents || {})[slotId] || {};
-            const item = document.createElement('div');
-            item.className = `timeline-item ${slot.team || 'NPC'}`;
-            item.style.cssText = "display:flex; justify-content:space-between; gap:8px; padding:6px 8px; border-bottom:1px solid #eee; cursor:pointer; background:#fff;";
-            if (String(slotId) === String(selectedSlotId)) {
-                item.style.background = '#e8f4ff';
-                item.style.border = '1px solid #66a3ff';
-            }
-            const actorName = char ? char.name : slot.actor_id;
-            item.innerHTML = `
-                <span class="name">${actorName}</span>
-                <span class="speed" style="font-size:0.85em; color:#666;">SPD:${slot.initiative}</span>
-            `;
-            item.addEventListener('click', () => {
-                if (char && typeof showCharacterDetail === 'function') {
-                    showCharacterDetail(char.id);
-                }
-            });
-            timelineEl.appendChild(item);
-        });
-        return;
-    }
-
-    battleState.timeline.forEach(entry => {
-        let charId = entry;
-        if (typeof entry === 'object' && entry !== null) {
-            charId = entry.char_id;
-        }
-        const char = battleState.characters.find(c => String(c.id) === String(charId));
-        if (!char) return;
-        const item = document.createElement('div');
-        item.className = `timeline-item ${char.type || 'NPC'}`;
-        item.style.cssText = "display:flex; justify-content:space-between; padding:6px 8px; border-bottom:1px solid #eee; cursor:pointer; background:#fff;";
-        const typeColor = (char.type === 'ally') ? '#007bff' : '#dc3545';
-        item.style.borderLeft = `3px solid ${typeColor}`;
-        if (entry?.acted) {
-            item.style.opacity = "0.5";
-            item.style.textDecoration = "line-through";
-        }
-        if (char.hp <= 0) {
-            item.style.opacity = "0.3";
-            item.style.background = "#ccc";
-        }
-        item.innerHTML = `
-            <span class="name">${char.name}</span>
-            <span class="speed" style="font-size:0.85em; color:#666;">SPD:${char.totalSpeed || 0}</span>
-        `;
-        // Use Global Helper for Detail
-        item.addEventListener('click', () => {
-            if (typeof showCharacterDetail === 'function') showCharacterDetail(char.id)
-        });
-        timelineEl.appendChild(item);
-    });
 }
 
 console.log('[visual_ui] Loaded.');

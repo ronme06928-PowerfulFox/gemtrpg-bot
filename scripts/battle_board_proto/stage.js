@@ -1,6 +1,9 @@
-import { drawSlash } from 'lab-slash'
+import { drift } from './backdrop.js'
+import { remainingHp } from './pieces.mjs'
+import { drawSlash } from '../../static/js/battle/duel/attacks.js'
 import { regalia, inscription } from './regalia.mjs'
-import { smooth, sat, mix } from './scene.mjs'
+import { duelFilm } from './duel_film.mjs'
+import { smooth, sat, mix, damagePosition } from './scene.mjs'
 
 const gold = '#efd092', paper = '#fff5dc'
 const teams = ['#8be8ff', '#ff9985']
@@ -11,7 +14,7 @@ const { sin, cos, PI } = Math
 // 画像の透過余白を含めず、足裏の中央を回転軸とする。
 const crops = [[127, 40, 574, 682], [123, 16, 598, 729], [126, 40, 519, 680], [195, 49, 432, 675]]
 
-export function renderer(canvas, art, roster, overlay = false, version = 0) {
+export function renderer(canvas, art, roster, overlay = false, jeweled = false) {
   const names = roster?.map(p => p.name) ?? sampleNames
   const hp = roster?.map(p => p.hp) ?? sampleHp
   const mp = roster?.map(p => p.mp) ?? sampleMp
@@ -68,8 +71,8 @@ export function renderer(canvas, art, roster, overlay = false, version = 0) {
       return [x + cos(a) * d * r, y + sin(a) * d * r * 1.4]
     }), color)
   }
-  function type(value, x, y, px, color = paper, align = 'center', serif = false, width = 1200) {
-    c.font = serif ? `bold ${px}px Georgia,"Yu Mincho",serif` : `bold ${px}px "Yu Gothic UI",Meiryo,sans-serif`
+  function type(value, x, y, px, color = paper, align = 'center', serif = false, width = 1200, family = '') {
+    c.font = family || (serif ? `bold ${px}px Georgia,"Yu Mincho",serif` : `bold ${px}px "Yu Gothic UI",Meiryo,sans-serif`)
     c.textBaseline = 'middle'
     c.textAlign = align
     c.lineJoin = 'round'
@@ -79,7 +82,8 @@ export function renderer(canvas, art, roster, overlay = false, version = 0) {
     c.fillStyle = color
     c.fillText(value, x, y, width)
   }
-  const jewels = version >= 24 && regalia({ c, gradient, path, ellipse, line, diamond, star, bloom, type })
+  const craft = regalia({ c, gradient, path, ellipse, line, diamond, star, bloom, type })
+  const jewels = jeweled && craft
   function cut(x, y, w, h, r, fill, edge, width) {
     path([[x + r, y], [x + w - r, y], [x + w, y + r], [x + w, y + h - r],
       [x + w - r, y + h], [x + r, y + h], [x, y + h - r], [x, y + r], [x + r, y]], fill, edge, width)
@@ -381,8 +385,7 @@ export function renderer(canvas, art, roster, overlay = false, version = 0) {
     c.translate(x, y)
     c.scale(scale, scale)
     if (jewels) {
-      const draw = version >= 25 ? jewels.crystal : jewels.jewel
-      draw(teams.indexOf(col),power)
+      jewels.crystal(teams.indexOf(col),power)
       c.restore()
       return
     }
@@ -495,14 +498,16 @@ export function renderer(canvas, art, roster, overlay = false, version = 0) {
         const hpNow = Math.max(0, hp[a.key] - s.damageById[a.key])
         const previous = result && i !== s.winner ? s.match.damage * (1 - smooth((s.age - 8) / 23)) : 0
         bloom(cx, cy + 10, 193, 89, '#020612e8')
-        type(names[a.key], cx, cy - 17, 22, col, 'center', true)
+        type(names[a.key], cx, cy - 17, 22, col, 'center', true,260,'22px "Zen Antique","Yu Mincho",serif')
         if (jewels) jewels.gauge(cx,cy+9,hpNow/maxHp(a.key),(hpNow+previous)/maxHp(a.key),col)
         else {
           rect(cx - 96, cy + 5, 192, 7, '#0b1828')
           rect(cx - 96, cy + 5, 192 * (hpNow + previous) / maxHp(a.key), 7, gold)
           rect(cx - 96, cy + 5, 192 * hpNow / maxHp(a.key), 7, '#65e8bb')
         }
-        type('HP  ' + hpNow + ' / ' + maxHp(a.key), cx - 95, cy + 32, 18, paper, 'left')
+        type('HP',cx-95,cy+34,17,paper,'left')
+        const lost = i===1-s.winner ? s.match.damage : 0
+        remainingHp(c,cx-19,cy+34,hpNow,maxHp(a.key),s.f-s.match.hit,-lost,s.match.powers[s.winner]>=18)
         const bleed = s.bleedById[a.key]
         if (bleed) {
           c.drawImage(art[5], cx + 39, cy + 19, 25, 25)
@@ -627,7 +632,7 @@ export function renderer(canvas, art, roster, overlay = false, version = 0) {
   }
 
   function afterimages(s) {
-    const a = s.actors.find(a => a.id < 2 && a.key !== s.lead)
+    const a = s.play ? s.actors[1 - s.winner] : s.actors.find(a => a.id < 2 && a.key !== s.lead)
     const fade = (1 - smooth((s.age - 1) / 11)) * sat(s.slip / 32)
     for (const k of [1,.7,.4]) paint(fade * (.14 + k*.18), () => {
       c.globalCompositeOperation = 'lighter'
@@ -678,8 +683,7 @@ export function renderer(canvas, art, roster, overlay = false, version = 0) {
     sparks(impact.x, impact.y, age, dir)
     if (age >= 0) {
       paint(s.window * (1 - smooth((age - 55) / 19)), () => {
-        const x = impact.labelX
-        const y = 370 - 55 * (1 - (1 - sat(age / 16)) ** 3)
+        const { x, y } = damagePosition(s.actors[1-s.winner],dir,age)
         bloom(x, y, 103, 77, '#fd51465c')
         type('−' + (s.match?.damage ?? 4), x, y, 70 + 11 * sin(PI * sat(age / 12)), '#ffbbb0', 'center', true)
         if (!kind && !roster) paint(smooth((age - 11) / 8), () => {
@@ -690,22 +694,27 @@ export function renderer(canvas, art, roster, overlay = false, version = 0) {
     }
   }
 
+  const played = duelFilm({ c, paint, craft, fracture, sparks, barrier, bloom, diamond, ellipse, line, path, star, type,
+    teams, gold, paper, names, maxHp })
+  const dust = overlay && drift()
   function draw(s) {
+    const { combat:clashes, titles:captions } = s.play ? played : { combat, titles:fieldTitles }
     c.setTransform(canvas.width / 1200, 0, 0, canvas.height / 675, 0, 0)
     const shake = s.damage && s.age >= 0 ? 4 * (1 - sat(s.age / 15)) : 0
-    const contact = s.duel?.sinceContact ?? -1
+    const contact = s.play ? (s.play.beat.type === 'clash' ? s.age : -1) : s.duel?.sinceContact ?? -1
     const jolt = sin(s.age * 2.38) * shake + (contact >= 0 ? sin(contact*2.1)*4*(1-sat(contact/9)) : 0)
     if (overlay) {
       c.clearRect(0, 0, 1200, 675)
+      dust(c, s.camera, s.f / .06)
       if (!s.newRound) {
         paint(1, () => {
           c.translate(jolt, -.55 * jolt)
           if (s.slip) afterimages(s)
-          combat(s)
+          clashes(s)
         })
-        fieldTitles(s)
+        captions(s)
       }
-      roundGuide(s)
+      paint(s.guide ?? 1, () => roundGuide(s))
       return
     }
     scenery(s)
@@ -737,13 +746,13 @@ export function renderer(canvas, art, roster, overlay = false, version = 0) {
         const a = s.actors[id]
         paint(a.alpha, () => figure(a, s))
       }
-      combat(s)
+      clashes(s)
     })
     paint(s.veil, () => {
       bloom(600, 345, 510, 380, '#fff4d3ed')
       star(600, 345, 68)
     })
-    if (s.labels) fieldTitles(s)
+    if (s.labels) captions(s)
     else titles(s)
     if (s.match) roundGuide(s)
     paint(s.boardInfo ?? (s.bridge ? 0 : 1 - smooth(s.u * 4) + smooth((s.v - .8) * 5)), () => {

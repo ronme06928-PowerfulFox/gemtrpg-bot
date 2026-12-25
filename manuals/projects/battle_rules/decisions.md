@@ -9,10 +9,10 @@
 | 1段の進め方、強硬・牽制、広域、解決記録 | [B03 §8〜§11.1](../../implemented/B03_SelectResolve_Spec.md#83-衝突と連撃) |
 | 威力、能力補正、戦慄、バリア、倍率、戦況予測 | [B01 §5〜§6・§10.3](../../implemented/B01_Skill_Logic_Core.md#6-威力計算レーンbasedicematch)、[1段の勝率と演習場](../../implemented/B01_Skill_Logic_Core.md#1段の勝率と演習場計画74) |
 | 効果とデータの書き方 | [C01「複数ダイスの書き方」](../../implemented/C01_JSON_Definition_Master.md#複数ダイスの書き方計画74) |
-| 管理画面、効果文と解決パネルの表示 | [E02](../../implemented/E02_UI_Component_Specs.md) |
+| 管理画面、効果文の表示 | [E02](../../implemented/E02_UI_Component_Specs.md) |
 | 執筆の言葉 | [表記規則](text_rules.md) |
 
-計画74から残した作業は、戦闘画面が[計画73](../../planned/73_Battle_Board_Plan.md)、ホロウの敵の基準値の測り直しが[計画35の設計表](../../planned/35_Hollow_Content_Design.md)。反撃・追加攻撃・召喚の新しい規則は保留で、戦闘ルールの議論として続ける。
+計画74から残した作業は、戦闘画面が[計画73](../../planned/73_Battle_Board_Plan.md)（2026-12-25 実装・反映。仕様は [E01](../../implemented/E01_Visual_Battle_Architecture.md)）、ホロウの敵の基準値の測り直しが[計画35の設計表](../../planned/35_Hollow_Content_Design.md)。反撃・追加攻撃・召喚の新しい規則は保留で、戦闘ルールの議論として続ける。
 
 ## 決定
 

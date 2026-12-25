@@ -146,19 +146,6 @@ def build_deterministic_roll_dice(roll_mode: RollMode):
     return _roll_dice
 
 
-def _is_active_char(char: dict) -> bool:
-    if not isinstance(char, dict):
-        return False
-    if safe_int(char.get("hp"), 0) <= 0:
-        return False
-    if bool(char.get("is_escaped", False)):
-        return False
-    try:
-        return float(char.get("x", -1)) >= 0
-    except Exception:
-        return False
-
-
 def _characters_by_id(state: dict) -> dict[str, dict]:
     result = {}
     for char in state.get("characters", []) or []:
@@ -181,7 +168,7 @@ def _candidate_enemy_slots(state: dict, battle_state: dict) -> list[tuple[str, d
             continue
         actor_id = str(slot.get("actor_id") or "")
         char = chars_by_id.get(actor_id)
-        if not _is_active_char(char):
+        if not is_character_targetable(char):
             continue
         candidates.append((str(slot_id), slot, char))
 
@@ -224,7 +211,7 @@ def auto_commit_ally_intents(
 
         actor_id = str(slot.get("actor_id") or "")
         actor = chars_by_id.get(actor_id)
-        if not _is_active_char(actor):
+        if not is_character_targetable(actor):
             continue
 
         skill_id = ai_suggest_skill(actor)

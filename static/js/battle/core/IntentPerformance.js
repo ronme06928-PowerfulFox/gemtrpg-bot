@@ -57,7 +57,7 @@ export class IntentPerformance {
     const id = this.makeId();
     const record = {
       id, event, sent: this.now(), transport: socket.io?.engine?.transport?.name || 'unknown',
-      ack: null, received: null, store: null, panel: 0, frameMs: null, frameStatus: 'pending', stages: {},
+      ack: null, received: null, store: null, hand: 0, frameMs: null, frameStatus: 'pending', stages: {},
     };
     this.pending.set(id, record);
     record.timer = this.setTimer(() => this._finish(record, 'timeout'), 8000);
@@ -118,7 +118,7 @@ export class IntentPerformance {
     try {
       return callback();
     } finally {
-      record.panel += this.now() - started;
+      record.hand += this.now() - started;
     }
   }
 
@@ -137,7 +137,7 @@ export class IntentPerformance {
       rtt_ms: rtt, server_ms: record.server ?? null,
       remaining_rtt_ms: rtt !== null && record.server != null ? rtt - record.server : null,
       send_to_state_ms: record.received === null ? null : record.received - record.sent,
-      store_dispatch_ms: record.store, declare_panel_ms: record.received === null ? null : record.panel,
+      store_dispatch_ms: record.store, hand_ms: record.received === null ? null : record.hand,
       receive_to_frame_ms: record.frameMs, frame_status: record.frameStatus,
       stages_ms: record.stages,
     });

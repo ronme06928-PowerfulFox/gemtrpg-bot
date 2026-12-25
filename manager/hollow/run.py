@@ -437,15 +437,12 @@ def expedition_run(state):
     return None
 
 
-def can_place_character(state, char, x, y):
-    from manager.battle.action_slot_mode import is_character_deployed
-
+def can_place_character(state, char, placed):
     run = expedition_run(state)
     if run is None:
         return True
     if run["status"] == "finished":
         return False
-    placed = is_character_deployed({"x": x, "y": y})
     active = char.get("id") in run["active"] or char.get("type") == "enemy"
     if state.get("combat_phase") == "active" and active:
         return placed
@@ -458,12 +455,3 @@ def can_delete_character(state, char):
         run["status"] == "in_progress" and char.get("id") not in run["party_order"]
         and not (state.get("combat_phase") == "active" and char.get("type") == "enemy")
     )
-
-
-def remember_position(state, char):
-    from manager.battle.action_slot_mode import is_character_deployed
-
-    run = expedition_run(state)
-    if (run and run["status"] == "in_progress" and state.get("combat_phase") == "active"
-            and char.get("id") in run["active"] and is_character_deployed(char)):
-        run["positions"][char["id"]] = [char["x"], char["y"]]

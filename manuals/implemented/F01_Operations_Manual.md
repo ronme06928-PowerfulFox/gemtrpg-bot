@@ -754,7 +754,8 @@ if user_info.get('attribute') != 'GM':
 | `events/socket_exploration.py` | ✅ |
 | `events/battle/common_routes.py` | ✅ |
 | `events/battle/duel_routes.py` | ✅ |
-| `events/socket_char.py` | ✅（`request_move_character`・`request_delete_character`・`request_update_token_scale` も §4 の所有者チェック適用済み。基準は `move_token_logic` と同じで、持ち主または GM のみ。拒否時は移動が `move_denied`、削除・サイズ変更が `character_operation_denied` を本人へ返し状態を変えない） |
+| `events/battle/lineup_routes.py` | ✅ 入れ替えは2人のどちらかの所有者か GM、整列とボスの指定は GM のみ。拒否時は `character_operation_denied` |
+| `events/socket_char.py` | ✅（`request_deploy_character`・`request_delete_character`・`request_update_token_scale` も §4 の所有者チェック適用済み。持ち主または GM のみ。拒否時は `character_operation_denied` を本人へ返し状態を変えない） |
 | `events/socket_items.py` | ✅ |
 
 ---
@@ -1224,10 +1225,6 @@ CharaCreatorの「通過点」（`data.params`の`通過点`ラベル、CharaCre
 
 `POST /api/register` はアカウント作成と同じ保存処理で復旧コード・端末復旧トークンを一度だけ発行し、応答の `recovery_code` / `recovery_token` に返す。クライアントは認証成功処理でトークン保存・Socket初期化の後にコードを表示する。表示待ちでロビー接続を止めない。以後の `get_session_user` は再発行せず、コード/トークンはnullを返す。
 
-### 盤面の表示位置（D13・作業B10）
-
-初期表示と「⟲」は、表示領域の幅/高さから盤面の幅/高さ×倍率を差し引いた半分をオフセットとする。保存済みの倍率（0.5〜3）とX/Yがすべて有限の数値なら復元する。保存値の欠落・破損時は倍率0.6で中央へ合わせる。非表示で寸法が0なら計算を保留し、表示後の描画で中央へ合わせる。ドラッグ・倍率変更・リセット後は保存値を更新する。
-
 ### キャラクター所有権の譲渡（2026-10-21 C2）
 
 譲渡は本人またはGMが行う。サーバーはnew_owner_idからUser.nameを取得し、画面のnew_owner_nameは信用しない。存在しないIDは状態変更せず拒否する。本体に加え、summoner_idが本体idと一致する召喚体のowner・owner_id・character_ownersを、配置の有無にかかわらず同じ持ち主へ更新する。別の召喚者の召喚体は変更しない。
@@ -1295,24 +1292,19 @@ M2初回の左右2分割は、同じ数値が並び視線が定まらないた�
   - アプリの文字は13〜18pxで、1280×720に縮めると読めない。CSS なら部品ごとに拡大して、文字の下限を守れる。
   - アプリの見た目が変わったとき、CSS の値を直せば済む。
 - 簡略化してよいもの: 説明に要らない部品（上部ヘッダー、サイドバーのボタン群、ログの絞り込み）。利用者に表示されないタイムラインは描かない（計画46・2026-10-17の決定に合わせる）。
-- 簡略化しないもの: 駒の形と陣営の枠色、HP/MPのバーと現在値、FPの丸、スロットの丸と数字、マッチの矢印の色、宣言パネルの手順表示と「宣言」ボタン、解決パネルの「威力 6~9 → 9」の形と勝敗の見出し。
+- 簡略化しないもの: 立ち絵と足元の情報（名前、HP・MPの帯と現在値、FP）、頭上の速度の円、マッチの矢印の色、手札の札、技名の下のダイスと威力。
 - スクリーンショットは、操作ガイドの動画で「画面のどこにあるか」を示すときにだけ使う。撮るときはローカルの開発サーバーとテスト用アカウントを使い、アカウント情報・参加コード・個人的なチャットを写さない（手引き§5）。
 - 公開前に、ローカルで実際の戦闘画面を開き、再現した部品と見比べる（下記の実機比較）。
 
 ### 再現する部品と参照元
 
-値は 2026-10-24 時点のソースから取った。アプリ側を変えたら、ここと `app_mock.css` を合わせて直す。動画では文字の下限に合わせて全体を約1.7倍に拡大する。
+`app_mock.css` は 2026-10-24 時点の画面を写した物で、戦闘の画面はその後に全て作り直した（2026-12-25）。次に戦闘の動画を作る時は、下の参照元から部品を作り直す。動画では文字の下限に合わせて全体を約1.7倍に拡大する。
 
 | 部品 | アプリでの見え方 | 参照元 |
 | --- | --- | --- |
-| 盤面 | 背景 `#4a4a4a` に `#555` の格子 | `static/css/modules/visual_map.css` |
-| 駒 | 132px 四方、上だけ角丸、本体 `#eee`。味方の枠 `#007bff`、敵の枠 `#dc3545`。名前ラベルは駒の下 | `static/js/visual/visual_map.js`（createMapToken） |
-| HP/MP | 駒の下部の黒帯に2本のバー（HP `#28a745`、MP `#007bff`）と現在値。最大値は出ない | 同上、`visual_map.css` |
-| FP | 駒の左上のオレンジの丸（`#ff9800`、白枠） | `visual_map.js` |
-| スロット | 選択フェーズの間、駒の上に羊皮紙色の丸と速度値 | `visual_map.js`、`visual_map.css` |
-| 矢印 | 互いに指定したマッチは `#ffb020` の太い実線、未成立は灰色の破線 | `static/js/visual/visual_arrows.js` |
-| 宣言パネル | 羊皮紙色・明朝。手順「1 使用者」「2 スキル」「3 対象」、案内文、「宣言」ボタン | `static/js/battle/components/DeclarePanel.js`、`visual_battle.css` |
-| 解決パネル | 濃紺と金。種別「マッチ」、左右の「威力 6~9 → 9」、勝敗の見出し | `static/js/battle/components/ResolveFlowPanel.js`、`visual_battle.css` |
+| 盤面・駒・速度の円・矢印・天幕 | [E01 §4.4](E01_Visual_Battle_Architecture.md) | `static/js/battle/board/`、`battle_board.css`、`visual_map.css` |
+| 手札 | [E02 Part 4](E02_UI_Component_Specs.md) | `static/js/battle/board/hand.js`、`battle_hand.css` |
+| 解決 | [E01 §8.3](E01_Visual_Battle_Architecture.md) | `static/js/battle/duel/` |
 
 ### 本と色が違う部品
 

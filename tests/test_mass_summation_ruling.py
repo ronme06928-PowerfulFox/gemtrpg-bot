@@ -46,7 +46,7 @@ def test_mass_fizzle_after_prepayment_does_not_refund(monkeypatch, reason):
     state, _ = _summation(monkeypatch)
     a = state["characters"][0]
     if reason == "unplaced":
-        a["x"] = -1
+        a["post"] = None
     else:
         a["hp"] = 0
     core.run_select_resolve_auto("room_t", "battle_test")

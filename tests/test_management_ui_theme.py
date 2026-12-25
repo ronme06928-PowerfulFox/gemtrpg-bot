@@ -74,10 +74,8 @@ def test_abyss_uses_the_selected_prototype_and_grade_badges():
 
 def test_encounter_queue_uses_night_tokens():
     assert "--rq-" not in (CSS / "preset_deployment.css").read_text(encoding="utf-8")
-    modals = CSS.parents[1] / "js/modals"
-    for filename in ("preset_deployment_browser.js", "encounter_placement.js"):
-        source = (modals / filename).read_text(encoding="utf-8")
-        assert ".dataset.theme = 'night'" in source
+    source = (CSS.parents[1] / "js/modals/preset_deployment_browser.js").read_text(encoding="utf-8")
+    assert ".dataset.theme = 'night'" in source
 
 
 @pytest.mark.parametrize("role,gem", [

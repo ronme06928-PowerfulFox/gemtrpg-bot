@@ -93,9 +93,7 @@ if (!window.ExplorationDock) {
         const hp = Number(char.hp || 0);
         if (!Number.isFinite(hp) || hp <= 0) return false;
 
-        const x = Number(char.x);
-        const y = Number(char.y);
-        if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0) return false;
+        if (!isPlacedCharacter(char)) return false;
 
         if (!!char.is_summoned) {
             const mode = String(char.summon_duration_mode || '').toLowerCase();

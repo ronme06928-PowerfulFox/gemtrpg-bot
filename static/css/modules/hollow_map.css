@@ -1,4 +1,4 @@
-#visual-battle-container[data-hollow-screen]:not([data-hollow-screen="battle"]) > :is(#map-viewport, #exploration-viewport) { display: none !important; }
+#visual-battle-container[data-hollow-screen]:not([data-hollow-screen="battle"]) > :is(#battle-stage, #exploration-viewport) { display: none !important; }
 #visual-battle-container[data-hollow-screen] { height: calc(100dvh - var(--hollow-room-top, 60px) - 1px); }
 #hollow-map-view[hidden], #hollow-map-curtain[hidden], .hollow-map-tip[hidden] { display: none !important; }
 #hollow-map-view {
@@ -231,7 +231,7 @@ button.hollow-map-chip { cursor: pointer; }
 .hollow-map-chip.is-down small { color: var(--ui-danger); }
 .hollow-map-curtain, .hollow-seal {
   position: absolute;
-  inset: 0 350px 0 65px;
+  inset: 0 0 0 65px;
   z-index: 1000;
   display: grid;
   place-items: center;
@@ -239,6 +239,7 @@ button.hollow-map-chip { cursor: pointer; }
   color: var(--ui-text);
   background: var(--ui-page-tex), var(--ui-page);
 }
+.hollow-seal { right: 350px; }
 .hollow-map-curtain > div { display: grid; gap: 8px; }
 .hollow-map-curtain strong { color: var(--ui-primary); font: 700 clamp(2.5rem, 6vw, 4rem) var(--ui-head-font); }
 .hollow-map-curtain span { font: 700 1.25rem var(--ui-head-font); letter-spacing: .12em; }

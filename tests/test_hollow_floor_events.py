@@ -289,7 +289,7 @@ def test_researcher_check_and_party_damage(dungeon, events, monkeypatch, roll, d
         assert state["characters"][5]["hp"] == 9
     else:
         assert [row["char_id"] for row in result["gain"]["damage"]] == list("02345")
-        assert state["characters"][0]["hp"] == 0 and state["characters"][0]["x"] == -1
+        assert state["characters"][0]["hp"] == 0 and state["characters"][0]["post"] is None
         assert state["characters"][5]["hp"] == (0 if defeat else 2)
         assert run.get("result", {}).get("outcome") == ("DEFEAT" if defeat else None)
 

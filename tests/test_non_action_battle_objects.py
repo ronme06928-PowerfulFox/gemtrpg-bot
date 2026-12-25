@@ -1,4 +1,5 @@
 from pathlib import Path
+import subprocess
 
 from events.battle import pve_intents
 from manager.battle import resolve_queue_helpers
@@ -18,8 +19,7 @@ def _character(char_id, team, *, passive_data=None, summoned=False):
         "type": team,
         "hp": 30,
         "maxHp": 30,
-        "x": 0,
-        "y": 0,
+        "post": 0,
         "states": [],
         "params": [],
         "special_buffs": [],
@@ -102,14 +102,19 @@ def test_round_start_creates_target_anchor_without_action_slot(monkeypatch):
 
 
 def test_action_dock_ready_fallback_excludes_non_action_anchors():
-    root = Path(__file__).resolve().parents[1]
-    source = (root / "static/js/battle/components/ActionDock.js").read_text(encoding="utf-8")
-    fallback = source.split("_isResolveReadyForConfirm(state) {", 1)[1]
-    fallback = fallback.split("_detectIsGM(state) {", 1)[0]
-
-    assert "!slot.target_only" in fallback
-    assert "!slot.source_disabled" in fallback
-    assert "!['inactive', 'cancelled'].includes(status)" in fallback
+    script = """
+import assert from 'node:assert/strict';
+globalThis.window = {};
+const { actionDock } = await import('./static/js/battle/components/ActionDock.js');
+const ready = (slots, intents) => actionDock._isResolveReadyForConfirm({ phase: 'select', slots, intents });
+const anchors = { a: { target_only: true }, b: { source_disabled: true }, c: { status: 'inactive' }, d: { status: 'cancelled' } };
+assert.equal(ready(anchors, {}), false);
+assert.equal(ready({ ...anchors, x: {} }, {}), false);
+assert.equal(ready({ ...anchors, x: {} }, { x: { committed: true } }), true);
+"""
+    result = subprocess.run(["node", "--input-type=module", "-e", script], cwd=Path(__file__).resolve().parents[1],
+                            capture_output=True, text=True, encoding="utf-8", timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_pve_default_target_can_select_target_only_anchor():
@@ -144,7 +149,7 @@ def test_death_context_targets_killer_or_living_killer_team(buff_catalog_data):
     killer = _character("killer", "ally")
     ally = _character("ally", "ally")
     unplaced = _character("unplaced", "ally")
-    unplaced["x"] = -1
+    unplaced["post"] = None
     enemy = _character("enemy", "enemy")
     effects = [
         {

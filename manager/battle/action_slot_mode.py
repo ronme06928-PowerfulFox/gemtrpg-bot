@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from manager.battle.lineup import is_deployed
+
 
 ACTION_SLOT_MODE_NORMAL = "normal"
 ACTION_SLOT_MODE_NONE = "none"
@@ -51,16 +53,6 @@ def is_round_action_locked(character, round_value):
         return False
 
 
-def is_character_deployed(character):
-    """Return whether a character has a valid battlefield position."""
-    if not isinstance(character, dict):
-        return False
-    try:
-        return float(character.get("x", -1)) >= 0 and float(character.get("y", -1)) >= 0
-    except (TypeError, ValueError):
-        return False
-
-
 def is_character_targetable(character):
     if not isinstance(character, dict):
         return False
@@ -69,7 +61,7 @@ def is_character_targetable(character):
             return False
     except (TypeError, ValueError):
         return False
-    if not is_character_deployed(character):
+    if not is_deployed(character):
         return False
     return not bool(character.get("is_escaped", False))
 

@@ -13,7 +13,7 @@ from manager.drill import room_odds
 def scene(monkeypatch):
     from extensions import socketio
     monkeypatch.setattr(socketio,'sleep',lambda _:None)
-    actor={'id':'a','name':'hero','hp':20,'x':0,'y':0,'params':[],'states':[],'special_buffs':[]}
+    actor={'id':'a','name':'hero','hp':20,'post': 0,'params':[],'states':[],'special_buffs':[]}
     target={**copy.deepcopy(actor),'id':'b','name':'secret'}
     battle={'battle_id':'battle','phase':'select','timeline':['a1','b1'],'slots':{
         'a1':{'actor_id':'a','team':'ally'},'b1':{'actor_id':'b','team':'enemy'}},

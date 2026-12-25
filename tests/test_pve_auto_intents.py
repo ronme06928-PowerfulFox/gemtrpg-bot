@@ -21,8 +21,7 @@ def _make_char(
         "maxHp": 100,
         "mp": 50,
         "maxMp": 50,
-        "x": 1,
-        "y": 1,
+        "post": 0,
         "is_escaped": False,
         "params": [
             {"label": "敏捷", "value": int(speed)},
@@ -158,8 +157,10 @@ def test_select_resolve_round_start_pve_auto_commits_enemy_when_show_planned_ena
     assert enemy_intent.get("committed_by") == "AI:PVE"
 
 
-def test_select_resolve_round_start_pve_logs_target_and_planned_skill(monkeypatch):
+@pytest.mark.parametrize("commands, name", [("", "プラン技能"), ("1d6 【S-PLAN 番兵の一撃】", "番兵の一撃")])
+def test_select_resolve_round_start_pve_logs_target_and_planned_skill(monkeypatch, commands, name):
     state = _base_state(mode="pve", enemy_flags={"show_planned_skill": True})
+    next(char for char in state["characters"] if char["id"] == "E1")["commands"] = commands
     logs = []
 
     monkeypatch.setattr(battle_common, "get_room_state", lambda room: state)
@@ -188,7 +189,7 @@ def test_select_resolve_round_start_pve_logs_target_and_planned_skill(monkeypatc
     assert len(preview_logs) == 1
     assert "E1#1" in preview_logs[0][1]
     assert "A1#1" in preview_logs[0][1]
-    assert "[S-PLAN] プラン技能" in preview_logs[0][1]
+    assert f"[S-PLAN] {name}" in preview_logs[0][1]
     assert state.get("_pve_preview_log_round") == 1
 
 

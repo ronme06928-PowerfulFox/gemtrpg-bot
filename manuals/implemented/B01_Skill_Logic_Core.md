@@ -637,8 +637,7 @@
 ### 13.4 フロント連携（usable_skill_ids）
 
 `battle_state_updated` ペイロードに `usable_skill_ids: { slot_id: [skill_id, ...] }` を同梱。
-BattleStore が `usableSkillIds` として保持し、DeclarePanel のスキルピッカー・ドロップダウンが
-リスト外スキルを `is-sealed`（封印表示）でマークする。サーバー側の判定が正本であり、
+BattleStore が `usableSkillIds` として保持し、手札がリスト外のスキルを「封印中」と示して押せなくする。サーバー側の判定が正本であり、
 フロント表示はあくまで UX 補助。
 
 **実装ファイル**:
@@ -647,7 +646,7 @@ BattleStore が `usableSkillIds` として保持し、DeclarePanel のスキル�
 - `manager/battle/select_resolve_state.py` — `_build_usable_skill_ids()` でペイロード生成
 - `events/battle/common_routes.py` — commit 時再検証
 - `static/js/battle/core/BattleStore.js` — `usableSkillIds` ストア管理
-- `static/js/battle/components/DeclarePanel.js` — `is-sealed` 表示
+- `static/js/battle/core/declare_rules.js` — 「封印中」の判定
 
 ### 13.5 実装上の注意点（2026-06-28 検証済み）
 

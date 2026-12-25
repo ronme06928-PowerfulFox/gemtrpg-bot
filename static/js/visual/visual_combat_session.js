@@ -16,7 +16,8 @@
 
     // ラウンド開始・終了操作を出せるのは、GMが通常ルームの戦闘中にいるときだけ。
     window.canShowRoundControls = function (state, isGm) {
-        return state?.play_mode !== 'hollow' && !!isGm && getPhase(state) === 'active';
+        return state?.play_mode !== 'hollow' && !!isGm && getPhase(state) === 'active'
+            && !document.body.classList.contains('practice-room');
     };
 
     function currentBattleState() {
@@ -242,16 +243,19 @@
         shown.add(combatId);
         window._shownCombatConclusionIds = shown;
 
-        const previous = document.getElementById('combat-conclusion-result-overlay');
-        if (previous) { window.Fx?.finishAll(previous); previous.remove(); }
         const overlay = document.createElement('div');
-        overlay.id = 'combat-conclusion-result-overlay';
+        overlay.setAttribute('role', 'status');
         overlay.className = `combat-conclusion-result combat-conclusion-result--${outcome.toLowerCase()}`;
-        overlay.innerHTML = '<div class="combat-conclusion-result__card"><div class="combat-conclusion-result__title"></div><div class="combat-conclusion-result__subtitle"></div><button type="button" class="combat-conclusion-result__close">閉じる</button></div>';
+        overlay.innerHTML = '<div class="combat-conclusion-result__card"><div class="combat-conclusion-result__title"></div><div class="combat-conclusion-result__subtitle"></div></div>';
         overlay.querySelector('.combat-conclusion-result__title').textContent = OUTCOMES[outcome].label;
         overlay.querySelector('.combat-conclusion-result__subtitle').textContent = OUTCOMES[outcome].resultLabel;
-        const close = () => { window.Fx?.finishAll(overlay); overlay.remove(); };
-        overlay.querySelector('.combat-conclusion-result__close').addEventListener('click', close);
+        const close = () => {
+            window.Fx?.finishAll(overlay);
+            overlay.remove();
+            document.removeEventListener('keydown', close);
+        };
+        overlay.addEventListener('click', close);
+        document.addEventListener('keydown', close);
         document.body.appendChild(overlay);
         if (['VICTORY', 'DEFEAT'].includes(outcome)) {
             window.Fx?.play('combat-conclusion', { outcome: outcome.toLowerCase(),
@@ -362,11 +366,23 @@
         historyButton.textContent = '戦闘記録';
         historyButton.addEventListener('click', () => window.openCombatHistoryModal());
         actions.appendChild(historyButton);
+        root.appendChild(actions);
 
-        if (roomState?.play_mode === 'hollow' || !isGmUser()) {
-            root.appendChild(actions);
-            return;
+        // 右の列を畳む戦闘の画面では、進行の操作を盤面の下の帯に出す。
+        const bar = document.getElementById('battle-session-actions');
+        if (bar) bar.replaceChildren();
+        const controls = roomState?.mode !== 'exploration' && bar || actions;
+
+        if (window.BattlePrepScreen?.available(roomState)) {
+            const prepButton = document.createElement('button');
+            prepButton.type = 'button';
+            prepButton.className = 'combat-session-prepare room-op room-op--prepare';
+            prepButton.textContent = '戦闘準備';
+            prepButton.addEventListener('click', window.BattlePrepScreen.open);
+            controls.appendChild(prepButton);
         }
+
+        if (roomState?.play_mode === 'hollow' || !isGmUser()) return;
 
         const action = document.createElement('button');
         action.type = 'button';
@@ -394,8 +410,7 @@
             action.disabled = true;
             socket.emit('request_combat_enter', { room: currentRoomName });
         });
-        actions.appendChild(action);
-        root.appendChild(actions);
+        controls.appendChild(action);
     };
 
     window.syncCombatSessionState = function (payload) {

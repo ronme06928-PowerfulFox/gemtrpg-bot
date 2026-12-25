@@ -10,7 +10,7 @@ body {
 header, main, footer { max-width: 1400px; margin: auto; padding: 32px; }
 header { padding-top: 60px; padding-bottom: 20px; }
 .eyebrow { color: #c8ad71; font: 12px Georgia, serif; letter-spacing: 4px; }
-h1 { font-family: var(--fx-effect-font); font-size: clamp(30px, 5vw, 50px); font-weight: 400; margin: 12px 0; }
+h1 { font-family: "Zen Antique", "Yu Mincho", serif; font-size: clamp(30px, 5vw, 50px); font-weight: 400; margin: 12px 0; }
 header > p { color: #b6bac0; }
 nav { display: flex; flex-wrap: wrap; gap: 10px; margin: 26px 0; }
 nav a { border: 1px solid #76643c; color: #e2cb94; border-radius: 20px; padding: 6px 18px; text-decoration: none; }
@@ -24,10 +24,6 @@ h2 small { color: #9b9f9e; font: 11px Georgia, serif; letter-spacing: 2px; }
 .card-index { color: #c5aa70; font: 12px Georgia, serif; }
 h3 { font-size: 16px; font-weight: 500; margin: 0; overflow-wrap: anywhere; }
 .stage-host { margin: 0 12px; }
-/* 場面は1列・本番の狭いパネルに近い幅と高さ。6行の帯と数字を横に分けて確かめる。 */
-#scenes .cards { grid-template-columns: minmax(0, 1fr); }
-.scene-card .stage-host { overflow-x: auto; }
-.scene-card .stage { min-width: 660px; height: 400px; }
 .stage {
   position: relative;
   isolation: isolate;
@@ -38,19 +34,9 @@ h3 { font-size: 16px; font-weight: 500; margin: 0; overflow-wrap: anywhere; }
   border-radius: 7px;
   color: #f6f1e5;
 }
-/* 以下は単体の演出のカードの仮の台（.stage）だけに効かせる。場面カードの本物の解決パネルには効かせない。 */
-.stage .arena { position: absolute; inset: 0; }
-.stage .combatant { position: absolute; inset: 0 auto 0 0; width: 50%; }
-.stage .combatant.defender { left: 50%; }
 .stage .portrait { position: absolute; inset: 8px 0 18px; mask-image: linear-gradient(to bottom, #000 75%, transparent); }
 .stage .portrait img { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
-.stage .character-name { position: absolute; bottom: 12px; width: 100%; text-align: center; font-size: 12px; text-shadow: 0 1px 3px #000; }
-.stage .power-number { position: absolute; top: 18px; left: 40%; font: 900 28px var(--fx-number-font); }
-.stage .clash-point { position: absolute; top: 90px; left: 45%; width: 10%; text-align: center; color: #d4bb89; }
-.stage .damage-lane, .stage .band-lane { position: absolute; top: 30%; left: 25%; width: 22%; height: 60%; }
-.stage .damage-lane.defender, .stage .band-lane.defender { left: 53%; }
 .stage .chat-total { position: absolute; left: 16%; top: 215px; width: 50px; height: 28px; color: #88ce9a; }
-.stage .stage-caption { position: absolute; bottom: 2px; left: 12px; color: #979d9e; font-size: 9px; }
 .stage > .fx-root { z-index: 4; }
 .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 14px 14px 8px; }
 .sound-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 0 14px 8px; }
@@ -70,15 +56,11 @@ input { accent-color: #d6b575; }
 .seek { min-width: 0; width: 100%; }
 .clock { flex-shrink: 0; font-size: 11px; font-variant-numeric: tabular-nums; color: #dbc99e; }
 .timing-note { font-size: 11px; color: #9baaa1; margin: 4px 14px 12px; }
-.timing-note.overflow { color: #ff8a8a; }
 .filmstrip { display: flex; gap: 6px; overflow-x: auto; padding: 0 14px 12px; overscroll-behavior-x: contain; }
 .film-frame { flex: 0 0 122px; width: 122px; padding: 0; overflow: hidden; background: #10171f; }
 .film-frame > span { font-size: 10px; }
 .frame-view { width: 120px; height: 68px; overflow: hidden; pointer-events: none; }
 .frame-canvas { width: max-content; transform-origin: top left; }
-.event-details { margin: 0 14px 14px; font-size: 11px; color: #a5adb1; }
-.event-details summary { cursor: pointer; }
-.event-details ul { padding-left: 20px; }
 footer { color: #8e979b; font-size: 12px; border-top: 1px solid #303c45; padding-bottom: 50px; }
 @media (max-width: 900px) {
   .cards { grid-template-columns: minmax(0, 1fr); }
@@ -91,12 +73,6 @@ footer { color: #8e979b; font-size: 12px; border-top: 1px solid #303c45; padding
   button, select { padding: 7px; }
   .stage { --fx-scale: 0.8; }
 }
-/* 場面カードの本物の解決パネル。本番は画面の幅（92vw）で決まる幅を、一覧の枠の幅に合わせる。ボタンは押せないようにする。 */
-.real-stage { position: relative; width: 100%; min-width: 0; }
-.real-stage [data-gallery-resolve-panel] { pointer-events: none; }
-/* 本番は地図の上に重ねる（inset: 0）。一覧ではカードの高さで枠が決まるよう、普通の配置にする（字体の読み込みで高さが変わっても追従する）。 */
-.real-stage [data-gallery-resolve-panel].resolve-flow-panel { position: relative; inset: auto; padding: 12px 0; }
-.real-stage [data-gallery-resolve-panel] .resolve-flow-content { height: auto; }
 .stage > .combat-conclusion-result__card { position: absolute; left: 10%; top: 28%; width: 80%; padding: 28px 0; border: 2px solid var(--gem-fx-gold); border-radius: 14px; background: var(--gem-fx-shade); text-align: center; }
 .stage .combat-conclusion-result__title { font: 900 42px 'Cinzel', serif; color: var(--gem-fx-gold); letter-spacing: .08em; }
 

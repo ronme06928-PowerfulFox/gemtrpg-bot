@@ -1,4 +1,5 @@
-"""計画73 第15回の敵の矢印の切り替え・広い状態の一覧と、第14回の大きく寄るキャラ詳細と、第13回の人物へ寄るキャラ詳細・速い視点移動と、第12回の拡大と視点移動・ドラッグ中の敵の技の札と文字送りと、第11回までの技の札・情報・立ち絵の大きさ・手札の置き方・陣形・手札の3つの形をローカルのChromeで操作する。
+"""第15回の手札・操作と第35回の陣形をローカルのChromeで確認する。
+
 
 python scripts/battle_board_proto/check_hand.py [撮影の出力先]
 """
@@ -13,11 +14,11 @@ PARTIES = [(2, 2), (4, 4), (6, 6), (4, 6)]
 
 LAYOUT_OK = """() => {
   const board = document.querySelector('#board').getBoundingClientRect()
-  // 奥行きの陣形では立ち絵だけが重なる。速度と情報の枠どうしは離す。
+  // 千鳥の陣形では立ち絵だけが重なる。速度と情報の枠どうしは離す。
   const units = [...document.querySelectorAll('.unit')].map(e => e.getBoundingClientRect())
   const huds = [...document.querySelectorAll('.unit')].map(u => [u.querySelector('.slots'), u.querySelector('.stats')].map(e => e.getBoundingClientRect()))
   const inside = units.every(r => r.left >= board.left && r.right <= board.right + .5 && r.top >= board.top && r.bottom <= board.bottom + .5)
-  const away = (a,b) => a.right + 11.5 <= b.left || b.right + 11.5 <= a.left || a.bottom + 11.5 <= b.top || b.bottom + 11.5 <= a.top
+  const away = (a,b) => a.right + 2.5 <= b.left || b.right + 2.5 <= a.left || a.bottom + 2.5 <= b.top || b.bottom + 2.5 <= a.top
   const apart = huds.every((h,i) => huds.every((k,j) => i === j || h.every(a => k.every(b => away(a,b)))))
   const reachable = [...document.querySelectorAll('#units .slot')].every(b => {
     const r = b.getBoundingClientRect()
@@ -25,20 +26,10 @@ LAYOUT_OK = """() => {
   })
   // 盤面に重ねる手札のときは、情報の札が手札の見える高さにかからない。
   const tray = document.querySelector('#tray').getBoundingClientRect()
-  const over = document.body.dataset.tray === 'over' && document.body.dataset.hand === 'fan'
-  const clearOfHand = !over || huds.every(h => h[1].bottom <= tray.top + 20.5)
+  const clearOfHand = huds.every(h => h[1].bottom <= tray.top + 20.5)
   return { inside, apart, reachable, clearOfHand, scroll: document.documentElement.scrollWidth <= innerWidth,
     portrait: Math.min(...[...document.querySelectorAll('.portrait')].map(e => e.offsetHeight)) }
 }"""
-
-
-def mode(page, name):
-    page.click(f'#modes [data-hand="{name}"]')
-
-
-def choose(page, name, value):
-    """見比べの小窓の切り替えを、小窓を開かずに選ぶ。"""
-    page.eval_on_selector(f"#{name}", "(e, v) => { e.value = v; e.dispatchEvent(new Event('change')) }", value)
 
 
 def party(page, allies, enemies):
@@ -82,45 +73,20 @@ def check(page, shots):
 
     for width, height in SIZES:
         page.set_viewport_size(dict(width=width, height=height))
-        for style in ["depth", "tier"]:
-            choose(page, "formation", style)
-            for name in ["fan", "chain", "book"]:
-                mode(page, name)
-                for allies, enemies in PARTIES:
-                    party(page, allies, enemies)
-                    result = page.evaluate(LAYOUT_OK)
-                    key = (width, height, style, name, allies, enemies)
-                    assert all(result[k] for k in ["inside", "apart", "reachable", "clearOfHand", "scroll"]), (key, result)
-                    assert result["portrait"] >= 70, (key, result)
-                    if shots and allies == enemies == 6 and (style == "depth" or name == "fan"):
-                        page.screenshot(path=str(shots / f"{style}_{name}_{width}.png"))
-        choose(page, "formation", "depth")
-        # 第10回：立ち絵の大きさ・情報の札・手札の置き方の組み合わせ（扇）。
-        mode(page, "fan")
-        for size in ["tiny", "small", "medium", "large"]:
-            choose(page, "size", size)
-            for info in ["plain", "card", "band"]:
-                choose(page, "info", info)
-                for tray in ["over", "band"]:
-                    choose(page, "trayStyle", tray)
-                    for allies, enemies in [(6, 6), (4, 6), (2, 2)]:
-                        party(page, allies, enemies)
-                        result = page.evaluate(LAYOUT_OK)
-                        key = (width, height, size, info, tray, allies, enemies)
-                        assert all(result[k] for k in ["inside", "apart", "reachable", "clearOfHand", "scroll"]), (key, result)
-                        assert result["portrait"] >= 70, (key, result)
-                        if shots and allies == enemies == 6 and info == "plain":
-                            page.screenshot(path=str(shots / f"v10_{size}_{tray}_{width}.png"))
-        choose(page, "size", "tiny")
-        choose(page, "info", "plain")
-        choose(page, "trayStyle", "over")
+        for allies, enemies in PARTIES:
+            party(page, allies, enemies)
+            result = page.evaluate(LAYOUT_OK)
+            key = (width, height, allies, enemies)
+            assert all(result[k] for k in ["inside", "apart", "reachable", "clearOfHand", "scroll"]), (key, result)
+            assert result["portrait"] >= 70, (key, result)
+            if shots and allies == enemies == 6:
+                page.screenshot(path=str(shots / f"fan_{width}.png"))
     assert not errors, errors
 
     page.set_viewport_size(dict(width=1600, height=900))
     party(page, 6, 6)
 
     # 扇：選んだ人物の札だけ。触れた札はその場で大きくなって手札の上に浮かぶ。技→対象で確定する。
-    mode(page, "fan")
     assert "リュカ" in page.inner_text(".actor")
     page.hover('.fan [data-skill="S-002"]')
     page.wait_for_function("() => { const r = document.querySelector('#zoom'); return !r.hidden && !r.getAnimations().length }")
@@ -168,53 +134,27 @@ def check(page, shots):
     page.mouse.move(5, 300)
     assert page.is_hidden("#sideFoe")
 
-    # 速度の鎖：味方の速度を速い順に並べ、列の候補から選ぶ。
-    mode(page, "chain")
-    heads = page.eval_on_selector_all(".link", "e => e.map(c => +c.dataset.link)")
-    assert heads == sorted(heads, reverse=True) and len(heads) == 12
-    page.hover('[data-link="5"] .chip >> nth=0')
-    assert page.is_visible("#zoom")
-    if shots:
-        page.screenshot(path=str(shots / "chain_hover.png"))
-    page.click('[data-link="5"] [data-skill="S-001"]')
+    # 書庫と、残りの宣言。対象を先に選ぶと、手札は対象に合う技を先頭に並べる。
+    page.click('.fan nav [data-fan-cat=""]')
+    slot(page, 5).click()
+    page.click('.fan [data-skill="S-001"]')
     slot(page, 3).click()
     assert progress(page) == "2"
-    assert "番兵" in page.inner_text('[data-link="5"]')
-    page.click('[data-more="24"]')
-    assert page.is_visible("#library") and "ガルド" in page.inner_text("#library header")
+    page.click("#fanLibrary")
+    assert page.is_visible("#library")
     page.click('#library [data-lib-cat="防御"]')
     assert all(c == "防御" for c in page.eval_on_selector_all("#library .mini", "e => e.map(c => c.dataset.category)"))
     page.keyboard.press("Escape")
     assert page.is_hidden("#library")
-
-    # 駒から開く本：速度を押した人物の横に開き、その人物を覆わない。
-    mode(page, "book")
-    assert page.is_hidden("#tray")
     slot(page, 4).click()
-    assert page.is_visible("#book")
-    assert page.evaluate("""() => {
-      const b = document.querySelector('#book').getBoundingClientRect()
-      const r = document.querySelector('#units [data-slot="4"]').closest('.unit').getBoundingClientRect()
-      return r.right <= b.left || r.left >= b.right
-    }""")
-    page.hover('#book [data-skill="S-002"]')
-    assert "月影斬り" in page.inner_text("#book .reader")
-    if shots:
-        page.screenshot(path=str(shots / "book_open.png"))
-    page.click('#book [data-skill="S-002"]')
-    assert page.is_hidden("#book")
+    page.click('.fan [data-skill="S-002"]')
     slot(page, 6).click()
     assert progress(page) == "3"
-
-    # 対象を先に選ぶと、本は対象に合う技を先頭に並べる。
     slot(page, 1).drag_to(slot(page, 11))
-    assert page.is_visible("#book")
-    first = page.eval_on_selector("#book .row", "e => e.dataset.skill")
-    page.click(f'#book [data-skill="{first}"]')
+    page.click(".fan .mini >> nth=0")
     assert progress(page) == "4"
 
     # 第15回：敵の矢印は盤面の切り替えで「触れた時」と「全部」。マッチの組はどちらでも黄色の両矢印。
-    mode(page, "fan")
     foes = lambda: page.eval_on_selector_all("#paths g.foe", "e => e.length")
     assert page.get_attribute('#foeArrows [data-foes="hover"]', "aria-checked") == "true" and foes() == 0
     slot(page, 11).hover()
@@ -226,8 +166,6 @@ def check(page, shots):
     assert foes() == 0
 
     # 第12回：拡大と視点移動。ホイールはポインターの位置を中心に、1〜2.5倍。速度と情報の大きさは変えない。
-    mode(page, "fan")
-    assert page.eval_on_selector("#size", "e => e.value") == "tiny"
     assert camera(page)["level"] == "100%" and page.is_disabled("#zoomFit")
     before = page.evaluate("() => [document.querySelector('.portrait').offsetHeight, document.querySelector('.slot').offsetWidth, document.querySelector('.stats').offsetHeight]")
     page.mouse.move(1100, 420)
@@ -387,14 +325,14 @@ def check(page, shots):
     assert page.is_hidden("#detail")
     back = camera(page)
     assert abs(back["s"] - before["s"]) < .01 and abs(back["x"] - before["x"]) < 1, (before, back)
-    box = page.locator("#units .unit.ally .portrait canvas").nth(2).bounding_box()
+    box = page.locator("#units .unit.ally .portrait img").nth(2).bounding_box()
     page.mouse.click(box["x"] + 2, box["y"] + 2)
     assert page.is_hidden("#detail")
 
     party(page, 2, 2)
     assert "外れた宣言" in page.inner_text("#hint")
 
-    # 背景は層と一枚絵を切り替えられる。層では床を描き、水平線を人物の足元より上に置く。
+    # 床を描き、水平線を人物の足元より上に置く。
     party(page, 6, 6)
     assert page.is_visible("#floor") and page.is_visible("#near")
     assert page.evaluate("""() => {
@@ -402,8 +340,6 @@ def check(page, shots):
       const feet = [...document.querySelectorAll('.portrait')].map(e => e.getBoundingClientRect().bottom - document.querySelector('#board').getBoundingClientRect().top)
       return h > 0 && feet.every(f => f > h)
     }""")
-    choose(page, "backdrop", "flat")
-    assert page.is_hidden("#floor") and page.is_hidden("#near")
     assert not errors, errors
 
 

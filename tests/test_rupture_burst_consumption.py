@@ -14,8 +14,7 @@ def _build_actor():
         "states": [{"name": "FP", "value": 0}],
         "special_buffs": [],
         "params": [],
-        "x": 0,
-        "y": 0,
+        "post": 0,
     }
 
 
@@ -31,8 +30,7 @@ def _build_target(rupture, buffs=None):
         "states": [{"name": "破裂", "value": int(rupture)}],
         "special_buffs": list(buffs or []),
         "params": [],
-        "x": 1,
-        "y": 0,
+        "post": 0,
     }
 
 

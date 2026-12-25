@@ -2,16 +2,16 @@
  * VisualMap Component
  *
  * マップ描画コンポーネント。
- * Store を購読し、状態変更時に renderVisualMap() を自動呼び出しします。
+ * Store を購読し、状態変更時に盤面を描き直します。
  */
 
 import { boardPresentationCoordinator } from '../core/BoardPresentationCoordinator.js';
-import { mapState } from './MapState.js';
+import { renderBoard } from '../board/board.js';
 
 class VisualMap {
     constructor() {
         this._unsubscribe = null;
-        this._mapStateUnsubscribe = null;
+        this._resizeObserver = null;
         this._initialized = false;
         this._lastRenderTime = 0;
         this._renderDebounceMs = 16; // ~60fps
@@ -22,6 +22,13 @@ class VisualMap {
      * コンポーネントを初期化
      */
     initialize() {
+        // 盤面の大きさが変わったら（隠れていた盤面が出た時も）、陣形を計算し直す。
+        // 戦闘画面はルームに入るたびに差し替わるので、毎回いまの枠を見張る。
+        this._resizeObserver?.disconnect();
+        const viewport = document.getElementById('map-viewport');
+        this._resizeObserver = viewport && new ResizeObserver(() => this._debouncedRender());
+        this._resizeObserver?.observe(viewport);
+
         if (this._initialized) {
             return true;
         }
@@ -29,11 +36,6 @@ class VisualMap {
         // 演出中に固定される盤面用スナップショットを購読する。
         this._unsubscribe = boardPresentationCoordinator.subscribe((state) => {
             this._onStateChange(state);
-        });
-
-        // MapState を購読（ズーム・パン時）
-        this._mapStateUnsubscribe = mapState.subscribe((state) => {
-            this._onMapStateChange(state);
         });
 
         this._initialized = true;
@@ -47,20 +49,6 @@ class VisualMap {
      */
     _onStateChange(state) {
         this._debouncedRender();
-    }
-
-    /**
-     * MapState 状態変更時のハンドラ（ズーム・パン）
-     * @param {Object} state - MapState の状態
-     */
-    _onMapStateChange(state) {
-        // Transform のみ更新（フルレンダリングは不要）
-        if (typeof window.updateMapTransform === 'function') {
-            window.updateMapTransform();
-        }
-        if (typeof window.renderArrows === 'function') {
-            window.renderArrows();
-        }
     }
 
     /**
@@ -93,39 +81,11 @@ class VisualMap {
      * マップを描画
      */
     render() {
-        if (typeof window.renderVisualMap === 'function') {
-            try {
-                window.renderVisualMap();
-            } catch (e) {
-                console.error('VisualMap: Error rendering', e);
-            }
+        try {
+            renderBoard();
+        } catch (e) {
+            console.error('VisualMap: Error rendering', e);
         }
-    }
-
-    /**
-     * 手動で更新をトリガー
-     */
-    update() {
-        this.render();
-    }
-
-    /**
-     * コンポーネントを破棄
-     */
-    destroy() {
-        if (this._unsubscribe) {
-            this._unsubscribe();
-            this._unsubscribe = null;
-        }
-        if (this._mapStateUnsubscribe) {
-            this._mapStateUnsubscribe();
-            this._mapStateUnsubscribe = null;
-        }
-        if (this._pendingRenderTimer) {
-            clearTimeout(this._pendingRenderTimer);
-            this._pendingRenderTimer = null;
-        }
-        this._initialized = false;
     }
 }
 

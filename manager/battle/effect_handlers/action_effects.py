@@ -92,10 +92,6 @@ def handle_summon_character(effect, target_obj, sim_target, session):
     for key in [
         "name",
         "base_name",
-        "x",
-        "y",
-        "offset_x",
-        "offset_y",
         "commands",
         "initial_skill_ids",
         "custom_skill_names",
@@ -111,15 +107,6 @@ def handle_summon_character(effect, target_obj, sim_target, session):
     ]:
         if key in effect:
             summon_payload[key] = copy.deepcopy(effect.get(key))
-
-    if (
-        isinstance(target_obj, dict)
-        and target_obj.get("id") != actor.get("id")
-        and "x" not in summon_payload
-        and "y" not in summon_payload
-    ):
-        summon_payload["x"] = target_obj.get("x")
-        summon_payload["y"] = target_obj.get("y")
 
     session.changes_to_apply.append((actor, "SUMMON_CHARACTER", str(summon_template_id), summon_payload))
     session.log_snippets.append(f"[召喚 {summon_template_id}]")
@@ -283,10 +270,6 @@ SCHEMAS = {
             "summon_type": {"type": "string", "required": False, "label": "召喚陣営", "description": "summon_teamでも指定可能。"},
             "name": {"type": "string", "required": False, "label": "名前"},
             "base_name": {"type": "string", "required": False, "label": "基本名"},
-            "x": {"type": "int", "required": False, "label": "X座標"},
-            "y": {"type": "int", "required": False, "label": "Y座標"},
-            "offset_x": {"type": "int", "required": False, "label": "X座標差"},
-            "offset_y": {"type": "int", "required": False, "label": "Y座標差"},
             "commands": {"type": "string", "required": False, "label": "コマンド"},
             "initial_skill_ids": {"type": "json", "required": False, "label": "初期スキルID配列"},
             "custom_skill_names": {"type": "json", "required": False, "label": "スキル表示名"},

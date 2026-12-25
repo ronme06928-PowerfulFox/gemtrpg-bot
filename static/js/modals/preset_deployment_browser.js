@@ -1,4 +1,4 @@
-// The queue and all placement previews belong to the current GM session.
+// The queue and all previews belong to the current GM session.
 (() => {
   const labels = {stage: 'ステージ', enemy_formation: '敵編成', character: 'ユニット', ally_formation: '味方編成'};
   const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({
@@ -7,9 +7,9 @@
   const button = (action, text, extra = '') => `<button type="button" data-action="${action}" ${extra}>${text}</button>`;
   const field = (label, input) => `<label>${label} ${input}</label>`;
   const names = values => (values || []).map(escape).join('、') || 'なし';
-  const actorNames = tokens => {
+  const grouped = list => {
     const counts = new Map();
-    for (const {name} of tokens || []) counts.set(name, (counts.get(name) || 0) + 1);
+    for (const name of list) counts.set(name, (counts.get(name) || 0) + 1);
     return [...counts].map(([name, count]) => count > 1 ? `${name} ×${count}` : name);
   };
   let active = null;
@@ -20,7 +20,7 @@
     const detail = `<dl class="rq-summary">
         <dt>維持 ${summary.maintained_names.length}</dt><dd>${names(summary.maintained_names)}</dd>
         <dt>除外 ${summary.removed_names.length}</dt><dd>${names(summary.removed_names)}</dd>
-        <dt>追加 ${counts('added')}</dt><dd>${names(actorNames(summary.new_tokens))}</dd>
+        <dt>追加 ${counts('added')}</dt><dd>${names(grouped(summary.added_names))}</dd>
         <dt>背景</dt><dd>${stage.background ? `差し替え · ${escape(stage.background)}` : '変更なし'}</dd>
         <dt>フィールド効果</dt><dd>${stage.field_effects ? `差し替え · ${stage.field_effects.before} → ${stage.field_effects.names.length}件 · ${names(stage.field_effects.names)}` : '変更なし'}</dd>
         </dl>`;
@@ -51,13 +51,12 @@
     let screen = 'queue';
     let encounter = null;
     let preview = null;
-    let placement = null;
     let requestVersion = 0;
     let operationId = null;
-    let center = null;
     let pending = false;
     let saveCheck = null;
     let removing = null;
+    let sources = null; // 編集を始めた時の敵の元。変わったら、戦闘準備で直した並びを消す
 
     const emit = (event, payload = {}) => connection.emit(event, {...payload, room});
     const on = (event, listener) => {
@@ -74,12 +73,16 @@
     const selected = value => value ? 'selected' : '';
     const statusBody = () => screen === 'queue' || screen === 'reinforce';
 
+    const enemySources = ({stage, formations, characters}) => JSON.stringify([
+      formations.enemy?.record_id, stage?.apply.enemy_formation && stage.record_id,
+      characters.filter(row => row.side === 'enemy').map(row => [row.record_id, Number(row.count)]),
+    ]);
+
     function showModal() {
       if (!modal.open) modal.showModal();
     }
 
     function close() {
-      placement?.close();
       listeners.forEach(([event, handler]) => connection.off(event, handler));
       modal.remove();
       active = null;
@@ -97,6 +100,7 @@
       draft = entry ? structuredClone(entry) : {name: '', memo: '', deployment: {
         stage: null, enemy_mode: 'replace', formations: {ally: null, enemy: null}, characters: [],
       }};
+      sources = enemySources(draft.deployment);
       saveCheck = null;
       screen = 'queue';
       render();
@@ -127,6 +131,8 @@
           ${Object.entries({enemy_formation: '敵編成', ally_formation: '味方編成', background: '背景', field_effects: 'フィールド効果', stage_avatar: 'ステージアバター'}).map(([key, name]) =>
             field(name, `<input type="checkbox" data-stage="${key}" ${checked(stage.apply[key])}>`)).join('')}</fieldset>` : ''}
         ${d.formations.enemy ? format('enemy_formation', d.formations.enemy) : ''}
+        ${d.enemy_lineup ? `<div class="rq-reference"><span>戦闘準備で直した敵の並び · <strong>${d.enemy_lineup.length}体</strong></span>
+          ${button('remove-reference', '外す', 'data-kind="enemy_lineup" class="rq-danger"')}</div>` : ''}
         ${d.formations.ally ? format('ally_formation', d.formations.ally) : ''}
         ${d.characters.map((row, index) => {
           const record = find('character', row.record_id);
@@ -186,7 +192,7 @@
           ${button('save', '保存確定', 'class="rq-primary"')} ${button('queue', '編集に戻る')}</div>`;
       } else if (screen === 'confirm') {
         body.innerHTML = `<h3>登場を確認 · ${escape(encounter.name)}</h3>${summaryHtml(preview)}
-          <div class="rq-actions">${button('apply', '確定', 'class="rq-primary"')} ${button('cancel-placement', '取り消し')}</div>`;
+          <div class="rq-actions">${button('apply', '確定', 'class="rq-primary"')} ${button('cancel-deployment', '取り消し')}</div>`;
       } else if (screen === 'remove') {
         body.innerHTML = `<h3>遭遇を外す</h3><p>${escape(removing.name)}を待機列から外しますか？</p>
           <div class="rq-actions">${button('confirm-delete', '外す', 'class="rq-danger"')} ${button('queue', '取り消し')}</div>`;
@@ -222,6 +228,7 @@
     function save(checkOnly) {
       const name = draft.name.trim();
       if (!name) return setStatus('遭遇名を入力してください。');
+      if (enemySources(draft.deployment) !== sources) draft.deployment.enemy_lineup = null;
       pending = true;
       setStatus('検査中…');
       render();
@@ -229,8 +236,7 @@
     }
 
     function deploymentPayload() {
-      return encounter.id ? {encounter_id: encounter.id, center}
-        : {deployment: {...encounter.deployment, center}};
+      return encounter.id ? {encounter_id: encounter.id} : {deployment: encounter.deployment};
     }
 
     function requestPreview() {
@@ -239,19 +245,16 @@
     }
 
     function begin(row) {
-      center = null;
       encounter = row;
       operationId = crypto.randomUUID();
-      screen = 'placement-loading';
+      screen = 'preview-loading';
       setStatus('資源を検査中…');
       requestPreview();
     }
 
-    function cancelPlacement() {
+    function cancelDeployment() {
       requestVersion++;
       pending = false;
-      placement?.close();
-      placement = null;
       screen = encounter?.id ? 'queue' : 'reinforce';
       setStatus('');
       showModal();
@@ -261,7 +264,7 @@
     modal.addEventListener('cancel', event => {
       event.preventDefault();
       if (pending) return;
-      if (screen === 'confirm') cancelPlacement();
+      if (screen === 'confirm') cancelDeployment();
       else if (screen === 'battle-start') { screen = 'battle-result'; render(); }
       else if (screen === 'save-check' || screen === 'remove') { screen = 'queue'; render(); }
       else close();
@@ -301,7 +304,7 @@
       if (action === 'deploy') return begin(row);
       if (action === 'select') return selectResource(find(tab, id));
       if (action === 'check' || action === 'save') return save(action === 'check');
-      if (action === 'cancel-placement') return cancelPlacement();
+      if (action === 'cancel-deployment') return cancelDeployment();
       if (action === 'delete') {
         removing = row;
         screen = 'remove';
@@ -322,7 +325,7 @@
       if (action === 'discard') draft = null;
       if (action === 'remove-reference') {
         const d = draft.deployment;
-        if (kind === 'stage') d.stage = null;
+        if (kind === 'stage' || kind === 'enemy_lineup') d[kind] = null;
         else if (kind === 'character') d.characters.splice(Number(index), 1);
         else d.formations[kind.split('_')[0]] = null;
       }
@@ -359,43 +362,19 @@
       if (data.request_version !== requestVersion) return;
       pending = false;
       preview = data.summary;
-      if (screen === 'placement-loading' && preview.added.enemy) {
-        modal.close();
-        screen = 'placement';
-        placement = window.openEncounterPlacement(preview, {
-          confirm: (position) => {
-            center = position;
-            screen = 'confirm-loading';
-            requestPreview();
-          },
-          cancel: cancelPlacement,
-        });
-        if (placement) return;
-      }
       screen = 'confirm';
       showModal();
       setStatus('');
       render();
-      modal.querySelector('[data-action="cancel-placement"]')?.focus();
+      modal.querySelector('[data-action="cancel-deployment"]')?.focus();
     });
     on('preset_deployment_applied', data => {
       if (data.operation_id !== operationId) return;
       pending = false;
       preview = data.summary;
-      if (placement) {
-        modal.close();
-        placement.finish(encounter.name, () => {
-          placement = null;
-          screen = 'queue';
-          showModal();
-          setStatus('登場が完了しました。');
-          render();
-        });
-      } else {
-        screen = 'queue';
-        setStatus('登場が完了しました。');
-        render();
-      }
+      screen = 'queue';
+      setStatus('登場が完了しました。');
+      render();
     });
     on('preset_deployment_error', data => {
       if (data.request_version !== undefined && data.request_version !== requestVersion) return;
@@ -405,7 +384,7 @@
         requestPreview();
         return;
       }
-      if (!statusBody() && screen !== 'save-check') cancelPlacement();
+      if (!statusBody() && screen !== 'save-check') cancelDeployment();
       setStatus(data.message);
       if (data.refresh_required) emit('request_preset_deployment_catalog');
       render();

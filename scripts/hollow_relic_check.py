@@ -56,7 +56,6 @@ def verify_workspace(page, token, shot):
         click(page, "再読み込み")
         expect(section.locator('[data-path="name"],[data-field="name"]')).to_have_value(name)
         shot(page, f"1280-data-{kind}.png")
-    expect(page.locator('.unit-tabs button', has_text="ドロップ表")).to_be_disabled()
     stage_id = active["hollow_load_stage"]
     saved_stage = api(page, "GET", f"/api/units/hollow_load_stage/{stage_id}")
     api(page, "POST", f"/api/units/hollow_load_stage/{stage_id}/deprecation", deprecated=True,
@@ -77,6 +76,11 @@ def verify(browser):
     created = verify_workspace(author, token, shot)
     recipe = next(row["payload"] for row in api(author, "GET", "/api/units/hollow_recipe?domain=hollow")["entries"]
                   if row["payload"]["name"] == "試遊 血脈の指輪")
+    # 報酬が出るのは精鋭の後だけなので、マスを精鋭だけにして材料を集める。
+    for area in api(author, "GET", "/api/units/hollow_map?domain=hollow")["entries"]:
+        if area["payload"]["name"] in ("試遊 青晶洞", "試遊 古い晶脈"):
+            api(author, "PUT", f"/api/units/hollow_map/{area['entry_id']}", base_revision=area["revision"],
+                visibility=area["visibility"], payload={**area["payload"], "event_weights": {"elite": 1}})
     host, player = [register(browser, label + token) for label in ("RelicHost", "RelicGuest")]
     room = "淵遺物試遊 " + token
     code = api(host, "POST", "/api/hollow/rooms", room_name=room)["join_code"]
@@ -101,11 +105,11 @@ def verify(browser):
         wait_for(run, lambda current: not current.get("map_candidates"))
 
     def rewards():
-        expect(host.get_by_role("heading", name="戦闘の報酬")).to_be_visible()
-        expect(player.get_by_text("ホストが選んでいます")).to_be_visible()
-        expect(player.get_by_role("button", name="見送る", exact=True)).to_have_count(0)
-        expect(host.locator(".fx-round-banner")).to_be_hidden()
-        expect(player.locator(".fx-round-banner")).to_be_hidden()
+        expect(host.get_by_role("heading", name="淵遺物を1つ選ぶ")).to_be_visible()
+        expect(player.locator(".hr-screen .hollow-pin-hint")).to_contain_text("決めるのはホスト")
+        expect(player.locator(".hr-screen [data-relic-action]")).to_have_count(0)
+        expect(host.locator(".battle-opening")).to_have_count(0)
+        expect(player.locator(".battle-opening")).to_have_count(0)
 
     def inventory(short, long):
         click(player, "淵遺物")
@@ -128,7 +132,8 @@ def verify(browser):
         player.set_viewport_size({"width": 1280, "height": 860})
         dialog.get_by_role("button", name="閉じる").click()
 
-    def fusion():
+    def fusion():   # 虚夢変転は、ボス前の店のタブの中
+        host.locator('[data-shop-action="tab"][data-key="fusion"]').click()
         expect(host.get_by_role("heading", name="虚夢変転")).to_be_visible()
         expect(player.get_by_role("heading", name="虚夢変転")).to_be_visible()
         expect(player.get_by_text("ホストが選んでいます")).to_be_visible()
@@ -168,15 +173,20 @@ def verify(browser):
         click(host, "変転する")
         wait_for(run, lambda current: current["fusion"]["wishes_left"] == 0)
         expect(host.locator(".hr-result")).to_contain_text("斬撃")
-        click(host, "変転を終えてボスへ")
+        click(host, "店を出てボスへ")
 
     click(host, "ランを始める")
     select_map("青晶洞")
     recorded = []
     duplicated = False
     for floor in range(1, 12):
-        host.locator(".hollow-node.is-next:not([aria-disabled])").first.click()
-        click(host, "入場")
+        if floor != 10:   # ボスへは、変転を終えるとそのまま進む
+            host.locator(".hollow-node.is-next:not([aria-disabled])").first.click()
+            click(host, "入場")
+        entered = wait_for(run, lambda current: current["floor"] == floor)
+        if entered["current_event"]["type"] == "merchant":
+            command(host, "hollow_shop", floor=floor, action="leave")
+            continue
         wait_for(state, lambda snapshot: snapshot["combat_phase"] == "active")
         for _ in range(7):
             if resolve_round(host, state, room)["combat_phase"] == "ready":
@@ -196,14 +206,15 @@ def verify(browser):
         selected = next((key for key in candidates if key in missing), None)
         if floor == 1:
             selected = None
-            click(host, "見送る")
+            host.locator('[data-relic-action="skip"]').click()
+            wait_for(state, lambda snapshot: any("淵遺物を見送った" in row["message"] for row in snapshot["logs"]))
         else:
             if selected is None and not duplicated and floor >= 4:
                 selected = next((key for key in candidates if key in current["relics"]), None)
             selected = selected or next((key for key in candidates if key not in current["relics"]), candidates[0])
             duplicated |= selected in current["relics"]
             host.locator(f'[data-relic-action="select"][data-key="{selected}"]').click()
-            click(host, "受け取る")
+            host.locator('[data-relic-action="take"]').click()
         wait_for(run, lambda current: not current.get("reward"))
         recorded.append((floor, selected))
         if floor == 9:
@@ -214,7 +225,6 @@ def verify(browser):
             fusion()
         if floor == 10:
             select_map("古い晶脈")
-    assert any("報酬を見送った" in row["message"] for row in state()["logs"])
     assert any("所持済み。素材" in row["message"] for row in state()["logs"])
     assert any("を手に入れた" in row["message"] for row in state()["logs"])
     assert not errors, errors

@@ -9,12 +9,12 @@ from models import User
 
 
 @pytest.mark.parametrize("user", ["old", "new"])
-@pytest.mark.parametrize("operation", ["move", "delete", "scale"])
+@pytest.mark.parametrize("operation", ["deploy", "delete", "scale"])
 def test_transfer_moves_operation_permissions_to_new_owner(monkeypatch, app_ctx, user, operation):
     db.session.add(User(id="new-id", name="new"))
     db.session.commit()
     state, emitted = _patch_char(monkeypatch, True, attribute="Player")
-    char = {"id": "C", "name": "Character", "owner": "old", "owner_id": "old-id", "x": 0, "y": 0}
+    char = {"id": "C", "name": "Character", "owner": "old", "owner_id": "old-id", "post": 0}
     state["characters"] = [char]
     state["character_owners"] = {"C": "old"}
     identity = {"username": "old", "user_id": "old-id", "attribute": "Player"}
@@ -27,9 +27,9 @@ def test_transfer_moves_operation_permissions_to_new_owner(monkeypatch, app_ctx,
     assert char["owner"] == "new" and char["owner_id"] == "new-id"
     assert state["character_owners"] == {"C": "new"}
     identity.update(username=user, user_id=user + "-id")
-    if operation == "move":
-        socket_char.handle_move_character({"room": "room_t", "character_id": "C", "x": 3, "y": 4})
-        assert (char["x"], char["y"]) == ((3, 4) if user == "new" else (0, 0))
+    if operation == "deploy":
+        socket_char.handle_deploy_character({"room": "room_t", "character_id": "C", "deployed": False})
+        assert char["post"] == (None if user == "new" else 0)
     elif operation == "delete":
         socket_char.handle_delete_character({"room": "room_t", "charId": "C"})
         assert (char not in state["characters"]) == (user == "new")
@@ -37,21 +37,21 @@ def test_transfer_moves_operation_permissions_to_new_owner(monkeypatch, app_ctx,
         socket_char.handle_update_token_scale({"room": "room_t", "charId": "C", "scale": 1.5})
         assert char.get("tokenScale", 1) == (1.5 if user == "new" else 1)
     if user == "old":
-        assert any(e[0] in ("move_denied", "character_operation_denied") for e in emitted)
+        assert any(e[0] == "character_operation_denied" for e in emitted)
 
 
 @pytest.mark.parametrize("initiator", ["owner", "GM"])
 @pytest.mark.parametrize("user", ["old", "new"])
-@pytest.mark.parametrize("operation", ["move", "delete", "scale"])
+@pytest.mark.parametrize("operation", ["deploy", "delete", "scale"])
 def test_transfer_uses_server_name_and_moves_all_direct_summons(monkeypatch, app_ctx, initiator, user, operation):
     db.session.add(User(id="new-id", name="new"))
     db.session.commit()
     state, emitted = _patch_char(monkeypatch, True, attribute="Player")
-    base = {"owner": "old", "owner_id": "old-id", "x": 0, "y": 0}
+    base = {"owner": "old", "owner_id": "old-id", "post": 0}
     actor = {**base, "id": "C", "name": "Actor"}
     summon = {**base, "id": "S", "name": "Summon", "is_summoned": True, "summoner_id": "C"}
     other = {**base, "id": "O", "name": "Other", "is_summoned": True, "summoner_id": "different"}
-    hidden = {**base, "id": "H", "name": "Hidden", "is_summoned": True, "summoner_id": "C", "x": -1, "y": -1}
+    hidden = {**base, "id": "H", "name": "Hidden", "is_summoned": True, "summoner_id": "C", "post": None}
     state["characters"] = [actor, summon, other, hidden]
     state["character_owners"] = {c["id"]: "old" for c in state["characters"]}
     identity = {"username": "old" if initiator == "owner" else "gm", "user_id": "old-id" if initiator == "owner" else "gm-id",
@@ -66,9 +66,9 @@ def test_transfer_uses_server_name_and_moves_all_direct_summons(monkeypatch, app
     for char in [other]:
         assert (char["owner"], char["owner_id"], state["character_owners"][char["id"]]) == ("old", "old-id", "old")
     identity.update(username=user, user_id=user + "-id", attribute="Player")
-    if operation == "move":
-        socket_char.handle_move_character({"room": "room_t", "character_id": "S", "x": 3, "y": 4})
-        assert (summon["x"], summon["y"]) == ((3, 4) if user == "new" else (0, 0))
+    if operation == "deploy":
+        socket_char.handle_deploy_character({"room": "room_t", "character_id": "S", "deployed": False})
+        assert summon["post"] == (None if user == "new" else 0)
     elif operation == "delete":
         socket_char.handle_delete_character({"room": "room_t", "charId": "S"})
         assert (summon not in state["characters"]) == (user == "new")

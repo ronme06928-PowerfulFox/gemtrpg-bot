@@ -13,7 +13,7 @@ REAL_RECALCULATE_REDIRECT = routes._recalculate_redirect_state  # 下の fixture
 @pytest.fixture
 def commit_runtime(monkeypatch):
     room = {"battle_mode": "pvp", "characters": [
-        {"id": actor, "type": "ally", "hp": 30, "x": 0, "y": 0,
+        {"id": actor, "type": "ally", "hp": 30, "post": 0,
          "special_buffs": [], "flags": {}} for actor in ("A", "B")
     ]}
     battle = {"phase": "select", "round": 1, "resolve_ready": False,

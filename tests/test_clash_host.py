@@ -397,6 +397,40 @@ def test_summoning_skill_still_summons_once(monkeypatch):
     assert calls == ["A"]
 
 
+@pytest.mark.parametrize("timing", ["PRE_MATCH", "HIT"])
+def test_a_summoned_person_enters_the_record_with_looks(monkeypatch, timing):
+    table = Table(monkeypatch, char("A", "ally"), char("B", "enemy"))
+
+    def summon(room, state, actor, payload):
+        state["characters"].append({**char("S", "ally", hp=30), "name": "晶霊", "post": 1, "image": "/s.png"})
+        return {"ok": True, "message": "ok"}
+
+    monkeypatch.setattr("manager.battle.core.apply_summon_change", summon)
+    effect = {"timing": timing, "type": "SUMMON_CHARACTER", "summon_template_id": "x"}
+    table.slot("a", "A", skill("atk", 3, [4], effects=[effect]), "b").slot("b", "B", skill("idle"), "a")
+    table.battle["intents"].pop("b")
+    table.run()
+    record = table.steps[0]["exchange"]
+    called = [e for e in (record["opening"] if timing == "PRE_MATCH" else record)["events"] if e["type"] == "enter"]
+    assert called == [{"type": "enter", "target": "S", "hp": 30}]
+    assert table.steps[0]["actor_visuals"]["S"] == {
+        "id": "S", "name": "晶霊", "type": "ally", "image": "/s.png", "post": 1, "maxHp": 100}
+    assert set(table.steps[0]["actor_visuals"]) == {"A", "B", "S"}
+
+
+def test_cost_and_use_effects_are_recorded_before_the_exchange(monkeypatch):
+    """始めの値と、使用時に起きた変化が別に残り、倒れた人も元の番号で描ける。"""
+    burn = {"timing": "PRE_MATCH", "type": "APPLY_STATE", "target": "target", "state_name": "HP", "value": -5}
+    table = Table(monkeypatch, char("A", "ally"), char("B", "enemy", hp=3))
+    table.slot("a", "A", skill("burn", 9, cost=[("MP", 4)], effects=[burn]), "b").slot("b", "B", skill("idle"), "a", 3)
+    table.run()
+    opening = table.steps[0]["exchange"]["opening"]
+    assert [opening["start"][who]["hp"] for who in "AB"] == [100, 3]
+    assert {"type": "status", "target": "A", "name": "MP", "value_after": 16} in opening["events"]
+    assert [(e["target"], e["hp_after"]) for e in opening["events"] if e["type"] == "damage"] == [("B", 0)]
+    assert table.chars["B"]["post"] is None and table.steps[0]["actor_visuals"]["B"]["post"] == 0
+
+
 def test_nobody_strikes_when_use_effects_already_killed(monkeypatch):
     table = Table(monkeypatch, char("A", "ally"), char("B", "enemy", hp=3))
     _duel(table, skill("atk", 9, effects=[_state("HP", -5, "PRE_MATCH")]), skill("ans", 1)).run()

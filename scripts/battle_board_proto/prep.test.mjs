@@ -14,3 +14,16 @@ test('同じ側だけを交換し、大型枠と通常枠を次のラウンド�
   assert.deepEqual(next.filter(p => p.boss).map(p => p.id),[3])
   assert.deepEqual(lineup(people),{ally:[0,2],enemy:[1,3]})
 })
+
+test('プレイヤーは自分の駒だけを入れ替え、重なった希望は最後の操作を残す', () => {
+  const order = {ally:[0,2,4],enemy:[1,3]}
+  assert.equal(exchange(order,2,4,0),false)
+  assert.equal(exchange(order,1,3,0),false)
+  assert.equal(exchange(order,0,1,0),false)
+  assert.deepEqual(order,{ally:[0,2,4],enemy:[1,3]})
+  assert.equal(exchange(order,2,0,2),true)
+  assert.equal(exchange(order,4,2,4),true)
+  assert.deepEqual(order.ally,[4,0,2])
+  assert.equal(exchange(order,0,2,'gm'),true)
+  assert.deepEqual(order.ally,[4,2,0])
+})

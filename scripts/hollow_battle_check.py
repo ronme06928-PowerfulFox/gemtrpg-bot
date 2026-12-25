@@ -51,9 +51,11 @@ def verify(browser):
                          ".combat-session-action--enter", ".combat-session-action--conclude"):
             expect(page.locator(selector)).to_be_hidden()
 
+    for page in (host, player):
+        page.locator("#battle-chat-btn").click()   # 戦闘の画面では右の列を畳んでいる
     expect(host.locator("#visual-reset-btn")).to_be_visible()
     expect(player.locator("#visual-reset-btn")).to_be_hidden()
-    expect(player.locator("#sr-resolve-confirm-btn")).to_have_count(0)
+    expect(player.locator("#sr-resolve-confirm-btn")).to_be_hidden()
     player.evaluate("id => window.showCharacterDetail(id)", ids["host"])
     player.locator("#modal-settings-trigger").click()
     size_control = player.locator("#ctx-scale-slider")
@@ -64,7 +66,7 @@ def verify(browser):
     expect(size_control).to_be_enabled()
     player.evaluate("(id) => socket.emit('hollow_transfer_host', {user_id:id})", host_id)
     expect(player.locator("#visual-reset-btn")).to_be_hidden()
-    expect(player.locator("#sr-resolve-confirm-btn")).to_have_count(0)
+    expect(player.locator("#sr-resolve-confirm-btn")).to_be_hidden()
     expect(size_control).to_be_disabled()
     player.locator("#char-modal-backdrop .modal-close-btn").click()
 
@@ -73,43 +75,46 @@ def verify(browser):
           const slots = Object.values(BattleStore.state.slots);
           const find = id => slots.find(slot => slot.actor_id === id && !slot.target_only).slot_id;
           BattleStore.setDeclare({sourceSlotId: find(source), targetSlotId: find(target),
-            targetType: 'single_slot', skillId: null, mode: 'editing'});
+            skillId: null, editing: true});
         }""", [ids[source], ids[target]])
 
     def declare(page, source, target, photo=None):
         select_actor(page, source, target)
-        page.locator('.skill-picker-card[data-skill-id="Ps-01"]').click()
-        commit = page.locator("#declare-commit-btn-header")
-        expect(commit).to_be_enabled()
-        if photo:
-            photos[photo] = page.screenshot(animations="disabled")
-        commit.click()
+        page.locator('#battle-hand .skill-card[data-skill-id="Ps-01"]').click()   # 対象があれば、そのまま確定する
         page.wait_for_function(
             "id => Object.values(BattleStore.state.slots).some(s => s.actor_id === id && BattleStore.state.intents[s.slot_id]?.committed)",
             arg=ids[source],
         )
-        page.evaluate("BattleStore.resetDeclare()")
+        if photo:
+            photos[photo] = page.screenshot(animations="disabled")
 
-    select_actor(player, "host", "enemy")
-    expect(player.locator("#declare-commit-btn-header")).to_be_hidden()
+    press = lambda who: player.locator(f'.map-token[data-id="{ids[who]}"] .slot-badge').first.click()
+    press("player")
+    press("host")   # ほかの人の速度は選べない
+    expect(player.locator("#battle-hand .hand-actor b")).to_have_text(player.evaluate(
+        "id => battleState.characters.find(char => char.id === id).name", ids["player"]))
     declare(player, "player", "enemy", "1280-player-declare.png")
     declare(host, "proxy", "enemy", "1280-host-proxy.png")
     declare(host, "host", "enemy")
     expect(host.locator("#sr-resolve-confirm-btn")).to_be_enabled()
     click(host, "解決開始")
-    next_button = host.locator(".resolve-flow-next-btn")
+    next_button = host.locator('#battle-replay [name="next"]')
     expect(next_button).to_be_visible(timeout=25000)
     expect(next_button).to_be_enabled(timeout=25000)
-    expect(player.locator("#resolve-flow-panel")).to_be_visible()
-    expect(player.locator(".resolve-flow-next-btn")).to_be_disabled()
+    expect(player.locator("#battle-replay")).to_be_visible()
+    expect(player.locator('#battle-replay [name="next"]')).to_be_hidden()
     photos["1280-host-resolve.png"] = host.screenshot(animations="disabled")
     photos["1280-player-resolve.png"] = player.screenshot(animations="disabled")
-    for _ in range(12):
+    steps = 0
+    # 対決の件数は速度の出目で変わる（1件に数秒）。終わるまで押し続ける。
+    for _ in range(60):
         if host.evaluate("BattleStore.state.round > 1"):
             break
         if next_button.is_visible() and next_button.is_enabled():
             next_button.click()
+            steps += 1
         host.wait_for_timeout(900)
+    print("解決の件数", steps)
     for page in (host, player):
         page.wait_for_function("BattleStore.state.round === 2 && BattleStore.state.phase === 'select'", timeout=25000)
         expect(page.locator("#visual-round-start-btn")).to_be_hidden()

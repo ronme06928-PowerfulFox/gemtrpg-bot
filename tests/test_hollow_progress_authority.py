@@ -88,8 +88,8 @@ def test_battle_and_token_socket_authority(expedition, monkeypatch):
     from manager.hollow.host import transfer_host
 
     _, _, state, _ = expedition
-    state["characters"][0].update(owner_id="admin", x=0, y=0)
-    state["characters"][1].update(owner_id="owner", x=0, y=0)
+    state["characters"][0].update(owner_id="admin", post=0)
+    state["characters"][1].update(owner_id="owner", post=0)
     user = {"user_id": "guest", "username": "guest", "attribute": "Player"}
     errors, effects = [], []
     for module in (common_routes, socket_char):
@@ -109,12 +109,12 @@ def test_battle_and_token_socket_authority(expedition, monkeypatch):
     def operate():
         common_routes.on_battle_resolve_start({"room": ROOM})
         common_routes.on_request_reset_battle({"room": ROOM})
-        socket_char.handle_move_character({"room": ROOM, "character_id": "1", "x": 2, "y": 3})
+        socket_char.handle_deploy_character({"room": ROOM, "character_id": "1", "deployed": False})
         socket_char.handle_update_token_scale({"room": ROOM, "charId": "1", "scale": 1.5})
         socket_char.handle_delete_character({"room": ROOM, "charId": "1"})
 
     operate()
-    assert not effects and state["characters"][1]["x"] == 0
+    assert not effects and state["characters"][1]["post"] == 0
     assert not common_routes._authorize_intent_slot_control(ROOM, "B", battle, "S1", "battle_intent_commit")
     user.update(user_id="admin", username="admin")
     assert common_routes._authorize_intent_slot_control(ROOM, "B", battle, "S0", "battle_intent_commit")
@@ -124,7 +124,7 @@ def test_battle_and_token_socket_authority(expedition, monkeypatch):
     other = state["characters"][1]
     operate()
     assert effects == ["resolve", "reset"]
-    assert (other["x"], other["y"], other["tokenScale"]) == (2, 3, 1.5)
+    assert (other["post"], other["tokenScale"]) == (None, 1.5)
     assert other not in state["characters"]
 
 

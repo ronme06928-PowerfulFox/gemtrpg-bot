@@ -113,16 +113,16 @@ class TrialTest(unittest.TestCase):
                         if step.get('film'):
                             self.assertIn(boss['id'], step['film']['pair'])
 
-    def test_reserve_inherits_position_even_after_knockout_clears_coordinates(self):
+    def test_reserve_inherits_the_post_even_after_knockout_clears_it(self):
         from serve import sessions, shift_events
         self.start('shift')
         state = sessions[self.data['key']]
         kai = state['characters'][-1]
-        old = kai['x'], kai['y']
-        kai.update(hp=0, x=None, y=None)
+        old = kai['post']
+        kai.update(hp=0, post=None)
         events = shift_events(state)
         reserve = next(c for c in state['characters'] if c['id'] == events[-1]['id'])
-        self.assertEqual((reserve['x'], reserve['y']), old)
+        self.assertEqual(reserve['post'], old)
 
     def test_shift(self):
         self.start("shift")
@@ -179,7 +179,14 @@ class TrialTest(unittest.TestCase):
         out = self.resolve().get_json()
         self.assertTrue(out['steps'])
         self.assertTrue(any(s.get('film') for s in out['steps']))
-        self.assertTrue(all(len(s['film']['pair']) == 2 for s in out['steps'] if s.get('film')))
+        for film in (s['film'] for s in out['steps'] if s.get('film')):
+            self.assertEqual(len(film['pair']), 2)
+            self.assertTrue(film['skills'][0])
+            self.assertEqual({*film['arts'][0]}, {'category', 'distance', 'attribute'})
+            self.assertEqual(bool(film['arts'][1]), bool(film['skills'][1]))
+            self.assertTrue(any(e['type'] in ('clash', 'blow') for e in film['exchange']['events']))
+            if film['exchange']['defender']:
+                self.assertTrue(film['skills'][1] and film['slots'][1])
         self.assertEqual(out['next']['round'], 2)
         for before, after in zip(self.people, out['next']['people']):
             self.assertEqual([s['normal'] for s in before['skills']], [s['normal'] for s in after['skills']])

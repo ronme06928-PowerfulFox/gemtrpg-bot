@@ -75,15 +75,16 @@ def main():
             page.locator('.drill-start').click()
             page.wait_for_function('window.BattleStore?.state?.round===1 && Object.keys(BattleStore.state.slots).length>=2')
             expect(page.locator('.practice-controls')).to_be_visible()
-            # 駒は真ん中の列に置き、2人の真ん中を画面の中央に合わせる。
+            # 2人とも盤面の枠の中にいて、練習相手より左に立つ。
             page.wait_for_timeout(600)
-            gap=page.evaluate('''() => {
+            boxes=page.evaluate('''() => {
               const v=document.querySelector('#map-viewport').getBoundingClientRect();
-              const r=[...document.querySelectorAll('#map-token-layer .map-token')].map(t=>t.getBoundingClientRect());
-              const x=(Math.min(...r.map(b=>b.left))+Math.max(...r.map(b=>b.right)))/2, y=(Math.min(...r.map(b=>b.top))+Math.max(...r.map(b=>b.bottom)))/2;
-              return [Math.abs(x-(v.left+v.width/2)), Math.abs(y-(v.top+v.height/2)), r.length];
+              return ['practice_0','practice_1'].map(id => {
+                const b=document.querySelector(`.map-token[data-id="${id}"]`).getBoundingClientRect();
+                return [b.left-v.left, v.right-b.right, b.top-v.top, v.bottom-b.bottom];
+              });
             }''')
-            assert gap[2]==2 and gap[0]<40 and gap[1]<40,gap
+            assert min(min(b) for b in boxes)>0 and boxes[0][0]<boxes[1][0],boxes
             room=page.evaluate('currentRoomName')
             assert page.evaluate('battleState.characters.find(c=>c.id==="practice_0").commands.includes("【Pb-00 ")')
             assert page.evaluate('battleState.characters.find(c=>c.id==="practice_1").commands.includes("【Ps-00 ")')
@@ -102,37 +103,39 @@ def main():
                 page.evaluate('''() => {
                   const slots=Object.values(BattleStore.state.slots);
                   const a=slots.find(s=>s.actor_id==='practice_0'),b=slots.find(s=>s.actor_id==='practice_1');
-                  BattleStore.setDeclare({sourceSlotId:a.slot_id,targetSlotId:b.slot_id,skillId:null,mode:'editing'});
+                  BattleStore.setDeclare({sourceSlotId:a.slot_id,targetSlotId:b.slot_id,skillId:null,editing:true});
                 }''')
             select_source()
-            page.locator('.skill-picker-card[data-skill-id="Pb-00"]').click()
-            expect(page.locator('.battle-odds-seal')).to_be_visible()
+            page.locator('#battle-hand .skill-card[data-skill-id="Pb-00"]').click()
+            expect(page.locator('.canopy-center b[data-grade]:not([data-grade=""])')).to_be_visible()
             page.wait_for_timeout(450)
             page.screenshot(path=str(OUT/'added_declare.png'),animations='disabled')
             # 自動の宣言は足したスキルも選ぶので、E-00 を選んだときだけ付けた名前を確かめる。
             foe_named=page.evaluate('Object.values(BattleStore.state.intents).some(row=>row.skill_id==="E-00" && row.committed)')
-            foe_panel=page.locator('#select-resolve-declare-panel-right').inner_text()
+            foe_panel=page.locator('#battle-canopy').inner_text()
             assert '殴る' not in foe_panel and (not foe_named or '番兵の一撃' in foe_panel),foe_panel
-            page.locator('#declare-commit-btn-header').click()
             expect(page.locator('#sr-resolve-confirm-btn')).to_be_enabled()
             page.locator('#sr-resolve-confirm-btn').click()
-            page.locator('.resolve-flow-next-btn').wait_for()
-            # 敵ユニットに付けた名前が、解決の表示でも元の名前（殴る）の代わりに出る。
-            if foe_named: expect(page.locator('#resolve-flow-panel')).to_contain_text('番兵の一撃')
-            assert '殴る' not in page.locator('#resolve-flow-panel').inner_text()
+            page.locator('#battle-replay').wait_for()
+            expect(page.locator('#battle-replay [name="next"]')).to_be_enabled()
             # Use the normal presentation buttons until the existing completion path starts round 2.
             for _ in range(20):
                 if page.evaluate('BattleStore.state.round>=2'): break
-                next_button=page.locator('.resolve-flow-next-btn')
+                next_button=page.locator('#battle-replay [name="next"]')
                 if next_button.count() and next_button.is_visible() and next_button.is_enabled(): next_button.click()
                 page.wait_for_timeout(700)
             page.wait_for_function('BattleStore.state.round===2 && BattleStore.state.phase==="select"',timeout=20000)
-            assert page.evaluate('battleState.characters.some(c=>c.hp<c.maxHp)')
+            # 敵ユニットに付けた名前が、戦闘の記録でも元の名前（殴る）の代わりに出る。
+            page.wait_for_function("document.querySelector('#visual-log-area .match-log-head')")
+            log=page.locator('#visual-log-area').text_content()
+            # 敵が同じ威力の Ps-00 を選ぶと、引き分けて誰も傷つかないことがある。
+            assert '引き分け' in log or page.evaluate('battleState.characters.some(c=>c.hp<c.maxHp)'),log
+            assert '殴る' not in log and (not foe_named or '番兵の一撃' in log),log
             page.locator('[data-practice="reset"]').click()
             page.wait_for_function('BattleStore.state.round===1 && battleState.characters.find(c=>c.id==="practice_1").hp===80')
             select_source()
-            page.locator('.skill-picker-card[data-skill-id="Pb-00"]').click()
-            expect(page.locator('.battle-odds-seal')).to_be_visible()
+            page.locator('#battle-hand .skill-card[data-skill-id="Pb-00"]').click()
+            expect(page.locator('.canopy-center b[data-grade]:not([data-grade=""])')).to_be_visible()
             page.locator('[data-practice="detail"]').click()
             expect(page.locator('.practice-detail .drill-verdict')).to_be_visible()
             assert not page.locator('.practice-detail [data-source]').count()

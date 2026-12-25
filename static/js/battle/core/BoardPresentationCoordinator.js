@@ -21,21 +21,13 @@ function boardDigest(state = {}) {
         const intent = intents[id] || {};
         return [id, intent.skill_id, intent.target, !!intent.committed];
     });
-    const declare = state.declare || {};
     return JSON.stringify({
         battle_id: state.battle_id,
         round: state.round,
         is_round_ended: state.is_round_ended,
         phase: state.phase,
-        selectedSlotId: state.selectedSlotId,
-        targetSelectMode: state.targetSelectMode,
-        declare: {
-            sourceSlotId: declare.sourceSlotId,
-            targetSlotId: declare.targetSlotId,
-            targetType: declare.targetType,
-            skillId: declare.skillId,
-            mode: declare.mode
-        },
+        declare: state.declare,
+        usable_skill_ids: state.usableSkillIds,
         // 駒の表示項目が増えても、個別の比較項目の追加漏れで更新を落とさない。
         characters,
         slots: slotView,
@@ -72,8 +64,6 @@ export class BoardPresentationCoordinator {
         this._state = this._store.state;
         this._digest = boardDigest(this._state);
         this._unsubscribers.push(this._store.subscribe((state) => this._onStoreChange(state)));
-        this._unsubscribers.push(this._events.on('battle:round:will-start', () => this.freeze('round-start')));
-        this._unsubscribers.push(this._events.on('battle:round:banner:finished', () => this.release('round-start')));
         this._unsubscribers.push(this._events.on('battle:resolve:start:requested', () => this.freeze('resolve-opening')));
         this._unsubscribers.push(this._events.on('battle:phase:will-change', (payload) => {
             const phase = String((payload || {}).to || '');
@@ -92,14 +82,46 @@ export class BoardPresentationCoordinator {
     resetForRoom() {
         this._locks.clear();
         this._pendingState = null;
+        this._mark();
+        this._events.emit('battle:room:changed');
+    }
+
+    // 解決の間は、固定した盤面から手札・矢印・天幕だけを消す（battle_hand.css）。
+    _mark() {
+        const resolving = [...this._locks].some(reason => reason.startsWith('resolve-'));
+        globalThis.document?.getElementById?.('map-viewport')?.classList?.toggle('is-resolving', resolving);
+        if (resolving) globalThis.window?.BattleDetail?.close();
+    }
+
+    get frozen() {
+        return this._locks.size > 0;
+    }
+
+    // 固定中に手元の状態だけが変わった時、固定を解いたら描き直す。
+    hold() {
+        if (this.frozen) this._pendingState = this._store.state;
+    }
+
+    /**
+     * 固定中の盤面を、ラウンドの始めの姿へ戻す。届いている状態は変えない。
+     * hp は人物ごとの始めのHP、faces は記録された見た目。倒れて並びから外れた人は番号を戻し、もういない人は見た目ごと足す。
+     */
+    rewind(hp, faces = {}) {
+        const people = this._state.characters || [], here = new Set(people.map(char => String(char.id)));
+        const guests = Object.values(faces).filter(({ id }) => !here.has(String(id)));
+        const characters = [...people, ...guests].map(char => ({ ...char, post: char.post ?? faces[char.id]?.post, hp: hp[char.id] ?? char.hp }));
+        this.hold();
+        this._publish({ ...this._state, characters });
     }
 
     freeze(reason) {
         if (reason) this._locks.add(reason);
+        this._mark();
     }
 
     release(reason) {
         if (reason) this._locks.delete(reason);
+        this._mark();
         if (this._locks.size === 0 && this._pendingState) {
             const pending = this._pendingState;
             this._pendingState = null;

@@ -182,7 +182,7 @@ def test_relic_buff_targets_penalties_and_hollow_entry(dungeon):
 
     _, _, state, _ = dungeon
     party = [char for char in state["characters"] if char["type"] == "ally"]
-    party[0].update(x=0, y=0, hp=10)
+    party[0].update(post=0, hp=10)
     party[1].update(hp=20)
     effects = {"power_bonus": [{"value": 3}],
                "battle_start_effect": [{"type": "APPLY_STATE", "state_name": "FP", "value": 2}],
@@ -242,7 +242,7 @@ def test_effect_occurrence_limit_and_filter():
 
     row = state("HIT", 1, target="self", stat="FP", if_any_character=BLEEDING_ENEMIES, once_per_round=True)
     actor = {"id": "a", "type": "ally", "hp": 10, "special_buffs": [{"name": "試験", "data": {"effects": [row]}}]}
-    enemy = {"id": "b", "type": "enemy", "hp": 5, "x": 1, "y": 1, "states": []}
+    enemy = {"id": "b", "type": "enemy", "hp": 5, "post": 0, "states": []}
     ctx = {"round": 1, "characters": [actor, enemy]}
 
     def changes():

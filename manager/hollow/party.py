@@ -85,7 +85,7 @@ def add_owned_party(room_name, user_id, owned_ids, *, username):
             row = rows[key]
             char = build_owned_character_for_play(row.data, "ally")
             char.update(id=f"char_h_{uuid4().hex}", owned_character_id=key,
-                        baseName=row.name, name=row.name, owner_id=user_id, owner=username, x=-1, y=-1)
+                        baseName=row.name, name=row.name, owner_id=user_id, owner=username)
             char.pop("source_unit_id", None)
             additions.append(char)
         state["characters"].extend(additions)

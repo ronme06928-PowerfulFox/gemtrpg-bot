@@ -86,11 +86,6 @@ def test_clash_preview_breakdown_reflects_pre_match_consume_bonus(monkeypatch):
     )
 
     assert result.get("ok") is True
-    rolls = (result.get("summary") or {}).get("rolls", {})
-    pb_a = rolls.get("power_breakdown_a", {}) if isinstance(rolls.get("power_breakdown_a"), dict) else {}
-    snap_a = rolls.get("power_snapshot_a", {}) if isinstance(rolls.get("power_snapshot_a"), dict) else {}
-
-    assert int(pb_a.get("base_power_mod", 0)) == 4
-    assert int(pb_a.get("match_power", 0)) == 0
-    assert int(snap_a.get("base_power_after_mod", 0)) == 9
-    assert rolls["power_a"] == 10
+    exchange = result["summary"]["exchange"]
+    assert (exchange["attacker"]["base"], exchange["attacker"]["match_power"]) == (9, 0)
+    assert exchange["events"][0]["power"][0] == 10

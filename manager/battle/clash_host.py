@@ -9,12 +9,11 @@ from manager.battle import barrier
 from manager.battle.clash_engine import Log, Reaction, prepare, resolve
 from manager.battle.condition_eval import check_condition
 from manager.battle.damage_context import build_damage_context
-from manager.battle.duel_log_utils import _extract_skill_id_from_data, format_duel_result_lines
+from manager.battle.skill_names import _extract_skill_id_from_data
 from manager.battle.effect_presentation import start_step_effects
 from manager.battle.field_effects import get_stage_damage_dealt_mod
 from manager.battle.match_losses import record_match_loss, reduce_match_loss_damage
 from manager.battle.origin_effects import get_effective_origin_id
-from manager.battle.runtime_actions import format_skill_display_from_command
 from manager.battle.skill_rules import (
     _extract_rule_data_from_skill, _is_feint_skill, _resolve_skill_category, _resolve_skill_role, _skill_deals_damage,
 )
@@ -34,11 +33,11 @@ COUNTER_STONE_ORIGIN = 8  # ギァン・バルフ「反撃の石」
 
 # テストの差し替えが効くように、core が呼び出しのたびに自分の関数を入れる。
 DEPENDENCIES = (
-    "calculate_skill_preview", "process_skill_effects", "compute_damage_multipliers", "build_power_result_snapshot",
+    "calculate_skill_preview", "process_skill_effects", "compute_damage_multipliers",
     "roll_dice", "get_status_value", "_update_char_stat", "_record_used_skill_for_actor", "_snapshot_for_outcome",
     "_diff_snapshot", "_apply_effect_changes_like_duel", "process_on_damage_buffs", "process_on_hit_buffs",
 )
-calculate_skill_preview = process_skill_effects = compute_damage_multipliers = build_power_result_snapshot = None
+calculate_skill_preview = process_skill_effects = compute_damage_multipliers = None
 roll_dice = get_status_value = _update_char_stat = _record_used_skill_for_actor = _snapshot_for_outcome = None
 _diff_snapshot = _apply_effect_changes_like_duel = process_on_damage_buffs = process_on_hit_buffs = None
 
@@ -142,7 +141,7 @@ class _Host:
         self.reacting = False
         self.normal_total = 0
         self.first_reaction = None
-        self.fired_effects = start_step_effects(attacker, defender)
+        self.fired_effects = start_step_effects()
         self.told = 0  # 解決記録へ書いた fired_effects の数
         self.before = [_snapshot_for_outcome(char) for char in (attacker, defender)]
         self.seen = {}
@@ -158,12 +157,15 @@ class _Host:
         self.pair = [attacker, opponent]
         self.matched = bool(opponent) and opponent.role != "evade"
         self.unopposed = opponent is None
-        self.open([(attacker, self.defender, pay)] + ([(opponent, self.attacker, True)] if opponent else []))
         self.seen = {char_id: self.view(char) for char_id, char in self.chars.items()}
-        self.told = len(self.fired_effects)
-        return resolve(attacker.skill, self.defender["id"], opponent.skill if defender_skill else None,
-                       roll=lambda faces: int(roll_dice(f"1d{faces}")["total"]), host=self,
-                       summation=bool(self.mass) and self.mass.kind == "mass_summation")
+        opening = {"start": {char["id"]: self.seen[char["id"]] for char in (self.attacker, self.defender)}, "events": self.log.events}
+        self.open([(attacker, self.defender, pay)] + ([(opponent, self.attacker, True)] if opponent else []))
+        self.sync()
+        self.lost = {}
+        exchange = resolve(attacker.skill, self.defender["id"], opponent.skill if defender_skill else None,
+                           roll=lambda faces: int(roll_dice(f"1d{faces}")["total"]), host=self,
+                           summation=bool(self.mass) and self.mass.kind == "mass_summation")
+        return {**exchange, "opening": opening}
 
     def open(self, uses):
         """コスト、使用時効果、威力の確定。再回避は最初の使用で済んでいる。
@@ -260,6 +262,8 @@ class _Host:
             old, now = self.seen.get(char["id"]), self.view(char)
             self.chars[char["id"]] = char
             self.seen[char["id"]] = now
+            if old is None:
+                self.log.add("enter", target=char["id"], hp=now["hp"])
             if old is None or old == now:
                 continue
             lost, absorbed = old["hp"] - now["hp"], old["barrier"] - now["barrier"]
@@ -508,56 +512,8 @@ class _Host:
             fired_effects=self.fired_effects, cost=self.cost, hit=bool(summary["damage"]), win=outcome != "draw",
             opponent_skill=self.pair[1] and self.pair[1].data,
             logs=logs, reuse_requests=self.reuses, reacted_slots=self.reacted, evading=self.evading,
-            exchange=exchange, rolls=self.rolls(exchange, outcome, summary["damage"]))
-        if self.pair[1]:
-            summary["match_log"] = self.headline(summary["rolls"], outcome)
-            summary["legacy_log_lines"] = [summary["match_log"], *logs]
+            exchange=exchange)
         return {"ok": True, "summary": summary, "outcome": outcome}
-
-    def headline(self, rolls, outcome):
-        names = [use.char.get("name", str(use.id)) for use in self.pair]
-        winner = {"attacker_win": 0, "defender_win": 1}.get(outcome)
-        displays = [format_skill_display_from_command(use.preview.get("final_command"),
-                                                      _extract_skill_id_from_data(use.data), use.data, use.char)
-                    for use in self.pair]
-        message = "<strong> → 引き分け</strong>" if winner is None else f"<strong> → {names[winner]} の勝利</strong>"
-        return format_duel_result_lines(names[0], displays[0], rolls["power_a"], names[1], displays[1],
-                                        rolls["power_b"], message)[0]
-
-    def rolls(self, exchange, outcome, damage):
-        """チャットの記録と計画73の試作が読む形。計画73の画面をつなぐ時に消す。"""
-        events = exchange["events"]
-        clash = next((event for event in reversed(events) if event["type"] in ("clash", "evade")), None)
-        blow = next((event for event in reversed(events) if event["type"] == "blow"), None)
-        strike = next((event for event in events if event["type"] == "strike"), None)
-        attacker, opponent = self.pair
-        if opponent is None:
-            power = blow["power"] if blow else 0
-            view = self.power_view(attacker, strike["rolls"] if strike else [], power)
-            total = sum(row["hp"] for row in damage if row["target_id"] == self.defender["id"])
-            return {**view, "base_damage": power, "final_damage": self.normal_total, "total_damage": total,
-                    "deals_damage": attacker.deals_damage}
-        if clash is None:
-            powers, draws = [0, 0], [[], []]
-        elif clash["type"] == "clash":
-            powers, draws = clash["power"], clash["rolls"]
-        else:
-            powers = [blow["power"], clash["power"]]
-            draws = [strike["rolls"], clash["rolls"]]
-        views = [self.power_view(use, rolls, power) for use, rolls, power in zip(self.pair, draws, powers)]
-        return {"power_a": powers[0], "power_b": powers[1], "tie_break": "draw" if outcome == "draw" else None,
-                "command": views[0]["command"], "command_b": views[1]["command"],
-                **{f"{key}_{side}": view[key] for side, view in zip("ab", views) for key in view if key != "command"}}
-
-    @staticmethod
-    def power_view(use, rolls, power):
-        dice = sum(value for value in rolls if value is not None)
-        breakdown = use.preview.get("power_breakdown") or {}
-        roll = {"total": power, "breakdown": {
-            "dice_total": dice, "constant_total": power - dice, "final_total": power}}
-        return {"command": use.preview.get("final_command") or "0", "min_damage": use.preview.get("min_damage"),
-                "max_damage": use.preview.get("max_damage"), "power_breakdown": breakdown,
-                "power_snapshot": build_power_result_snapshot(use.preview, roll), "roll_breakdown": roll["breakdown"]}
 
 
 def _reads_fissure(row):

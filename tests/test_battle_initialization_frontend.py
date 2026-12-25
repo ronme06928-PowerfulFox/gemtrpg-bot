@@ -36,11 +36,12 @@ const fakeSocket = {
   },
 };
 let renders = 0;
-window.renderVisualMap = () => { renders++; };
+visualMap.render = () => { renders++; };
 const component = { initialize: () => true };
 const context = vm.createContext({
   window, document, console, store, socketClient, boardPresentationCoordinator, visualMap,
-  timeline: component, actionDock: component, declarePanel: component, resolveFlowPanel: component,
+  actionDock: component, initializeOpening: () => {},
+  ResolveFlow: class { initialize() {} }, eventBus: {}, replayBar: {}, openFilm: () => {},
   setTimeout: (callback) => { timers.push(callback); },
 });
 const source = fs.readFileSync('./static/js/battle/index.js', 'utf8').replace(/^import .*;$/gm, '');
@@ -61,7 +62,7 @@ assert.deepEqual([...handlers].map(([event, list]) => [event, list.length]), lis
 assert.equal(handlers.get('state_updated').length, 1);
 const snapshot = {
   mode: 'battle', phase: 'select', round: 1, battle_id: 'd11',
-  characters: [{ id: 'ally', hp: 10, x: 12, y: 12 }, { id: 'enemy', hp: 10, x: 15, y: 12 }],
+  characters: [{ id: 'ally', hp: 10, post: 0 }, { id: 'enemy', hp: 10, post: 0 }],
   slots: { a: { actor_id: 'ally', initiative: 6 }, b: { actor_id: 'enemy', initiative: 7 } },
 };
 handlers.get('state_updated')[0](snapshot);

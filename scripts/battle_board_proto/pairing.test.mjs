@@ -68,3 +68,30 @@ test('引き寄せ候補の相手の技も、自分の速度に向けて表示�
   const s = knownRound()
   assert.equal(pairing(s,'y','a').opponentTarget,'a')
 })
+
+test('相手のいない手札は自分の技だけを読み、伏せた敵は出さない', () => {
+  const s = knownRound()
+  s.select('b')
+  s.undo()
+  const skill = { id:'heal',scope:'self' }
+  assert.equal(pairing(s,null,null,skill).chosen,skill)
+  assert.equal(pairing(s,null,null,skill).enemy,undefined)
+  installRound({people:[{side:'ally',slots:['a']},{side:'enemy',slots:['x']}],forecasts:{}})
+  const hidden = editor()
+  hidden.select('a')
+  assert.equal(pairing(hidden,'x'),null)
+})
+
+test('別の敵に固定された枠を狙う技は敵の狙いとして残す', () => {
+  installRound({
+    people:[{side:'ally',slots:['a'],locks:{a:'x'}},{side:'enemy',slots:['x','y']}],
+    forecasts:{x:{target:'a',skill:blade},y:{target:'a',skill:guard}}
+  })
+  const s = editor()
+  s.select('a')
+  const pair = pairing(s,'y')
+  assert.equal(pair.incoming,true)
+  assert.equal(pair.enemy.skill,guard)
+  assert.equal(pair.opponentTarget,'a')
+  assert.equal(pair.match,undefined)
+})

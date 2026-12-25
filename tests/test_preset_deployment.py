@@ -86,11 +86,10 @@ def _normal_state():
     return {
         "play_mode": "normal",
         "characters": [
-            {"id": "old_a", "name": "既存味方", "type": "ally", "x": 1, "y": 1},
-            {"id": "old_e", "name": "既存敵", "type": "enemy", "x": 10, "y": 1},
+            {"id": "old_a", "name": "既存味方", "type": "ally", "post": 0},
+            {"id": "old_e", "name": "既存敵", "type": "enemy", "post": 0},
         ],
         "character_owners": {"old_a": "PL", "old_e": "GM"},
-        "map_data": {"width": 20, "height": 15},
     }
 
 
@@ -211,20 +210,16 @@ def test_deployment_limit_accepts_100_and_rejects_101():
     assert exc.value.code == "deployment_limit_exceeded"
 
 
-def test_center_rechecks_occupied_cells_and_reports_overflow():
+def test_new_characters_take_free_posts_and_the_rest_wait():
     state = _normal_state()
-    state["map_data"] = {"width": 2, "height": 2}
-    state["characters"][0].update(x=0, y=0)
-    state["characters"][1].update(x=1, y=0)
-    deploy = {"center": {"x": 0, "y": 0},
-              "characters": [{"id": "c_enemy", "count": 2}]}
+    deploy = {"characters": [{"id": "c_enemy", "count": 9}]}
     preview = preview_deployment(state, deploy, _store(), **_context())
-    assert preview["placement"]["unplaced"] == 0
+    assert preview["placement"] == {"unplaced": 0}
     assert preview["maintained_names"] == ["既存味方", "既存敵"]
-    state["characters"].append({"id": "block", "x": 0, "y": 1})
+    state["characters"].append({"id": "block", "type": "enemy", "post": 4})
     summary, _ = apply_deployment(state, deploy, _store(), **_context())
     assert summary["placement"]["unplaced"] == 1
-    assert [(c["x"], c["y"]) for c in state["characters"][-2:]] == [(1, 1), (-1, -1)]
+    assert [c.get("post") for c in state["characters"][-9:]] == [1, 2, 3, 5, 6, 7, 8, 9, None]
 
 
 def test_stage_defaults_keep_party_and_revalidate_used_references():

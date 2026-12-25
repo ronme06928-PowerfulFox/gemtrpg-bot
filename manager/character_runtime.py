@@ -68,10 +68,7 @@ def prepare_character_for_play(char_data):
     from manager.encounters import hide_enemy_skills
     hide_enemy_skills(char_data)
 
-    if 'x' not in char_data:
-        char_data['x'] = -1
-    if 'y' not in char_data:
-        char_data['y'] = -1
+    char_data['post'] = None
 
     if char_data.get('SPassive'):
         try:

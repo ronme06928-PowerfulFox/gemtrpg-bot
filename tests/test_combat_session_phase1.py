@@ -13,8 +13,7 @@ def _character(char_id, name, **extra):
         "hp": 23,
         "mp": 7,
         "FP": 4,
-        "x": 2,
-        "y": 3,
+        "post": 0,
         "states": [{"name": "FP", "value": 4}, {"name": "出血", "value": 3}],
         "special_buffs": [{"name": "temporary", "lasting": 2}],
         "initial_state": {"special_buffs": [{"name": "permanent", "is_permanent": True}]},
@@ -96,7 +95,7 @@ def test_summons_are_aggregated_without_participant_rows():
 
 def test_unplaced_characters_are_not_initial_combat_participants():
     deployed = _character("deployed", "Deployed")
-    unplaced = _character("unplaced", "Unplaced", x=-1, y=-1)
+    unplaced = _character("unplaced", "Unplaced", post=None)
     state = {"combat_phase": "ready", "combat_history": [], "characters": [deployed, unplaced]}
 
     session = start_combat_session(state, "GM")

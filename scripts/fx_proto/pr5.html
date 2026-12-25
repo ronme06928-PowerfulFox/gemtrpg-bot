@@ -111,10 +111,6 @@ select, .controls button { font: inherit; color: var(--ink); background: #1b1f33
   <h2 class="part">3. 戦闘の終わり（控えめ）</h2>
   <div class="part-controls"><label>結果 <select class="outcome"><option value="victory">勝利</option><option value="defeat">敗北</option><option value="retreat">撤退（飾りなし）</option><option value="interrupted">中断（飾りなし）</option></select></label></div>
   <section class="row" data-kind="conclusion"><h3>控えめ<small>勝利：字の上を光の帯が1本走り、縁が一度光り、金のきらめきが少し立ちのぼる。敗北：ひびはやめ、見出しが少し沈んで暗くなる（カードが閉じるまで保つ）</small></h3><div class="viewport screen"><div class="stage"></div></div></section>
-  <h2 class="part">4. ラウンド開始のバナー（宣言の前、1.8秒）</h2>
-  <section class="row" data-kind="banner" data-mode=""><h3>今のまま<small>本番の round-banner（ROUND 3）</small></h3><div class="viewport screen"><div class="stage"></div></div></section>
-  <section class="row" data-kind="banner" data-mode="sweep"><h3>案1：字の上を光の帯<small>落ち着いた0.36秒から、字の形だけを光が1本走る（勝利と同じ作り）</small></h3><div class="viewport screen"><div class="stage"></div></div></section>
-  <section class="row" data-kind="banner" data-mode="sparkle"><h3>案2：宝石の色の粒<small>出た瞬間に枠の縁から宝石の色の粒がはじけて漂い、四隅が光る</small></h3><div class="viewport screen"><div class="stage"></div></div></section>
   <p class="note">カードと見出しは今のアプリの表示の写しです（見出しの字だけ計画どおりCinzelにしています）。表示は4.2秒のままで、勝利の飾りはカードが出た瞬間から1.8秒、敗北の沈みはカードが閉じるまで保ちます（試作は2.2秒で繰り返します）。撤退・中断は計画どおり飾りなしで、比べるためだけに載せています。宝石の加護の試作は判定・進行の時間に触れません。</p>
 </main>
 <script>
@@ -163,21 +159,6 @@ __FX_SCRIPTS__
         const x = side === 'attacker' ? 34 + 165 : 590 - 34 - 165;
         fx = Object.create(Fx.get('proto-gem-b'));
         fx.mount(root, { mode: 'band', width: 590, height: 420, level, target: { x, y: 420 - 26 - 365 * 0.55 } });
-      } else if (kind === 'banner') {
-        // 今のバナーは本番の round-banner をそのまま使い、案の飾りだけを重ねる。
-        screenMarkup(stage); stage.appendChild(root);
-        root.style.setProperty('--fx-scale', '1');
-        const banner = Object.create(Fx.get('round-banner'));
-        banner.mount(root, { level, text: 'ROUND 3' });
-        banner.render(0.4);
-        const text = root.querySelector('.round-banner-text'), style = getComputedStyle(text);
-        const box = { x: text.offsetLeft, y: text.offsetTop, w: text.offsetWidth, h: text.offsetHeight };
-        // 字の形の箱は枠の内側（左右の余白52px・上下18px）。
-        const textBox = { x: box.x + 52, y: box.y + 18, w: box.w - 104, h: box.h - 36 };
-        const shine = row.dataset.mode ? Object.create(Fx.get('proto-banner-shine')) : null;
-        shine?.mount(root, { mode: row.dataset.mode, box, textBox, text: 'ROUND 3', letterSpacing: style.letterSpacing,
-          font: `${style.fontWeight} ${style.fontSize} ${style.fontFamily}` });
-        fx = { duration: 1.8, render: t => { banner.render(t); shine?.render(t); } };
       } else {
         screenMarkup(stage);
         const [title, sub] = OUTCOMES[outcome];

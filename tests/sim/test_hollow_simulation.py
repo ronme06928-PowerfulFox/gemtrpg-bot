@@ -2,7 +2,7 @@ import json
 
 from extensions import all_buff_data
 from manager.battle import core as battle_core
-from manager.battle.action_slot_mode import is_character_deployed
+from manager.battle.lineup import is_deployed
 from manager.room_manager import get_room_state
 from manager.status import get_status_value
 from scripts.simulate_battle import main
@@ -59,11 +59,11 @@ def test_hollow_cli_scales_cycles_reserves_and_reports_every_encounter(
             first_rounds.append(name)
             assert enemy["hp"] == 39
             assert all(c["hp"] == 20 and c["mp"] == 5 for c in party)
-            assert [is_character_deployed(c) for c in party] == [True] * 4 + [False] * 2
+            assert [is_deployed(c) for c in party] == [True] * 4 + [False] * 2
             assert [get_status_value(c, "FP") for c in party] == [3] * 4 + [0] * 2
         elif name == "通常B":
             assert party[4]["id"] in run["active"]
-            assert is_character_deployed(party[4])
+            assert is_deployed(party[4])
             assert get_status_value(party[4], "FP") == 3
         result = resolve(room, battle_id)
         if name == "通常A" or (name == "ボス" and state["round"] == 2):

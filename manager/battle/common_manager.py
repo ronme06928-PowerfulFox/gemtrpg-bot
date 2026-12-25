@@ -1,7 +1,6 @@
 from manager.battle.hidden_passives import reveal_passive, reveal_round_conditions
 import copy
 import json
-import time
 import uuid
 import threading
 from flask_socketio import emit
@@ -20,10 +19,10 @@ from manager.battle.system_skills import pop_pending_selected_power_recoveries
 from manager.battle.action_slot_mode import (
     INACTIVE_REASON_BEHAVIOR_NO_ACTION,
     build_non_action_anchor,
-    is_character_deployed,
     is_action_slot_disabled,
     is_round_action_locked,
 )
+from manager.battle.lineup import is_deployed
 from manager.battle.scheduled_effects import execute_scheduled_effects
 from manager.battle.resolve_presentation import reset_resolve_presentation
 from manager.battle.combat_session import is_combat_progression_allowed, mark_round_completed
@@ -113,7 +112,6 @@ from manager.battle.pve_intent_planner import (
     _infer_target_scope_from_skill,
     _default_intent_tags,
     _build_pve_intent_tags,
-    _resolve_skill_display_name,
     _is_random_usable_skill_token,
     _resolve_behavior_chart_skill_id,
     _format_slot_actor_label,
@@ -239,7 +237,7 @@ def _process_full_round_end_impl(room, username):
 
     not_acted_chars = []
     for c in characters_to_process:
-        if not is_character_deployed(c):
+        if not is_deployed(c):
             continue
         is_dead = c.get('hp', 0) <= 0
         is_escaped = c.get('is_escaped', False)
@@ -567,7 +565,7 @@ def reset_battle_logic(room, mode, username, reset_options=None):
 
 
 
-            is_unplaced = not is_character_deployed(char)
+            is_unplaced = not is_deployed(char)
             is_dead = char.get('hp', 0) <= 0
 
             if is_unplaced and not is_dead:
@@ -700,63 +698,6 @@ def reset_battle_logic(room, mode, username, reset_options=None):
         emit_select_resolve_events(room, include_round_started=False)
     save_specific_room_state(room)
 
-def move_token_logic(room, char_id, x, y, username, attribute, move_ts=None, *, user_id=None):
-    from manager.practice_rooms import is_practice
-    if is_practice(room):
-        return
-    state = get_room_state(room)
-    if not state: return
-
-    target_char = next((c for c in state["characters"] if c.get('id') == char_id), None)
-    if not target_char: return
-
-    if not is_authorized_for_character(room, char_id, username, attribute, user_id=user_id or ""):
-        emit('move_denied', {'message': '権限がありません。'})
-        return
-
-    try:
-        next_x = float(x)
-        next_y = float(y)
-    except (TypeError, ValueError):
-        return
-    if state.get("play_mode") == "hollow":
-        from manager.hollow.run import can_place_character
-        if not can_place_character(state, target_char, next_x, next_y):
-            emit('move_denied', {'message': '遠征中は配置を変更できません。'})
-            return
-
-    try:
-        next_ts = float(move_ts) if move_ts is not None else float(int(time.time() * 1000))
-    except (TypeError, ValueError):
-        next_ts = float(int(time.time() * 1000))
-    current_ts = float(target_char.get('last_move_ts', 0) or 0)
-    if next_ts < current_ts:
-        return
-
-    old_x = target_char.get('x', -1)
-    old_y = target_char.get('y', -1)
-    try:
-        was_placed = float(old_x) >= 0 and float(old_y) >= 0
-    except (TypeError, ValueError):
-        was_placed = False
-    target_char["x"] = next_x
-    target_char["y"] = next_y
-    if state.get("play_mode") == "hollow":
-        from manager.hollow.run import remember_position
-        remember_position(state, target_char)
-    target_char['last_move_ts'] = next_ts
-
-    save_specific_room_state(room)
-    if not was_placed or next_x < 0 or next_y < 0:
-        broadcast_state_update(room)
-        return
-    _safe_emit('character_moved', {
-        'character_id': char_id,
-        'x': next_x,
-        'y': next_y,
-        'last_move_ts': next_ts,
-    }, to=room)
-
 def process_round_start(room, username):
     lock = _get_round_transition_lock(room)
     with lock:
@@ -840,7 +781,7 @@ def _process_round_start_impl(room, username):
         if escaped:
              logger.debug(f"[Timeline] Skip {char.get('name')} (Escaped)")
              continue
-        if not is_character_deployed(char):
+        if not is_deployed(char):
              logger.debug(f"[Timeline] Skip {char.get('name')} (Unplaced)")
              continue
         if is_action_slot_disabled(char):

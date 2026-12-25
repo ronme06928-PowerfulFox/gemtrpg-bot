@@ -1,4 +1,4 @@
-"""Verify forecast badges in the real PvE declaration panel on a disposable DB."""
+"""Verify forecast badges in the real PvE hand on a disposable DB."""
 import argparse
 from pathlib import Path
 import sys
@@ -8,10 +8,10 @@ from playwright.sync_api import sync_playwright, expect
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'scripts/ui_room_night_proto'))
-from shots import prepare_room, frame_board, post  # noqa: E402
+from shots import prepare_room, post  # noqa: E402
 
 OUT=ROOT/'_local/advantage_shots'
-PANEL='#select-resolve-declare-panel-left'
+HAND='#battle-hand'
 
 
 def emit(page,event,payload):
@@ -20,7 +20,7 @@ def emit(page,event,payload):
 
 
 def select(page,source,target,skill=None):
-    page.evaluate('([s,t,k])=>BattleStore.setDeclare({sourceSlotId:s,targetSlotId:t,skillId:k,mode:"editing"})',
+    page.evaluate('([s,t,k])=>BattleStore.setDeclare({sourceSlotId:s,targetSlotId:t,skillId:k,editing:true,sent:false,notice:""})',
                   [source,target,skill])
 
 
@@ -37,11 +37,10 @@ def assert_contrast(page):
         .reduce((sum,x,i)=>sum+x*[.2126,.7152,.0722][i],0);
       const ratios=[];
       for(const level of ['非常に有利','有利','拮抗','不利','非常に不利']) {
-        const chip=document.createElement('span'); chip.className='battle-odds-chip';
-        chip.dataset.theme='paper'; chip.dataset.level=level;
-        chip.innerHTML=level+'<span class="battle-odds-mark">!</span>'; document.body.appendChild(chip);
-        for(const node of [chip,chip.firstElementChild]) {
-          const style=getComputedStyle(node), fg=lum(rgb(style.color)), bg=lum(rgb(style.backgroundColor));
+        const chip=document.createElement('span'); chip.className='card-odds'; chip.dataset.level=level;
+        chip.textContent=level; document.querySelector('#battle-hand .skill-card').appendChild(chip);
+        {
+          const style=getComputedStyle(chip), fg=lum(rgb(style.color)), bg=lum(rgb(style.backgroundColor));
           ratios.push([level,(Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05)]);
         }
         chip.remove();
@@ -70,7 +69,7 @@ def main():
             emit(page,'request_change_mode',{'mode':'battle'})
             emit(page,'request_switch_battle_mode',{'mode':'pve'})
             for i in range(2):
-                emit(page,'request_move_character',{'character_id':f'npc-{i}','x':4,'y':1+2*i})
+                emit(page,'request_deploy_character',{'character_id':f'npc-{i}','deployed':True})
             emit(page,'request_combat_enter',{})
             emit(page,'request_new_round',{})
             page.wait_for_function('window.BattleStore?.state?.timeline.length>=6')
@@ -82,18 +81,17 @@ def main():
                   'target':{'type':'single_slot','slot_id':source}}
             emit(page,'battle_intent_commit',body)
             page.wait_for_function('([t,s])=>BattleStore.state.intents[t]?.skill_id==="Ps-01" && BattleStore.state.intents[t]?.target.slot_id===s',arg=[target,source])
-            frame_board(page)
             select(page,source,target)
-            expect(page.locator(PANEL+' .battle-odds-chip').first).to_be_visible()
+            expect(page.locator(HAND+' .card-odds').first).to_be_visible()
             before=forecast(page,source,target)
             assert before.get('odds'),before
-            assert not page.locator('.battle-odds-seal').count()
+            expect(page.locator('#battle-canopy')).to_be_hidden()
             body['skill_id']='Ps-04'
             emit(page,'battle_intent_commit',body)
             page.wait_for_function('t=>BattleStore.state.intents[t]?.skill_id==="Ps-04"',arg=target)
             after=forecast(page,source,target)
             assert before!=after,(before,after)
-            expect(page.locator(PANEL+' .battle-odds-chip').first).to_be_visible()
+            expect(page.locator(HAND+' .card-odds').first).to_be_visible()
 
             player=browser.new_context(base_url=args.base,viewport={'width':1280,'height':800})
             pc=player.new_page(); pc.on('pageerror',lambda err:errors.append(str(err)))
@@ -106,35 +104,34 @@ def main():
             pc.evaluate("room=>joinRoom(room,null,{role:'Player',gmPin:''})",room)
             pc.wait_for_function('window.BattleStore?.state?.battle_id')
             select(pc,source,target)
-            expect(pc.locator(PANEL+' .battle-odds-chip').first).to_be_visible()
+            expect(pc.locator(HAND+' .card-odds').first).to_be_visible()
             assert forecast(pc,source,target)==after
             assert_contrast(pc)
             pc.screenshot(path=str(OUT/'cards.png'),animations='disabled')
-            # Choosing a card shows its cached forecast at once, and the own intent preview that follows
+            # The canopy forecasts the chosen card, and the own intent preview that follows
             # must not blank it out and bring it back seconds later (2026-11-19 report).
-            pc.evaluate("""()=>{window.__sealRemoved=0;new MutationObserver(rows=>{for(const row of rows)
-                for(const node of row.removedNodes) if(node.classList?.contains('battle-odds-seal')) window.__sealRemoved++;
-            }).observe(document.body,{childList:true});}""")
-            pc.locator(PANEL+' .skill-picker-card[data-skill-id="Ps-01"]').click()
-            expect(pc.locator('.battle-odds-seal')).to_be_visible(timeout=300)
+            grade=pc.locator('.canopy-center b[data-grade]:not([data-grade=""])')
+            pc.locator(HAND+' .skill-card[data-skill-id="Ps-01"]').click()
+            expect(grade).to_be_visible(timeout=2000)
+            pc.evaluate("""()=>{window.__blanked=0;new MutationObserver(()=>{
+                if(!document.querySelector('.canopy-center b').dataset.grade) window.__blanked++;
+            }).observe(document.querySelector('.canopy-center'),{childList:true,subtree:true,attributes:true});}""")
             pc.wait_for_function('s=>BattleStore.state.intents[s]?.skill_id==="Ps-01"',arg=source)
             pc.wait_for_timeout(1200)
-            assert pc.evaluate('window.__sealRemoved')==0
-            seal=pc.locator('.battle-odds-seal')
-            assert '戦況予測' in seal.inner_text() and '%' not in seal.inner_text()
+            assert pc.evaluate('window.__blanked')==0
+            assert '%' not in pc.locator('#battle-canopy').inner_text()
             pc.wait_for_timeout(450)
             pc.screenshot(path=str(OUT/'selected.png'),animations='disabled')
-            # The floating seal leaves both header actions unobstructed.
-            for control in ('#declare-commit-btn-header','#declare-close-btn'):
-                assert pc.locator(PANEL+' '+control).evaluate('node=>{const r=node.getBoundingClientRect();return node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}')
-            pc.locator(PANEL+' #declare-minimize-btn').click()
-            expect(pc.locator('.battle-odds-seal')).to_have_count(0)
-            pc.locator(PANEL+' #declare-minimize-btn').click()
-            expect(pc.locator('.battle-odds-seal')).to_be_visible()
-            pc.locator(PANEL+' #declare-close-btn').click()
-            expect(pc.locator('.battle-odds-seal')).to_have_count(0)
+            # Nothing covers the actions above the hand, and undoing keeps the choice until it is cleared.
+            for control in ('[data-act=uncommit]','[data-library]'):
+                assert pc.locator(HAND+' '+control).evaluate('node=>{const r=node.getBoundingClientRect();return node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}')
+            pc.locator(HAND+' [data-act=uncommit]').click()
+            expect(pc.locator(HAND+' [data-act=commit]')).to_be_visible()
+            expect(grade).to_be_visible()
+            pc.locator(HAND+' [data-act=cancel]').click()
+            expect(pc.locator('#battle-canopy')).to_be_hidden()
             assert not errors,errors
-            print('Verified PvE GM/player badges, opponent re-declaration, compact cards, selected seal, minimize/close and header actions.')
+            print('Verified PvE GM/player badges, opponent re-declaration, compact cards, canopy, undo and clear.')
             print('Screenshots:',OUT)
         finally:
             browser.close()

@@ -26,6 +26,7 @@ from models import Room
 from manager.log_archive import archive_room_logs
 from manager.game_logic import process_on_death
 from manager.battle.damage_context import with_damage_type
+from manager.battle.lineup import withdraw
 from manager.logs import setup_logger
 
 try:
@@ -217,12 +218,6 @@ def get_room_state(room_name):
                 "logs": [],
                 "_log_seq": 0,
                 "battle_state": {},
-                "map_data": {
-                    "width": 20,
-                    "height": 15,
-                    "gridSize": 64,
-                    "backgroundImage": None
-                },
                 "character_owners": {},
                 "mode": "battle",
                 "exploration": {
@@ -655,8 +650,8 @@ def build_participant_state(state, include_logs=True, *, include_hidden_passives
         strip_hidden_passives(result)
     return result
 
-def broadcast_log(room_name, message, type='info', user=None, secret=False, save=True):
-    """Append and broadcast a log entry for the room."""
+def broadcast_log(room_name, message, type='info', user=None, secret=False, save=True, **fields):
+    """Append and broadcast a log entry for the room. `fields` はログにそのまま付ける。"""
     pending = _clash_logs.get()
     if pending is not None and pending[0] == room_name:
         if isinstance(message, str):
@@ -683,7 +678,8 @@ def broadcast_log(room_name, message, type='info', user=None, secret=False, save
         "timestamp": int(time.time() * 1000),
         "message": normalized_message,
         "type": type,
-        "secret": secret
+        "secret": secret,
+        **fields,
     }
     if user:
         log_data["user"] = _normalize_log_text(user)
@@ -841,11 +837,7 @@ def _update_char_stat(
             )
         log_message = f"{username}: {char['name']}: HP ({old_value}) -> ({char['hp']})"
         if char['hp'] <= 0:
-            state = active_room_states.get(room_name) or {}
-            if state.get("play_mode") == "hollow":
-                from manager.hollow.run import remember_position
-                remember_position(state, char)
-            char['x'] = -1; char['y'] = -1
+            withdraw(char)
             log_message += " [戦闘不能/未配置へ移動]"
             _handle_character_death_transition(
                 room_name,

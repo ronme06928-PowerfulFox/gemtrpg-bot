@@ -3,7 +3,6 @@
   display: block; text-align: center; margin: 0 auto 18px; padding: 4px 0 0;
   background: transparent; border: 0; color: var(--ui-text);
 }
-#visual-battle-container[data-hollow-screen]:not([data-hollow-screen="battle"]) .fx-round-banner { visibility: hidden; }
 .hr-head small { color: var(--ui-sub); letter-spacing: .12em; }
 .hr-head h2 { margin: 5px 0 8px; font: 700 28px var(--ui-head-font); }
 .hr-sub, .hr-flavor { color: var(--ui-sub); }

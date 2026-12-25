@@ -23,6 +23,7 @@ from events.battle.redirect_flow import recalculate_redirect_state
 from extensions import all_buff_data, all_glossary_data, all_passive_data, all_skill_data
 from manager.battle import common_manager, core
 from manager.battle.battle_result import estimate_battle_result
+from manager.battle.exchange_log import step_log
 from manager.buffs.apply import apply_buff
 from manager.buffs.handlers.stat_mod import StatModBuff
 from manager.drill.room_odds import calculate_room_odds
@@ -66,7 +67,7 @@ def character(side, i, boss=False):
                 params=[dict(label=k, value=v) for k, v in params.items()],
                 behavior=dict(auto_skill=not ally, auto_target=not ally, show_planned=True))
     c = build_character(unit, side, i, masters=all_skill_data)
-    c.update(x=i, y=int(ally), kit=ids, boss=boss, art=(1 if ally else 2) + magic * 2)
+    c.update(post=i, kit=ids, boss=boss, art=(1 if ally else 2) + magic * 2)
     return c
 
 
@@ -130,9 +131,11 @@ def snapshot(state, key):
             continue
         skills = [card(state, c, {}, k) for k in c["kit"]]
         states = [[s["name"], s["value"]] for s in c["states"] if s["name"] != "FP" and s["value"]]
+        if state.get("piece_inactive") == c["id"] and state["round"] == 1:
+            states.insert(0, ["行動不能", 1])
         locks = {s: slots[s]["locked_by_slot"] for s in ids if slots[s].get("locked_target")}
         people.append(dict(id=c["id"], name=c["name"], side=c["type"], art=c["art"], boss=c["boss"], slots=ids, locks=locks,
-                           seat=c["x"], form=c.get("form", ""),
+                           seat=c["post"], form=c.get("form", ""),
                            speeds={s: slots[s]["initiative"] for s in ids}, skills=skills,
                            hp=c["hp"], max=c["maxHp"], mp=c["mp"], maxMp=c["maxMp"],
                            fp=get_status_value(c, "FP"), states=states, profile=profile(c)))
@@ -144,7 +147,7 @@ def snapshot(state, key):
                               chars[slots[target]["actor_id"]], intent["skill_id"]))
     glossary = {v["display_name"]: plain(v.get("long") or v.get("short"))
                 for v in all_glossary_data.values() if v.get("category") == "状態異常"}
-    return dict(key=key, round=state["round"], people=people, forecasts=forecasts, glossary=glossary,
+    return dict(key=key, round=state["round"], order=list(bs["timeline"]), people=people, forecasts=forecasts, glossary=glossary,
                 shift=state.get("shift", False))
 
 
@@ -163,8 +166,8 @@ def shift_events(state):
         events.append(dict(kind=kind, id=c["id"], line=line))
 
     if state["round"] == 1:
-        # 戦闘不能になると配置座標が消える。交代先は戦闘開始時に記録した席から取る。
-        outgoing, x, y = state.pop("reserve_seat")
+        # 戦闘不能になると立ち位置が消える。交代先は戦闘開始時に記録した席から取る。
+        outgoing, post = state.pop("reserve_seat")
         kai = next(c for c in chars if c["id"] == outgoing)
         king = next(c for c in chars if c["boss"])
         record("down", kai, "残響でカイが戦闘不能" if kai["hp"] > 0 else "カイが戦闘不能")
@@ -175,7 +178,7 @@ def shift_events(state):
         spirit = character("ally", 3)
         spirit.update(form="spirit", art=4, name="晶霊ルチル")
         reserve = character("ally", 4)
-        reserve.update(x=x, y=y)
+        reserve.update(post=post)
         chars[chars.index(kai)] = reserve
         chars.extend([guard, spirit])
         arrivals = [guard, spirit, reserve]
@@ -194,7 +197,7 @@ def shift_events(state):
 
 def new(request):
     size = request.json.get("size")
-    encounters = {"boss": 1, "escort": 3, "outnumbered": 6, "swarm": 10}
+    encounters = {"pieces": 4, "boss": 1, "escort": 3, "outnumbered": 6, "swarm": 10}
     if type(size) is int and size in (1, 2, 3, 4, 6):
         allies = enemies = size
     elif size == "shift":
@@ -214,9 +217,18 @@ def new(request):
     with _patched_headless_runtime(ROOM, state, "random"):
         prepare_skills(state, chars)
         common_manager.process_round_start(ROOM, "simulator")
+        if size == "pieces":
+            chars[0]["hp"] = chars[0]["maxHp"] * 2 // 3
+            chars[3]["hp"] = chars[3]["maxHp"] // 4
+            # 行動不能の見本。対象用の速度は残し、最初の自動宣言だけを取り除く。
+            state["piece_inactive"] = chars[5]["id"]
+            battle = state["battle_state"]
+            for slot, data in battle["slots"].items():
+                if data["actor_id"] == state["piece_inactive"]:
+                    battle["intents"].pop(slot, None)
         if state["shift"]:
-            kai = next(c for c in chars if c["type"] == "ally" and c["x"] == 2)
-            state["reserve_seat"] = (kai["id"], kai["x"], kai["y"])
+            kai = next(c for c in chars if c["type"] == "ally" and c["post"] == 2)
+            state["reserve_seat"] = (kai["id"], kai["post"])
             kai["hp"] = 5
         for c in chars:
             set_status_value(c, "FP", 3)
@@ -291,7 +303,9 @@ def odds(request):
             return {"error": error}, 400
         chars = {c["id"]: c for c in state["characters"]}
         enemy = chars[slots[target]["actor_id"]]
-        intent = state["battle_state"]["intents"][target]
+        intent = state["battle_state"]["intents"].get(target)
+        if not intent:
+            return {"odds": {}}
         aim = body.get("opponentTarget", intent["target"]["slot_id"])
         if not isinstance(aim, str) or slots.get(aim, {}).get("team") != "ally":
             return {"error": "敵の対象を確認してください"}, 400
@@ -307,42 +321,23 @@ def resources(c):
     return [c["hp"], c["mp"], get_status_value(c, "FP")]
 
 
+def look(key):
+    data = all_skill_data.get(key)
+    return data and dict(category=data["分類"], distance=data["距離"], attribute=data["属性"])
+
+
 def film_entry(step, intents, slots):
-    solo = step["kind"] == "one_sided"
-    if not solo and step["kind"] != "clash":
-        return None
-    rolls = step.get("rolls") or {}
-    ids = [step.get("attacker_slot_id"), step.get("defender_slot_id")]
+    """盤面には解決記録をそのまま渡す。付けるのは、人物・技名・速度の対応だけ。"""
+    exchange = step.get("exchange")
     pair = [step.get("attacker_actor_id"), step.get("defender_actor_id") or step.get("target_actor_id")]
-    if not all(pair) or any(s not in intents for s in ids[:1 if solo else 2]):
+    if step["kind"] not in ("clash", "one_sided") or not all(pair) or pair[0] == pair[1]:
         return None
-    skills, powers, speeds, kinds = [], [], [], []
-    for i, sid in enumerate(ids):
-        if i and solo:
-            skills.append(None)
-            speeds.append(None)
-            powers.append(None)
-            break
-        skill = all_skill_data[intents[sid]["skill_id"]]
-        suffix = "" if solo else ("_a", "_b")[i]
-        powers.append(rolls.get("base_damage" if solo else "power" + suffix))
-        speeds.append(slots[sid]["initiative"])
-        kinds.append(skill["分類"])
-        skills.append([skill["デフォルト名称"], rolls.get("min_damage" + suffix), rolls.get("max_damage" + suffix)])
-    if powers[0] is None or (not solo and powers[1] is None):
+    if not exchange or not any(event["type"] in ("clash", "blow") for event in exchange["events"]):
         return None
-    defenses = [i for i, k in enumerate(kinds) if k in ("防御", "回避")]
-    if len(defenses) == len(kinds):
-        return None
-    lead = 1 - defenses[0] if defenses else 0
-    winner = {"attacker_win": 0, "defender_win": 1}.get(step["outcome"])
-    kind = "solo" if solo else "draw" if winner is None else None
-    if defenses:
-        kind = "guard" if "防御" in kinds else "evade"
-    damage = sum(max(0, d.get("hp", 0)) for d in step["applied"]["damage"]
-                 if winner is not None and d.get("target_id") == pair[1 - winner])
-    return dict(pair=pair, lead=pair[lead], winner=pair[winner] if winner is not None else None,
-                kind=kind, slots=speeds, skills=skills, powers=powers, damage=damage)
+    declared = intents.get(step.get("attacker_slot_id"), {}).get("skill_id")
+    answered = step.get("defender_slot_id") if step["kind"] == "clash" else None
+    return dict(pair=pair, exchange=exchange, arts=[look(declared), look(step.get("defender_skill_id"))], skills=[all_skill_data.get(declared, {}).get("デフォルト名称"), step.get("defender_skill_name")],
+                slots=[slots.get(sid, {}).get("initiative") for sid in (step.get("attacker_slot_id"), answered)])
 
 
 def resolve(request):
@@ -362,8 +357,8 @@ def resolve(request):
         core.run_select_resolve_auto(ROOM, bs["battle_id"])
         steps = []
         for step in bs["resolve"]["trace"]:
-            lines = [html.unescape(re.sub("<[^>]+>", "", line.replace("<br>", "　")))
-                     for line in step.get("lines", []) if not line.startswith("tie_break:")]
+            log = step_log(step, state)
+            lines = [html.unescape(line) for line in log[0].split("<br>")] if log else []
             steps.append(dict(kind=step["kind"], lines=lines, film=film_entry(step, intents, slots)))
         common_manager.process_full_round_end(ROOM, "simulator")
         events = shift_events(state) if state["shift"] else []
@@ -406,8 +401,9 @@ def app(request):
 if __name__ == "__main__":
     from werkzeug.serving import make_server
 
-    server = make_server("127.0.0.1", 8773, app, threaded=True)
-    url = "http://127.0.0.1:8773/"
+    port = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else 8773
+    server = make_server("127.0.0.1", port, app, threaded=True)
+    url = f"http://127.0.0.1:{port}/"
     print(url, flush=True)
     if "--no-browser" not in sys.argv:
         webbrowser.open(url)

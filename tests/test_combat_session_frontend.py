@@ -25,6 +25,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 globalThis.window = globalThis;
+let practice = false;
+globalThis.document = { body: { classList: { contains: name => name === 'practice-room' && practice } } };
 vm.runInThisContext(fs.readFileSync('./static/js/visual/visual_combat_session.js', 'utf8'));
 
 const cases = [
@@ -39,6 +41,8 @@ for (const [state, isGm, expected] of cases) {
     throw new Error(`${JSON.stringify(state)} gm=${isGm}: expected ${expected}, got ${actual}`);
   }
 }
+practice = true;
+if (window.canShowRoundControls({ play_mode: 'normal', combat_phase: 'active' }, true)) throw new Error('演習場では出さない');
 """)
 
 
@@ -66,7 +70,7 @@ def test_action_dock_groups_keep_the_same_buttons_and_titles():
         ],
         "参照・設定": [
             ("dock-glossary-icon", "図鑑"),
-            ("dock-arrow-toggle-icon", "矢印表示切替"),
+            ("dock-arrow-toggle-icon", "敵の狙い"),
             ("dock-sound-toggle-icon", "SE切替"),
             ("dock-motion-fx-icon", "演出の強さ"),
         ],
@@ -208,37 +212,34 @@ assert.equal(samples, 1);
 
 
 def test_background_controls_share_the_exploration_dock_glyph():
-    battle = (ROOT / "static/js/visual/visual_map.js").read_text(encoding="utf-8")
-    assert "dockIconMarkup('dock-background-icon', false)" in battle
     html = (ROOT / "static/4_visual_battle.html").read_text(encoding="utf-8")
-    control = re.search(r'<button id="exp-bg-update-btn"[^>]*>.*?</button>', html, re.S)
-    assert '<img class="dock-glyph" src="/static/icons/dock/dock-background-icon.svg" alt=""' in control[0]
+    for key in ("exp-bg-update-btn", "battle-bg-settings-btn"):
+        control = re.search(rf'<button id="{key}"[^>]*>.*?</button>', html, re.S)
+        assert '<img class="dock-glyph" src="/static/icons/dock/dock-background-icon.svg" alt=""' in control[0]
 
 
-def test_start_dock_renders_the_same_icon_for_both_labels_and_keeps_readiness():
+def test_resolve_start_is_shown_by_phase_and_permission_and_waits_for_every_declaration():
+    page = (ROOT / "static/4_visual_battle.html").read_text(encoding="utf-8")
+    button = page.split('id="sr-resolve-confirm-btn"', 1)[1].split("</button>", 1)[0]
+    assert "/static/icons/dock/sr-resolve-confirm-btn.svg" in button and "解決開始" in button
     _run_node(r"""
 import assert from 'node:assert/strict';
 import { actionDock } from './static/js/battle/components/ActionDock.js';
-let panel;
-const dock = { appendChild: element => { panel = element; } };
-globalThis.document = {
-  getElementById: id => id === 'action-dock' ? dock : panel,
-  createElement: () => ({ style: {}, querySelector: () => null, remove: () => { panel = null; } }),
-};
+const button = {};
+globalThis.document = { getElementById: id => id === 'sr-resolve-confirm-btn' ? button : null };
 globalThis.window = { HollowParty: { canProgress: () => true } };
+const draw = state => { actionDock._renderResolveStart(state); return [button.hidden, button.disabled]; };
 const state = { play_mode: 'normal', phase: 'select', slots: { a: {} }, intents: {} };
-actionDock._renderSelectResolvePanel(state);
-assert.match(panel.innerHTML, /class="dock-glyph" src="\/static\/icons\/dock\/sr-resolve-confirm-btn.svg" alt=""/);
-assert.match(panel.innerHTML, /title="戦闘開始"\s+aria-label="戦闘開始"\s+disabled/);
+assert.deepEqual(draw(state), [false, true]);
 state.intents.a = { committed: true };
-actionDock._renderSelectResolvePanel(state);
-assert.doesNotMatch(panel.innerHTML, /\bdisabled\b/);
+assert.deepEqual(draw(state), [false, false]);
+assert.equal(draw({ ...state, combat_phase: 'ready' })[0], true);
+assert.equal(draw({ ...state, phase: 'round_end' })[0], true);
+assert.equal(draw({ ...state, mode: 'exploration' })[0], true);
 actionDock._resolveStartPending = true;
-actionDock._renderSelectResolvePanel({ ...state, play_mode: 'hollow' });
-assert.match(panel.innerHTML, /title="解決開始"\s+aria-label="解決開始"\s+disabled/);
+assert.deepEqual(draw({ ...state, play_mode: 'hollow' }), [false, true]);
 window.HollowParty.canProgress = () => false;
-actionDock._renderSelectResolvePanel({ ...state, play_mode: 'hollow' });
-assert.equal(panel, null);
+assert.equal(draw({ ...state, play_mode: 'hollow' })[0], true);
 """)
 
 
@@ -284,28 +285,19 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const icon = { dataset: { used: 'true' }, setAttribute(key, value) { this[key] = value; } };
-const backdrop = { style: { display: 'flex' } };
 const book = { open: true };
-const entries = new Map([
-  ['#immediate-modal-backdrop', backdrop],
-  ['.encyclopedia-room', book],
-]);
+const entries = new Map([['.encyclopedia-room', book]]);
 const context = { window: {}, document: { querySelector: selector => entries.get(selector) } };
 vm.runInNewContext(fs.readFileSync('./static/js/action_dock.js', 'utf8'), context);
-context.syncDockWindow(icon, '#immediate-modal-backdrop', true);
-assert.equal(icon.dataset.windowState, 'open');
-assert.equal(icon['aria-expanded'], 'true');
-backdrop.style.display = 'none';
-context.syncDockWindow(icon, '#immediate-modal-backdrop', true);
-assert.equal(icon.dataset.windowState, 'minimized');
-assert.equal(icon['aria-expanded'], 'false');
-assert.equal(icon.dataset.used, 'true');
-entries.delete('#immediate-modal-backdrop');
-context.syncDockWindow(icon, '#immediate-modal-backdrop', true);
-assert.equal(icon.dataset.windowState, 'closed');
 context.syncDockWindow(icon, '.encyclopedia-room');
 assert.equal(icon.dataset.windowState, 'open');
+assert.equal(icon['aria-expanded'], 'true');
+assert.equal(icon.dataset.used, 'true');
 book.open = false;
+context.syncDockWindow(icon, '.encyclopedia-room');
+assert.equal(icon.dataset.windowState, 'closed');
+assert.equal(icon['aria-expanded'], 'false');
+entries.clear();
 context.syncDockWindow(icon, '.encyclopedia-room');
 assert.equal(icon.dataset.windowState, 'closed');
 """)
@@ -364,49 +356,6 @@ if (JSON.stringify(Object.keys(store.state.slots)) !== '["s2"]') throw new Error
 store.applyBattleState({ ...newRound, round: 3, slots: { s3: { actor_id: 'a' } }, timeline: ['s3'] });
 store.setState({ round: 3, phase: 'select' });
 if (JSON.stringify(Object.keys(store.state.slots)) !== '["s3"]') throw new Error('slots first: ' + JSON.stringify(store.state.slots));
-""")
-
-
-def test_resolve_flow_plays_and_completes_round_one_of_the_next_combat():
-    # 戦闘終結後の次の戦闘は同じ battle_id で Round 1 から始まる。
-    # 前の戦闘の Round 1 の演出表示・完了記録を引き継がず、演出開始と完了通知を再び行う。
-    _run_node(r"""
-import { ResolveFlowPanel } from './static/js/battle/components/ResolveFlowPanel.js';
-
-globalThis.store = { state: {} };
-const flow = new ResolveFlowPanel();
-flow._renderStep = () => {};
-flow._removePanel = () => {};
-const intros = [];
-const enqueue = flow._enqueueBattleStartIntro.bind(flow);
-flow._enqueueBattleStartIntro = (key) => { if (!flow._introShownRounds.has(key)) intros.push(key); return enqueue(key); };
-const completions = [];
-const complete = flow._emitResolveFlowCompleted.bind(flow);
-flow._emitResolveFlowCompleted = (state) => {
-  const key = flow._roundStateKey(state);
-  const before = flow._completionEmittedRounds.has(key);
-  const result = complete(state);
-  if (!before && flow._completionEmittedRounds.has(key)) completions.push(key);
-  return result;
-};
-
-const snapshot = (round, phase, status) => ({
-  mode: 'battle', battle_id: 'battle_R', round, phase,
-  resolveTrace: [], resolvePresentation: { status, round },
-});
-const combat = [
-  snapshot(1, 'select', 'idle'),
-  snapshot(1, 'resolve_single', 'playing'),
-  snapshot(1, 'round_end', 'completed'),
-];
-const sequence = [...combat, snapshot(0, 'round_end', 'completed'), ...combat];
-for (const state of sequence) {
-  globalThis.store.state = state;
-  flow._onStateUpdated(state);
-}
-if (intros.length !== 2 || completions.length !== 2) {
-  throw new Error(`expected intro and completion in both combats: ${JSON.stringify({ intros, completions })}`);
-}
 """)
 
 

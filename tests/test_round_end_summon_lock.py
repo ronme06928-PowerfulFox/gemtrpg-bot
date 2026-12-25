@@ -16,7 +16,7 @@ def _patch_round_end(monkeypatch, state):
 
 
 def _ally(char_id="a1", name="Ally"):
-    return {"id": char_id, "name": name, "hp": 20, "x": 0, "y": 0, "states": [], "special_buffs": []}
+    return {"id": char_id, "name": name, "hp": 20, "post": 0, "states": [], "special_buffs": []}
 
 
 def test_round_end_waits_for_pending_entries(monkeypatch):
@@ -80,8 +80,7 @@ def test_process_full_round_end_ignores_actor_waiting_until_next_round(monkeypat
                 "name": "Ally",
                 "type": "ally",
                 "hp": 20,
-                "x": 0,
-                "y": 0,
+                "post": 0,
                 "is_escaped": False,
                 "states": [],
                 "special_buffs": [],
@@ -91,8 +90,7 @@ def test_process_full_round_end_ignores_actor_waiting_until_next_round(monkeypat
                 "name": "鉄の小蜘蛛",
                 "type": "ally",
                 "hp": 30,
-                "x": 1,
-                "y": 0,
+                "post": 0,
                 "is_escaped": False,
                 "is_summoned": summoned,
                 "can_act_from_round": 2,
@@ -125,8 +123,8 @@ def test_process_full_round_end_ignores_unplaced_actor(monkeypatch):
         "round": 1,
         "is_round_ended": False,
         "characters": [
-            {"id": "placed", "name": "Placed", "hp": 20, "x": 0, "y": 0, "states": [], "special_buffs": []},
-            {"id": "unplaced", "name": "Unplaced", "hp": 20, "x": 0, "y": -1, "states": [], "special_buffs": []},
+            {"id": "placed", "name": "Placed", "hp": 20, "post": 0, "states": [], "special_buffs": []},
+            {"id": "unplaced", "name": "Unplaced", "hp": 20, "post": None, "states": [], "special_buffs": []},
         ],
         "timeline": [{"char_id": "placed", "acted": True}],
         "battle_state": {},

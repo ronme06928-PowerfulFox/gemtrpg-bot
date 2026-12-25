@@ -66,7 +66,7 @@ board.destroy();
 @pytest.mark.parametrize("revert", [False, True])
 def test_frozen_board_adopts_latest_image_after_all_locks_release(revert):
     run_node(SETUP + "const revert = " + json.dumps(revert) + r""";
-board.freeze('round-start');
+board.freeze('resolve-opening');
 board.freeze('resolve-flow');
 const intermediate=structuredClone(initial);
 intermediate.characters[0].image='intermediate.png';
@@ -78,7 +78,7 @@ latest.logs=['latest log'];
 receive(latest);
 assert.deepEqual(board.state.characters,initial.characters,'freeze must retain visible images');
 assert.equal(published.length,0);
-board.release('round-start');
+board.release('resolve-opening');
 assert.equal(published.length,0,'remaining lock must keep board frozen');
 board.release('resolve-flow');
 assert.deepEqual(board.state.characters,latest.characters,'release must not restore an intermediate image');
@@ -98,47 +98,3 @@ assert.equal(board.state,store.state);
 assert.deepEqual(board.state.logs,['new log']);
 board.destroy();
 """)
-
-
-@pytest.mark.parametrize("old_url,new_url", [
-    ("https://example.com/token.png?old=1", "https://example.com/token.png"),
-    ("images/old.png", "images/new.png"),
-    ("images/same.png", "images/same.png"),
-    (None, "images/new.png"),
-    ("images/old.png", ""),
-])
-def test_existing_token_image_tracks_exact_url_and_placeholder(old_url, new_url):
-    script = "const [oldUrl,newUrl] = " + json.dumps([old_url, new_url]) + r""";
-import fs from 'node:fs';
-import vm from 'node:vm';
-import assert from 'node:assert/strict';
-let writes=0;
-const body={children:[], querySelector(tag){return this.children.find(el=>el.tag===tag)||null;},
-  prepend(el){this.children.unshift(el);}};
-function element(tag){
-  let src='';
-  return {tag,style:{},textContent:'',getAttribute(name){return name==='src'?src:null;},
-    get src(){return new URL(src,'https://app.example/').href;},
-    set src(value){src=value;writes++;},
-    remove(){body.children.splice(body.children.indexOf(this),1);}};
-}
-if(oldUrl){const img=element('img');img.src=oldUrl;body.prepend(img);}
-else {body.prepend(element('span'));}
-writes=0;
-const context={console,document:{createElement:element}};
-context.window=context;
-vm.createContext(context);
-vm.runInContext(fs.readFileSync('static/js/visual/visual_map.js','utf8'),context);
-const token={style:{},classList:{add(){},remove(){}},
-  querySelector(selector){return selector==='.token-body'?body:null;}};
-context.updateTokenVisuals(token,{name:'Alpha',image:newUrl});
-if(newUrl){
-  assert.equal(body.querySelector('img')?.getAttribute('src'),newUrl);
-  assert.equal(body.querySelector('span'),null);
-  assert.equal(writes,oldUrl===newUrl?0:1,'same relative URL must not reload');
-}else{
-  assert.equal(body.querySelector('img'),null);
-  assert.equal(body.querySelector('span').textContent,'A');
-}
-"""
-    run_node(script)

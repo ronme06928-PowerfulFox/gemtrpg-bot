@@ -95,7 +95,10 @@ def check_fog(host, player, title, photos, contrasts):
         enter_node(host)
         expect(host.locator(FOG)).to_have_count(0)
         result = battle(host,title)
-        finish_reward(host,result)
+        if result.get("reward"):
+            finish_reward(host,result)
+        else:
+            click(host,"地図へ戻る")
         expected = host.locator(f'.hollow-map-row.is-revealing[data-floor="{floor+2}"]')
         expect(expected).to_be_visible()
         if floor == 1:
@@ -193,6 +196,12 @@ def final_boss(browser, credentials, title, photos, contrasts, *, reduced):
     else:
         contrasts.extend(host.evaluate(CONTRAST,[[".hollow-depth-tier.is-cleared i","backgroundColor"]]))
     enter_node(host)
+    for page in (host,player):
+        expect(page.locator(".map-token.is-boss")).to_have_count(1)
+        expect(page.locator(".prep-bar:visible")).to_have_count(0)
+    if not reduced:
+        host.wait_for_timeout(1500)
+        shot(photos,host,"1280-ボスの枠")
     run = battle(host,title)
     finish_reward(host,run)
     for page in (host,player):

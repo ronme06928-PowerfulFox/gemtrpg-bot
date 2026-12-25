@@ -152,13 +152,13 @@
   - `manager/battle/core.py::process_simple_round_end`
 - 単体対象のチーム制約:
   - サーバー: `events/battle/common_routes.py` で `target_scope` 検証
-  - UI: `static/js/battle/components/DeclarePanel.js` で候補フィルタ
+  - UI: `static/js/battle/core/declare_rules.js` で対象との適合を判定
   - Resolve: `target_scope=ally` のスキルは redirect に参加せず、同一陣営相互指定でも `clash` を組まず `one_sided` 扱い
 
 ### 2.7 UI表示仕様（利用者向け）
 
-- 付与スキルはキャラクター詳細の `Skills` 一覧で黄色系に強調表示される
-- 付与スキルをクリックしたスキル詳細では、上部に付与状態バッジを表示する
+- 付与スキルは、キャラクター詳細のスキル一覧に「付与」の印を付ける。戦闘の盤面では、残りラウンドか残り回数も札に出す
+- 探索などで開く詳細の窓では、スキルを押した先の上部に付与状態バッジを表示する
   - `付与スキル`
   - `残りX R`（`duration_rounds` の時）
   - `残りX回`（`usage_count` の時）
@@ -173,6 +173,7 @@
 
 - 召喚体は召喚されたラウンドでは行動不可
 - 次の `RoundStart` から通常通りスロット生成され、行動可能になる
+- 陣営の空いた一番小さい番号に出る。両陣営とも10人までで、空きがなければ召喚は失敗し、理由をログに出す（[D01「並びと配置」](D01_Play_Mode_Specs.md)）
 - 召喚体は「永続」または「一定ラウンド継続」を設定可能。通常ルームでは戦闘突入時にどちらも保持し、戦闘終結時に除去する（2026-10-21 D25変更、C1）。
 
 ### 3.2 データ定義（推奨）
@@ -225,7 +226,7 @@
 ### 3.7 UI上の扱い（利用者向け）
 
 - 期限切れで消滅した召喚体、および戦闘不能になった召喚体は、未配置モーダルに表示しない
-- 召喚体の継続情報はキャラクター詳細の「特殊効果 / バフ」内に表示する
+- 召喚体の継続情報はキャラクター詳細の「特殊効果 / バフ」（戦闘の盤面では状態の一覧の「バフ」）に表示する
   - `duration_rounds` のみ `残りX R` を表示
   - `permanent` はラウンド数を表示しない
 
@@ -440,7 +441,7 @@
 - 宣言検証: `events/battle/common_routes.py`
 - 単体解決/自動防御消費: `manager/battle/resolve_auto_single_phase.py`
 - ラウンド終了時回復: `manager/battle/common_manager.py`
-- 宣言UI: `static/js/battle/components/DeclarePanel.js`
+- 宣言UI: `static/js/battle/core/declare_rules.js`（候補）、`static/js/battle/board/hand.js`（表示）
 
 ---
 
@@ -468,7 +469,7 @@
   - `manager/battle/condition_eval.py`
   - `manager/battle/skill_effect_helpers.py`
   - `manager/battle/effect_handlers/custom/burst.py`
-  - `static/js/modals.js`
+  - `static/js/common/character_parts.js`
 - 対象テスト:
   - `tests/test_stack_resource_variants.py`
   - `tests/test_rupture_burst_consumption.py`
@@ -540,7 +541,7 @@
 
 - `Bu-31 + blood_plasma` は表示上 `Bu-48`（凝魔-血漿）として扱う
 - `Bu-30 + burst_guidance系` は表示上 `Bu-49`（蓄力-誘爆）として扱う
-- 対象実装: `static/js/modals.js`
+- 対象実装: `static/js/common/character_parts.js`
 
 ## 6. JSONビルダー運用（スタックVariant）
 

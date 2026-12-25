@@ -1,0 +1,270 @@
+/* 戦闘の画面の配分。左にドック、上に天幕、中央に盤面、下に操作の帯。 */
+#battle-stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  margin-left: 65px;
+}
+
+#map-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: clip; /* hidden だと、画面の外の速度へフォーカスが移った時に中身がずれる */
+  background: var(--ui-board-ground);
+}
+
+#visual-battle-container[data-view="exploration"] #battle-stage,
+#visual-battle-container:not([data-view="exploration"]) #exploration-viewport { display: none; }
+
+#exploration-viewport {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  cursor: grab;
+}
+
+/* 右の列。戦闘の画面では畳み、開くと盤面の右に重なる。盤面の大きさは変えない。 */
+#visual-battle-container[data-view="battle"]:not([data-hollow-screen]:not([data-hollow-screen="battle"])) #visual-sidebar {
+  position: absolute;
+  inset: 0 0 44px auto;
+  z-index: 930;
+  display: none;
+  width: 350px;
+  box-shadow: var(--ui-shadow-panel);
+}
+
+#visual-battle-container[data-view="battle"].is-chat-open #visual-sidebar { display: flex !important; }
+/* 手札が出ている間は、その上までに収める。右端の「解決開始」と札を隠さない。 */
+#visual-battle-container[data-view="battle"]:has(#map-viewport:not(.is-resolving) #battle-hand:not([hidden])) #visual-sidebar {
+  bottom: calc(44px + var(--hand-height)) !important;
+}
+
+/* 下の帯 */
+#battle-bar {
+  display: flex;
+  flex: 0 0 44px;
+  gap: 8px;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 0 10px;
+  color: var(--ui-text);
+  background: var(--ui-bg);
+  border-top: 1px solid var(--ui-gold);
+}
+
+#battle-bar .room-op:not(.map-btn) { flex: none; padding: 6px 10px; }
+#map-controls { display: flex; flex: none; gap: 4px; }
+.map-btn { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 5px; font-size: 18px; cursor: pointer; }
+.map-btn[hidden] { display: none; }
+.map-btn > .dock-glyph { width: 24px; height: 24px; margin: auto; }
+#exploration-controls .map-btn { width: 40px; height: 40px; font-size: 20px; }
+.map-control-group { display: flex; gap: 5px; align-items: center; }
+
+#battle-round {
+  flex: none;
+  min-width: 92px;
+  color: var(--ui-focus);
+  font: 700 15px var(--ui-head-font);
+  letter-spacing: .06em;
+  text-align: center;
+  white-space: nowrap;
+}
+
+#battle-prep-actions { flex: 1; min-width: 0; }
+#battle-session-actions { display: flex; flex: none; gap: 8px; }
+#battle-chat-btn { position: relative; }
+
+/* 再生の操作。出ている間は、視点の操作の場所を使う。 */
+#battle-replay { display: flex; flex: none; gap: 8px; align-items: center; font-size: 13px; }
+#battle-replay :disabled { opacity: .45; }
+#battle-replay [name="toggle"] { min-width: 64px; }
+.replay-count { min-width: 56px; color: var(--ui-focus); font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+.replay-who { color: var(--ui-sub); white-space: nowrap; }
+.replay-who:empty { display: none; }
+#battle-bar:has(#battle-replay) #map-controls { display: none; }
+
+#battle-chat-btn[data-unread]::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--ui-bg);
+  border-radius: 50%;
+  background: var(--ui-gold-strong);
+}
+
+#battle-chat-btn[aria-expanded="true"] { box-shadow: inset 0 0 0 1px var(--gem-role); }
+
+/* 盤面。#game-map は移動だけ、背景は倍率も変える。駒は board.js が倍率に合わせて置き直す。 */
+#game-map {
+  position: absolute;
+  inset: 0;
+  will-change: transform; /* 動かすたびに全ての駒と影を描き直さない */
+}
+
+#map-viewport.is-zoomed #game-map { cursor: grab; }
+#map-viewport.is-panning #game-map { cursor: grabbing; }
+
+#map-backdrop {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+#map-backdrop canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#map-near { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+
+#map-near::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 75% 70% at 50% 58%, transparent 60%, var(--ui-board-vignette));
+}
+
+.map-pillar {
+  position: absolute;
+  top: -2%;
+  display: none;
+  width: clamp(30px, 3.2%, 60px);
+  height: 104%;
+  fill: var(--ui-board-pillar);
+}
+
+.map-pillar.is-left { left: -6px; }
+.map-pillar.is-right { right: -6px; }
+#map-viewport.has-pillars:not(.is-zoomed) .map-pillar { display: block; }
+
+/* 矢印 */
+#map-arrow-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.arrow { --arrow: var(--ui-board-ally-line); --arrow-width: 3; }
+.arrow.is-enemy { --arrow: var(--ui-board-enemy-line); --arrow-width: 2; opacity: .75; }
+.arrow.is-match { --arrow: var(--ui-board-match-line); --arrow-width: 3.5; }
+.arrow.is-read { --arrow-width: 4; opacity: 1; }
+.arrow.is-dim { opacity: .23; }
+.arrow-edge, .arrow-line { fill: none; stroke-linecap: round; }
+.arrow-edge { stroke: var(--ui-board-line-edge); stroke-width: 6; }
+.arrow-line { stroke: var(--arrow); stroke-width: var(--arrow-width); }
+.arrow.is-enemy .arrow-line { stroke-dasharray: 3 5; }
+.arrow.is-draft .arrow-line { stroke-dasharray: 9 5; animation: arrow-flow .6s linear infinite; }
+.arrow-head { fill: var(--arrow); stroke: var(--ui-board-line-edge); }
+@keyframes arrow-flow { to { stroke-dashoffset: -14; } }
+
+/* 天幕。中央から外へ、威力・技名（下に人物と速度）・文。3行以上の文だけ下へ伸びる。 */
+#battle-canopy {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 148px minmax(0, 1fr);
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 2px 0;
+  background: var(--ui-board-canopy);
+  border-bottom: 1px solid var(--ui-gold);
+  box-shadow: 0 6px 16px var(--ui-board-vignette);
+  color: var(--ui-piece-text);
+  pointer-events: none;
+}
+
+#battle-canopy[hidden], .canopy-center[hidden], .canopy-skill[hidden] { display: none; }
+
+.canopy-skill {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template: minmax(22px, auto) minmax(18px, auto) / minmax(0, 1fr) auto 66px;
+  column-gap: 10px;
+  align-items: center;
+  padding-left: 12px;
+  color: var(--ui-piece-ally);
+  text-align: right;
+}
+
+.canopy-skill:last-child {
+  grid-area: 1 / 3;
+  grid-template-columns: 66px auto minmax(0, 1fr);
+  padding: 0 12px 0 0;
+  color: var(--ui-piece-enemy);
+  text-align: left;
+}
+
+.canopy-skill :is(b, small) {
+  grid-column: 2;
+  max-width: clamp(110px, 13vw, 230px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.canopy-skill b { align-self: end; color: var(--ui-piece-text); font: 700 16px/21px var(--ui-head-font); }
+.canopy-skill small { align-self: start; font-size: 12px; line-height: 16px; }
+
+.canopy-skill strong {
+  grid-area: 1 / 3 / 3 / 4;
+  font: 700 21px/1 Georgia, serif;
+  font-variant-numeric: lining-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.canopy-skill:last-child strong { grid-column: 1; }
+
+.canopy-fx {
+  grid-area: 1 / 1 / 3 / 2;
+  max-height: 72px;
+  overflow: hidden;
+  color: var(--ui-piece-text);
+  font-size: 12.5px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.canopy-skill:last-child .canopy-fx { grid-column: 3; }
+.canopy-fx > span { margin-right: 9px; }
+
+.canopy-fx .glossary-term { color: inherit; border-bottom-color: currentColor; }
+
+.canopy-fx i {
+  display: inline-block;
+  margin-right: 5px;
+  padding: 0 4px;
+  color: var(--ui-piece-fp);
+  background: color-mix(in srgb, var(--ui-piece-fp) 12%, transparent);
+  border-left: 2px solid var(--ui-piece-fp);
+  font: 700 11px/15px sans-serif;
+}
+
+.canopy-center {
+  grid-area: 1 / 2;
+  align-self: stretch;
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  color: var(--ui-piece-fp);
+  border-inline: 1px solid var(--ui-line);
+  text-align: center;
+}
+
+.canopy-center small { font-size: 12px; line-height: 16px; }
+
+.canopy-center b {
+  --grade: var(--ui-piece-fp);
+  overflow: hidden;
+  color: var(--grade);
+  font: 700 13px/21px var(--ui-head-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.canopy-center b:is([data-grade$="利"], [data-grade="拮抗"]) { font-size: 18px; letter-spacing: .1em; }
+.canopy-center b[data-grade$="有利"] { --grade: var(--ui-piece-ally); }
+.canopy-center b[data-grade$="不利"] { --grade: var(--ui-piece-down); }
+
+@media (prefers-reduced-motion: reduce) {
+  .arrow.is-draft .arrow-line { animation: none; }
+}

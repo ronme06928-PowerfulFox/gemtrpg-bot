@@ -14,6 +14,15 @@
         '/static/audio/dice-roll.mp3'
     ];
     const EFFECT_SOURCES = Object.freeze({
+        roll: '/static/audio/dice-roll.mp3',
+        reroll: '/static/audio/dice-reroll.mp3',
+        rise: '/static/audio/rise.mp3',
+        cut: '/static/audio/cut.mp3',
+        sweep: '/static/audio/sweep.mp3',
+        swing: '/static/audio/swing.mp3',
+        blow: '/static/audio/blow.mp3',
+        rush: '/static/audio/rush.mp3',
+        thrust: '/static/audio/thrust.mp3',
         'gem-blessing': '/static/audio/gem-blessing.mp3'
     });
     const effectSources = new Set(Object.values(EFFECT_SOURCES));
@@ -294,26 +303,30 @@
         }
     }
 
-    function scheduleNamedBuffer(src, buffer, at) {
+    function scheduleNamedBuffer(src, buffer, at, { gain: level, rate, pan }) {
         const stamp = audioContext.getOutputTimestamp?.();
         const now = audioContext.currentTime;
         const when = Math.max(now, stamp?.performanceTime > 0
             ? stamp.contextTime + (at - stamp.performanceTime) / 1000
             : now + (at - performance.now()) / 1000);
-        const end = when + buffer.duration;
+        const end = when + buffer.duration / rate;
         const overlaps = [...namedVoices].filter(v => v.src === src && v.when < end && v.end > when);
         if (overlaps.length >= POOL_SIZE_PER_SOURCE) return null;
 
         const source = audioContext.createBufferSource();
         const gain = audioContext.createGain();
+        const place = audioContext.createStereoPanner();
         source.buffer = buffer;
-        gain.gain.value = volume;
+        source.playbackRate.value = rate;
+        gain.gain.value = volume * level;
+        place.pan.value = pan;
         const release = () => {
             if (!namedVoices.delete(voice)) return;
             source.disconnect();
             gain.disconnect();
+            place.disconnect();
         };
-        const voice = { src, when, end, gain, cancel() {
+        const voice = { src, when, end, gain, level, cancel() {
             if (!namedVoices.has(voice)) return;
             source.stop();
             release();
@@ -322,7 +335,8 @@
         source.onended = release;
         try {
             source.connect(gain);
-            gain.connect(audioContext.destination);
+            gain.connect(place);
+            place.connect(audioContext.destination);
             source.start(when);
         } catch (error) {
             release();
@@ -331,7 +345,7 @@
         return voice.cancel;
     }
 
-    function scheduleNamedHtml(src, at) {
+    function scheduleNamedHtml(src, at, { gain, rate }) {
         const pool = ensureSourcePool(src);
         let audio;
         const release = () => {
@@ -350,7 +364,8 @@
                 audio = availableAudio(pool);
                 if (!audio) return release();
                 audio.addEventListener('ended', release, { once: true });
-                await restartHtmlAudio(audio, volume);
+                audio.playbackRate = rate;
+                await restartHtmlAudio(audio, Math.min(1, volume * gain));
             } catch (_error) {
                 release();
             }
@@ -359,18 +374,19 @@
         return voice.cancel;
     }
 
-    function playNamed(name, at) {
+    /** gain は音量設定への倍率、rate は速さと高さ、pan は左右（−1〜1）。素材のない名前は鳴らさない。 */
+    function playNamed(name, at, { gain = 1, rate = 1, pan = 0 } = {}) {
         if (!canPlayEffect() || !Object.prototype.hasOwnProperty.call(EFFECT_SOURCES, name)) return null;
         const src = EFFECT_SOURCES[name];
         const buffer = effectBuffers.get(src);
         if (buffer && audioContext.state === 'running') {
             try {
-                return scheduleNamedBuffer(src, buffer, at);
+                return scheduleNamedBuffer(src, buffer, at, { gain, rate, pan });
             } catch (_error) {
                 // A browser can reject Web Audio even after decoding.
             }
         }
-        return scheduleNamedHtml(src, at);
+        return scheduleNamedHtml(src, at, { gain, rate });
     }
 
     function stopNamedSounds() {
@@ -520,7 +536,7 @@
             persist(STORAGE_KEYS.volume, String(volume));
             updateAllPoolVolumes();
             namedVoices.forEach(voice => {
-                if (voice.gain) voice.gain.gain.value = volume;
+                if (voice.gain) voice.gain.gain.value = volume * voice.level;
             });
         }
         return volume;
@@ -580,6 +596,7 @@
         effectSources: EFFECT_SOURCES,
         canPlayEffect,
         playNamed,
+        stopNamed: stopNamedSounds,
         configure,
         getSettings,
         setEnabled,

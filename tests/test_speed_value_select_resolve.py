@@ -62,8 +62,7 @@ def test_select_resolve_round_start_uses_speed_modifier(monkeypatch):
         "name": "ActorA",
         "type": "ally",
         "hp": 100,
-        "x": 1,
-        "y": 1,
+        "post": 0,
         "is_escaped": False,
         "params": [
             {"label": "敏捷", "value": 12},
@@ -266,7 +265,7 @@ def test_round_start_routes_share_speed_rolls_and_only_break_ties(monkeypatch, r
         "round": 0,
         "combat_phase": "active",
         "characters": [
-            {"id": actor, "name": actor, "type": team, "x": index, "y": 1, "hp": 100,
+            {"id": actor, "name": actor, "type": team, "post": index, "hp": 100,
              "params": [{"label": "敏捷", "value": 13}, {"label": "速度スタイル", "value": style}]}
             for index, (actor, team, style) in enumerate(
                 (("A", "ally", "標準"), ("B", "enemy", "堅実"), ("C", "enemy", "奔放")), 1

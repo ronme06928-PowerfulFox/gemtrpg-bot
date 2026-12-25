@@ -29,6 +29,86 @@ export function targetScopeFromSkillTags(skill, rule) {
     return 'enemy';
 }
 
+/** 特記処理の中身。 */
+export function extractRuleData(skill) {
+    if (!skill || typeof skill !== 'object') return null;
+    if (skill.rule_data && typeof skill.rule_data === 'object') return skill.rule_data;
+
+    const ruleKeys = Object.keys(skill).filter((k) => {
+        const key = String(k || '');
+        const lower = key.toLowerCase();
+        return lower.includes('rule')
+            || lower.includes('special')
+            || key.includes('特記処理');
+    });
+    for (const key of ruleKeys) {
+        const raw = skill[key];
+        if (!raw) continue;
+        if (typeof raw === 'object') return raw;
+        if (typeof raw === 'string' && raw.trim().startsWith('{')) {
+            try {
+                return JSON.parse(raw);
+            } catch (_) {
+                // no-op
+            }
+        }
+    }
+
+    // Fallback: parse any JSON-like field and pick one that looks like rule JSON.
+    for (const key of Object.keys(skill)) {
+        const raw = skill[key];
+        if (typeof raw !== 'string') continue;
+        const trimmed = raw.trim();
+        if (!trimmed.startsWith('{')) continue;
+        try {
+            const parsed = JSON.parse(trimmed);
+            if (
+                parsed
+                && typeof parsed === 'object'
+                && (
+                    Array.isArray(parsed.cost)
+                    || Array.isArray(parsed.effects)
+                    || Array.isArray(parsed.tags)
+                    || typeof parsed.deals_damage === 'boolean'
+                    || parsed.target_scope !== undefined
+                    || parsed.target_team !== undefined
+                )
+            ) {
+                return parsed;
+            }
+        } catch (_) {
+            // no-op
+        }
+    }
+    return null;
+}
+
+/** 技の対象：self・ally・enemy・any。 */
+export function targetScopeOfSkill(skill) {
+    if (!skill) return 'enemy';
+    const rule = extractRuleData(skill) || {};
+    const candidates = [
+        skill.target_scope,
+        skill.targetScope,
+        skill.target_team,
+        skill.targetTeam,
+        rule.target_scope,
+        rule.targetScope,
+        rule.target_team,
+        rule.targetTeam
+    ];
+    for (const raw of candidates) {
+        const text = String(raw || '').trim().toLowerCase();
+        if (!text) continue;
+        if (['self', 'self_only', 'caster', '自分', '自分対象', '自身', '自己対象'].includes(text)) return 'self';
+        if (['enemy', 'enemies', 'foe', 'opponent', 'opponents', '敵', '敵対', 'opposing_team', '相手陣営', '相手陣営対象', '相手陣営指定'].includes(text)) return 'enemy';
+        if (['ally', 'allies', 'friend', 'friends', '味方', '味方対象', '味方指定', '同陣営', '同陣営対象', '同陣営指定', 'same_team'].includes(text)) return 'ally';
+        if (['any', 'all', 'both', '全体', 'all_targets'].includes(text)) return 'any';
+    }
+
+    return targetScopeFromSkillTags(skill, rule);
+}
+
 const massTypes = new Map([
     ['mass_summation', 'mass_summation'], ['summation', 'mass_summation'],
     ['sum', 'mass_summation'], ['広域-合算', 'mass_summation'], ['合算', 'mass_summation'],

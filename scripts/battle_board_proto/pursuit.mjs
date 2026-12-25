@@ -1,5 +1,6 @@
 import { homes, mix, smooth } from './scene.mjs'
-import { trackField } from './field_camera.mjs'
+import { aimAt, trackField } from './field_camera.mjs'
+import { unobscured } from './footing.mjs'
 
 // 仕掛ける人物と到達する足元。画面上の対決位置とは別に保持する。
 const moves = [[0, 658, 487], [3, 815, 354], [1, 350, 420], [2, 193, 396]]
@@ -40,8 +41,9 @@ function rollFace(m, id, min, max, elapsed) {
   return min + (value - min + offset + width) % width
 }
 
-function skillLabels(actors, m, index, phase, elapsed) {
-  return (m.skills ?? skills[index]).map((skill, id) => {
+function skillLabels(actors, m, index, phase, elapsed, play) {
+  const source = play?.sides.map(p => p.name && [p.name, p.min, p.max]) ?? m.skills ?? skills[index]
+  return source.map((skill, id) => {
     if (!skill) return { alpha: 0, y: 0 }
     const [name, min, max] = skill
     const a = actors[id], moving = a.key === m.lead
@@ -51,9 +53,11 @@ function skillLabels(actors, m, index, phase, elapsed) {
     // 打ち合い中は頭上の基準位置を固定し、反動や足取りを拾わない。
     const anchor = phase(m.reveal, 30)
     const x = mix(a.x, 600 - a.dir * 194, anchor)
-    const y = mix(a.ground - a.h - 63, 110, anchor)
-    return { name, min, max, face: rollFace(m,id,min,max,Math.max(0,elapsed)), alpha: appear * (1 - phase(m.back, m.quickCamera ? 6 : 18)),
-      x: Math.min(1065, Math.max(135, x)), y: Math.max(84, y) }
+    // 複数のダイスは技名の下に並べるので、その分だけ上げる。
+    const y = mix(a.ground - a.h - (play ? 96 : 63), play ? (m.boss ? 88 : 100) : 110, anchor)
+    return { name, min, max, face: play ? play.sides[id].power : rollFace(m,id,min,max,Math.max(0,elapsed)),
+      alpha: appear * (play?.sides[id].shown ?? 1) * (1 - phase(m.back, m.quickCamera ? 6 : 18)),
+      x: Math.min(1065, Math.max(135, x)), y: Math.min(520, Math.max(84, y)) }
   })
 }
 
@@ -77,8 +81,10 @@ export function follow(t, s, order) {
   const quickExit = m.quickCamera && index + 1 < t.matches.length
   const exit = phase(back, quickExit ? 7 : 38)
   const reform = phase(t.reform, 68)
-  const world = m.before.map((point, key) => point.map((n, j) =>
-    mix(mix(n, m.after[key][j], run), t.formation[key][j], reform)))
+  const world = m.before.map((point, key) => {
+    const at = key === lead ? point.map((n, j) => mix(n, m.after[key][j], run)) : point
+    return at.map((n, j) => mix(n, t.formation[key][j], reform))
+  })
 
   // カメラは直前の対決地点から次の仕掛け手に渡し、走る方向へ少し先回りする。
   const center = match => (match.after[match.pair[0]][0] + match.after[match.pair[1]][0]) / 2
@@ -135,9 +141,22 @@ export function follow(t, s, order) {
       angle: mix(moving ? a.dir * (field ? .065 : .13) * Math.sin(run * Math.PI) : 0, a.angle || 0, blend),
       alpha: a.id >= 2 ? 1 - .96 * focus : moving ? 1 : 1 - .38 * cue * (1 - run) }
   })
+  if (s.play && trackedField) {
+    // 当たる所は、押された後の姿ではなく足元の位置から決める。
+    const {dir} = s.impact, aim = aimAt(actors,dir > 0 ? 0 : 1), [x,y] = actors[dir > 0 ? 1 : 0].home
+    s.impact = {...s.impact,x:x-dir*32*aim.size,y:y-137*aim.size,size:s.impact.size*aim.size*1.1}
+  }
+  // 場面の切り替わりをまたいで、対決に出ている度合いを前の二人から次の二人へ渡す。
+  const [gone, comes] = f >= back ? [m, t.matches[index + 1]] : [t.matches[index - 1], m]
+  const hand = smooth((f - (gone?.back ?? 0)) / ((comes?.depart ?? t.reform) - (gone?.back ?? 0)))
+  const star = world.map((_, key) => mix(gone?.pair.includes(key) ? 1 : 0, comes?.pair.includes(key) ? 1 : 0, hand))
+  const arrived = world.map((_, key) => t.matches.findLastIndex((at, i) => i <= index && !at.far && at.lead === key))
+  // 控えは、対決が替わる間も薄いまま保つ。
+  const quiet = smooth(f / t.matches[0].depart) * (1 - (done ? exit : 0))
+  const clear = unobscured(actors, star, arrived).reduce((list, n, i) => (list[actors[i].key] = n, list), [])
   const power = dash ? elapsed + 32 : s.power
   const roll = dash ? f - m.rollStart : power - 32
-  const labels = field ? skillLabels(actors, m, index, phase, roll) : null
+  const labels = field ? skillLabels(actors, m, index, phase, roll, s.play) : null
   let duel = null
   if (m.hold) {
     const sinceContact = f - m.contact, sinceBreak = f - (m.hit - 22)
@@ -148,7 +167,7 @@ export function follow(t, s, order) {
     duel = { sinceContact, sinceBreak, crack, force, push }
     if (!m.kind) for (const a of actors.slice(0, 2)) a.x += push
   }
-  return { ...s, duel, power, roll, world, lead, actors, camera: trackedField?.camera, zoom, pan, tilt, window, focus, cue, labels, step: run,
+  return { ...s, clear, star, quiet, duel, power, roll, world, lead, actors, camera: trackedField?.camera, zoom, pan, tilt, window, focus, cue, labels, step: run,
     u: .36 + .64 * enter, v: exit, bridge: null, next: m, nextIndex: index,
     newRound: f >= t.reform, boardInfo: 1 - phase(48, 15) + phase(t.reform + 55, 25) }
 }

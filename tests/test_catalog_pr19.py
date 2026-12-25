@@ -42,7 +42,7 @@ window.localStorage={getItem(){throw Error('利用不可');},setItem(){throw Err
 vm.runInContext(fs.readFileSync('static/js/master_data/skill_effects.js','utf8'),context);
 assert.doesNotMatch(window.CatalogSkillEffects.typeControl('APPLY_STATE',schemas),/APPLY_STATE）/);
 const preview=model.preview({...model.defaults(),コスト:'[[W-19|使用時]]'});
-assert.doesNotMatch(preview,/skill-picker-card/);assert.match(preview,/ゲームでの見え方/);assert.doesNotMatch(preview,/\[\[W-/);
+assert.doesNotMatch(preview,/skill-card/);assert.match(preview,/ゲームでの見え方/);assert.doesNotMatch(preview,/\[\[W-/);
 """)
 
 

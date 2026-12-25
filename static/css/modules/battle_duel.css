@@ -1,0 +1,39 @@
+/* 対決の再生。駒の立ち絵だけを動かし、速度・足元の情報・宣言の背景は隠す。 */
+.duel-layer { position: absolute; pointer-events: none; }
+#duel-far { inset: 0; width: 100%; height: 100%; }
+#duel-floor { top: 0; height: 100%; }
+#duel-far, #duel-floor { transform-origin: 0 0; will-change: transform; }
+
+.is-dueling :is(#map-backdrop, #map-near) { visibility: hidden; }
+.is-dueling #game-map { pointer-events: none; }
+.is-dueling .map-token :is(.slot-badge-container, .piece-info) { opacity: 0; transition: none; }
+.map-token :is(.slot-badge-container, .piece-info) { transition: opacity .3s; }
+
+/* 毎コマ動く絵に、影やぼかしの計算を掛けない。 */
+.is-dueling .piece-portrait { transform-origin: 50% 100%; will-change: transform; }
+.is-dueling .map-token.is-back .piece-portrait,
+.is-dueling .map-token .piece-portrait :is(img, .piece-initial) { filter: none; }
+.is-dueling .map-token.is-low .piece-portrait :is(img, .piece-initial) { filter: brightness(.77); }
+.is-dueling .map-token.is-disabled .piece-portrait :is(img, .piece-initial) { filter: grayscale(1) brightness(.78); }
+.is-dueling .map-token.is-impact .piece-portrait :is(img, .piece-initial) { filter: brightness(1.85); }
+
+/* 絵は枠より広いので、輪と台座も中央へそろえる。 */
+.is-dueling .piece-portrait::before,
+.is-dueling .piece-portrait::after { left: 50%; translate: -50%; }
+
+/* 足元の輪は、人物と一緒に大きくする。中に接地影を入れる。 */
+.is-dueling .piece-portrait[data-kind="cutout"]::before {
+  bottom: -3%;
+  width: calc(var(--piece-portrait) * .5);
+  height: 8%;
+  background: radial-gradient(ellipse, var(--ui-piece-ink), transparent 70%);
+  z-index: -1;
+}
+
+.is-dueling .is-braced .piece-portrait::before {
+  opacity: 1;
+  box-shadow: 0 0 28px var(--team), inset 0 0 18px var(--team);
+}
+
+.is-dueling .piece-portrait[data-kind="plate"] img,
+.is-dueling .piece-initial { border-width: calc(var(--piece-portrait) * .027); }

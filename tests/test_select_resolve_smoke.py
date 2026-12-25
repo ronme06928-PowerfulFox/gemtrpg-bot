@@ -28,8 +28,7 @@ def _make_actor(actor_id, team, placed=True):
         "maxHp": 100,
         "mp": 50,
         "maxMp": 50,
-        "x": 0 if placed else -1,
-        "y": 0 if placed else -1,
+        "post": 0 if placed else None,
         "is_escaped": False,
         "special_buffs": [],
         "states": [],
@@ -601,7 +600,7 @@ def test_case5b_single_attacker_dead_mid_resolve_becomes_fizzle(monkeypatch):
         one_sided_calls.append((attacker_char.get("id"), defender_char.get("id")))
         if attacker_char.get("id") == "A1":
             defender_char["hp"] = 0
-            return {"ok": True, "summary": {"damage": [], "statuses": [], "cost": {"mp": 0, "hp": 0, "fp": 0}, "logs": [], "rolls": {}}}
+            return {"ok": True, "summary": {"damage": [], "statuses": [], "cost": {"mp": 0, "hp": 0, "fp": 0}, "logs": []}}
         raise AssertionError("dead attacker slot should not execute one-sided resolve")
 
     monkeypatch.setattr(battle_core, "_resolve_one_sided_by_existing_logic", _stub_one_sided)
@@ -759,7 +758,6 @@ def test_case9_mass_individual_applies_and_consumes_participant(monkeypatch):
                 "statuses": [],
                 "flags": [],
                 "cost": {"mp": 0, "hp": 0, "fp": 0},
-                "rolls": {"power_a": 8, "power_b": 5},
             },
         }
 
@@ -773,7 +771,6 @@ def test_case9_mass_individual_applies_and_consumes_participant(monkeypatch):
                 "flags": [],
                 "cost": {"mp": 0, "hp": 0, "fp": 0},
                 "logs": [],
-                "rolls": {"total_damage": 7},
             },
         }
 
@@ -798,7 +795,6 @@ def test_case9_mass_individual_applies_and_consumes_participant(monkeypatch):
 
     mass_traces = [t for t in state["battle_state"]["resolve"]["trace"] if t["kind"] == "mass_individual"]
     assert mass_traces
-    assert any(isinstance(t.get("lines"), list) and t.get("lines") for t in mass_traces)
 
 
 def test_case10_mass_cost_is_consumed_once_on_resolve_start(monkeypatch):
@@ -882,7 +878,6 @@ def test_case12_mass_and_single_slots_complete_the_room_timeline(monkeypatch):
                 "statuses": [],
                 "flags": [],
                 "cost": {"mp": 0, "hp": 0, "fp": 0},
-                "rolls": {"power_a": 7, "power_b": 5},
             },
         }
 
@@ -895,7 +890,6 @@ def test_case12_mass_and_single_slots_complete_the_room_timeline(monkeypatch):
                 "flags": [],
                 "cost": {"mp": 0, "hp": 0, "fp": 0},
                 "logs": [],
-                "rolls": {"total_damage": 6},
             },
         }
 
@@ -1036,7 +1030,6 @@ def test_case17_select_resolve_phase_timings_are_invoked(monkeypatch):
                 "flags": [],
                 "cost": {"mp": 0, "hp": 0, "fp": 0},
                 "logs": [],
-                "rolls": {"total_damage": 0},
             },
         }
 
@@ -1277,7 +1270,6 @@ def test_case24_step_total_does_not_carry_over_when_trace_reset(monkeypatch):
                 "statuses": [],
                 "flags": [],
                 "cost": {"mp": 0, "hp": 0, "fp": 0},
-                "rolls": {"power_a": 10, "power_b": 8, "tie_break": None},
             },
         }
 
@@ -1290,7 +1282,6 @@ def test_case24_step_total_does_not_carry_over_when_trace_reset(monkeypatch):
                 "flags": [],
                 "cost": {"mp": 0, "hp": 0, "fp": 0},
                 "logs": [],
-                "rolls": {"total_damage": 0},
             },
         }
 
@@ -1343,7 +1334,6 @@ def test_case30_defense_vs_evade_becomes_no_match_and_no_fp(monkeypatch):
                 "statuses": [],
                 "flags": [],
                 "cost": {"mp": 0, "hp": 0, "fp": 0},
-                "rolls": {"power_a": 7, "power_b": 6, "tie_break": None},
             },
         }
 
@@ -1390,7 +1380,6 @@ def test_case30a_evade_vs_evade_becomes_no_match_and_skips_delegate_damage(monke
                 "statuses": [],
                 "flags": [],
                 "cost": {"mp": 0, "hp": 0, "fp": 0},
-                "rolls": {"power_a": 6, "power_b": 7, "tie_break": None},
             },
         }
 
@@ -1482,8 +1471,7 @@ def test_case30ab_target_unplaced_after_resolve_start_keeps_resolve_start_only(m
     def _stub_process_skill_effects(effects_array, timing_to_check, actor, target, target_skill_data=None, context=None, base_damage=0):
         seen_timings.append(str(timing_to_check))
         if str(timing_to_check) == "RESOLVE_START" and isinstance(target, dict):
-            target["x"] = -1
-            target["y"] = -1
+            target["post"] = None
         return 0, [], []
 
     monkeypatch.setattr(battle_core, "process_skill_effects", _stub_process_skill_effects)
@@ -1531,7 +1519,6 @@ def test_case30c_ally_target_pair_does_not_form_clash(monkeypatch):
                 "statuses": [],
                 "flags": [],
                 "cost": {"mp": 0, "hp": 0, "fp": 0},
-                "rolls": {"total_damage": 0},
             },
         }
 
@@ -1573,7 +1560,6 @@ def test_case25_one_sided_self_destruct_kills_attacker(monkeypatch):
                 "flags": [],
                 "cost": {"mp": 0, "hp": 0, "fp": 0},
                 "logs": [],
-                "rolls": {"total_damage": 0},
             },
         }
 
@@ -1581,8 +1567,7 @@ def test_case25_one_sided_self_destruct_kills_attacker(monkeypatch):
         if name == "HP":
             char["hp"] = int(value)
             if char["hp"] <= 0:
-                char["x"] = -1
-                char["y"] = -1
+                char["post"] = None
         elif name == "MP":
             char["mp"] = int(value)
         else:
@@ -1599,7 +1584,7 @@ def test_case25_one_sided_self_destruct_kills_attacker(monkeypatch):
     monkeypatch.setattr(
         battle_core,
         "broadcast_log",
-        lambda _room, message, _type="system", save=True: logs.append(str(message)),
+        lambda _room, message, *_args, **_fields: logs.append(str(message)),
     )
 
     try:

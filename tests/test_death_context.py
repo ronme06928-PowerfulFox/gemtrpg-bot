@@ -10,8 +10,7 @@ def _character(char_id, name, team, hp=10):
         "type": team,
         "hp": hp,
         "maxHp": 10,
-        "x": 0,
-        "y": 0,
+        "post": 0,
         "states": [],
         "special_buffs": [],
     }

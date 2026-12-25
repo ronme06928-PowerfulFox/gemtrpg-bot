@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 from app import create_app
-from extensions import db
+from extensions import active_room_states, db
 from models import User, OwnedCharacter
 from events import socket_char
 from manager import room_manager
@@ -50,6 +50,7 @@ def app_ctx(tmp_path):
         yield app
         db.session.remove()
         db.drop_all()
+    active_room_states.pop("room_t", None)
 
 
 def _make_emit_capture():

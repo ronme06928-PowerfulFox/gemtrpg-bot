@@ -9,7 +9,7 @@ from random import Random
 from typing import Literal
 from uuid import UUID
 
-from manager.sim.positions import assign_auto_positions
+from manager.battle.lineup import MAX_POSTS, deploy
 from manager.units.characters import build_character, skill_catalog
 from manager.units.runtime import deployment_store
 from manager.units.transfer import package_entries
@@ -44,7 +44,6 @@ def empty_room_state_for_presets() -> dict:
         "characters": [],
         "timeline": [],
         "character_owners": {},
-        "map_data": {"width": 20, "height": 15, "gridSize": 64},
         "battle_state": {
             "battle_id": "sim_test",
             "round": 0,
@@ -194,7 +193,6 @@ def build_room_state_from_presets(
     ally_formation_id: str | None = None,
     enemy_formation_id: str | None = None,
     stage_id: str | None = None,
-    anchor: dict | None = None,
     masters: dict | None = None,
 ) -> dict:
     store = copy.deepcopy(store) if isinstance(store, dict) else deployment_store(include_hollow_rewards=True)
@@ -226,5 +224,6 @@ def build_room_state_from_presets(
 
     state["characters"] = allies + enemies
     state["character_owners"] = {str(char.get("id")): "simulator" for char in state["characters"] if char.get("id")}
-    assign_auto_positions(allies, enemies, state, anchor=anchor)
+    if not all([deploy(state, char) for char in state["characters"]]):
+        raise ValueError(f"味方・敵は、それぞれ{MAX_POSTS}人までです")
     return state

@@ -34,8 +34,6 @@
 
 PR4の記録追加仕様（2026-10-29）：
 
-- `stacks`（計画57 §9-10、2026-11-03）：各解決段に `{actor_id: {before: [{status, value, name}], after: [...]}}` を記録する。攻撃側と防御側を対象とし、広域も対象1人につき1段なので同じ。出血・破裂・亀裂・戦慄・荊棘・荊棘重絡・凝魔・蓄力の順で0以外を収録する。値と表示名は付与記録と同じ `_amount` / `_grant_name` を使う。開始時（`start_step_effects`）と終了時（`_append_trace`）の写しであり、判定・戻り値は変えない。不発も前後を記録し、宝石の加護の前置きには付けない。
-  - IDだけを持つ名前未設定のバフがあっても記録できる。名前が空の場合は名前から効果を検索せず、インスタンスの効果データの扱いは通常どおり。
 - `applied.fired_effects`: 処理順の効果 `{kind: 'effect', term_id, name, actor_id, target_id, results: [{name, delta}]}` と付与 `{kind: 'grant', actor_id, target_id, name, status, delta}`（計画52 PR7）。効果名は用語図鑑の `display_name`。HPはresultsへ入れない。対応表にない効果・名称欠損・不発は省略する。
 - 付与は効果ループの変更列から、出血・破裂・亀裂・戦慄・荊棘・荊棘重絡・凝魔・蓄力の正の増分だけを記録する。名前のある効果の中の付与はその `results` に残し、付与行を重ねない。付与後すぐ消費しても付与行を残す。`status` は元の状態のアイコンキー、`name` はその時点の表示名。凝魔の `blood_plasma` はBu-48、蓄力の `burst_guidance` / `explosion_guidance` / `induce_burst` / `induced_burst` はBu-49のバフ図鑑の表示名を使う。
 - 普通の `APPLY_BUFF` で混乱が新規付与されたときはW-10（用語図鑑の名称・空のresults）を処理順に記録する。戦慄殺到による混乱はW-07のresultsに残す。状態差分から混乱を補わない。
@@ -78,11 +76,11 @@ RoundStart は次の順序で処理する。
 - 選択可能なのは行動可能キャラクターのみ（混乱・行動不能は除外）。
 - 対象キャラクターの全スロットに対し `skill_id` と `target` を選択する。
 - Resolve への進行は全対象スロットの `commit` 完了時のみ。
-- `即時発動` タグのスキルは宣言の候補に出さず、`commit`・スキル変更でもサーバーが拒否する。アクションドックの⚡の窓から実行し、実行した時点でコスト・効果を処理する。スロットを消費せず、Resolve の対象にならない。基本は1キャラクターにつき1ラウンドに1回（2026-10-20ユーザー裁定、計画46 D20）。同ラウンドの再確定はサーバーで拒否し、コスト・効果を処理しない。次ラウンドの開始成功時に `flags.immediate_action_used` を解除し、状態を配信する。
+- `即時発動` タグのスキルは宣言の候補に出さず、`commit`・スキル変更でもサーバーが拒否する。アクションドックの⚡で手札の段に開く一覧から実行し、実行した時点でコスト・効果を処理する。スロットを消費せず、Resolve の対象にならない。基本は1キャラクターにつき1ラウンドに1回（2026-10-20ユーザー裁定、計画46 D20）。同ラウンドの再確定はサーバーで拒否し、コスト・効果を処理しない。次ラウンドの開始成功時に `flags.immediate_action_used` を解除し、状態を配信する。
 - `宝石の加護` タグを持つスキルは、即時発動かどうかに関係なく、1回の戦闘（戦闘突入から戦闘終結まで）で1キャラクター1回まで（2026-10-20ユーザー裁定、計画46 D20追補。2026-10-22に即時発動以外へ拡張）。即時発動の宝石の加護スキルには1ラウンド1回の制限もかかり、両方を満たす必要がある。
   - 印 `used_gem_protect_this_battle` は実際に使ったとき、つまりコストを処理するときに立てる。即時発動は確定時、通常の宣言は Resolve で実行してコストを処理するとき（`free_cost` でコスト0でも立てる）。宣言しても実行されなかった（不発・取消）場合は立てず、その戦闘中に再び使える（2026-10-22ユーザー決定）。戦闘突入とリセットで解除する。
   - 印が立っていれば、即時発動の確定はサーバーで拒否し、コスト・効果を処理しない。⚡の一覧からも外す。
-  - 通常の宣言では `evaluate_skill_access` が使用不可とする（commit・スキル変更の拒否、宣言パネルの `usable_skill_ids`）。同じキャラクターの別スロットが同じラウンドに宝石の加護スキルを確定済みのときも使用不可とし、1ラウンドで2回実行されないようにする。
+  - 通常の宣言では `evaluate_skill_access` が使用不可とする（commit・スキル変更の拒否、手札の `usable_skill_ids`）。同じキャラクターの別スロットが同じラウンドに宝石の加護スキルを確定済みのときも使用不可とし、1ラウンドで2回実行されないようにする。
 - 目標指定は全公開矢印として可視化する。
 - `required slots` は「行動可能かつ未消費」のスロットのみ。行動不能者や `committed+instant` は Resolve 必須条件から除外する。
 
@@ -92,7 +90,7 @@ RoundStart は次の順序で処理する。
 - `ready` 中は、RoundStart、ラウンド終了、宣言、Resolveの進行要求をサーバー側で拒否する。
 - 新規作成した通常ルームは `ready` で始まる。GMの戦闘突入で `active` となり、`combat_session` を新規作成して戦闘内一時状態を初期化する。召喚体は残し、荊棘重絡0化・バフの初期状態への復元は行う（2026-10-21 D25、C1）。既存保存データにこの状態がなければ、互換性のため `active` として扱う。
 - GMの戦闘終結で、結果を`VICTORY`、`DEFEAT`、`RETREAT`、`INTERRUPTED`から必須選択して `ready` に戻す。通常キャラクターのHP、MP、FP、配置は保持し、召喚体を除去し、荊棘重絡を0にする（D25）。timeline、slots、intents、resolve queue、active match、ラウンド制状態、伝授スキル、戦闘内使用フラグを消去する。
-- 行動可能者と行動対象は、HPが正で逃走しておらず、`x` と `y` の両方が0以上の盤面配置済みキャラクターに限る。片方だけ盤外または座標欠損のキャラクターは、timeline、Select/Resolve slot、PvE自動行動、AI対象選択、ラウンド終了時の未行動判定に含めない。
+- 行動可能者と行動対象は、HPが正で逃走しておらず、盤面に配置済み（並びの番号 `post` が0以上。[D01「並びと配置」](D01_Play_Mode_Specs.md)）のキャラクターに限る。未配置のキャラクターは、timeline、Select/Resolve slot、PvE自動行動、AI対象選択、ラウンド終了時の未行動判定に含めない。
 
 ### 5.1 Select UI補正（対象先行）
 - 対象選択後、対象条件に合致するスキルのみ候補表示する（逆方向フィルタ）。
@@ -104,7 +102,7 @@ RoundStart は次の順序で処理する。
 - 各 intent イベントは「そのスロットの actor を操作可能なユーザー」だけが実行できる。権限不足時は `battle_error: <event> permission denied` を返し、状態を変更しない。
 - `GM` は全キャラクターのスロットを代理操作可能。
 - `battle_resolve_confirm` は `GM` 専用。通常ルームの `battle_resolve_start` も `GM` 専用。
-- `battle_resolve_flow_advance_request` は、後述する共有 Resolve presentation の進行役だけが実行できる。
+- `battle_resolve_flow_control` は、後述する共有 Resolve presentation の進行役だけが実行できる。
 
 ## 6. redirect（自動、init(A)>init(B)でB.target=A、競合は条件を満たす最後の宣言が最終勝者、同速不可、マッチできなくなった側はone-sided）
 - 宣言の確定・取り消しごとに全体の redirect を再計算する。A が単体で B（相手スロット）を target にする宣言によって、`initiative(A) > initiative(B)` 等の条件を満たせば `B.target = A` に自動変更する。
@@ -460,7 +458,6 @@ RoundStart は次の順序で処理する。
         "attacker_actor_id": "char_A",
         "defender_actor_id": "char_B",
         "exchange": { "...": "§11.1" },
-        "rolls": {},
         "outcome": "attacker_win",
         "cost": { "mp": 0, "hp": 0, "fp": 0 },
         "display_label": null,
@@ -503,7 +500,8 @@ RoundStart は次の順序で処理する。
 - `kind` は、相手の枠と対決したら `clash`（防御・回避を含む）、していなければ `one_sided`。広域は `mass_individual`・`mass_summation` で、対象1人につき1段。
 - `attacker` は宣言した側、`defender` は対決した側の技で、いなければ `null`。`role` は `attack`・`guard`・`evade`。
 - `dice` は、①に能力補正を足し、戦慄を適用した後の面数。`fear` はその技で減らした面数の合計。
-- `start` は段の始めの状態。途中参加や段の送りで、ここから再生できる。`states` は0の項目を書かない。
+- `opening` は技を使った時の変化。`start` にコストと使用時効果の前の値（形は下の `start` と同じ）、`events` にその間の出来事を持つ。
+- `start` は使用時効果の後、最初の衝突か打の前の状態。段の送りで、ここから再生できる。`states` は0の項目を書かない。
 
 **出来事**
 
@@ -520,6 +518,7 @@ RoundStart は次の順序で処理する。
 | `status` | 状態異常の値が変わる | `target`、`name`、`value_after` |
 | `effect` | 効果が発動した | `index` 段の `applied.fired_effects` の番号（0から）。名前と対象はそちらに持つ |
 | `heal` | HPが増えた（吸収・回復・復活） | `target`、`amount`、`hp_after` |
+| `enter` | 召喚された人が盤面へ出た | `target`、`hp`（出た時のHP） |
 | `stop` | 戦闘不能による打ち切り | `side` 打つはずだった側、`unused` 打たなかった番号 |
 
 - ダイスの番号は1から数える。`null` は割れたダイス、`0` は面数0で残っているダイス。真偽で存在を判定しない。
@@ -528,12 +527,12 @@ RoundStart は次の順序で処理する。
 - 防御は、割れなくても負けても `barrier` を1回だけ出す。
 - バリアはキャラの状態に1項目として持ち、ラウンド終了時に消す。
 - 広域合算の `clash` は1回だけで、`lost` に負けた側の全ダイスが入る。受けた側が勝ったら `decision` で終わる。
-- 画面は出来事を順に再生するだけで、勝敗やHPを計算しない。解決パネルは `exchange` だけを読む（[E02](E02_UI_Component_Specs.md)の「解決パネル」）。
+- 画面は出来事を順に再生するだけで、勝敗やHPを計算しない。盤面の再生・チャットの記録・詳細の窓は、どれも `exchange` と `applied` だけから作る。
 - FPとMPの変化も `status` に入れる（`name` は `FP`・`MP`）。バフの増減は `applied` だけに持つ。
+- 段の `actor_visuals` は、その段の2人と、出来事に出てくる人の見た目（`id`・`name`・`type`・`image`・`post`・`maxHp`）。`post` は解決開始時に覚えた並びの番号（`resolve.posts`）で、途中で出た人は出た時の番号。倒れて盤面からいなくなっても、途中参加の画面で描ける。
 - 出来事には、対決している2人以外の値の変化も入る。`hp_after` などは変化後の値なので、`start` にいない人もそのまま再生できる。
-- 段の `rolls`（最後の衝突の威力と合計ダメージ）はチャットの記録用。計画73の戦闘画面をつなぐ時に、記録を `exchange` から作る形に替えて消す。
 
-**見本と照合**　`node scripts/battle_sim/fixtures.cjs` が、シミュレーターから次の2つを `tests/fixtures/multi_dice/` へ書き出す。
+**見本と照合**　見本は計算だけの記録なので `opening` を持たない（アプリが付ける）。`node scripts/battle_sim/fixtures.cjs` が、シミュレーターから次の2つを `tests/fixtures/multi_dice/` へ書き出す。
 
 | ファイル | 中身 |
 |---|---|
@@ -557,7 +556,8 @@ Client→Server:
 - battle_intent_change_target
 - battle_resolve_confirm（GM専用）
 - battle_resolve_start
-- battle_resolve_flow_advance_request（GM専用）
+- battle_resolve_flow_control（進行役専用）
+- battle_resolve_flow_claim_request
 
 Server→Client:
 - battle_round_started
@@ -565,7 +565,7 @@ Server→Client:
 - battle_resolve_ready
 - battle_phase_changed
 - battle_resolve_trace_appended
-- battle_resolve_flow_advance
+- battle_resolve_presentation_updated
 - battle_round_finished
 - battle_error
 
@@ -596,8 +596,8 @@ battle_resolve_confirm:
 battle_resolve_start:
 {"room_id":"string","battle_id":"string|null"}
 
-battle_resolve_flow_advance_request:
-{"room_id":"string","battle_id":"string","round":12,"expected_step_index":3}
+battle_resolve_flow_control:
+{"room_id":"string","battle_id":"string","round":12,"action":"pause|resume|prev|next|skip","expected_step_index":3,"expected_revision":7}
 
 [Server→Client]
 battle_round_started (最小):
@@ -613,10 +613,10 @@ battle_phase_changed:
 {"room_id":"string","battle_id":"string","round":12,"from":"select","to":"resolve_mass"}
 
 battle_resolve_trace_appended:
-{"room_id":"string","battle_id":"string","round":12,"phase":"resolve_mass|resolve_single","trace":[{"step":1,"step_index":0,"step_total":9,"kind":"mass_individual|mass_summation|clash|one_sided|fizzle|gem_blessing_prelude","attacker_slot":"slot_a","defender_slot":"slot_b|null","target_actor_id":"char_X|null","display_label":"1-EX|1-EX2|null","exchange":{},"rolls":{},"outcome":"attacker_win|defender_win|draw|no_effect","cost":{"mp":0,"hp":0,"fp":0},"notes":"string|null"}]}
+{"room_id":"string","battle_id":"string","round":12,"phase":"resolve_mass|resolve_single","trace":[{"step":1,"step_index":0,"step_total":9,"kind":"mass_individual|mass_summation|clash|one_sided|fizzle|gem_blessing_prelude","attacker_slot":"slot_a","defender_slot":"slot_b|null","target_actor_id":"char_X|null","display_label":"1-EX|1-EX2|null","exchange":{},"outcome":"attacker_win|defender_win|draw|no_effect","cost":{"mp":0,"hp":0,"fp":0},"notes":"string|null"}]}
 
-battle_resolve_flow_advance:
-{"room_id":"string","battle_id":"string","round":12,"expected_step_index":3,"requested_by":"gm"}
+battle_resolve_presentation_updated:
+{"room_id":"string","battle_id":"string","round":12,"presentation":{"status":"playing","current_step_index":3,"step_total":9,"revision":8,"step_started_at":1730000000000,"paused_at":null,"skipped":false,"elapsed_ms":0,"controller_user_id":"...","controller_username":"gm","controller_present":true}}
 
 battle_round_finished:
 {"room_id":"string","battle_id":"string","round":12}
@@ -640,27 +640,23 @@ battle_error:
 - 各 timing の順序は §8.7 と §9.1 を参照。
 - `RESOLVE_END` は全処理表示完了後に実行し、まとめログ送信と `round_end` 遷移を行う。
 
-### A-2. 解決フェーズ演出仕様（GM同期）
-- 戦闘開始時に「戦闘開始」を表示する。
-- 段の長さは衝突と打の数で変わる。衝突1回・1打なら、名前0.5秒・威力1.2秒・攻撃0.7秒・結果2.2秒の4.6秒。内訳は[E02](E02_UI_Component_Specs.md)の「解決パネル」、正は `resolve_stage_timing.js`。待ちは0.6秒。不発は名前0.5秒・威力1.2秒・結果0.9秒・待ち0.5秒で合計3.1秒。過密な結果表示は `endSeconds` まで自動進行を待つ。
-- 1処理内の表示順は `名前 -> 衝突ごとの威力 -> 打ごとの攻撃 -> 結果`。
-- マッチ成立時のみ双方スキルを表示する。
-- 一方攻撃時は防御側スキルを表示しない。
-- 一方攻撃の結果文言は「Xの一方攻撃」とし、勝利表記は使わない。
-- 解決表示の進行はGM操作に全参加者を厳密同期する。
-- GMは手動進行ボタンで次処理へ進める。
-- 進行役が自動進行チェックを有効化した場合、表示完了0.6秒後（不発は0.5秒後）、または結果演出の終了期限の遅い方で次処理を要求する。手動の次へ・引継ぎ・Socket同期の契約は維持する。チャットの保留ログは次へ進む同期イベントで出し、表示完了時には出さない。
+### A-2. 解決フェーズ演出仕様（進行役と同期）
+- 全ての段を盤面の上で再生する。見せ方と時間の配り方の正本は[E01 §8.3](E01_Visual_Battle_Architecture.md)。
+- マッチ成立時のみ双方スキルを表示する。一方攻撃時は防御側スキルを表示せず、結果は「一方攻撃」とし、勝利表記は使わない。
+- 表示は自動で進む。段の終わりに着いたら、進行役の端末が次へ進める。止める・前後へ送る・飛ばす操作も進行役だけが持ち、全参加者の画面に効く。
+- 不発は舞台に出さず、チャットの記録だけにする。
+- チャットの記録は、その段を見終えて次へ移る時に出す。
 
 ### A-3. 表示件数とトレース整合
 - `resolve trace` は実処理単位（マッチ/一方攻撃/広域）で1件を原則とする。
 - 攻撃側/防御側起点の重複記録で同一処理を二重カウントしない。
-- 表示カウンタ `#n/N` は実処理件数と一致させる。
+- 表示カウンタは、宝石の加護の前置きと不発を除いた件数で数える。
 
 ### A-4. ダメージ表示・ログ表示
-- 解決パネルの勝敗・威力・ダメージ・ダイスは `exchange` だけから出す。
+- 画面の勝敗・威力・ダメージ・ダイスは `exchange` だけから出す。
 - ダメージ集計は `ダイス由来`（通常ダメージ）と `効果由来` を分離表示し、効果名ごとの内訳を出す（例: `亀裂`, `破裂爆発`）。
 - 内訳表示は対象名の重複列挙を避け、受けた合計値と内訳を優先する。
-- チャットログは段の `rolls` を使い、最後の衝突の威力と合計ダメージを記録する。
+- チャットログは段の `exchange` と `applied` から作る（`manager/battle/exchange_log.py`）。1行目に組と勝敗と合計ダメージ、続く行に衝突・打・ダメージの内訳・付いた状態・発動した効果を書く。
 
 ### A-7. Resolve開始・同期運用
 - Resolve開始時に `resolve_snapshot_intents` を固定化し、Resolve中は snapshot を参照する。
@@ -680,14 +676,12 @@ battle_error:
 ### B.2 矢印表示
 
 - Select 中の矢印は「宣言先の可視化」が目的であり、数字の可読性を阻害しないことを優先する。
-- 矢印のアンカーはスロット数字の中心ではなく、数字を避けた近傍位置へ置く。
-- 矢印はスロットから不自然に離れすぎない範囲で、数字と重ならない位置に調整する。
+- 形・色・敵の狙いの出し分けは [E01 §4.4「矢印」](E01_Visual_Battle_Architecture.md)。
 
 ### B.3 タイムラインUI
 
-- Visual Battle 画面では `timeline` の画面表示を必須としない。
+- 戦闘の画面に `timeline` の一覧は出さない（計画73 73-4）。
 - 内部の `timeline` データは RoundStart の整列・Resolve 順序決定に継続利用する。
-- したがって、UI 上でタイムラインを非表示にしても、進行ロジックは変更しない。
 
 ### B.4 Resolve 表示
 
@@ -700,17 +694,9 @@ battle_error:
 
 - `select / resolve_mass / resolve_single / round_end` 中は、フローティングテキストを必須表示としない。
 - 戦闘開始時に一斉表示されて読解を阻害する場合は、戦闘フェーズ中のみ抑止してよい。
-- 代わりに ResolvePanel とログで結果が追えることを優先する。
+- 代わりに、盤面の再生（[E01 §8.3](E01_Visual_Battle_Architecture.md)）とログで結果を追えることを優先する。
 - 本実装では、戦闘フェーズ中のマップ上フローティングテキストは抑止を標準とする。
-- 戦闘中の追加演出が必要な場合は、ResolvePanel 内で段階同期して表示する。
-
-### B.6 宣言パネルの右列オーバーレイ固定
-
-- Select のスキル選択パネル（`#select-resolve-declare-panel`）は、右列サイドバー上へのオーバーレイ表示を標準とする。
-- 描画先は `#declare-panel-sidebar-host` を優先し、欠落時のみ `#visual-chat-area -> #map-viewport -> #visual-battle-container` へフォールバックする。
-- 右列表示時は `.declare-panel--sidebar` を適用し、表示高さは右列上端（R開始/R終了ボタン帯）から下端までを使用する。
-- 表示幅は従来より拡張し、実装上の目安は `clamp(520px, calc(100% * 1.5), 760px)` とする。
-- 本追補は表示領域のUX改善であり、`battle_intent_preview` / `battle_intent_commit` を含む Select/Resolve のイベント仕様には変更を加えない。
+- 戦闘中の追加演出は、盤面の再生の時計に合わせて出す。
 
 ---
 
@@ -770,8 +756,8 @@ redirect（§6）・no_redirect（§7）の実体ロジックを `events/battle/
 
 - 即時発動の消費・効果の処理が終わった後、宝石の加護タグのスキルだけ `battle_state.pending_gem_blessings` へ `{actor_id, skill_id, skill_name, round}` を積む。`skill_name` は本人のコマンドにある個人別名称を優先する。専用の即時Socket通知は作らず、従来のログ・状態同期を保つ。
 - 戦闘開始時に一覧を空にし、そのラウンドに実際に使った即時発動の加護だけを先頭の `resolve.trace` へ `{kind: 'gem_blessing_prelude', step_index: 0, step: 1, timestamp, gem_blessings: [...]}` として置く。空なら段を作らない。表示専用なので判定・コスト・段終了効果・マッチログは実行しない。以降のtraceは通常の連番。前置きも共有presentationの表示対象に数える。
-- 前置きは0.4秒の間の後に1件1600msを順番に再生してから通常の待ち600msへ入り、進行役の端末が自動進行の設定によらず次へ進める（ボタン・早送りも使える）。前置き中は最初のマッチの舞台を作らない。現在の前置きへ途中参加したときも端末の時計で頭から再生し、過去の前置きは再生しない。
-- 現在段が前置きなら、ローカルの「戦闘開始」introの待ちを打ち切って合流する。introの1600msで最初の加護を飛ばさないため。加護なしのintro・ラウンド開始バナーはそのまま。前置きはマッチの表示番号へ数えない。
+- 前置きは0.4秒の間の後に1件1600msを順番に再生してから通常の待ち600msへ入り、進行役の端末が次へ進める。ほかの段と同じく、止める・送る操作と途中参加の合流が効く。過去の前置きは再生しない。
+- 前置きはマッチの表示番号へ数えない。
 - 戦闘開始の後の即時発動は次の開始で表示する。通常のラウンド更新では一覧を持ち越し、戦闘突入・終結・戦闘リセットでは捨てる。
 - 解決中の実消費時だけ `mark_gem_protect_used` から `resolve.pending_gem_uses: [{actor_id, slot_id}]` へ収録する。使用スキルに対応する解決用intentのスロットへ紐付け、広域の前払いも同じ扱いにする。該当スロットを含む実処理traceへ `gem_blessing_users: [{side: 'attacker'|'defender', actor_id, slot_id}]` として一度だけ移す。合算の参加者も個人IDを残す。札のタグや戦闘後の使用済みフラグから推測しない。
 - クライアントは `gemBlessings` / `gemBlessingUsers` に正規化する。使用者一覧があるマッチだけ名前段階を700ms延長し、同期時計・舞台・プレビューの時間表を共用する。判定・コスト・即時発動の使用可否とKOの勝敗段階の延長は変えない。
@@ -782,26 +768,37 @@ Resolveの計算結果と演出位置は分離して管理する。計算結果�
 
 `battle_state_updated`は`trace_is_snapshot:true`と当該ラウンドの全`trace`を返す。クライアントは`step_index`で重複排除し、`presentation.current_step_index`より前の演出を自動再生せず現在位置へ合流する。完了ラウンドのtraceは次ラウンド開始まで保持し、過去結果は戦闘ログからも確認できる。
 
-Select中の引き寄せ履歴は`battle_state.redirects`にのみ記録し、Resolve結果の`trace`へ混入させない。presentationの`step_total`とカーソルは、`redirect`、`redirect_cancelled_by_no_redirect`、スキルを持たない`no_intent`不発などの内部行を除く表示対象traceだけを数える。`current_step_index`は配列位置ではなく表示対象traceのraw `step_index`であり、内部行を挟む場合は次の表示対象indexへ進む。
+Select中の引き寄せ履歴は`battle_state.redirects`にのみ記録し、Resolve結果の`trace`へ混入させない。presentationの`step_total`とカーソルは、`redirect`、`redirect_cancelled_by_no_redirect`、不発（`fizzle`）を除く表示対象traceだけを数える。`current_step_index`は配列位置ではなく表示対象traceのraw `step_index`であり、除いた行を挟む場合は次の表示対象indexへ進む。
 
 `presentation`は次を保持する。
 
 - `round`、`status`（`idle|playing|completed`）
 - `current_step_index`、`step_total`、単調増加する`revision`
 - `controller_user_id`、`controller_username`、`controller_present`
-- 現在ステップのサーバー時刻`step_started_at`
+- 現在の段が始まったサーバー時刻`step_started_at`。解決の計算が終わるまでは`null`で、画面は「解決中」の表示で待つ
+- 止めた時刻`paused_at`（動いている間は`null`）
+- `skipped`。最後の段を、駒が元の場所へ帰る所から見せる
 
-クライアントは`step_started_at`を自分の`Date.now()`と直接引き算して開始時刻にしない（端末とサーバーの時計がずれると、マッチの頭が止まったり飛んだりするため）。`battle_resolve_flow_advance`で次へ進んだときは、合図を受け取った時刻を端末の時計での開始にする。`step_started_at`は、途中参加・再接続で進行中の手順に合流するときだけ使い、端末の時計より未来なら端末の現在時刻に丸める。最初に見せる手順（前置きを含む）は端末の時計で始める。前置きを最初から共有の `step_started_at` で描くと、開始時刻が解決の計算より前に打たれるうえ端末の時計のずれも入り、1件目の頭が切れたため（2026-11-03）。
+配信する時は、`elapsed_ms`（`paused_at`、なければ現在時刻から`step_started_at`を引いた長さ。計算中は`null`）を足す。端末とサーバーの時計がずれていても合うよう、クライアントは`step_started_at`を読まず、`revision`が変わった時に「受け取った時刻 − `elapsed_ms`」を段の始まりにする。途中参加・再接続・停止中も同じ式で合流する。
 
-`battle_resolve_flow_advance_request`は`room_id`、`battle_id`、`round`、`expected_step_index`、`expected_revision`を必要とする。在室中の進行役から届き、すべてが現在値と一致した要求だけを一度受理する。遅延・重複・非進行役の要求は状態を変更せず、要求元へ最新presentationを返す。受理時はroom全体へpresentationと`battle_resolve_flow_advance`を配信するため、通常ルームを含め全員の表示位置は同じになる。
+`battle_resolve_flow_control`は`room_id`、`battle_id`、`round`、`action`、`expected_step_index`、`expected_revision`を必要とする。在室中の進行役から届き、すべてが現在値と一致した要求だけを一度受理する。遅延・重複・非進行役・効果のない要求は状態を変更せず、要求元へ最新presentationを返す。受理時はroom全体へ`battle_resolve_presentation_updated`を配信するため、全員の表示位置は同じになる。
 
-宣言操作権と演出進行権は別権限である。Resolveを開始したGMが進行役となる。別のGMは`battle_resolve_flow_claim_request`で明示的に引き継げる。
+| `action` | 動き |
+|---|---|
+| `pause` / `resume` | 止める・再開する。再開時は、止めていた長さだけ`step_started_at`をずらす |
+| `next` | 次の段の頭へ。最後の段なら`completed` |
+| `prev` | 段が始まって1.25秒を過ぎていれば今の段の頭へ、それより前なら一つ前の段へ |
+| `skip` | 最後の段の、駒が帰る所へ（`skipped`）。もう一度で`completed` |
 
-最後のステップを進めるとサーバーが`completed`を確定し、ラウンド終了処理を一度だけ実行する。クライアントのローカル再生完了をラウンド終了の根拠にしない。traceが0件の場合はResolve計算直後に同じ完了処理へ進む。
+止めている間に送った時は、送った先の頭で止まったままにする。前へ戻っても戦闘の計算はやり直さず、チャットの記録も一度しか出さない。
+
+宣言操作権と演出進行権は別権限である。Resolveを開始したGMが進行役となる。別のGMは`battle_resolve_flow_claim_request`で明示的に引き継げる。引き継いでも、表示の位置と停止中かどうかは変わらない。
+
+最後の段の次へ進むとサーバーが`completed`を確定し、ラウンド終了処理を一度だけ実行する。クライアントのローカル再生完了をラウンド終了の根拠にしない。traceが0件の場合はResolve計算直後に同じ完了処理へ進む。
 
 解決の計算が完了すると、使わずに終わった枠も含め、ルームの行動順の各枠を処理済み（`acted=true`）にする。ラウンド終了処理は、ラウンドが始まっていない（`round` が0）ときは拒否する。行動可能なキャラに未行動の枠が一つでもある場合は、そのキャラ名を示して拒否する。行動順に枠を持たないキャラ（PvEで待機のみの敵、ラウンドの途中で戦闘不能から戻ったキャラなど）は、ラウンドの途中で枠を足せないため終了を妨げない。盤外、戦闘不能、逃走、混乱による行動不能、次ラウンドまで行動できないキャラ、行動枠が無効のキャラは判定から外す。
 
-実装: `manager/battle/resolve_presentation.py`、`events/battle/resolve_presentation_routes.py`、`events/battle/phase_flow.py`、`static/js/battle/components/ResolveFlowPanel.js`。
+実装: `manager/battle/resolve_presentation.py`、`events/battle/resolve_presentation_routes.py`、`events/battle/phase_flow.py`、`static/js/battle/duel/flow.js`。
 
 ## 宣言の任意計測
 

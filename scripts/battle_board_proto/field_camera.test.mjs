@@ -68,26 +68,6 @@ test('短い寄りと交代でも接近・ロール・命中・復帰の尺を�
     near(roundAt(fast,mid-.000001).camera[key],roundAt(fast,mid).camera[key])
   }
 })
-test('一方攻撃だけ出目確定直後に踏み込み、命中と次の対決を24コマ早める', () => {
-  const solo = { ...entries[0], kind:'solo', skills:[['剣',1,8],null], powers:[5,null], winner:0 }
-  const options = { homes, entries:[solo,entries[1]], quickCamera:true }
-  const old = roundTimeline('responses', options)
-  const now = roundTimeline('responses', { ...options, quickSolo:true })
-  now.fieldCamera = true
-  const [a,b] = now.matches
-  assert.equal(a.hit-a.depart,90)
-  assert.equal(a.rollStart,old.matches[0].rollStart)
-  assert.equal(a.rollFrames,54)
-  const fixed = a.rollStart + a.rollFrames
-  assert.equal(roundAt(now,fixed).labels[0].face,5)
-  assert.ok(roundAt(now,fixed+10).actors[0].x > roundAt(now,fixed).actors[0].x)
-  assert.equal(roundAt(now,a.hit-.1).damageById[1],0)
-  assert.equal(roundAt(now,a.hit).damageById[1],4)
-  assert.equal(b.depart-a.back,14)
-  for (const key of ['depart','arrive','contact','hit','back']) {
-    assert.equal(b[key],old.matches[1][key]-24)
-  }
-})
 test('戦場、控え、仕掛け手、標的を同じ視点で見る', () => {
   for (const m of t.matches) {
     for (let f=m.depart; f<m.contact-25; f+=3) {

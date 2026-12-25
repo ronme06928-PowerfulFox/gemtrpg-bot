@@ -1,5 +1,7 @@
-"""第32回の準備、探索往復、解決後の配置を検査する。"""
+"""第32・37回の準備、GMとプレイヤーの入れ替え、探索往復、解決後の配置を検査する。"""
 from playwright.sync_api import sync_playwright
+
+from board_url import URL
 
 
 def exercise(page, width, height):
@@ -7,7 +9,7 @@ def exercise(page, width, height):
     page.set_default_timeout(4500)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto("http://127.0.0.1:8773/?party=prep")
+    page.goto(URL + "?party=prep")
     page.wait_for_selector("#prep[open]")
     if width == 1024:
         page.screenshot(path="_local/battle_board_proto/prep32.png")
@@ -18,6 +20,29 @@ def exercise(page, width, height):
 
     first, second = a.nth(0), a.nth(1)
     home = x(first)
+    seats = [x(a.nth(i)) for i in range(4)]
+    page.select_option("#viewer", index=2)
+    if width == 1024:
+        page.screenshot(path="_local/battle_board_proto/prep37.png")
+    for gm_only in ("#roam", "#resetSeats", "#crown", "#enter"):
+        assert page.locator(gm_only).is_hidden(), gm_only
+    first.drag_to(a.nth(2))
+    first.click()
+    assert "自分の駒" in page.locator("#prep [role=status]").inner_text()
+    second.click()
+    enemy.first.click()
+    assert [x(a.nth(i)) for i in range(4)] == seats
+    page.keyboard.press("Escape")
+    assert page.locator("#prep[open]").is_visible()
+    first.click()
+    assert "⇄" in page.locator("#prep [role=status]").inner_text()
+    assert [x(first), x(second)] == [seats[1], seats[0]]
+    page.select_option("#viewer", index=3)
+    a.nth(2).drag_to(second)
+    assert [x(a.nth(2)), x(second)] == [seats[0], seats[2]]
+    page.select_option("#viewer", "gm")
+    page.click("#resetSeats")
+    assert [x(a.nth(i)) for i in range(4)] == seats
     page.click("#roam")
     initial = x(first)
     page.click("#enter")
@@ -55,7 +80,6 @@ def exercise(page, width, height):
     page.wait_for_selector("body.resolving")
     page.wait_for_timeout(750)
     page.click("#skipFilm")
-    page.click("#continue")
     page.wait_for_function("document.querySelector('.round').textContent.includes(' 2 ')")
     assert boss in page.locator(".boss .name").inner_text()
     assert not errors, errors

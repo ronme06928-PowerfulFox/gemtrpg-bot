@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from manager.character_tags import get_effective_tag_ids
-from manager.battle.action_slot_mode import is_character_deployed
+from manager.battle.lineup import is_deployed
 
 
 def _canonical_team(value):
@@ -18,10 +18,6 @@ def _is_alive(character):
         return int(character.get("hp", 0) or 0) > 0
     except (TypeError, ValueError):
         return False
-
-
-def _is_placed(character):
-    return is_character_deployed(character)
 
 
 def select_filtered_characters(actor, characters, character_filter=None):
@@ -49,7 +45,7 @@ def select_filtered_characters(actor, characters, character_filter=None):
             continue
         if require_alive and not _is_alive(character):
             continue
-        if require_placed and not _is_placed(character):
+        if require_placed and not is_deployed(character):
             continue
         if bool(character.get("is_escaped", False)):
             continue

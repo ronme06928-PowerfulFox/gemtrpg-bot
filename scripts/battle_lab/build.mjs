@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { splitLight } from './light.mjs'
 
 const here = name => new URL(name, import.meta.url)
 const out = here('../../_local/battle_lab/')
@@ -15,7 +16,7 @@ if (!existsSync(copy)) writeFileSync(copy, source, { flag: 'wx' })
 // 固定された原本の表示・操作を共有し、攻撃ごとに姿勢と命中描画を切り替える。
 const html = source.toString('utf8')
 const read = name => readFileSync(here(name), 'utf8')
-const sourcePage = html.slice(0, html.indexOf('const mixed='))
+const sourcePage = splitLight(html.slice(0, html.indexOf('const mixed=')))
   .replace(",tag=strong?'強力':'通常'", '')
   .replace('kite(993+20*i,24', 'kite((powered() && attack===attacks.pierce ? 971 : 993)+20*i,24')
   .replace(/ cut\(618,6,113,36,.*\n type\(tag,674,24,22,tone\)/, '')
@@ -33,18 +34,6 @@ const sourcePage = html.slice(0, html.indexOf('const mixed='))
   .replace('streaks();', 'if(attack.infused) enchantAura(a,age);else streaks();')
   .replace('dust(280,', 'if(!magical)dust(280,')
   .replace('dust(580,', 'if(!magical)dust(580,')
-  .replace('const {x,y,angle}=edgeContact(curve)', `edgeLight(edgeContact(curve),frames,outward)
-}
-function edgeLight({x,y,angle},frames,outward,light=physicalFlash){`)
-  .replace(/function edgeLight[\s\S]*?\n}/, body => {
-    // 原本の配色を既定値として抽出し、光軸と時間変化はそのまま共有する。
-    const palette = { haze: '#ff9b313f', glow: '#ffce747a', streak: '#ffcd7070',
-      center: '#fff4c2cf', outer: '#ffd36c5c', rim: '#ffedb7e3', star: '#fffdea' }
-    for (const [key, color] of Object.entries(palette)) {
-      body = body.replace(`'${color}'`, 'light.' + key)
-    }
-    return 'const physicalFlash = ' + JSON.stringify(palette) + '\n' + body
-  })
   .replace('const h=(strong?47:-40)', 'const h=-40')
   .replace('ice=i===0,hue=team[i]', "ice=i===0,hue=strong?'#ffcf68':team[i]")
   .replace('if(win&&winner===i)bloom', 'if(strong) powerGem(r);if(win&&winner===i)bloom')

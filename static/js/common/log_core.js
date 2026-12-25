@@ -1,7 +1,7 @@
 /* static/js/common/log_core.js */
 // ログ受信の入口。計画書32（戦闘UI一本化）Phase 1 で static/js/tab_battlefield.js から移設。
-// visual/visual_socket.js の installBattleLogDeferHook が window.logToBattleLog を
-// wrap するため、CLASSIC_SCRIPTS では visual_socket.js より前に読み込むこと。
+// visual/visual_socket.js の 記録の溜めが window.logToBattleLog を
+// 包むため、CLASSIC_SCRIPTS では visual_socket.js より前に読み込むこと。
 // Phase 2 で旧テキスト戦闘（log-area）が完全撤去されたため、当該描画分岐は削除済み。
 
 function _normalizeLogMessageForDisplay(logData) {

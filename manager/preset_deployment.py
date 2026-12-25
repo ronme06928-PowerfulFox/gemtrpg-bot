@@ -11,6 +11,8 @@ from manager.room_access import GM_ROLES
 from manager.units.characters import build_character, skill_catalog
 from manager.units.runtime import can_read, get_record, record_map, valid_deployment_target, visible_records
 from manager.battle.combat_session import mark_combat_arrival
+from manager.battle.enemy_behavior import normalize_behavior_profile
+from manager.battle.lineup import deploy, is_deployed, set_boss
 from manager.encounters import capture_candidate_buffs, record_arrivals
 from manager.game_logic import process_battle_start
 from manager.json_rule_v2 import JsonRuleV2Error, normalize_skill_constraints_rows
@@ -81,6 +83,8 @@ def _catalog_record(record_type, record):
             "allow_ally": bool(rec.get("allow_ally", True)),
             "allow_enemy": bool(rec.get("allow_enemy", True)),
             "tag_ids": [str(value) for value in rec.get("tags", []) if str(value).strip()],
+            **{key: rec.get(key) for key in ("image", "hp", "mp", "default_pattern_id")},
+            **{key: rec.get(key) or [] for key in ("params", "skills", "passives", "hidden_passives", "patterns")},
         })
     elif record_type in {"enemy_formation", "ally_formation"}:
         members = rec.get("members") if isinstance(rec.get("members"), list) else []
@@ -107,6 +111,7 @@ def _catalog_record(record_type, record):
             "ally_formation_id": str(rec.get("ally_formation_id") or "") or None,
             "required_ally_count": max(0, _safe_int(rec.get("required_ally_count"), 0)),
             "has_background": bool(_stage_background(rec)),
+            "background": stage_background_image(rec),
             "field_effect_count": len(field_rules) if isinstance(field_rules, list) else 0,
             "has_stage_avatar": bool(rec.get("stage_avatar")),
             "tags": [str(value) for value in rec.get("tags", []) if str(value).strip()],
@@ -230,26 +235,44 @@ def normalize_deployment_request(raw):
             "user_id": user_id,
         })
 
+    lineup = None
+    if isinstance(src.get("enemy_lineup"), list):
+        lineup = [{
+            "unit_id": str(row.get("unit_id") or "").strip(),
+            "pattern_id": str(row.get("pattern_id") or "").strip() or None,
+            "profile": normalize_behavior_profile(row["profile"]) if isinstance(row.get("profile"), dict) else None,
+        } for row in src["enemy_lineup"] if isinstance(row, dict)]
+
     enemy_mode = src.get("enemy_mode", "replace")
     if enemy_mode not in ("append", "replace"):
         raise PresetDeploymentError("invalid_mode", "敵編成の適用方法が不正です。")
-    center = src.get("center")
-    if center is not None:
-        if not isinstance(center, dict) or any(type(center.get(axis)) is not int for axis in ("x", "y")):
-            raise PresetDeploymentError("invalid_center", "中心マスを整数で指定してください。")
-        center = {axis: center[axis] for axis in ("x", "y")}
-
-    if not stage and not any(formations.values()) and not characters:
+    if not stage and not any(formations.values()) and not characters and not lineup:
         raise PresetDeploymentError("empty_deployment", "配置するプリセットを選んでください。")
     return {
         "stage": stage,
         "formations": formations,
         "characters": characters,
+        "enemy_lineup": lineup,
+        "enemy_boss": src.get("enemy_boss") is True,
         "enemy_mode": enemy_mode,
         "replace_enemies": src.get("replace_enemies", "enemy_mode" in src) is True,
         "ally_user_id": str(src.get("ally_user_id") or "").strip() or None,
-        "center": center,
     }
+
+
+def enemy_lineup(deployment, store):
+    """登場する敵を番号の順に並べた ``{unit_id, pattern_id, profile}``。上書きがなければ編成とユニットの指定から作る。"""
+    if deployment["enemy_lineup"] is not None:
+        return copy.deepcopy(deployment["enemy_lineup"])
+    formation, stage = deployment["formations"]["enemy"], deployment["stage"]
+    formation_id = formation["record_id"] if formation else None
+    if not formation and stage and stage["apply"]["enemy_formation"]:
+        formation_id = (get_record(store, "stage", stage["record_id"]) or {}).get("enemy_formation_id")
+    record = get_record(store, "enemy_formation", formation_id) if formation_id else None
+    rows = [(row["preset_id"], row["count"], row["pattern_id"]) for row in _formation_rows(record, "enemy")]
+    rows += [(row["record_id"], row["count"], None) for row in deployment["characters"] if row["side"] == "enemy"]
+    return [{"unit_id": unit_id, "pattern_id": pattern_id, "profile": None}
+            for unit_id, count, pattern_id in rows for _ in range(min(count, MAX_DEPLOYED_CHARACTERS + 1))]
 
 
 def _require_deployable(store, record_type, record_id, access):
@@ -307,15 +330,17 @@ def resolve_deployment_request(store, request_data, *, user_id=None, is_author=F
             raise PresetDeploymentError("side_not_allowed", "このキャラクターは指定陣営へ配置できません。")
         row["record"] = copy.deepcopy(record)
 
-    total = 0
-    for formation in resolved["formations"].values():
-        if not formation:
-            continue
-        members = formation["record"].get("members")
-        for member in members if isinstance(members, list) else []:
-            if isinstance(member, dict) and str(member.get("unit_id") or "").strip():
-                total += max(1, _safe_int(member.get("count"), 1))
-    total += sum(row["count"] for row in resolved["characters"])
+    for unit_id in dict.fromkeys(row["unit_id"] for row in resolved["enemy_lineup"] or []):
+        if not _require_deployable(store, "character", unit_id, access).get("allow_enemy", True):
+            raise PresetDeploymentError("side_not_allowed", "このキャラクターは指定陣営へ配置できません。")
+
+    # 上書きがある間、元の編成とユニットの敵は出ない。
+    replaced = resolved["enemy_lineup"] is not None
+    total = len(resolved["enemy_lineup"] or [])
+    for side, formation in resolved["formations"].items():
+        if formation and not (replaced and side == "enemy"):
+            total += sum(row["count"] for row in _formation_rows(formation["record"], side))
+    total += sum(row["count"] for row in resolved["characters"] if not (replaced and row["side"] == "enemy"))
     resolved["new_character_count"] = total
     if total > MAX_DEPLOYED_CHARACTERS:
         raise PresetDeploymentError(
@@ -521,11 +546,14 @@ def apply_stage_background_to_state(state, background):
         if src_key in background:
             map_data[dst_key] = background.get(src_key)
 
-    legacy_map = state.get("map_data")
-    if isinstance(legacy_map, dict):
-        legacy_map["backgroundImage"] = image
     return True
 
+
+
+def stage_background_image(stage):
+    target = {}
+    apply_stage_background_to_state(target, _stage_background(stage))
+    return target.get("battle_map_data", {}).get("background_image", "")
 
 
 def _stage_background(stage):
@@ -586,45 +614,11 @@ def _formation_rows(formation, side):
     return rows
 
 
-def _assign_positions(state, new_chars, center=None):
-    chars = [char for char in new_chars if isinstance(char, dict)]
-    map_data = state.get("map_data") if isinstance(state.get("map_data"), dict) else {}
-    width = max(1, min(100, _safe_int(map_data.get("width"), 20)))
-    height = max(1, min(100, _safe_int(map_data.get("height"), 15)))
-    occupied = {
-        (_safe_int(char.get("x"), -1), _safe_int(char.get("y"), -1))
-        for char in state.get("characters", [])
-        if isinstance(char, dict) and char not in chars
-    }
-    for side in ("enemy", "ally") if center else SIDES:
-        side_chars = [char for char in chars if _char_side(char) == side]
-        if center and side == "enemy":
-            x0, y0 = center["x"], center["y"]
-            if not (0 <= x0 < width and 0 <= y0 < height):
-                raise PresetDeploymentError("invalid_center", "盤面内の中心マスを指定してください。")
-            candidates = sorted(
-                ((x, y) for y in range(height) for x in range(width)),
-                key=lambda pos: ((pos[0] - x0) ** 2 + (pos[1] - y0) ** 2, pos[1], pos[0]),
-            )
-        else:
-            xs = range(1, max(2, width // 2)) if side == "ally" else range(width - 2, max(width // 2, 1), -1)
-            candidates = [(x, y) for x in xs for y in range(1, height - 1)]
-        slots = iter(pos for pos in candidates if pos not in occupied)
-        for char in side_chars:
-            pos = next(slots, (-1, -1))
-            char["x"], char["y"] = pos
-            occupied.add(pos)
-    return {
-        "width": width,
-        "height": height,
-        "unplaced": sum(char["x"] < 0 for char in chars),
-    }
-
-
 def _replace_with_enemy_units(resolved):
     return (resolved["replace_enemies"] and resolved["enemy_mode"] == "replace"
             and not resolved["formations"].get("enemy")
-            and any(row["side"] == "enemy" for row in resolved["characters"]))
+            and (resolved["enemy_lineup"] is not None
+                 or any(row["side"] == "enemy" for row in resolved["characters"])))
 
 
 def build_deployment_candidate(state, resolved, store, *, gm_user=None, active_users=None):
@@ -674,66 +668,53 @@ def build_deployment_candidate(state, resolved, store, *, gm_user=None, active_u
     new_chars = []
     masters = skill_catalog()
     serial = len(candidate.get("characters", [])) + 1
-    gm_name, gm_id = _owner_for(None, active_users, gm_user)
     if _replace_with_enemy_units(resolved):
         summary["removed"]["enemy"] = len(_remove_side(candidate, "enemy"))
     for side in SIDES:
         formation = resolved["formations"].get(side)
-        if not formation:
-            continue
-        if formation["mode"] == "replace":
-            removed = _remove_side(candidate, side)
-            summary["removed"][side] += len(removed)
-        for row in _formation_rows(formation["record"], side):
-            rec = get_record(store, "character", row["preset_id"])
-            if not isinstance(rec, dict):
-                raise PresetDeploymentError("invalid_reference", "編成内のキャラクターが見つかりません。", refresh_required=True)
-            owner_name, owner_id = _owner_for(resolved["ally_user_id"] or row.get("user_id"), active_users, gm_user) if side == "ally" else (gm_name, gm_id)
-            for _ in range(row["count"]):
-                char = build_character(
-                    rec, side, serial,
-                    pattern_id=row.get("pattern_id"), masters=masters,
-                    owner_name=owner_name,
-                    owner_id=owner_id,
-                    source_unit_id=row["preset_id"],
-                )
-                serial += 1
-                apply_passive_effect_buffs(char)
-                assign_runtime_character_number(char, candidate["characters"])
-                candidate["characters"].append(char)
-                candidate["character_owners"][char["id"]] = owner_name
-                new_chars.append(char)
-                summary["added"][side] += 1
+        if formation and formation["mode"] == "replace":
+            summary["removed"][side] += len(_remove_side(candidate, side))
 
+    arrivals = []  # (ユニットID, 陣営, パターン, 個別の行動チャート, 担当)
+    formation = resolved["formations"].get("ally")
+    for row in _formation_rows(formation["record"], "ally") if formation else []:
+        arrivals += [(row["preset_id"], "ally", None, None, resolved["ally_user_id"] or row["user_id"])] * row["count"]
     for row in resolved["characters"]:
-        side = row["side"]
-        owner_name, owner_id = _owner_for(row.get("user_id"), active_users, gm_user) if side == "ally" else (gm_name, gm_id)
-        for _ in range(row["count"]):
-            char = build_character(
-                row["record"], side, serial, masters=masters,
-                owner_name=owner_name,
-                owner_id=owner_id,
-                source_unit_id=row["record_id"],
-            )
-            serial += 1
-            apply_passive_effect_buffs(char)
-            assign_runtime_character_number(char, candidate["characters"])
-            candidate["characters"].append(char)
-            candidate["character_owners"][char["id"]] = owner_name
-            new_chars.append(char)
-            summary["added"][side] += 1
+        if row["side"] == "ally":
+            arrivals += [(row["record_id"], "ally", None, None, row.get("user_id"))] * row["count"]
+    arrivals += [(row["unit_id"], "enemy", row["pattern_id"], row["profile"], None)
+                 for row in enemy_lineup(resolved, store)]
 
-    summary["placement"] = _assign_positions(candidate, new_chars, resolved["center"])
+    for unit_id, side, pattern_id, profile, user_id in arrivals:
+        record = get_record(store, "character", unit_id)
+        if not isinstance(record, dict):
+            raise PresetDeploymentError("invalid_reference", "編成内のキャラクターが見つかりません。", refresh_required=True)
+        owner_name, owner_id = _owner_for(user_id, active_users, gm_user)
+        try:
+            char = build_character(record, side, serial, pattern_id=pattern_id, masters=masters,
+                                   owner_name=owner_name, owner_id=owner_id, source_unit_id=unit_id)
+        except ValueError as ex:
+            raise PresetDeploymentError("invalid_reference", str(ex), refresh_required=True) from ex
+        if profile is not None:
+            char["flags"]["behavior_profile"] = copy.deepcopy(profile)
+        serial += 1
+        apply_passive_effect_buffs(char)
+        assign_runtime_character_number(char, candidate["characters"])
+        candidate["characters"].append(char)
+        candidate["character_owners"][char["id"]] = owner_name
+        new_chars.append(char)
+        summary["added"][side] += 1
+
+    summary["placement"] = {"unplaced": sum(not deploy(candidate, char) for char in new_chars)}
+    leader = next((char for char in new_chars if char["type"] == "enemy"), None)
+    if resolved["enemy_boss"] and candidate.get("combat_phase") != "active" and leader and is_deployed(leader):
+        set_boss(candidate, leader)
     originals = {char.get("id"): char for char in state.get("characters", [])}
     remaining = {char.get("id") for char in candidate["characters"]}
     summary["maintained_names"] = [char.get("name", "") for key, char in originals.items() if key in remaining]
     summary["removed_ids"] = [key for key in originals if key not in remaining]
     summary["removed_names"] = [originals[key].get("name", "") for key in summary["removed_ids"]]
-    summary["new_tokens"] = [
-        {"name": char.get("name", ""), "side": _char_side(char), "x": char["x"], "y": char["y"],
-         "image": char.get("imageOriginal") or char.get("image")}
-        for char in new_chars
-    ]
+    summary["added_names"] = [char.get("name", "") for char in new_chars]
     arriving = [char for char in new_chars if mark_combat_arrival(candidate, char)]
     try:
         with capture_candidate_buffs(candidate["characters"]) as buff_encounters:
@@ -742,7 +723,7 @@ def build_deployment_candidate(state, resolved, store, *, gm_user=None, active_u
         raise PresetDeploymentError("initialization_failed", str(ex)) from ex
     if candidate.get("play_mode") != "hollow":
         candidate["play_mode"] = "normal"
-    if resolved["formations"].get("enemy"):
+    if resolved["formations"].get("enemy") or resolved["enemy_lineup"]:
         candidate["battle_mode"] = "pve"
     return DeploymentBuild(candidate, summary, logs, buff_encounters)
 
@@ -785,7 +766,7 @@ def apply_deployment(state, request_data, store, *, expected_unplaced=None, room
         active_users=context.get("active_users"),
     )
     if expected_unplaced is not None and build.summary.get("placement", {}).get("unplaced", 0) > expected_unplaced:
-        raise PresetDeploymentError("placement_changed", "空きマスが減りました。配置を再確認してください。",
+        raise PresetDeploymentError("placement_changed", "空きが減りました。配置を再確認してください。",
                                     refresh_required=True)
     previous_ids = {char.get("id") for char in state.get("characters", [])}
     state.clear()

@@ -1,10 +1,12 @@
+import { critical, portrait } from './pieces.mjs'
 import { responseSlot, supplies, previewNow, useNow } from './special.mjs'
-// 計画73 段階2・第15回。盤面での敵の矢印の切り替えと、人物へ大きく寄るキャラ詳細（広い欄・タブ・技の札・広い状態の一覧）を、第14回までの形と切り替えて比べる。
+// 計画73 段階2・第15回。盤面での敵の矢印の切り替えと、人物へ大きく寄るキャラ詳細（広い欄・タブ・技の札・広い状態の一覧）を試す。
 import { trial } from './play.mjs'
 import { comparison } from './pairing.mjs'
 import { playFilm } from './film.js'
 import { initiative, lockedBy, people, owner, friendly, accepts, editor, skills, findSkills, scopeName, predict, forecasts, statusList, setParty } from './declaration.mjs'
 import { formation } from './formation.mjs'
+import { arc } from '../../static/js/battle/board/arc.js'
 import { art } from './card_art.mjs'
 import { paintFloor, motes } from './backdrop.js'
 import { profile, explain } from './profile.mjs'
@@ -12,6 +14,8 @@ import { profile, explain } from './profile.mjs'
 const $ = id => document.getElementById(id)
 const images = BOARD_IMAGES
 const pictures = images.map(src => Object.assign(new Image(), { src }))
+const frozen = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#122239" stroke="#cde5ff"/><path stroke="#fff" stroke-width="3" d="M7 5v10M13 5v10"/></svg>')
+const icon = name => name === '行動不能' ? frozen : images[icons[name] ?? 11]
 const icons = { 出血: 5, 蓄力: 6, 亀裂: 7, 破裂: 8, 荊棘: 9, 凝魔: 10, '凝魔・血漿': 10, 恐怖: 11 }
 const crops = { 1: [127,40,574,682], 2: [123,16,598,729], 3: [126,40,519,680], 4: [195,49,432,675] }
 const CATS = ['物理','魔法','防御','回避','補助']
@@ -20,15 +24,16 @@ const favorites = {
   リュカ: ['S-001','S-007','S-003'], ミレイ: ['S-002','S-005','S-008'], カイ: ['S-007','S-001','S-010'],
   セナ: ['S-008','S-004','S-006'], ユナ: ['S-004','S-008','S-002'], ガルド: ['S-009','S-003','S-001']
 }
-const CHAIN = 2, CARD = 124
+const CARD = 124
 const state = editor()
 const recent = []
 let list = skills(30), drag = null, units = [], fanSize = 8
 const dust = motes($('motes'))
 // foes は敵の矢印の出し方。hover は触れた敵だけ、all はマッチの組以外のすべて。
-const view = { foes: 'hover', foe: null, fanCat: '', fanKey: '', fanPage: 0, bookCat: '', bookKey: '', libCat: '物理', libKey: '', libPage: 0, libFit: false, read: null }
+const view = { foes: 'hover', foe: null, fanCat: '', fanKey: '', fanPage: 0, libCat: '物理', libKey: '', libPage: 0, libFit: false, read: null }
 
-const mode = () => document.body.dataset.hand
+// 試遊では視点の操作と案内文を手札の側に置く。手札を描き直しても同じ要素を戻す。
+const camera = $('camera'), context = $('context')
 const slotEl = id => document.querySelector('#units [data-slot="' + id + '"]')
 let glossary = {}
 const slotLabel = id => {
@@ -38,37 +43,48 @@ const slotLabel = id => {
   return '速度 ' + initiative(id) + (duplicate ? '（' + (slots.indexOf(id)+1) + '枠目）' : '')
 }
 const describe = id => owner(id).name + '　' + slotLabel(id)
-const duel = TRIAL ? comparison(state,describe) : null
+const duel = TRIAL ? comparison(state,describe,crawl) : null
 const skillById = (id, person = owner(state.source)) => (person.skills ?? list).find(s => s.id === id)
 const cost = s => [s.cost && 'MP ' + s.cost, s.fp && 'FP ' + s.fp].filter(Boolean).join('　') || '消費なし'
 const kinds = s => [s.range, s.attribute].filter(Boolean).join('・')
 const live = () => Object.entries(forecasts).filter(([id,a]) => owner(id) && owner(a.target))
 const esc = text => String(text).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c])
 
+// 駒は画像要素で置く。キャンバスのままだと、GPUなしのChromeが影を毎コマかけ直す。
+const figures = new Map()
 function likeness(p, face = false) {
-  const [x,y,w,h] = crops[p.art]
-  const c = document.createElement('canvas')
-  if (p.form) c.className = p.form
-  const [sh, ch] = face ? [w*.62, 120] : [h, 640]
-  c.height = ch
-  c.width = Math.round(ch*w/sh)
-  const g = c.getContext('2d')
-  if (p.side === 'ally') g.setTransform(-1,0,0,1,c.width,0)
-  g.drawImage(pictures[p.art], x, y, w, sh, 0, 0, c.width, c.height)
-  return c
+  const key = [p.art,p.side,p.form,p.picture,p.name[0],face].join()
+  if (!figures.has(key)) {
+    const drawn = portrait(p,pictures[p.art],crops[p.art],face), img = new Image()
+    img.src = drawn.toDataURL()
+    img.className = drawn.className
+    img.draggable = false
+    figures.set(key,img)
+  }
+  return figures.get(key).cloneNode()
 }
-
 // ---- 盤面 ----------------------------------------------------------------
 function gauge(kind, n, max) {
   return '<div class="gauge ' + kind + '"><b>' + kind.toUpperCase() + '</b><i style="--fill:' +
-    Math.max(0, 100*n/max) + '%"></i><span>' + n + '/' + max + '</span></div>'
+    Math.max(0, 100*n/max) + '%"></i><span data-n="' + n + '">' + (TRIAL ? n : n + '/' + max) + '</span></div>'
 }
 function badges(p) {
   const { visible, extra } = statusList(p.states, 4)
-  return visible.map(([name,n]) => '<span title="' + name + ' ' + n + '"><img src="' + images[icons[name] ?? 11] +
+  return visible.map(([name,n]) => '<span title="' + name + ' ' + n + '"><img src="' + icon(name) +
     '" alt="' + name + '">' + (name === '凝魔・血漿' ? '<em>血</em>' : '') + n + '</span>').join('') +
     (extra ? '<span class="extra" title="' + p.states.slice(visible.length).map(s => s.join(' ')).join('・') + '">＋' + extra + '</span>' : '')
 }
+function updateHealth(el,p,changed) {
+  el.classList.toggle('low',critical(p.hp,p.max))
+  if (changed) {
+    const number = el.querySelector('.hp span')
+    number.classList.add('flash')
+    number.onanimationend = e => {
+      if (e.animationName==='star1') number.classList.remove('flash')
+    }
+  }
+}
+
 function buildUnits() {
   $('units').replaceChildren()
   units = people.map(p => {
@@ -80,6 +96,9 @@ function buildUnits() {
       '</span><small><i>FP </i>' + p.fp + '</small></div>' + gauge('hp', p.hp, p.max) + gauge('mp', p.mp, p.maxMp ?? 40) +
       '<div class="states">' + badges(p) + '</div></button>'
     el.querySelector('.portrait').append(likeness(p))
+    el.classList.toggle('disabled',p.states.some(([name,n])=>name==='行動不能' && n>0))
+    el.dataset.person = p.id
+    updateHealth(el,p)
     // 寄っている人物の足元の情報を押すと状態の一覧、それ以外は寄って詳細を開く。
     el.querySelector('.stats').onclick = () => focus?.person === p ? toggleStates() : openDetail(p)
     for (const b of el.querySelectorAll('.slot')) {
@@ -92,6 +111,13 @@ function buildUnits() {
       }
       b.onpointerleave = b.onblur = () => { if (view.foe) { view.foe = null; arrows() } view.slot = null; sides() }
       b.onpointerdown = e => begin(e, id)
+      if (TRIAL) b.oncontextmenu = e => {
+        e.preventDefault()
+        if (drag || document.body.classList.contains('resolving')) return
+        openDetail(p, 'skill')
+        const skill = actionOf(id)?.skill
+        if (skill && skillById(skill.id,p)) openSkill(skill.id)
+      }
       b.onclick = e => { if (!e.detail) clickSlot(id) }
     }
     $('units').append(el)
@@ -106,12 +132,11 @@ function layout() {
   if (!width || !height || units.length !== people.length) return
   const count = side => people.filter(p => p.side === side).length
   // 盤面に重ねる手札のときは、札の見える高さを避けて陣形を組む。
-  const reserve = mode() === 'fan' && document.body.dataset.tray === 'over' ? Math.max(0, $('tray').offsetHeight - 20) : 0
+  const reserve = Math.max(0, $('tray').offsetHeight - 20)
   $('board').style.setProperty('--reserve', reserve + 'px')
   const shift = document.body.classList.contains('shift')
   const { unit, places } = formation({ allies: shift ? 4 : count('ally'), enemies: shift ? 2 : count('enemy'), width, height: height - reserve,
-    boss: people.some(p => p.boss),
-    style: $('formation').value, size: $('size').value, info: $('info').value })
+    boss: people.some(p => p.boss) })
   $('units').style.setProperty('--slot-h', unit.slot + 'px')
   $('units').style.setProperty('--info-h', unit.info.h + 'px')
   $('units').style.setProperty('--info-w', unit.info.w ? unit.info.w + 'px' : '100%')
@@ -121,12 +146,10 @@ function layout() {
   spots.forEach((spot, i) => {
     units[i].style.setProperty('--info-w', spot.info.w ? spot.info.w + 'px' : '100%')
     // 立ち絵は手前ほど上に重ねる。速度（頭上）と情報（足元）は常に立ち絵より手前。
-    units[i].style.setProperty('--z', spot.row ? 1 : spot.depth ? 2 : 3)
+    units[i].style.setProperty('--z', 3 - spot.row)
     units[i].classList.toggle('back', spot.depth > 0)
   })
-  if (document.body.dataset.backdrop === 'layers') {
-    $('board').style.setProperty('--horizon', paintFloor($('floor'), { width, height, places }) + 'px')
-  }
+  $('board').style.setProperty('--horizon', paintFloor($('floor'), { width, height, places:spots.filter((_,i) => !units[i].classList.contains('fallen')) }) + 'px')
   place()
 }
 
@@ -155,7 +178,6 @@ function place() {
   $('zoomOut').disabled = $('zoomFit').disabled = s <= ZOOM[0]
   $('zoomIn').disabled = s >= (focus ? FOCUS : ZOOM[1])
   $('board').classList.toggle('zoomed', s > 1)
-  if (!$('book').hidden) placeBook()
   placeStates()
   arrows()
 }
@@ -168,14 +190,17 @@ function zoomAt(scale, px, py) {
   place()
 }
 // 押した位置の立ち絵。透明な所は外し、重なっているときは手前の人物。
+const probe = Object.assign(document.createElement('canvas'), { width:1, height:1 }).getContext('2d', { willReadFrequently:true })
 function portraitAt(x, y) {
   const order = units.map((u,i) => i).sort((a,b) => units[b].style.getPropertyValue('--z') - units[a].style.getPropertyValue('--z'))
   for (const i of order) {
-    const c = units[i].querySelector('.portrait canvas'), r = c.getBoundingClientRect()
-    const k = Math.min(r.width/c.width, r.height/c.height)
-    const px = (x - r.left - (r.width - c.width*k)/2)/k, py = (y - r.bottom)/k + c.height
-    if (px < 0 || py < 0 || px >= c.width || py >= c.height) continue
-    if (c.getContext('2d').getImageData(px|0, py|0, 1, 1).data[3] > 40) return people[i]
+    const c = units[i].querySelector('.portrait img'), r = c.getBoundingClientRect()
+    const k = Math.min(r.width/c.naturalWidth, r.height/c.naturalHeight)
+    const px = (x - r.left - (r.width - c.naturalWidth*k)/2)/k, py = (y - r.bottom)/k + c.naturalHeight
+    if (px < 0 || py < 0 || px >= c.naturalWidth || py >= c.naturalHeight) continue
+    probe.clearRect(0, 0, 1, 1)
+    probe.drawImage(c, -(px|0), -(py|0))
+    if (probe.getImageData(0, 0, 1, 1).data[3] > 40) return people[i]
   }
   return null
 }
@@ -207,18 +232,18 @@ function pageHTML(skill, { source, target } = {}) {
     (who ? '<footer>' + who + '</footer>' : '') + '</article>'
 }
 
-// 手札・速度の鎖の札に触れると、その札がその場で大きくなって上に浮かぶ。
-function zoom(skill, anchor, source) {
+// 手札の札に触れると、その札がその場で大きくなって上に浮かぶ。
+function zoom(skill, anchor) {
   const box = $('zoom')
   view.read = skill
-  box.innerHTML = pageHTML(skill, { source })
+  box.innerHTML = pageHTML(skill, { source:state.source })
   box.hidden = false
   const r = anchor.getBoundingClientRect(), w = box.offsetWidth
   let left = Math.max(70, Math.min(innerWidth - w - 8, r.left + r.width/2 - w/2))
   const top = TRIAL ? $('tray').getBoundingClientRect().top - 6 :
-    r.top - (anchor.classList.contains('mini') ? 46 : 6)
+    r.top - 46
   if (TRIAL) {
-    const active = units[people.indexOf(owner(source))].getBoundingClientRect()
+    const active = units[people.indexOf(owner(state.source))].getBoundingClientRect()
     if (left < active.right + 10 && left + w > active.left - 10) {
       const sides = [active.left - w - 12, active.right + 12].filter(x => x >= 70 && x+w <= innerWidth-8)
       left = sides.sort((a,b) => Math.abs(a-left)-Math.abs(b-left))[0] ?? left
@@ -237,27 +262,22 @@ function unzoom() {
   vitals()
 }
 
-// 速度に触れると、宣言済みの技の札を画面の下の角に出す。味方は左、敵は右。マッチの組は両方と「マッチ」。
+// 第35回の試遊は天幕、第15回の手札単体の見本では下の角に札を出す。味方は左、敵は右。マッチの組は両方と「マッチ」。
 // 札は触れている速度にかからない高さまでにする。ドラッグで狙っている間（from が狙う味方の速度）は敵の札だけを、
 // ポインターと反対側の角に出す。
 function actionOf(id) {
-  if (!friendly(id)) return forecasts[id] && owner(forecasts[id].target) ? forecasts[id] : null
+  if (!friendly(id)) return forecasts[id]?.skill ? forecasts[id] : null
   const a = id === state.source && state.draft.skill ? state.draft : state.saved.get(id)
   return a?.skill ? a : null
 }
 function sides(id, anchor, from) {
-  const pair = duel?.update(id,from)
+  if (TRIAL) return duel.update(id,from)
   for (const key of ['sideAlly','sideFoe','clash']) $(key).hidden = true
   for (const key of ['sideAlly','sideFoe']) crawl($(key))
   if (!id || !owner(id) || focus) return
-  const matches = TRIAL ? null : from ? predict(state, from, id) : predict(state)
+  const matches = from ? predict(state, from, id) : predict(state)
   let ally = friendly(id) ? id : null, foe = friendly(id) ? null : id
-  if (TRIAL) {
-    if (pair) {
-      ally = !from && pair.chosen ? pair.source : null
-      foe = pair.target
-    }
-  } else if (from) ally = null
+  if (from) ally = null
   else if (ally && matches.has(ally)) foe = actionOf(ally)?.target
   else if (foe) ally = [...matches.keys()].find(a => actionOf(a)?.target === foe) ?? null
   const r = anchor.getBoundingClientRect()
@@ -265,7 +285,7 @@ function sides(id, anchor, from) {
     const action = slot && actionOf(slot)
     if (!action) continue
     const box = $(key)
-    const target = pair ? (slot === pair.source ? pair.target : pair.opponentTarget) : action.target
+    const target = action.target
     box.innerHTML = pageHTML(action.skill, { source: slot, target })
     box.classList.toggle('west', !!from && r.left + r.width/2 > innerWidth/2)
     box.hidden = false
@@ -275,29 +295,29 @@ function sides(id, anchor, from) {
     box.style.maxHeight = Math.max(160, Math.min(innerHeight*.72, innerHeight - 12 - floor)) + 'px'
     crawl(box)
   }
-  duel?.paint()
-  if (!TRIAL && (from ? !$('sideFoe').hidden && matches.has(from) : !$('sideAlly').hidden && !$('sideFoe').hidden)) {
+  if (from ? !$('sideFoe').hidden && matches.has(from) : !$('sideAlly').hidden && !$('sideFoe').hidden) {
     $('clash').textContent = matches.get(from ?? ally) === '引き寄せ' ? 'マッチ（引き寄せ）' : 'マッチ'
     $('clash').hidden = false
   }
 }
 
-// 下の角の札は触れられないので、収まらない効果の行は自動で送る。少し待ってゆっくり下へ流し、最後で止めて先頭へ戻る。
+// 天幕と下の角の札は触れられないので、収まらない効果の行は自動で送る。少し待ってゆっくり下へ流し、最後で止めて先頭へ戻る。
 // 動きを減らす設定では、一定の間隔で1画面分ずつ送る。
 const crawls = new Map()
 const CRAWL = { wait: 1500, speed: .024, hold: 1800, page: 3500 }
 function crawl(box) {
   cancelAnimationFrame(crawls.get(box))
   crawls.delete(box)
-  const lines = box.querySelector('.page-lines')
+  const lines = box.querySelector('.page-lines, .fx')
   box.classList.remove('long')
-  if (box.hidden || !lines) return
+  if (box.hidden || !lines?.clientHeight) return
   lines.scrollTop = 0
   const room = lines.scrollHeight - lines.clientHeight
   if (room <= 2) return
   box.classList.add('long')
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const step = Math.max(40, lines.clientHeight*.9), pages = Math.ceil(room/step) + 1
+  const step = lines.classList.contains('fx') ? 54 : Math.max(40, lines.clientHeight*.9)
+  const pages = Math.ceil(room/step) + 1
   const start = performance.now()
   const frame = now => {
     const t = now - start
@@ -318,8 +338,8 @@ const TABS = [['skill','スキル'], ['stats','ステータス'], ['passive','�
 let focus = null, gliding = 0
 const panel = () => focus ? $('detail').offsetWidth : 0
 const trait = ([name, when, text]) => '<li><b>' + name + '</b><small>' + when + '</small><p>' + text + '</p></li>'
-function openDetail(p) {
-  focus = { person: p, back: focus?.back ?? { ...cam }, tab: focus?.tab ?? 'skill' }
+function openDetail(p, tab = focus?.tab ?? 'skill') {
+  focus = { person: p, back: focus?.back ?? { ...cam }, tab }
   closeStates()
   closeSkill()
   unzoom()
@@ -341,14 +361,16 @@ function showTab(tab) {
   const p = focus.person, d = profile(p, list)
   focus.tab = tab
   for (const b of $('detail').querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === tab)
+  const marks = skill => p.slots.filter(id => actionOf(id)?.skill.id === skill.id)
+    .map(id => '<span class="declared-speed">' + esc(slotLabel(id)) + '</span>').join('')
   const speeds = p.slots.map(id => {
     const a = actionOf(id)
     return '<li><b>' + (id === 'X' ? '◎' : initiative(id)) + '</b>' + (a ? '<span>' + esc(a.skill.name) + '</span><small>' +
-      (a.target ? '→ ' + describe(a.target) : a.skill.scope === 'all' ? '→ 敵全体' : '') + '</small>' :
+      (owner(a.target) ? '→ ' + describe(a.target) : a.skill.scope === 'all' ? '→ 敵全体' : '') + '</small>' :
       '<small>' + (id === 'X' ? '対象専用の速度' : !p.skills?.length && TRIAL ? '非公開' : '未宣言') + '</small>') + '</li>'
   }).join('')
   $('detail').querySelector('.tab-body').innerHTML = tab === 'skill' ? '<div class="kit">' + (!d.skills.length ? '<p>スキルは非公開です</p>' : '') + d.skills.map(s =>
-    '<button class="kit-card" data-kit-skill="' + s.id + '" data-category="' + s.category + '">' + art(s.art) + '<em>' + s.category +
+    '<button class="kit-card" data-kit-skill="' + s.id + '" data-category="' + s.category + '">' + art(s.art) + '<span class="declared">' + marks(s) + '</span><em>' + s.category +
     '</em><b>' + esc(s.name) + '</b><strong>' + (s.scope === 'none' ? '―' : s.min + '–' + s.max) + '</strong><small>' + [kinds(s), scopeName[s.scope]].filter(Boolean).join('・') +
     '</small><i>' + cost(s) + '</i></button>').join('') + '</div>' :
     tab === 'stats' ? '<h3>能力値</h3><dl class="params">' + d.params.map(([k,v]) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>').join('') +
@@ -396,14 +418,14 @@ function toggleStates() {
   if (!$('states').hidden) return closeStates()
   const p = focus.person
   $('states').innerHTML = '<h3>' + p.name + 'の状態</h3>' + (p.states.length ? '<ul class="conds">' + p.states.map(([name,n]) =>
-    '<li><img alt="" src="' + images[icons[name] ?? 11] + '"><b>' + name + '</b><em>' + n + '</em><p>' + esc(glossary[name] ?? explain(name)) + '</p></li>').join('') + '</ul>' :
+    '<li><img alt="" src="' + icon(name) + '"><b>' + name + '</b><em>' + n + '</em><p>' + esc(glossary[name] ?? explain(name)) + '</p></li>').join('') + '</ul>' :
     '<p class="none">状態なし</p>') + '<h3>バフ</h3><ul class="traits">' + (profile(p, list).buff.map(trait).join('') || '<li>バフなし</li>') + '</ul>'
   $('states').hidden = false
   placeStates()
 }
 function placeStates() {
   if ($('states').hidden || !focus) return
-  const u = units[people.indexOf(focus.person)].querySelector('.portrait canvas').getBoundingClientRect()
+  const u = units[people.indexOf(focus.person)].querySelector('.portrait img').getBoundingClientRect()
   const box = $('states'), left = $('board').getBoundingClientRect().left + 8, limit = innerWidth - panel() - 8
   box.style.width = Math.min(560, limit - left) + 'px'
   const w = box.offsetWidth, h = box.offsetHeight
@@ -448,11 +470,6 @@ function mini(s) {
     '"><span class="band"><em>' + s.category + '</em>' + kinds(s) + '</span>' + art(s.art) + '<b>' + esc(s.name) + '</b><strong' + powerAttrs(s) + '>' +
     (s.scope === 'none' ? '―' : s.min + '–' + s.max) + '</strong><small>' + scopeName[s.scope] + '<i>' + (short || cost(s)) + '</i></small></button>'
 }
-function chip(s, source, extra = '') {
-  const short = source === state.source ? state.shortage(s) : ''
-  return '<button class="chip' + extra + '" data-skill="' + s.id + '" data-source="' + source + '" data-category="' + s.category +
-    '" aria-disabled="' + !!short + '"><i></i><b>' + esc(s.name) + '</b><span>' + (s.scope === 'none' ? '―' : s.min + '–' + s.max) + '<small>' + (short || cost(s)) + '</small></span></button>'
-}
 
 // ---- 扇 ----------------------------------------------------------------
 let quick = null
@@ -482,13 +499,18 @@ function quickCards(p) {
     '<section><b>'+p.name+'　／　'+selected.name+'</b><span>'+(reason || selected.key.toUpperCase()+'　'+
       p[selected.key]+' → '+after)+'</span><button class="gold" id="useNow" '+(reason?'disabled':'')+'>'+
       (selected.cost ? '発動する' : '使用する')+'</button></section></div>'
+  panel.querySelector('nav b').after(context)
   $('backHand').onclick = () => quickMode(null)
   panel.querySelectorAll('[data-supply]').forEach((b,i) => { b.onclick = () => { quick.index=i; fan() } })
   $('useNow').onclick = () => {
     if (!useNow(p,kind,free,index)) return
     const note = p.name+'　'+selected.name+'を使用'
     say(note)
-    units[people.indexOf(p)].querySelector('.hp').outerHTML = gauge('hp',p.hp,p.max)
+    const unit = units[people.indexOf(p)]
+    const hp = unit.querySelector('.hp')
+    const changed = Number(hp.querySelector('span').dataset.n) !== p.hp
+    hp.outerHTML = gauge('hp',p.hp,p.max)
+    updateHealth(unit,p,changed)
     render(note)
   }
 }
@@ -504,11 +526,14 @@ function fan() {
   $('tray').innerHTML = '<section class="actor ' + p.side + '"><div class="face"></div><div><h3>' + p.name + '</h3><div class="pips">' + plans +
     '</div><p class="purse"></p><div class="states">' + badges(p) + '</div></div></section>' +
     '<section class="fan"><nav>' + tabs('fan-cat', view.fanCat) +
-    (TRIAL ? '<select id="cardTone" aria-label="手札の配色"><option value="night">夜色</option><option value="ivory">象牙色</option></select>' : '') +
     '<input type="search" id="fanKey" placeholder="技名・効果" value="' + esc(view.fanKey) +
     '"><button id="fanPrev" aria-label="前の札"' + (view.fanPage ? '' : ' disabled') + '>‹</button><span>' + (view.fanPage + 1) + ' / ' + pages +
     '</span><button id="fanNext" aria-label="次の札"' + (view.fanPage < pages - 1 ? '' : ' disabled') + '>›</button><button id="fanLibrary">書庫 ' +
     found.length + '</button></nav><div class="cards">' + (shown.map(mini).join('') || '<p>該当する技がありません</p>') + '</div></section>'
+  if (TRIAL) {
+    $('tray').prepend(camera)
+    $('tray').querySelector('.fan .tabs').after(context)
+  }
   $('tray').querySelector('.face').append(likeness(p, true))
   purse()
   if (quick) return quickCards(p)
@@ -517,10 +542,6 @@ function fan() {
   // 札の幅の8割以上は見せる。収まらない分は次のページへ。
   const fit = Math.max(4, Math.min(8, Math.floor((room - w)/(TRIAL ? w + 4 : w*.8)) + 1))
   if (fit !== fanSize) { fanSize = fit; return fan() }
-  if (TRIAL) {
-    $('cardTone').value = document.body.dataset.tone
-    $('cardTone').onchange = e => { document.body.dataset.tone = e.target.value }
-  }
   const step = Math.min(w + 10, (room - w)/Math.max(1, cards.length - 1))
   cards.forEach((c,i) => {
     const k = i - (cards.length - 1)/2
@@ -541,7 +562,7 @@ function keepFocus(id, redraw) {
   $(id).setSelectionRange(at, at)
 }
 function purse(preview) {
-  const box = $('tray').querySelector('.purse') ?? $('book').querySelector('.purse')
+  const box = $('tray').querySelector('.purse')
   if (!box) return
   const p = owner(state.source)
   const show = key => {
@@ -551,61 +572,6 @@ function purse(preview) {
       (after < 0 ? '不足 ' + -after : after === current ? current + max : current + '→' + after) + '</span>'
   }
   box.innerHTML = 'HP ' + p.hp + ' / ' + p.max + show('mp') + show('fp')
-}
-
-// ---- 速度の鎖 --------------------------------------------------------------
-function chain() {
-  const order = people.flatMap(p => p.side === 'ally' ? p.slots : []).sort((a,b) => b - a)
-  $('tray').innerHTML = '<div class="links" style="--count:' + order.length + '">' + order.map(id => {
-    const p = owner(id), saved = state.saved.get(id), current = id === state.source
-    const action = current ? state.draft : saved
-    const top = ranked(id).filter(s => s.id !== action?.skill?.id).slice(0, action?.skill ? CHAIN - 1 : CHAIN)
-    const head = '<button class="link-head" data-pick-slot="' + id + '"><span class="face"></span><b>' + id + '</b><small>' + p.name + '</small></button>'
-    const chosen = action?.skill ? chip(action.skill, id, ' chosen' + (saved === action ? ' done' : '')) +
-      '<small class="aim">' + (action.target ? '→ ' + owner(action.target).name : action.skill.scope === 'all' ? '→ 敵全体' : '対象を選ぶ') + '</small>' : ''
-    return '<section class="link' + (current ? ' on' : '') + (saved ? ' done' : '') + '" data-link="' + id + '">' + head + chosen +
-      top.map(s => chip(s, id)).join('') + '<button class="more" data-more="' + id + '">その他 ›</button></section>'
-  }).join('') + '</div>'
-  for (const face of $('tray').querySelectorAll('.link-head .face')) face.append(likeness(owner(face.closest('[data-link]').dataset.link), true))
-}
-
-// ---- 駒から開く本 ------------------------------------------------------------
-function book() {
-  if ($('book').hidden) return
-  const p = owner(state.source)
-  const found = ranked(state.source, { cat: view.bookCat, key: view.bookKey })
-  const focus = view.read ?? state.draft.skill ?? found[0]
-  $('book').innerHTML = '<div class="page list"><header><div class="face"></div><div><h3>' + p.name + '　<span>' + slotLabel(state.source) +
-    '</span></h3><p class="purse"></p></div><button id="closeBook" aria-label="本を閉じる">×</button></header>' + tabs('book-cat', view.bookCat) +
-    '<input type="search" id="bookKey" placeholder="技名・効果で探す（' + found.length + ' 技）" value="' + esc(view.bookKey) + '"><div class="rows">' +
-    found.map(s => '<button class="row' + (s.id === state.draft.skill?.id ? ' pick' : '') + '" data-skill="' + s.id + '" data-category="' + s.category +
-      '" aria-disabled="' + !!state.shortage(s) + '"><i></i><b>' + esc(s.name) + '</b><span>' + (s.scope === 'none' ? '―' : s.min + '–' + s.max) + '</span><small>' +
-      (state.shortage(s) || cost(s)) + '</small></button>').join('') + '</div></div><div class="page reader">' + readHTML(focus) + '</div>'
-  $('book').querySelector('.face').append(likeness(p, true))
-  purse()
-  $('closeBook').onclick = () => closeBook()
-  $('bookKey').oninput = e => { view.bookKey = e.target.value; keepFocus('bookKey', book) }
-}
-function placeBook() {
-  const box = $('book'), board = $('board')
-  const unit = units[people.indexOf(owner(state.source))]
-  const w = Math.min(680, board.clientWidth*.52), h = Math.min(430, board.clientHeight - 60)
-  Object.assign(box.style, { width: w + 'px', height: h + 'px' })
-  const left = unit.offsetLeft - 16 - w, right = unit.offsetLeft + unit.offsetWidth + 16
-  const x = left >= 8 ? left : Math.min(right, board.clientWidth - w - 8)
-  const y = unit.offsetTop + unit.offsetHeight/2 - h/2
-  box.style.left = x + 'px'
-  box.style.top = Math.max(46, Math.min(board.clientHeight - h - 8, y)) + 'px'
-}
-function openBook() {
-  view.read = null
-  $('book').hidden = false
-  placeBook()
-  book()
-}
-function closeBook() {
-  $('book').hidden = true
-  view.read = null
 }
 
 // ---- 書庫 ----------------------------------------------------------------
@@ -628,9 +594,7 @@ function library() {
   $('libPrev').onclick = () => { view.libPage--; library() }
   $('libNext').onclick = () => { view.libPage++; library() }
 }
-function openLibrary(source = state.source) {
-  if (source !== state.source) state.select(source)
-  closeBook()
+function openLibrary() {
   view.read = null
   view.libPage = 0
   $('library').hidden = false
@@ -665,10 +629,11 @@ function render(message) {
   $('advance').hidden = !confirmed || !next
   $('advance').textContent = '次の速度 ' + (next ? initiative(next) : '') + ' ›'
   const action = [describe(source), skill?.name, target ? describe(target) : skill?.scope === 'all' ? '敵全体' : ''].filter(Boolean).join(' → ')
-  const ask = document.body.classList.contains('special') ? '支援は味方の速度へ　／　広域・自身・場は札で確定' :
+  const guide = document.body.classList.contains('special') ? '支援は味方の速度へ　／　広域・自身・場は札で確定' :
     lockedBy(source) ? '対象固定　'+describe(lockedBy(source))+' に応戦' :
     document.body.classList.contains('secret') ? '相手の宣言は解決まで非公開' :
-    mode() === 'book' ? '味方の速度を押すと本が開きます' : '技を選び、敵の速度を押す　／　速度からドラッグでも狙える'
+    TRIAL ? '技を選び敵の速度へ（ドラッグも可）' : '技を選び、敵の速度を押す　／　速度からドラッグでも狙える'
+  const ask = TRIAL ? guide + '　／　右クリックで詳細' : guide
   $('hint').textContent = message || (confirmed ? '確定　' + action : skill && !target && !['all','self','none'].includes(skill.scope) ?
     action + (skill.scope === 'ally' ? '　―　味方の速度を押す' : '　―　対象の速度を押す') : target || skill ? action : ask)
   units.forEach((u,i) => u.classList.toggle('chosen', people[i] === owner(source)))
@@ -682,9 +647,7 @@ function render(message) {
     b.classList.toggle('invalid', !!skill && !eligible && !(skill.scope === 'all' && !friendly(id)))
   }
   vitals()
-  if (mode() === 'fan') fan()
-  if (mode() === 'chain') chain()
-  book()
+  fan()
   library()
   arrows()
   // 速度に触れたまま宣言が変わったら、横の札も出し直す。
@@ -698,7 +661,9 @@ function vitals(preview) {
     row.querySelector('i').style.setProperty('--before', 100*current/(p.maxMp ?? 40) + '%')
     row.classList.toggle('spending', after !== current)
     row.classList.toggle('short', after < 0)
-    row.querySelector('span').textContent = after < 0 ? '不足' + -after : after === current ? current + '/' + (p.maxMp ?? 40) : current + '→' + after
+    row.title = 'MP ' + current + (after === current ? '' : ' → '+after)
+    row.querySelector('span').textContent = TRIAL ? after :
+      after < 0 ? '不足' + -after : after === current ? current + '/' + (p.maxMp ?? 40) : current + '→' + after
   })
   purse(preview)
 }
@@ -720,21 +685,12 @@ function arrows() {
     if (Math.hypot(u - x, v - y) < radius*2) return
     const match = response || kind !== 'foe' && matches.has(from) && typeof to === 'string'
     const color = match ? '#ffe346' : kind === 'foe' ? '#ff9a83' : '#7de8f9'
-    const dir = Math.sign(u - x) || 1
-    const lift = 26 + Math.abs(u - x)*.1
-    // 比較欄の直下から出る線は上に潜らせず、両端を下向きに回す。
-    const below = TRIAL && Math.min(y,v) - lift < 92
-    const sign = below ? 1 : -1
-    const top = below ? Math.min(y,v) + 24 : Math.max(6, Math.min(y, v) - lift)
-    const sx = x + dir*radius*.6, sy = y + sign*radius*.75
-    const ex = u - dir*radius*.6, ey = v + sign*radius*(typeof to === 'string' ? .8 : 0)
-    const cx = (sx + ex)/2
-    const d = 'M' + sx + ' ' + sy + 'Q' + cx + ' ' + top + ' ' + ex + ' ' + ey
+    const { sx, sy, ex, ey, cy, ax, bx, d } = arc([x,y], [u,v], radius, typeof to === 'string')
     const head = (hx, hy, deg) => '<path transform="translate(' + hx + ' ' + hy + ') rotate(' + deg + ')" d="M2 0L-16 -6 -12 0 -16 6Z" fill="' + color + '"/>'
     const link = TRIAL && typeof to === 'string' ? ' data-from="' + esc(from) + '" data-to="' + esc(to) + '"' : ''
     paths.push('<g' + link + ' class="' + kind + (match ? ' matched' : '') + '"><path d="' + d + '" stroke="#071323aa" stroke-width="6" fill="none"/>' +
       '<path class="line" d="' + d + '" stroke="' + color + '" stroke-width="' + (match ? 3.5 : kind === 'foe' ? 2 : 3) + '" fill="none"/>' +
-      head(ex, ey, Math.atan2(ey - top, ex - cx)*180/Math.PI) + (match ? head(sx, sy, Math.atan2(sy - top, sx - cx)*180/Math.PI) : '') + '</g>')
+      head(ex, ey, Math.atan2(ey - cy, ex - bx)*180/Math.PI) + (match ? head(sx, sy, Math.atan2(sy - cy, sx - ax)*180/Math.PI) : '') + '</g>')
   }
   function action(id, value, kind) {
     if (value.skill?.scope === 'all') {
@@ -753,24 +709,16 @@ function arrows() {
   for (const [id,value] of state.saved) if (id !== source || (!drag?.moving && state.draft === value)) action(id, value, 'saved')
   if (drag?.moving) draw(drag.id, drag.over || [drag.x - board.x, drag.y - board.y], 'draft')
   else if (state.draft !== state.saved.get(state.source)) action(state.source, state.draft, 'draft')
-  const holes = [...document.querySelectorAll('#units .slot, #units .stats')].map(b => {
-    const r = b.getBoundingClientRect()
-    return b.classList.contains('slot') ? '<circle cx="' + (r.x + r.width/2 - board.x) + '" cy="' + (r.y + r.height/2 - board.y) + '" r="' + (radius - 2) + '"/>' :
-      '<rect x="' + (r.x - board.x) + '" y="' + (r.y - board.y) + '" width="' + r.width + '" height="' + r.height + '"/>'
-  })
-  $('paths').innerHTML = '<mask id="holes"><rect width="100%" height="100%" fill="white"/><g fill="black">' + holes.join('') +
-    '</g></mask><g mask="url(#holes)">' + paths.join('') + '</g>'
+  $('paths').innerHTML = paths.join('')
   duel?.highlight()
 }
 
-function pick(skill, source = state.source) {
-  if (source !== state.source) state.select(source)
+function pick(skill) {
   if (state.shortage(skill)) return
   state.pick(skill)
   unzoom()
   // 選んだ札の上ではすぐに大きな札を出し直さない。対象を押しに行く邪魔になる。
   view.quiet = skill.id
-  closeBook()
   closeLibrary()
   if (state.autoReady()) return confirmAction()
   render()
@@ -786,7 +734,6 @@ function aim(target) {
   closeLibrary()
   if (state.autoReady()) return confirmAction()
   render(old && !state.draft.skill ? '対象が変わったため技を解除しました' : '')
-  if (mode() === 'book' && !state.draft.skill) openBook()
 }
 function clickSlot(id) {
   if (!owner(id)) return
@@ -796,7 +743,6 @@ function clickSlot(id) {
     view.read = null
     view.fanPage = 0
     closeLibrary()
-    if (mode() === 'book') openBook()
     render()
   } else aim(id)
 }
@@ -805,7 +751,6 @@ function confirmAction() {
   state.commit()
   say(describe(state.source) + '　' + skill.name + ' → ' + (target ? describe(target) : scopeName[skill.scope]))
   recent.splice(0, recent.length, skill.id, ...recent.filter(s => s !== skill.id).slice(0, 6))
-  closeBook()
   render()
 }
 function say(text) {
@@ -844,7 +789,7 @@ function track() {
   for (const b of document.querySelectorAll('#units .slot')) b.classList.toggle('over', b.dataset.slot === over)
   $('hint').textContent = over ? describe(drag.id) + '　→　' + describe(over) : '対象の速度で放す　／　Esc で中止'
   if (over && !friendly(over)) sides(over, el, drag.id)
-  else sides()
+  else sides(null,null,drag.id)
   arrows()
 }
 // 拡大中は、見えている範囲（手札と右の欄を除く）の端から96px以内へ寄せると、その方向へ視点が動く。端に近いほど速い。
@@ -876,11 +821,11 @@ document.addEventListener('pointerup', e => {
 })
 document.addEventListener('pointercancel', () => { cancel(); render() })
 
-// ---- 手札・本・書庫の共通の操作 ------------------------------------------------
+// ---- 手札・書庫の共通の操作 ------------------------------------------------
 function chooseTab(e) {
   const tab = e.target.closest('[role=tab]')
   if (!tab) return false
-  for (const [key, attr] of [['fanCat','data-fan-cat'], ['bookCat','data-book-cat'], ['libCat','data-lib-cat']]) {
+  for (const [key, attr] of [['fanCat','data-fan-cat'], ['libCat','data-lib-cat']]) {
     if (tab.hasAttribute(attr)) view[key] = tab.getAttribute(attr)
   }
   view.fanPage = view.libPage = 0
@@ -892,10 +837,8 @@ function handleClick(e) {
   if (chooseTab(e)) return
   const slot = e.target.closest('[data-pick-slot]')?.dataset.pickSlot
   if (slot) return clickSlot(slot)
-  const more = e.target.closest('[data-more]')?.dataset.more
-  if (more) return openLibrary(more)
   const card = e.target.closest('[data-skill]')
-  if (card && card.getAttribute('aria-disabled') !== 'true') pick(skillById(card.dataset.skill), card.dataset.source ?? state.source)
+  if (card && card.getAttribute('aria-disabled') !== 'true') pick(skillById(card.dataset.skill))
 }
 function handleHover(e) {
   const card = e.target.closest('[data-skill]')
@@ -907,8 +850,8 @@ function handleHover(e) {
   if (!skill || view.read === skill) return
   view.read = skill
   if (zone === $('tray')) {
-    zoom(skill, card, card.dataset.source ?? state.source)
-    vitals((card.dataset.source ?? state.source) === state.source ? skill : null)
+    zoom(skill, card)
+    vitals(skill)
     return
   }
   const reader = zone.querySelector('.reader')
@@ -934,7 +877,7 @@ $('tray').addEventListener('wheel', e => {
   e.preventDefault()
   prose.scrollTop += e.deltaY
 }, { passive: false })
-for (const zone of [$('tray'), $('book'), $('library')]) {
+for (const zone of [$('tray'), $('library')]) {
   zone.addEventListener('click', handleClick)
   zone.addEventListener('pointerover', handleHover)
   zone.addEventListener('focusin', handleHover)
@@ -965,21 +908,8 @@ function chat(open) {
 }
 $('toggleChat').onclick = () => chat($('chat').hidden)
 $('closeChat').onclick = () => chat(false)
-$('modes').onclick = e => {
-  const hand = e.target.closest('[data-hand]')?.dataset.hand
-  if (!hand) return
-  document.body.dataset.hand = hand
-  for (const b of $('modes').children) b.setAttribute('aria-checked', b.dataset.hand === hand)
-  closeBook()
-  closeLibrary()
-  unzoom()
-  $('tray').replaceChildren()
-  render()
-  layout()
-}
 function party() {
   cancel()
-  closeBook()
   closeLibrary()
   closeDetail(false)
   setParty(+$('allyCount').value, +$('enemyCount').value)
@@ -1002,27 +932,16 @@ $('count').onchange = () => {
 }
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || document.querySelector('#prep[open]')) return
-  if (document.body.classList.contains('resolving')) return $('skipFilm').click()
+  if (document.body.classList.contains('resolving')) return
   if (quick && !focus && $('library').hidden && !drag) return quickMode(null)
   if (drag) { cancel(); return render('ドラッグを中止しました') }
   if (!$('skillPop').hidden) return closeSkill()
   if (!$('states').hidden) return closeStates()
   if (focus) return closeDetail()
   if (!$('library').hidden) closeLibrary()
-  else if (!$('book').hidden) closeBook()
   unzoom()
   render()
 })
-$('formation').onchange = $('size').onchange = () => { closeDetail(false); Object.assign(cam, { s: 1, x: 0, y: 0 }); layout(); render() }
-$('info').onchange = () => { document.body.dataset.info = $('info').value; buildUnits(); render() }
-$('trayStyle').onchange = () => { document.body.dataset.tray = $('trayStyle').value; unzoom(); $('tray').replaceChildren(); render(); layout() }
-function backdrop() {
-  document.body.dataset.backdrop = $('backdrop').value
-  if ($('backdrop').value === 'layers') dust.start()
-  else dust.stop()
-  layout()
-}
-$('backdrop').onchange = backdrop
 // 遠景と手前の影絵だけをポインターの位置で逆向きに少し動かす。
 $('board').addEventListener('pointermove', e => {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -1033,7 +952,7 @@ $('board').addEventListener('pointermove', e => {
 // 盤面の上のホイールで、ポインターの位置を中心に拡大・縮小する。
 $('board').addEventListener('wheel', e => {
   if (document.body.classList.contains('resolving')) return
-  if (e.target.closest('#book, #library, #chat')) return
+  if (e.target.closest('#library, #chat')) return
   e.preventDefault()
   const r = $('board').getBoundingClientRect()
   zoomAt(cam.s*Math.exp(-e.deltaY*.0015), e.clientX - r.left, e.clientY - r.top)
@@ -1044,7 +963,7 @@ $('zoomFit').onclick = () => zoomAt(1, 0, 0)
 // 何もない所のドラッグで視点を動かす（拡大中だけ）。動かさずに放したら、その位置の立ち絵の詳細を開く。
 $('board').addEventListener('pointerdown', e => {
   if (document.body.classList.contains('resolving')) return
-  if (e.button !== 0 || !e.isPrimary || e.target.closest('button, input, select, #book, #library, #chat, #context')) return
+  if (e.button !== 0 || !e.isPrimary || e.target.closest('button, input, select, #library, #chat, #context')) return
   pan = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }
   $('board').setPointerCapture(e.pointerId)
 })
@@ -1066,14 +985,12 @@ for (const type of ['pointerup', 'pointercancel']) $('board').addEventListener(t
   if (person) openDetail(person)
   else closeStates()
 })
-new ResizeObserver(() => { layout(); if (mode() === 'fan') fan(); library() }).observe($('board'))
+new ResizeObserver(() => { layout(); fan(); library() }).observe($('board'))
 
-Promise.all(pictures.map(img => img.decode())).then(() => {
+Promise.all(pictures.map(img => img.decode().catch(()=>null))).then(() => {
   $('board').style.setProperty('--ruin', 'url(' + images[0] + ')')
-  if (TRIAL) return trial({ state, say, render, duel, likeness, quickMode,
+  if (TRIAL) return trial({ state, say, render, duel, likeness, quickMode, layout,
     animate(people, steps, done, changes) {
-      const compare = new URLSearchParams(location.search).get('v') === '17'
-      if (compare && !steps[0]?.field && !changes.events.length) return playFilm(people, steps, pictures, done)
       cancelAnimationFrame(gliding)
       cancel()
       unzoom()
@@ -1094,13 +1011,14 @@ Promise.all(pictures.map(img => img.decode())).then(() => {
     Object.assign(view, { foe:null, slot:null, read:null, quiet:null, fanKey:'', fanCat:'', fanPage:0,
       libKey:'', libCat:'', libPage:0 })
     buildUnits()
-    backdrop()
-    if (round.special) duel.stop()
-    else duel.start(round)
+    dust.start()
+    layout()
+    duel.start(round)
     render()
   } })
   setParty(6, 6)
   buildUnits()
-  backdrop()
+  dust.start()
+  layout()
   render()
 })

@@ -149,3 +149,18 @@ def test_exit_and_page_open_close_the_overlay_when_the_screen_is_ready():
     assert boot.index("AppLoading.begin(") < boot.index("checkSessionStatus()")
     entry = main[main.index("function showEntryPortal"):main.index("function showEntryPortal") + 600]
     assert "AppLoading.end()" in entry
+
+
+def test_switch_during_the_closing_wait_does_not_leave_the_overlay():
+    """閉じる途中で次が始まり、すぐ終わっても、画面が残らない。"""
+    _run(HARNESS + r"""
+loading.begin({title: '接続中'});
+advance(200);
+loading.end();
+advance(100);
+loading.begin({title: 'ルームA'});
+advance(50);
+loading.end();
+advance(1000);
+assert.equal(shown(), false);
+""")

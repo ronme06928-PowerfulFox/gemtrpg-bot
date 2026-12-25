@@ -1,3 +1,4 @@
+import { remainingHp } from './pieces.mjs'
 import { changeAt } from './changes.mjs'
 import { frameAt } from './exchange_frame.mjs'
 import { smooth, mix } from './scene.mjs'
@@ -123,7 +124,6 @@ export function drawExchange(c,fx,stage,people,field,t,f,clock) {
       }
       c.restore()
     })
-    if (compare && !rolling && p.stat_faces) type('＋'+clash.stat[i],x+dir*117,161,21,gold)
     if (beat.transfer && !i) {
       // 出目を18コマかけて縁まで運び、威力更新後は光だけが中心に入る。
       const elapsed = impact+load+15
@@ -203,6 +203,11 @@ export function drawExchange(c,fx,stage,people,field,t,f,clock) {
     }
   }
   c.restore()
+  if (!t.summary && blow && damage && impact>=0) {
+    type('HP',756,629,17,teams[1])
+    remainingHp(c,820,629,damage.hp_after,people[target].max,impact,
+      -Math.max(0,damage.amount-damage.absorbed),blow.power>=18)
+  }
   if (t.summary) {
     const result = impact>=0 && damage ? damage : beat.before
     type('HP '+result.hp_after,805,629,23,teams[1])

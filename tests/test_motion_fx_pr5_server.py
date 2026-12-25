@@ -3,7 +3,7 @@ from manager.battle.gem_blessing_presentation import (
     queue_immediate_gem, take_gem_prelude, record_resolve_gem, take_resolve_gem_users,
 )
 from manager.battle.combat_session import clear_combat_transients
-from manager.battle.resolve_presentation import start_resolve_presentation, advance_resolve_presentation
+from manager.battle.resolve_presentation import control_resolve_presentation, finalize_resolve_presentation, start_resolve_presentation
 import pytest
 
 
@@ -22,7 +22,8 @@ def test_immediate_queue_and_prelude_are_ordered_and_drained():
     assert state['pending_gem_blessings'] == []
     state['resolve']['trace'] = [prelude, {'step_index': 1, 'kind': 'clash'}]
     start_resolve_presentation(state)
-    assert advance_resolve_presentation(state)[0]['current_step_index'] == 1
+    finalize_resolve_presentation(state)
+    assert control_resolve_presentation(state, 'next')[0]['current_step_index'] == 1
     queue_immediate_gem(state, {'id': 'b'}, 'G', GEM, '後から')
     assert len(prelude['gem_blessings']) == 2
     assert take_gem_prelude(state, 456)['gem_blessings'][0]['actor_id'] == 'b'

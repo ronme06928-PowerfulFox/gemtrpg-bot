@@ -1,106 +1,29 @@
-/* --- マップ上のトークン --- */
-#game-map {
+/* 位置・幅・立ち絵の高さ（--piece-portrait）・情報の幅（--piece-info）は board.js が陣形から渡す。 */
+.map-token {
     position: absolute;
-    top: 0;
-    left: 0;
-    width: 2250px;
-    /* 25 * 90px */
-    height: 2250px;
-    /* 25 * 90px */
-    background-color: #4a4a4a;
-    background-image:
-        linear-gradient(#555 1px, transparent 1px),
-        linear-gradient(90deg, #555 1px, transparent 1px);
-    background-size: 90px 90px;
-    /* グリッドサイズを90pxに */
-    transform-origin: 0 0;
-}
-
-#map-controls {
-    position: absolute;
-    bottom: 20px;
-    left: 20px;
-    z-index: 100;
-    display: flex;
-    gap: 5px;
-}
-
-.map-control-group {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-}
-
-.map-btn {
-    width: 40px;
-    height: 40px;
-    font-size: 20px;
-    border-radius: 5px;
+    height: calc(44px + var(--piece-portrait));
+    user-select: none;
     cursor: pointer;
 }
 
-.map-btn > .dock-glyph { margin: auto; }
-
-.map-token {
-    position: absolute;
-    width: 82px;
-    /* 90px - 8px margin */
-    height: 82px;
-    background-color: #fff;
-    border: 3px solid #ccc;
-    border-radius: 8px;
-    display: flex;
-    flex-direction: column;
-    user-select: none;
-    cursor: grab;
-    box-shadow: 2px 4px 8px rgba(0, 0, 0, 0.6);
-    transition: transform 0.1s, box-shadow 0.2s;
-    z-index: 10;
-    overflow: visible;
-    /* フローティングテキストが切り取られないようにする */
-}
-
-.map-token.PC {
-    border-color: #3498db;
-    background-color: #f0f8ff;
-    box-shadow: 0 0 8px rgba(52, 152, 219, 0.5);
-}
-
-.map-token.NPC {
-    border-color: #27ae60;
-    background-color: #f0fff4;
-    box-shadow: 0 0 8px rgba(39, 174, 96, 0.5);
-}
-
-.map-token.Enemy {
-    border-color: #e74c3c;
-    background-color: #fff0f0;
-    box-shadow: 0 0 8px rgba(231, 76, 60, 0.5);
-}
-
-.map-token.selected {
-    border-color: #ffeb3b;
-    box-shadow: 0 0 15px 5px rgba(255, 235, 59, 0.7);
-    z-index: 20;
-}
-
-/* Select/Resolve slot badges (token overlay) */
+/* 頭上の速度。1人の数が多い時は、足元の情報の幅に収まるまで円を小さくする。 */
 .slot-badge-container {
+    --slot-size: min(34px, calc((var(--piece-info) - (var(--slots, 1) - 1) * 4px) / var(--slots, 1)));
     position: absolute;
-    top: -78px;
+    top: 6px;
     left: 50%;
     transform: translateX(-50%);
     display: flex;
-    gap: 8px;
-    align-items: flex-start;
+    gap: 4px;
     z-index: 140;
     pointer-events: none;
 }
 
 .slot-badge {
-    width: 42px;
-    min-width: 42px;
-    height: 42px;
+    position: relative;
+    box-sizing: border-box;
+    width: var(--slot-size);
+    height: var(--slot-size);
     padding: 0;
     border-radius: 999px;
     border: 2px solid #4a3a28;
@@ -109,7 +32,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 17px;
+    font-size: calc(var(--slot-size) * .45);
     font-weight: 800;
     line-height: 1;
     box-shadow: 0 3px 8px rgba(0, 0, 0, 0.42);
@@ -127,19 +50,25 @@
     box-shadow: 0 0 0 2px rgba(159, 82, 16, 0.35), 0 3px 8px rgba(0, 0, 0, 0.42);
 }
 
-.slot-badge.is-selected {
-    border-color: #2a6bff;
-    box-shadow: 0 0 0 3px rgba(42, 107, 255, 0.3), 0 5px 12px rgba(20, 50, 140, 0.5);
-    transform: translateY(-2px) scale(1.03);
+.slot-badge.is-committed::after {
+    content: "✓" / "";
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 15px;
+    border-radius: 50%;
+    background: var(--ui-hand-done);
+    color: var(--ui-piece-text);
+    font: 700 11px/15px sans-serif;
 }
 
 .slot-badge.is-source {
-    border-color: #2a6bff;
-    box-shadow: 0 0 0 4px rgba(42, 107, 255, 0.26), 0 6px 14px rgba(20, 50, 140, 0.45);
+    border-color: var(--ui-piece-fp);
+    box-shadow: 0 0 0 3px var(--ui-piece-ink), 0 0 0 5px var(--ui-piece-fp), 0 0 14px 4px var(--ui-piece-number-glow);
 }
 
 .slot-badge.is-target-candidate {
-    outline: 2px dashed rgba(139, 97, 31, 0.75);
+    outline: 2px dashed var(--ui-board-ally-line);
     outline-offset: 1px;
     animation: slot-target-candidate-pulse 0.9s ease-in-out infinite alternate;
 }
@@ -149,8 +78,8 @@
 }
 
 .slot-badge.is-target-selected {
-    border-color: #2d8e4a;
-    box-shadow: 0 0 0 3px rgba(45, 142, 74, 0.25), 0 5px 12px rgba(25, 96, 49, 0.4);
+    border-color: var(--ui-board-ally-line);
+    box-shadow: 0 0 0 3px var(--ui-piece-ink), 0 0 0 5px var(--ui-board-ally-line);
 }
 
 .slot-badge.is-inactive {
@@ -181,243 +110,5 @@
     }
     to {
         transform: translateY(-1px) scale(1.05);
-    }
-}
-
-.select-resolve-mode-hint {
-    position: absolute;
-    left: 16px;
-    top: 14px;
-    z-index: 860;
-    padding: 8px 12px;
-    border-radius: 8px;
-    border: 1px solid rgba(42, 107, 255, 0.55);
-    background: rgba(236, 244, 255, 0.92);
-    color: #1e396d;
-    font-size: 13px;
-    font-weight: 700;
-    box-shadow: 0 4px 10px rgba(20, 40, 80, 0.22);
-    pointer-events: none;
-}
-
-.slot-badge-num {
-    font-size: 18px;
-    font-weight: 800;
-}
-
-.slot-badge-flag {
-    font-size: 10px;
-    font-weight: 800;
-    opacity: 0.95;
-}
-
-.slot-badge-flag.is-commit {
-    color: #1f7a2e;
-}
-
-.slot-badge-flag.is-locked {
-    color: #8a4b00;
-}
-
-.slot-badge-arrow {
-    font-size: 9px;
-    font-weight: 700;
-    color: #444;
-    max-width: 40px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.token-bars {
-    width: 100%;
-    height: 18px;
-    display: flex;
-    flex-direction: column;
-    background: #333;
-    border-top-left-radius: 6px;
-    border-top-right-radius: 6px;
-    overflow: hidden;
-}
-
-.token-bar {
-    height: 33.33%;
-    width: 100%;
-    position: relative;
-    background: #555;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.2);
-}
-
-.token-bar-fill {
-    height: 100%;
-    transition: width 0.3s;
-}
-
-.token-bar-fill.hp {
-    background-color: #28a745;
-}
-
-.token-bar-fill.mp {
-    background-color: #007bff;
-}
-
-.token-bar-fill.fp {
-    background-color: #ffc107;
-}
-
-.token-body {
-    flex-grow: 1;
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 24px;
-    color: rgba(0, 0, 0, 0.2);
-    font-weight: bold;
-    overflow: hidden;
-}
-
-/* --- Token Info Container (stacks label and status) --- */
-.token-info-container {
-    position: absolute;
-    top: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 160px;
-    /* 長い名前も考慮して少し広めに */
-    display: flex;
-    flex-direction: column;
-    /* 縦並び */
-    align-items: center;
-    z-index: 100;
-    pointer-events: none;
-    /* コンテナ自体はクリックを阻害しない */
-    margin-top: 2px;
-}
-
-.token-label {
-    position: static;
-    /* コンテナ内で自然に配置 */
-    width: auto;
-    max-width: 100%;
-    background: rgba(0, 0, 0, 0.85);
-    color: white;
-    font-size: 11px;
-    font-weight: bold;
-    text-align: center;
-    white-space: normal;
-    word-wrap: break-word;
-    padding: 3px 6px;
-    /* 少し余白追加 */
-    border-radius: 4px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
-    pointer-events: auto;
-    /* ラベル自体のイベントは有効化 */
-}
-
-.token-status-overlay {
-    position: static;
-    /* コンテナ内で自然に配置 */
-    width: 100%;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 2px;
-    margin-top: 2px;
-}
-
-
-.mini-status-icon {
-    width: 22px;
-    height: 22px;
-    background: rgba(255, 255, 255, 0.95);
-    border-radius: 50%;
-    border: 2px solid #999;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-}
-
-.mini-status-icon img {
-    width: 16px;
-    height: 16px;
-    object-fit: contain;
-}
-
-.mini-status-badge {
-    position: absolute;
-    bottom: -4px;
-    right: -4px;
-    background: #333;
-    color: white;
-    font-size: 10px;
-    font-weight: bold;
-    border-radius: 4px;
-    padding: 0 3px;
-    line-height: 1;
-    min-width: 12px;
-    text-align: center;
-    border: 1px solid white;
-}
-
-.status-bleed {
-    border-color: #dc3545 !important;
-}
-
-.status-bleed .mini-status-badge {
-    background-color: #dc3545;
-}
-
-.status-rupture {
-    border-color: #9acd32 !important;
-}
-
-.status-rupture .mini-status-badge {
-    background-color: #9acd32;
-    color: #000;
-}
-
-.status-fissure {
-    border-color: #007bff !important;
-}
-
-.status-fissure .mini-status-badge {
-    background-color: #007bff;
-}
-
-.status-fear {
-    border-color: #87ceeb !important;
-}
-
-.status-fear .mini-status-badge {
-    background-color: #87ceeb;
-    color: #000;
-}
-
-.status-thorns {
-    border-color: #006400 !important;
-}
-
-.status-thorns .mini-status-badge {
-    background-color: #006400;
-}
-
-@media (max-width: 980px) {
-    .slot-badge-container {
-        top: -70px;
-        gap: 6px;
-    }
-
-    .slot-badge {
-        width: 38px;
-        min-width: 38px;
-        height: 38px;
-        font-size: 16px;
-    }
-
-    .slot-badge-num {
-        font-size: 17px;
     }
 }

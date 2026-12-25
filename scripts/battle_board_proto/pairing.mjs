@@ -2,7 +2,7 @@ import { forecasts, friendly, lockedBy, owner, predict } from './declaration.mjs
 import { orders } from './play.mjs'
 
 export function powerChange(range, normal) {
-  if (!range) return ''
+  if (!range || !normal) return ''
   const low = range[0] - normal[0], high = range[1] - normal[1]
   if (low >= 0 && high >= 0 && (low || high)) return 'up'
   if (low <= 0 && high <= 0 && (low || high)) return 'down'
@@ -22,14 +22,21 @@ export function pairing(state, slot, from, preview) {
         [...state.saved.keys()].find(id => action(id)?.target === slot) || forecasts[slot]?.target
     }
   }
-  if (!friendly(source)) return null
+  const hovered = slot && !friendly(slot) ? forecasts[slot] : null
+  const foeOnly = hovered?.skill ? { target:slot, enemy:hovered, incoming:true, opponentTarget:hovered.target } : null
+  if (!friendly(source)) return foeOnly
   const self = action(source)
   const target = slot && !friendly(slot) ? slot : self?.target || lockedBy(source)
   const enemy = forecasts[target]
-  if (!enemy || !owner(target) || (lockedBy(source) && lockedBy(source) !== target)) return null
+  const skill = source === state.source && preview ? preview : self?.skill
+  if (lockedBy(source) && lockedBy(source) !== target) return foeOnly
+  if (!enemy?.skill || !owner(enemy.target) || (skill && skill.scope !== 'enemy')) {
+    if (foeOnly) return foeOnly
+    return skill || slot === source || from ? {source,chosen:skill} : null
+  }
   const incoming = !from && slot === target && self?.target !== target &&
     (!self?.skill || self === state.saved.get(source)) && lockedBy(source) !== target
-  const chosen = incoming ? null : source === state.source && preview ? preview : self?.skill
+  const chosen = incoming ? null : skill
   const saved = self && self === state.saved.get(source)
   const projected = !saved || self.target !== target || (preview && preview !== self.skill)
   const match = incoming ? undefined : (projected ? predict(state,source,target) : matches).get(source)
@@ -39,13 +46,13 @@ export function pairing(state, slot, from, preview) {
 }
 
 // 一度に現在の手札・書庫だけを問い合わせる。同じ組の札を行き来しても再計算しない。
-export function comparison(state, describe) {
+export function comparison(state, describe, crawl) {
   const box = document.createElement('section')
   box.id = 'pairReadout'
   box.setAttribute('aria-label','速度ごとの技と戦況予測')
   box.hidden = true
   document.getElementById('board').append(box)
-  let session, current, previous, timer
+  let session, current, previous, timer, special
   function highlight() {
     const pair = current?.pair
     for (const slot of document.querySelectorAll('#units .slot')) {
@@ -70,18 +77,42 @@ export function comparison(state, describe) {
     }
     el.dataset.change = powerChange(range,normal)
   }
-  function side(slot, skill, range) {
-    const el = document.createElement('div')
-    el.className = 'pair-skill'
-    const who = document.createElement('small')
-    who.textContent = describe(slot)
-    const name = document.createElement('b')
-    name.textContent = skill?.name || '技を選択'
-    const power = document.createElement('strong')
-    if (skill) showPower(power,range,skill.normal)
+  // 左右の本文は独立して保持。予測の返事や手札の切替で反対側を巻き戻さない。
+  const left = document.createElement('div'), center = document.createElement('div'), right = document.createElement('div')
+  box.append(left,center,right)
+  const observer = new ResizeObserver(entries => {
+    for (const {target} of entries) crawl(target)
+  })
+  function side(el, slot, skill, range) {
+    if (el.skill !== skill || el.slot !== slot) {
+      observer.unobserve(el)
+      el.replaceChildren()
+      crawl(el)
+      el.skill = skill
+      el.slot = slot
+      el.className = slot ? 'pair-skill' : ''
+      if (!slot) return
+      const who = document.createElement('small'), name = document.createElement('b')
+      who.textContent = describe(slot)
+      name.textContent = skill?.name || '技を選択'
+      const fx = document.createElement('div')
+      fx.className = 'fx'
+      const sections = skill?.sections ?? []
+      const cost = [skill?.cost && 'MP '+skill.cost, skill?.fp && 'FP '+skill.fp].filter(Boolean).join('・')
+      const lines = cost && !sections.some(([t]) => t === '消費') ? [['消費',cost],...sections] : sections
+      for (const [title,text] of lines) {
+        const span = document.createElement('span'), tag = document.createElement('i')
+        tag.textContent = title
+        span.append(tag,text)
+        fx.append(span)
+      }
+      el.append(who,name,document.createElement('strong'),fx)
+      observer.observe(el)
+    }
+    if (!slot) return
+    const power = el.querySelector('strong')
+    if (skill && skill.scope !== 'none') showPower(power,range,skill.normal)
     else power.textContent = '―'
-    el.append(who,name,power)
-    return el
   }
   function grade(el,row) {
     el.textContent = row.advantage
@@ -90,7 +121,7 @@ export function comparison(state, describe) {
   function paint() {
     if (!current) return
     const { pair,rows,failed,pending,powers,opponent } = current
-    const active = pair?.source === state.source && !pair?.incoming
+    const active = !special && pair?.enemy && pair.source === state.source && !pair.incoming
     document.querySelector('.fan')?.setAttribute('aria-busy',String(!!(active && pending)))
     const updatePower = el => {
       const skill = owner(state.source)?.skills.find(s => s.id === el.dataset.power)
@@ -110,10 +141,15 @@ export function comparison(state, describe) {
     if (!pair) return
     const { source,target,chosen,enemy,match,incoming,opponentTarget } = pair
     const row = match && chosen && rows[chosen.id]
-    const own = chosen && powers[chosen.id]
-    if (chosen) showPower(document.querySelector('#sideAlly .page-power strong'),own,chosen.normal)
-    showPower(document.querySelector('#sideFoe .page-power strong'),opponent,enemy.skill.normal)
-    const center = document.createElement('div')
+    const local = special || !source || !enemy
+    const base = skill => skill && [skill.min,skill.max]
+    side(left,source,chosen,local ? base(chosen) : powers[chosen?.id])
+    side(right,target,enemy?.skill,local ? base(enemy?.skill) : opponent)
+    center.replaceChildren()
+    if (!enemy) {
+      center.removeAttribute('data-kind')
+      return
+    }
     const title = document.createElement('small'), result = document.createElement('b')
     center.dataset.kind = match ? 'match' : 'single'
     const mode = match === '引き寄せ' ? '引き寄せ' : 'マッチ'
@@ -122,11 +158,10 @@ export function comparison(state, describe) {
       grade(result,row)
       if (row.has_excluded_effects) title.textContent = mode + '・一部効果を除く'
     } else {
-      result.textContent = !match ? '敵 → '+owner(opponentTarget).name :
+      result.textContent = !owner(opponentTarget) ? '' : !match ? '敵 → '+owner(opponentTarget).name :
         !chosen ? '札で比較' : failed ? '取得失敗' : pending ? '計算中' : '予測対象外'
     }
     center.append(title,result)
-    box.replaceChildren(side(source,chosen,own),center,side(target,enemy.skill,opponent))
   }
   async function request(batch,body) {
     try {
@@ -155,7 +190,7 @@ export function comparison(state, describe) {
   function update(slot,from,preview) {
     if (!session) return
     const pair = pairing(state,slot,from,preview)
-    const body = pair && { ...session,source:pair.source,target:pair.target,
+    const body = !special && pair?.enemy && pair.source && { ...session,source:pair.source,target:pair.target,
       opponentTarget:pair.opponentTarget, actions:orders(state).filter(a => a.slot !== pair.source) }
     const key = JSON.stringify([body,pair?.match])
     if (key !== current?.key) {
@@ -166,7 +201,7 @@ export function comparison(state, describe) {
         opponent:cached?.opponent,queue:new Set() }
     }
     current.pair = pair
-    if (pair && !current.failed) {
+    if (body && !current.failed) {
       const add = id => { if (id && !(id in current.rows)) current.queue.add(id) }
       add(pair.chosen?.id)
       if (!pair.incoming && pair.source === state.source) for (const card of cards()) add(card.dataset.skill)
@@ -187,5 +222,5 @@ export function comparison(state, describe) {
     box.hidden = true
     highlight()
   }
-  return { update, highlight, paint, stop, start(data) { session = { key:data.key,round:data.round } } }
+  return { update, highlight, paint, stop, start(data) { special = data.special; session = { key:data.key,round:data.round } } }
 }

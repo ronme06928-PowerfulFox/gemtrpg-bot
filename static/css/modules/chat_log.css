@@ -33,42 +33,37 @@
     color: #888;
 }
 
-.log-line.match {
-    font-weight: bold;
-}
-
-.log-line details.resolve-log-entry {
-    border: 1px solid #e6e6e6;
-    border-radius: 6px;
-    background: #fff;
-    padding: 4px 8px;
-}
-
-.log-line details.resolve-log-entry > summary {
-    cursor: pointer;
-    list-style: none;
+/* マッチの記録。1行目を押すと詳細の窓が開く。 */
+.match-log-head {
+    width: 100%;
+    padding: 5px 8px;
+    border: 1px solid var(--ui-line);
+    border-left: 3px solid var(--ui-gold);
+    border-radius: 4px;
+    background: var(--ui-soft);
+    color: var(--ui-text);
+    font: inherit;
     font-weight: 700;
+    text-align: left;
+    cursor: pointer;
 }
 
-.log-line details.resolve-log-entry > summary::-webkit-details-marker {
-    display: none;
-}
+.match-log-head:hover { border-color: var(--ui-gold); }
+.match-log-rest { padding: 3px 8px 2px 11px; color: var(--ui-sub); line-height: 1.5; }
 
-.log-line details.resolve-log-entry > summary::before {
-    content: '▶ ';
-    color: #555;
-}
-
-.log-line details.resolve-log-entry[open] > summary::before {
-    content: '▼ ';
-}
-
-.log-line details.resolve-log-entry .resolve-log-entry-body {
-    margin-top: 6px;
-    color: #555;
-    font-weight: 400;
-    line-height: 1.45;
-}
+.paper-dialog.match-log-dialog { width: min(900px, 94vw); max-width: none; max-height: 88vh; padding: 16px 20px 20px; overflow: auto; }
+.match-log-dialog::backdrop { background: rgba(8, 11, 20, .6); }
+.match-log-top { display: flex; align-items: center; justify-content: space-between; }
+.match-log-dialog h2 { margin: 0; font-size: 20px; }
+.match-log-close { padding: 5px 14px; border: 1px solid var(--ui-line); border-radius: 4px; background: var(--ui-soft); color: var(--ui-text); font: inherit; cursor: pointer; }
+.match-log-lines { margin: 12px 0; padding: 10px 14px; background: var(--ui-soft); border-radius: 4px; line-height: 1.7; }
+.match-log-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.match-log-side { padding: 10px 14px; border: 1px solid var(--ui-line); border-radius: 4px; }
+.match-log-side h3 { margin: 0; font-size: 16px; }
+.match-log-side p { margin: 4px 0 0; }
+.match-log-skill { font-weight: 700; }
+.match-log-power { color: var(--ui-sub); font-size: 13px; }
+.match-log-effect { margin-top: 8px; font-size: 13px; }
 
 .log-line.dice {
     color: #006400;

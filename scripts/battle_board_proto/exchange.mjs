@@ -6,7 +6,7 @@ export const samples = Object.fromEntries(fixtures.filter(s =>
 
 // 60fps換算。strike の合計を先読みせず、打の記録を順番に開く。
 export function sequence(exchange) {
-  let end = 0, previous = exchange.attacker.base, last, clash, barrier, lastHit
+  let end = 0, previous = exchange.attacker.base, last, clash, barrier
   const beats = []
   function add(type,length,hit,detail) {
     last = {type,start:end,length,hit,...detail}
@@ -21,23 +21,14 @@ export function sequence(exchange) {
     } else if (e.type === 'barrier') barrier = e.barrier_after
     else if (e.type === 'strike') {
       previous = exchange[e.side].base
-      lastHit = null
-    }
-    else if (e.type === 'blow') {
+    } else if (e.type === 'blow') {
       const hit = clash ? 40 : beats.length ? 50 : 62
       add('blow',hit+36,hit,{blow:e,previous,barrier,clash})
       previous = e.power
     } else if (e.type === 'evade') last.evade = e
     else if (e.type === 'damage' && e.source === 'normal') {
-      last.damage = {...e}
-      lastHit = last.damage
+      last.damage = e
       barrier = e.barrier_after
-    } else if (e.type === 'damage' && e.source === 'stat' && lastHit?.target === e.target) {
-      // 画面用にだけまとめる。威力・命中数・元の記録はそのまま。
-      lastHit.amount += e.amount
-      lastHit.absorbed += e.absorbed
-      lastHit.hp_after = e.hp_after
-      lastHit.barrier_after = barrier = e.barrier_after
     }
   }
   if (last?.blow) {

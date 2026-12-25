@@ -1,4 +1,5 @@
 import random
+from manager.battle.lineup import is_deployed
 from manager.labels import normalize_buff_name
 from manager.buffs.stack_resources import is_chikuryoku_burst_guidance_variant
 
@@ -14,7 +15,7 @@ def select_random_targets(actor_obj, effect_def, all_chars):
     actor_type = actor_obj.get("type", "ally")
 
     for c in all_chars:
-        if c.get("x") is None or c.get("y") is None:
+        if not is_deployed(c):
             continue
         if c.get("hp", 0) <= 0:
             continue

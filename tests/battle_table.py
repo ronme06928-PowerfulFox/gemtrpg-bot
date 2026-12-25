@@ -22,7 +22,7 @@ def skill(skill_id, base=0, dice=(), *, stat=False, kind="物理", tags=(), effe
 
 def char(char_id, team, hp=100, states=(), buffs=(), params=()):
     return {"id": char_id, "name": char_id, "type": team, "hp": hp, "maxHp": 100, "mp": 20, "maxMp": 20,
-            "x": 0, "y": 0, "is_escaped": False, "flags": {}, "special_buffs": list(buffs),
+            "post": 0, "is_escaped": False, "flags": {}, "special_buffs": list(buffs),
             "params": [{"label": key, "value": str(value)} for key, value in {"物理補正": 3, **dict(params)}.items()],
             "states": [{"name": name, "value": value} for name, value in {"FP": 5, **dict(states)}.items()]}
 

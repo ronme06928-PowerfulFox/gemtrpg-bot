@@ -32,7 +32,7 @@
   function tick(now) {
     frameRequested = false;
     active.forEach((item) => {
-      item.fx.render(Math.min((now - item.start) / 1000 * item.rate, item.fx.duration));
+      item.fx.render(Math.min((now - item.start) / 1000, item.fx.duration));
     });
     if (active.length) requestFrame();
   }
@@ -43,19 +43,7 @@
     requestAnimationFrame(tick);
   }
 
-  function cancelItemSounds(item) {
-    item.soundCancels.splice(0).forEach(cancel => cancel());
-  }
-
-  Fx.cancelSounds = function () {
-    active.forEach(cancelItemSounds);
-  };
-
-  document.addEventListener?.('visibilitychange', () => {
-    if (document.hidden) Fx.cancelSounds();
-  });
-
-  // options: host, left/top, elapsedSeconds（段階の経過時間）, delaySeconds, rate（既定1）, silent, onDone
+  // options: host, left/top, onDone
   Fx.play = function (name, params, options) {
     const opts = options || {};
     const definition = Fx.get(name);
@@ -63,9 +51,6 @@
       if (opts.onDone) opts.onDone();
       return null;
     }
-    const rate = Number(opts.rate) > 0 ? Number(opts.rate) : 1;
-    // 定義の時刻（render(t) の t）。実時間の経過に速さを掛ける。
-    const elapsed = (Math.max(0, Number(opts.elapsedSeconds) || 0) - Math.max(0, Number(opts.delaySeconds) || 0)) * rate;
     const root = document.createElement('div');
     root.className = 'fx-root';
     if (opts.left === undefined) {
@@ -77,25 +62,16 @@
     opts.host.appendChild(root);
 
     const now = performance.now();
-    const level = active.filter((item) => item.start <= now).length >= MAX_ACTIVE ? 'light' : Fx.getLevel();
+    const level = active.length >= MAX_ACTIVE ? 'light' : Fx.getLevel();
     const fx = Object.create(definition);
     fx.mount(root, Object.assign({}, params, { level }));
-    const duration = fx.duration ?? definition.duration;
-    fx.duration = duration;
-    if (elapsed >= duration) {
-      fx.render(Infinity);
-      if (root.parentNode) root.parentNode.removeChild(root);
-      if (opts.onDone) opts.onDone();
-      return null;
-    }
-    fx.render(elapsed);
-    const item = { fx, root, host: opts.host, level, rate, start: now - elapsed / rate * 1000, soundCancels: [] };
+    fx.render(0);
+    const item = { fx, root, host: opts.host, level, start: now };
     item.finish = () => {
       const index = active.indexOf(item);
       if (index < 0) return;
       active.splice(index, 1);
       clearTimeout(item.timer);
-      cancelItemSounds(item);
       fx.render(Infinity);
       if (root.parentNode) root.parentNode.removeChild(root);
       if (opts.onDone) opts.onDone();
@@ -103,18 +79,8 @@
     active.push(item);
     requestFrame();
 
-    const sound = window.SoundFx;
-    const mode = params?.mode ?? fx.mode;
-    if (definition.sounds && !opts.silent && sound?.canPlayEffect?.()) {
-      for (const cue of definition.sounds) {
-        if (cue.t < elapsed || cue.t > duration || (cue.mode && cue.mode !== mode)) continue;
-        const cancel = sound.playNamed(cue.name, item.start + cue.t / rate * 1000);
-        if (cancel) item.soundCancels.push(cancel);
-      }
-    }
-
     // 終わりは描画の時計ではなくタイマーで決める（裏のタブでは描画が止まるため）。
-    item.timer = setTimeout(item.finish, (duration - elapsed) / rate * 1000);
+    item.timer = setTimeout(item.finish, fx.duration * 1000);
     return item;
   };
 

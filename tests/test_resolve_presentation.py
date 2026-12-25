@@ -1,9 +1,13 @@
 from types import SimpleNamespace
 
 from events.battle import resolve_presentation_routes
+import pytest
+
+from manager.battle import resolve_presentation
 from manager.battle.resolve_presentation import (
-    advance_resolve_presentation,
     claim_resolve_presentation,
+    control_resolve_presentation,
+    elapsed_ms,
     ensure_resolve_presentation,
     finalize_resolve_presentation,
     start_resolve_presentation,
@@ -22,6 +26,24 @@ def _battle_state(trace_count=2):
             ],
         },
     }
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    now = SimpleNamespace(ms=1_000_000)
+    monkeypatch.setattr(resolve_presentation, '_now_ms', lambda: now.ms)
+    return now
+
+
+def _playing(trace_count=3):
+    state = _battle_state(trace_count)
+    start_resolve_presentation(state, 'controller', 'Alice')
+    return state, finalize_resolve_presentation(state)
+
+
+def _request(action='next', step=0, revision=2):
+    return {'room_id': 'R1', 'battle_id': 'battle_r1', 'round': 3, 'action': action,
+            'expected_step_index': step, 'expected_revision': revision}
 
 
 def _route_context(state, *, user_id='controller', attribute='Player', present=True):
@@ -46,8 +68,8 @@ def _route_context(state, *, user_id='controller', attribute='Player', present=T
             presentation_emits.append((args, kwargs))
             or {'presentation': dict(ensure_resolve_presentation(state))}
         ),
-        'advance_resolve_presentation': advance_resolve_presentation,
         'claim_resolve_presentation': claim_resolve_presentation,
+        'control_resolve_presentation': control_resolve_presentation,
         'save_specific_room_state': lambda room: saved.append(room),
         'socketio': SimpleNamespace(emit=lambda *args, **kwargs: emitted.append((args, kwargs))),
         '_complete_round_after_resolve': lambda *args: completed.append(args),
@@ -56,144 +78,160 @@ def _route_context(state, *, user_id='controller', attribute='Player', present=T
     return ctx, emitted, presentation_emits, saved, completed
 
 
-def test_presentation_lifecycle_advances_and_completes_once():
-    state = _battle_state(trace_count=2)
+def test_clock_starts_when_the_calculation_is_finished(clock):
+    state = _battle_state(2)
     presentation = start_resolve_presentation(state, 'controller', 'Alice')
-    assert presentation['status'] == 'playing'
-    assert presentation['revision'] == 1
+    assert (presentation['status'], presentation['step_started_at'], elapsed_ms(presentation)) == ('playing', None, None)
+    assert control_resolve_presentation(state, 'next')[1] is False
 
+    clock.ms += 700
+    revision = presentation['revision']
     finalize_resolve_presentation(state)
     assert presentation['step_total'] == 2
+    assert presentation['revision'] == revision + 1
+    assert elapsed_ms(presentation) == 0
+    clock.ms += 300
+    assert elapsed_ms(presentation) == 300
 
-    presentation, changed = advance_resolve_presentation(state)
-    assert changed is True
-    assert presentation['current_step_index'] == 1
-    assert presentation['status'] == 'playing'
 
-    presentation, changed = advance_resolve_presentation(state)
-    assert changed is True
+def test_next_walks_the_steps_and_completes_once(clock):
+    state, presentation = _playing(2)
+    clock.ms += 5000
+    assert control_resolve_presentation(state, 'next')[1] is True
+    assert (presentation['current_step_index'], presentation['status'], elapsed_ms(presentation)) == (1, 'playing', 0)
+    assert control_resolve_presentation(state, 'next')[1] is True
+    assert presentation['status'] == 'completed'
+    assert control_resolve_presentation(state, 'next')[1] is False
+
+
+def test_pause_keeps_the_elapsed_time_and_resume_continues_from_it(clock):
+    state, presentation = _playing()
+    clock.ms += 900
+    assert control_resolve_presentation(state, 'pause')[1] is True
+    assert control_resolve_presentation(state, 'pause')[1] is False
+    clock.ms += 60_000
+    assert elapsed_ms(presentation) == 900
+    assert control_resolve_presentation(state, 'resume')[1] is True
+    assert control_resolve_presentation(state, 'resume')[1] is False
+    clock.ms += 100
+    assert elapsed_ms(presentation) == 1000
+
+
+def test_prev_rewinds_the_step_first_and_then_goes_back(clock):
+    state, presentation = _playing()
+    control_resolve_presentation(state, 'next')
+    clock.ms += 3000
+    control_resolve_presentation(state, 'prev')
+    assert (presentation['current_step_index'], elapsed_ms(presentation)) == (1, 0)
+    clock.ms += 400
+    control_resolve_presentation(state, 'prev')
+    assert (presentation['current_step_index'], elapsed_ms(presentation)) == (0, 0)
+    control_resolve_presentation(state, 'prev')
+    assert presentation['current_step_index'] == 0
+
+
+def test_moving_while_paused_stays_paused_at_the_head_of_the_step(clock):
+    state, presentation = _playing()
+    clock.ms += 2000
+    control_resolve_presentation(state, 'pause')
+    clock.ms += 5000
+    for action, step in (('next', 1), ('next', 2), ('prev', 1)):
+        control_resolve_presentation(state, action)
+        clock.ms += 1000
+        assert (presentation['current_step_index'], elapsed_ms(presentation)) == (step, 0)
+        assert presentation['paused_at']
+
+
+def test_skip_goes_home_first_and_completes_the_second_time(clock):
+    state, presentation = _playing()
+    control_resolve_presentation(state, 'pause')
+    control_resolve_presentation(state, 'skip')
+    assert (presentation['status'], presentation['current_step_index'], presentation['skipped'], presentation['paused_at']) == (
+        'playing', 2, True, None)
+    control_resolve_presentation(state, 'prev')
+    assert (presentation['current_step_index'], presentation['skipped']) == (2, False)
+    control_resolve_presentation(state, 'skip')
+    control_resolve_presentation(state, 'skip')
     assert presentation['status'] == 'completed'
 
-    presentation, changed = advance_resolve_presentation(state)
-    assert changed is False
+
+def test_unknown_action_changes_nothing():
+    state, presentation = _playing()
+    before = dict(presentation)
+    assert control_resolve_presentation(state, 'finish') == (before, False)
 
 
-def test_presentation_skips_internal_trace_entries_and_uses_raw_indexes():
-    state = _battle_state(trace_count=0)
+def test_internal_steps_and_fizzles_are_not_staged():
+    state = _battle_state(0)
     state['resolve']['trace'] = [
         {'kind': 'redirect'},
         {'step_index': 1, 'kind': 'clash'},
         {'step_index': 2, 'kind': 'redirect'},
         {'step_index': 3, 'kind': 'fizzle', 'notes': 'no_intent'},
-        {'step_index': 4, 'kind': 'one_sided'},
-    ]
-    presentation = start_resolve_presentation(state, 'controller', 'Alice')
-
-    finalize_resolve_presentation(state)
-    assert presentation['step_total'] == 2
-    assert presentation['current_step_index'] == 1
-
-    presentation, changed = advance_resolve_presentation(state)
-    assert changed is True
-    assert presentation['current_step_index'] == 4
-    assert presentation['status'] == 'playing'
-
-    presentation, changed = advance_resolve_presentation(state)
-    assert changed is True
-    assert presentation['status'] == 'completed'
-
-
-def test_advance_rejects_non_controller_and_returns_latest_state():
-    state = _battle_state()
-    start_resolve_presentation(state, 'controller', 'Alice')
-    finalize_resolve_presentation(state)
-    ctx, emitted, presentation_emits, saved, completed = _route_context(state, user_id='other')
-
-    resolve_presentation_routes.handle_advance({
-        'room_id': 'R1',
-        'battle_id': 'battle_r1',
-        'round': 3,
-        'expected_step_index': 0,
-        'expected_revision': 1,
-    }, ctx)
-
-    assert ensure_resolve_presentation(state)['current_step_index'] == 0
-    assert presentation_emits
-    assert saved == []
-    assert completed == []
-    assert not any(args and args[0] == 'battle_resolve_flow_advance' for args, _kwargs in emitted)
-
-
-def test_advance_request_accepts_current_visible_raw_index_and_skips_internal_steps():
-    state = _battle_state(trace_count=0)
-    state['resolve']['trace'] = [
-        {'step_index': 0, 'kind': 'redirect'},
-        {'step_index': 1, 'kind': 'clash'},
-        {'step_index': 2, 'kind': 'redirect'},
-        {'step_index': 3, 'kind': 'one_sided'},
+        {'step_index': 4, 'kind': 'fizzle', 'notes': 'target_dead'},
+        {'step_index': 5, 'kind': 'one_sided'},
     ]
     start_resolve_presentation(state, 'controller', 'Alice')
-    finalize_resolve_presentation(state)
-    ctx, emitted, _presentation_emits, saved, completed = _route_context(state)
-
-    resolve_presentation_routes.handle_advance({
-        'room_id': 'R1',
-        'battle_id': 'battle_r1',
-        'round': 3,
-        'expected_step_index': 1,
-        'expected_revision': 1,
-    }, ctx)
-
-    presentation = ensure_resolve_presentation(state)
-    assert presentation['current_step_index'] == 3
-    assert presentation['revision'] == 2
-    assert saved == ['R1']
-    assert completed == []
-    assert any(args and args[0] == 'battle_resolve_flow_advance' for args, _kwargs in emitted)
+    presentation = finalize_resolve_presentation(state)
+    assert (presentation['step_total'], presentation['current_step_index']) == (2, 1)
+    control_resolve_presentation(state, 'next')
+    assert presentation['current_step_index'] == 5
 
 
-def test_duplicate_revision_only_advances_once():
-    state = _battle_state(trace_count=3)
+def test_only_fizzles_complete_without_a_stage():
+    state = _battle_state(0)
+    state['resolve']['trace'] = [{'step_index': 0, 'kind': 'fizzle', 'notes': 'target_dead'}]
     start_resolve_presentation(state, 'controller', 'Alice')
-    finalize_resolve_presentation(state)
+    assert finalize_resolve_presentation(state)['status'] == 'completed'
+
+
+@pytest.mark.parametrize('action', ['pause', 'resume', 'prev', 'next', 'skip'])
+def test_control_rejects_non_controller_and_returns_latest_state(action):
+    state, presentation = _playing()
+    if action == 'resume':
+        control_resolve_presentation(state, 'pause')
+    before = dict(presentation)
+    ctx, _emitted, presentation_emits, saved, completed = _route_context(state, user_id='other')
+
+    resolve_presentation_routes.handle_control(_request(action, revision=before['revision']), ctx)
+
+    assert presentation == before
+    assert [kwargs for _args, kwargs in presentation_emits] == [{'to': 'sid-1'}]
+    assert saved == completed == []
+
+
+def test_same_request_twice_is_applied_once():
+    state, presentation = _playing()
     ctx, _emitted, presentation_emits, saved, _completed = _route_context(state)
-    request_data = {
-        'room_id': 'R1',
-        'battle_id': 'battle_r1',
-        'round': 3,
-        'expected_step_index': 0,
-        'expected_revision': 1,
-    }
 
-    resolve_presentation_routes.handle_advance(request_data, ctx)
-    resolve_presentation_routes.handle_advance(request_data, ctx)
+    resolve_presentation_routes.handle_control(_request(), ctx)
+    resolve_presentation_routes.handle_control(_request(), ctx)
 
-    presentation = ensure_resolve_presentation(state)
-    assert presentation['current_step_index'] == 1
-    assert presentation['revision'] == 2
+    assert (presentation['current_step_index'], presentation['revision']) == (1, 3)
     assert saved == ['R1']
-    assert len(presentation_emits) == 2
+    assert [kwargs for _args, kwargs in presentation_emits] == [{}, {'to': 'sid-1'}]
 
 
 def test_last_step_completion_runs_round_transition_once():
-    state = _battle_state(trace_count=1)
-    start_resolve_presentation(state, 'controller', 'Alice')
-    finalize_resolve_presentation(state)
+    state, presentation = _playing(1)
     ctx, _emitted, _presentation_emits, saved, completed = _route_context(state)
-    request_data = {
-        'room_id': 'R1',
-        'battle_id': 'battle_r1',
-        'round': 3,
-        'expected_step_index': 0,
-        'expected_revision': 1,
-    }
 
-    resolve_presentation_routes.handle_advance(request_data, ctx)
-    resolve_presentation_routes.handle_advance(request_data, ctx)
+    resolve_presentation_routes.handle_control(_request(), ctx)
+    resolve_presentation_routes.handle_control(_request(), ctx)
 
-    assert ensure_resolve_presentation(state)['status'] == 'completed'
+    assert presentation['status'] == 'completed'
     assert saved == ['R1']
     assert completed == [('R1', 'controller', 3)]
+
+
+def test_claim_keeps_the_position_and_the_pause(clock):
+    state, presentation = _playing()
+    clock.ms += 900
+    control_resolve_presentation(state, 'pause')
+    clock.ms += 900
+    claim_resolve_presentation(state, 'gm-user', 'Bob')
+    assert (presentation['controller_username'], elapsed_ms(presentation)) == ('Bob', 900)
+    assert presentation['paused_at']
 
 
 def test_normal_room_player_cannot_claim_but_gm_can_take_over():

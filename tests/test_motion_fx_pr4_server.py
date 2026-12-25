@@ -98,7 +98,7 @@ def test_self_destruct_is_in_the_sent_trace_before_hp_is_changed(monkeypatch):
     monkeypatch.setattr(room_manager, 'get_room_state', lambda room: state)
     monkeypatch.setattr(room_manager, 'save_specific_room_state', lambda room: True)
     monkeypatch.setitem(core.all_skill_data, "self_destruct_test", {"tags": ["攻撃", "自滅"], "rule_data": {"tags": ["自滅"]}})
-    monkeypatch.setattr(core, "_resolve_one_sided_by_existing_logic", lambda **kw: {"ok": True, "summary": {"fired_effects": [{"term_id": "W-58"}]}})
+    monkeypatch.setattr(core, "_resolve_one_sided_by_existing_logic", lambda **kw: {"ok": True, "summary": {"fired_effects": [{"kind": "grant", "term_id": "W-58"}]}})
     moments = []
     def emit_trace(event, payload=None, **kw):
         if event == 'battle_resolve_trace_appended':
@@ -114,7 +114,7 @@ def test_self_destruct_is_in_the_sent_trace_before_hp_is_changed(monkeypatch):
     sent = next(row for row in moments if row[0] == "trace" and row[2]["kind"] == "one_sided")
     assert sent[1] == 100
     assert sent[2]["self_destructed"] == ["a"]
-    assert sent[2]["applied"]["fired_effects"] == [{"term_id": "W-58"}]
+    assert sent[2]["applied"]["fired_effects"] == [{"kind": "grant", "term_id": "W-58"}]
     assert moments.index(sent) < next(i for i, row in enumerate(moments) if row == ("hp", 0))
     assert actor["hp"] == 0
 

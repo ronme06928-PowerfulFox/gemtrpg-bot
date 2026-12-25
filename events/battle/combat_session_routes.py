@@ -87,21 +87,26 @@ def _sync(room, state, *, concluded_record=None):
     save_specific_room_state(room)
 
 
+def enter_combat(room, state, username):
+    """戦闘に突入して全員へ配る。準備中でなければ何もせず False を返す。"""
+    if start_combat_session(state, username) is None:
+        return False
+    broadcast_log(room, f"--- {username} が戦闘突入しました ---", "round")
+    living = [char for char in state.get("characters", [])
+              if isinstance(char, dict) and get_status_value(char, "HP") > 0]
+    process_battle_start(room, living)
+    _sync(room, state)
+    return True
+
+
 @socketio.on("request_combat_enter")
 def on_request_combat_enter(data):
     room, state, username = _authorized_normal_room(data)
     if not room:
         return
     with _get_round_transition_lock(room):
-        session = start_combat_session(state, username)
-        if session is None:
+        if not enter_combat(room, state, username):
             _emit_error(_sid(), "combat is already active")
-            return
-        broadcast_log(room, f"--- {username} が戦闘突入しました ---", "round")
-        living = [char for char in state.get("characters", [])
-                  if isinstance(char, dict) and get_status_value(char, "HP") > 0]
-        process_battle_start(room, living)
-        _sync(room, state)
 
 
 @socketio.on("request_combat_conclude")

@@ -15,22 +15,22 @@ class TestAdvancedMechanics(unittest.TestCase):
         self.room_name = "test_room"
         self.mock_char_a = {
             "id": "char_a", "name": "Alice", "type": "ally",
-            "hp": 10, "maxHp": 10, "x": 0, "y": 0,
+            "hp": 10, "maxHp": 10, "post": 0,
             "special_buffs": [], "states": []
         }
         self.mock_char_b = {
             "id": "char_b", "name": "Bob", "type": "ally",
-            "hp": 10, "maxHp": 10, "x": 1, "y": 0,
+            "hp": 10, "maxHp": 10, "post": 0,
             "special_buffs": [], "states": []
         }
         self.mock_char_c = {
             "id": "char_c", "name": "Charlie", "type": "ally",
-            "hp": 10, "maxHp": 10, "x": 2, "y": 0,
+            "hp": 10, "maxHp": 10, "post": 0,
             "special_buffs": [], "states": []
         }
         self.mock_char_e = {
             "id": "char_e", "name": "Enemy", "type": "enemy",
-            "hp": 10, "maxHp": 10, "x": 3, "y": 0,
+            "hp": 10, "maxHp": 10, "post": 0,
             "special_buffs": [], "states": []
         }
 

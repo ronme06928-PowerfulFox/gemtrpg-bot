@@ -49,17 +49,14 @@ const CLASSIC_SCRIPTS = [
   'js/exploration/exploration_view.js',
   'js/exploration/exploration_dock.js',
   'js/visual/visual_globals.js',
-  'js/visual/visual_arrows.js',
-  'js/visual/visual_map.js',
-  'js/visual/visual_controls.js',
+  'js/visual/visual_layout.js',
   'js/visual/visual_ui.js',
   'js/visual/visual_combat_session.js',
   'js/visual/visual_socket.js',
   'js/visual/visual_main.js',
-  'js/tab_visual_battle.js',
+  'js/common/character_parts.js',
   'js/modals.js',
   'js/modals/behavior_flow_editor_modal.js',
-  'js/modals/encounter_placement.js',
   'js/modals/preset_deployment_browser.js',
   'js/modals/owned_characters_modal.js',
   'js/image_picker.js',
@@ -123,7 +120,7 @@ const CLASSIC_SCRIPTS = [
 const BATTLE_ENTRY = path.join(JS, 'battle', 'index.js');
 
 // import パスに付く `?v=...` クエリを除去して解決する esbuild プラグイン。
-// 例: import { timeline } from './components/Timeline.js?v=20260204_2'
+// 例: import { store } from './core/BattleStore.js?v=20260204_2'
 const stripQueryPlugin = {
   name: 'strip-import-query',
   setup(b) {

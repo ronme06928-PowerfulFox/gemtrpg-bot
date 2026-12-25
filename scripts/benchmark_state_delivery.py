@@ -66,7 +66,7 @@ def synthetic_state(character_count, buffs_per_character, log_count):
         actor_id = f"actor-{index:03}"
         characters.append({
             "id": actor_id, "name": f"合成キャラ{index}", "type": "ally" if index % 2 else "enemy",
-            "hp": 100, "maxHp": 100, "mp": 50, "maxMp": 50, "x": index % 10, "y": index // 10,
+            "hp": 100, "maxHp": 100, "mp": 50, "maxMp": 50, "post": index // 2,
             "states": [{"name": "FP", "value": 3}],
             "params": [{"label": "敏捷", "value": 10}], "flags": {}, "skills": [],
             "special_buffs": [{"name": f"合成バフ{buff}", "buff_id": f"synthetic-{buff}",

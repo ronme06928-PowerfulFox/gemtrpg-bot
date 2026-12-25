@@ -5,22 +5,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_token_reveal_badge_uses_the_name_lane_below_the_token():
-    source = (ROOT / 'static/js/visual/visual_map.js').read_text(encoding='utf-8')
-    css = (ROOT / 'static/css/modules/hidden_passive.css').read_text(encoding='utf-8')
-    assert "nameLabel.appendChild(indicator)" in source
-    assert "token.querySelector('.token-name-text')" in source
-    assert "inset-block-start: calc(100% + 2px)" in css
-
-
 def test_normal_and_revealed_passives_share_a_full_width_heading():
     run_node(r"""
-const source = fs.readFileSync('static/js/modals.js','utf8');
 window.allPassiveData = {'Pa-97':{name:'名前が長いパッシブの見本',description:'説明',flavor:'フレーバー'}};
-context.escapeDetailHtml = text => text;
-context.markupToHtml = text => text;
 vm.runInContext(fs.readFileSync('static/js/fx/hidden_passive_fx.js','utf8'),context);
-vm.runInContext(source.slice(source.indexOf('function renderCharacterPassives'),source.indexOf('function passiveDetailSignature')),context);
+vm.runInContext(fs.readFileSync('static/js/common/character_parts.js','utf8'),context);
 context.char = {SPassive:['Pa-97']};
 for (const ids of ['[]', "['Pa-97']"]) {
   const html=vm.runInContext('renderCharacterPassives(char,'+ids+')',context);
@@ -115,13 +104,14 @@ const selectors = {'.hp-box .detail-hp-current':hp,'.hp-box .detail-stat-max':ma
   '.character-modal-passives':passiveRegion};
 const modal = {isConnected:true,dataset:{charId:'boss'},querySelector:selector=>selectors[selector]};
 context.document = {querySelector:()=>modal};
-context.renderCharacterPassives = (_char, ids) => ids.join(',');
 context.previous = {characters:[{id:'boss',hp:80,maxHp:80,SPassive:[],hidden_passive_count:1}]};
 context.battleState = {round:2,characters:[{id:'boss',hp:40,maxHp:80,SPassive:['Pa-97'],
   hidden_passive_count:0,passive_revealed_round:2,passive_revealed_ids:['Pa-97']}]};
 window.allPassiveData = {'Pa-97':{}};
 vm.runInContext(fs.readFileSync('static/js/fx/hidden_passive_fx.js','utf8'),context);
-vm.runInContext(modals.slice(modals.indexOf('function passiveDetailSignature'),modals.indexOf('function renderCharacterCard')),context);
+vm.runInContext(fs.readFileSync('static/js/common/character_parts.js','utf8'),context);
+context.renderCharacterPassives = (_char, ids) => ids.join(',');
+vm.runInContext(modals.slice(modals.indexOf('async function refreshOpenCharacterPassives'),modals.indexOf('function renderCharacterCard')),context);
 await vm.runInContext('refreshOpenCharacterPassives(previous,battleState)',context);
 assert.equal(hp.textContent,40);
 assert.equal(max.textContent,'/ 80');

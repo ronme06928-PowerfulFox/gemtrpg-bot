@@ -3,7 +3,7 @@ import json
 import re
 from copy import deepcopy
 
-from manager.battle.action_slot_mode import is_character_deployed
+from manager.battle.lineup import is_deployed
 from manager.encounters import record
 from manager.passives.effects import apply_passive_effect_buffs
 
@@ -63,7 +63,7 @@ def reveal_by_conditions(room, char, round_number):
 
 def reveal_round_conditions(room, state):
     for char in state.get("characters", []):
-        if (char.get("hidden_passives") and is_character_deployed(char)
+        if (char.get("hidden_passives") and is_deployed(char)
                 and char.get("hp", 0) > 0 and not char.get("is_escaped")):
             reveal_by_conditions(room, char, state["round"])
 

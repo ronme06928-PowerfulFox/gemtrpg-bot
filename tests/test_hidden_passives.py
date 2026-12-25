@@ -81,7 +81,7 @@ def test_loop_transition_reveals_before_action_plan(monkeypatch, caplog):
     from manager.battle.pve_intent_planner import prepare_pve_behavior_round_plan
 
     char = character()
-    char.update(type="enemy", x=4, y=4)
+    char.update(type="enemy", post=0)
     char["flags"]["behavior_profile"] = {
         "enabled": True, "slot_generation_mode": "step_actions", "initial_loop_id": "first",
         "loops": {
@@ -183,8 +183,8 @@ def test_sample_boss_changes_form_in_simulator(monkeypatch):
     boss = build_character(example["unit"], "enemy", 1, masters=masters)
     hero = build_character({"name": "冒険者", "hp": 80, "mp": 20, "skills": [{"id": "Ps-00"}]},
                            "ally", 1, masters=masters)
-    boss.update(x=7, y=7)
-    hero.update(x=9, y=7)
+    boss.update(post=0)
+    hero.update(post=0)
     state["characters"] = [boss, hero]
 
     def cross_threshold(current_state, battle_state):

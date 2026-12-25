@@ -41,27 +41,27 @@
 5. 連結バンドルはグローバルスコープ共有方式を保つため **識別子の mangling は無効**（空白/構文圧縮のみ）。グローバル名（`window.X` や トップレベル関数）に依存するコードは安全。
 6. `static/mobile/` はバンドル対象外。モバイル版は開発停止中で `/mobile` とそのアセット配信も止めているため、編集依頼が来たら着手前にユーザーへ確認する。
 7. 演出の一覧は `npm run gallery` で `/_local/fx_gallery/fx_gallery.html` を作る。本番のバンドルには入らない。
-8. 解決パネルの見比べ用HTMLは `npm run resolve-preview` で作る。本番のバンドルには入らない。
-9. 演出の試作の見比べ用HTMLは `npm run fx-proto` で作る（攻撃は `/_local/fx_proto/slash_proto.html`、宝石の加護と戦闘の終わりは `/_local/fx_proto/pr5_proto.html`）。本番のバンドルには入らない。
-10. マスターデータの管理画面の見比べ用HTMLは `npm run catalog-preview` で `/_local/catalog_preview/catalog_preview.html`（計画60 の管理画面の試作）と `/_local/catalog_preview/ui_revision.html`（見やすさの改修、計画60 PR60-16〜19）を作る。PR60-19 の試作は `node scripts/catalog_preview/pr19/build.mjs` で `/_local/catalog_preview/pr19/compare.html` を作る（本物の管理画面のコードを、本物の API の返事を写した偽物のサーバーで動かす）。PR60-21 の試作は `node scripts/catalog_preview/pr21/build.mjs` で作り、`python scripts/catalog_preview/pr21/serve.py` を動かして `http://127.0.0.1:8766/` で見る（威力の計算は本物）。PR60-22 の試作は `node scripts/catalog_preview/pr22/build.mjs` で `/_local/catalog_preview/pr22/index.html` を作る（`?as=author` で制作者の見え方）。PR60-24 の試作は `node scripts/catalog_preview/pr24/build.mjs` で `/_local/catalog_preview/pr24/index.html` を作り、作った文章が元の効果に戻るかを `node scripts/catalog_preview/pr24/measure.mjs` で数える。管理画面の使い方ページの試作は、`python scripts/catalog_preview/help/shots.py --db <写しのDB>` で本物のアプリから写真を撮り（同じ写しを `python app.py --db` で起動したアプリが要る）、`node scripts/catalog_preview/help/build.mjs` で `/_local/catalog_preview/help/index.html` を作る。本番のバンドルには入らない。
-11. メインメニューと専用の管理画面（権限・密度・配色）の試作は `node scripts/ui_layout_proto/build.mjs` で `/_local/ui_layout_proto/index.html` を作る（UI 基盤計画 §7.2）。本番のバンドルには入らない。
-12. ルームと戦闘の夜色と金の試作は `node scripts/ui_room_night_proto/build.mjs` で `/_local/ui_room_night_proto/index.html` を作る（UI 基盤計画 §7.4）。実アプリの撮影は `scripts/ui_room_night_proto/README.md` を参照。本番のバンドルには入らない。
-13. ルームの試作の第3回（大理石の白の窓・宝飾の台座の飾り・操作ボタンの色分け）は `node scripts/ui_room_proto3/build.mjs` で `/_local/ui_room_proto3/index.html` を作る（UI 基盤計画 §7.4 論点7〜9）。本物の素材と `common_ui.css` を使った見本の画面で、アプリは起動しない。本番のバンドルには入らない。
-14. 図鑑の見た目の試作は `node scripts/encyclopedia_proto/build.mjs` で `/_local/encyclopedia_proto/index.html` を作る（E02 の「図鑑の画面」の元になった、第6回で固めた形）。標本箱の扉と同寸の背表紙、3冊一組のスキルの区画、影絵の小物、用語の章別目次と耳を遊ぶ人と GM の両方で試せる単体HTML。`node scripts/encyclopedia_proto/check.mjs --shots` で両方の表示を検査・撮影する。本番のバンドルには入らない。
-15. ホロウデータと「淵の夜」の試作は `node scripts/hollow_data_proto/build.mjs` で `/_local/hollow_data_proto/index.html` を作る（計画35 PR35-2）。本番のバンドルには入らない。
-16. Tier・固定階の編集画面の試作は `node scripts/hollow_tier_proto/build.mjs` で `/_local/hollow_tier_proto/index.html` を作る（計画35 PR35-4）。本番のバンドルには入らない。
-17. ダンジョン入口とホロウの部屋一覧の試作は `node scripts/dungeon_proto/build.mjs` で `/_local/dungeon_proto/index.html` を作る（計画35 PR35-5）。本番のバンドルには入らない。
-18. ホロウの部屋の操作盤（パーティ・参加者・参加コードの窓）の試作は `node scripts/hollow_party_proto/build.mjs` で `/_local/hollow_party_proto/index.html` を作る（計画35 PR35-6）。本番のバンドルには入らない。
-19. ホロウの地図の画面（地図の見せ方と、地図と戦闘の画面の切り替え）の試作は `node scripts/hollow_map_proto/build.mjs` で `/_local/hollow_map_proto/index.html` を作る（計画35 PR35-9）。本番のバンドルには入らない。
-20. マップの選択とパーティメンバーの追加の窓の試作は `node scripts/hollow_map_select_proto/build.mjs` で `/_local/hollow_map_select_proto/index.html` を作る（計画35 PR35-11）。本番のバンドルには入らない。
-21. 淵遺物の窓・戦闘の報酬・虚夢変転の試作は `node scripts/hollow_relic_proto/build.mjs` で `/_local/hollow_relic_proto/index.html` を作る（計画35 PR35-14）。本番のバンドルには入らない。
-22. 魔素だまり・宝箱・町・キャンプの画面とホロウデータのイベントのタブの試作は `node scripts/hollow_event_proto/build.mjs` で `/_local/hollow_event_proto/index.html` を作る（計画35 PR35-16）。本番のバンドルには入らない。
-23. 推薦ピンの試作は `node scripts/hollow_pin_proto/build.mjs` で `/_local/hollow_pin_proto/index.html` を作る（計画35 PR35-18）。本番のバンドルには入らない。
-24. ホロウの仕上げ（未踏の段の霧・50F のクリアと封鎖・右の列の状態の帯）の試作は `node scripts/hollow_finish_proto/build.mjs` で `/_local/hollow_finish_proto/index.html` を作る（計画35 PR35-19）。本番のバンドルには入らない。
-25. 核片と行商人（店・通常戦闘の後の核片・精鋭の報酬の見送り・地図の行商人のマス）の試作は `node scripts/hollow_shop_proto/build.mjs` で `/_local/hollow_shop_proto/index.html` を作る（計画35 §4.10）。本番のバンドルには入らない。
-26. 計画73の試作は `node scripts/battle_board_proto/build.mjs` で `/_local/battle_board_proto/index.html`（対決）と同じ場所の `declare.html`（矢印と手札の宣言、第7回）・`hand.html`（6対6の奥行きの陣形と手札、拡大と視点移動、人物へ寄るキャラ詳細、敵の矢印の切り替え、第15回）・`play.html`（第33回の特殊宣言（`?party=special`）・PvP表示（`?party=pvp`）・第32回のGM戦闘準備（`?party=prep`）・第31回の編成変化は `?party=shift`。第30回の陣形とボス戦は `?party=boss` は獣王単独、`?party=escort` は護衛付き、`?party=swarm` は4対10。`?tone=night` で夜色の手札。解決は第25回を維持。`?v=24` で金具付きの宝石と従来の遠景、`?v=23` で従来の表示、`?v=22` で従来の一方攻撃、`?v=21` で従来の切り替え、`?v=20` で従来の描画、`?v=17` で独立した演出）を作る。第33回の試遊はその後 `.venv\Scripts\python.exe scripts/battle_board_proto/serve.py` で `http://127.0.0.1:8773/` を開く。計画72と同じ固定原本を使い、本番のバンドルには入らない。
-27. 間隔の段階（現行・8段階・8段階＋強弱）の試作は `node scripts/ui_spacing_proto/build.mjs` で `/_local/ui_spacing_proto/index.html` を作る（UI 基盤計画 §7.7）。本番のバンドルには入らない。
-28. 効果文を①②ごとに括る表示の試作は `node scripts/skill_effect_proto/build.mjs` で `/_local/skill_effect_proto/index.html` を作る（計画74）。本番のバンドルには入らない。
+8. 演出の試作の見比べ用HTMLは `npm run fx-proto` で作る（宝石の加護と戦闘の終わり、`/_local/fx_proto/pr5_proto.html`）。本番のバンドルには入らない。
+9. マスターデータの管理画面の見比べ用HTMLは `npm run catalog-preview` で `/_local/catalog_preview/catalog_preview.html`（計画60 の管理画面の試作）と `/_local/catalog_preview/ui_revision.html`（見やすさの改修、計画60 PR60-16〜19）を作る。PR60-19 の試作は `node scripts/catalog_preview/pr19/build.mjs` で `/_local/catalog_preview/pr19/compare.html` を作る（本物の管理画面のコードを、本物の API の返事を写した偽物のサーバーで動かす）。PR60-21 の試作は `node scripts/catalog_preview/pr21/build.mjs` で作り、`python scripts/catalog_preview/pr21/serve.py` を動かして `http://127.0.0.1:8766/` で見る（威力の計算は本物）。PR60-22 の試作は `node scripts/catalog_preview/pr22/build.mjs` で `/_local/catalog_preview/pr22/index.html` を作る（`?as=author` で制作者の見え方）。PR60-24 の試作は `node scripts/catalog_preview/pr24/build.mjs` で `/_local/catalog_preview/pr24/index.html` を作り、作った文章が元の効果に戻るかを `node scripts/catalog_preview/pr24/measure.mjs` で数える。管理画面の使い方ページの試作は、`python scripts/catalog_preview/help/shots.py --db <写しのDB>` で本物のアプリから写真を撮り（同じ写しを `python app.py --db` で起動したアプリが要る）、`node scripts/catalog_preview/help/build.mjs` で `/_local/catalog_preview/help/index.html` を作る。本番のバンドルには入らない。
+10. メインメニューと専用の管理画面（権限・密度・配色）の試作は `node scripts/ui_layout_proto/build.mjs` で `/_local/ui_layout_proto/index.html` を作る（UI 基盤計画 §7.2）。本番のバンドルには入らない。
+11. ルームと戦闘の夜色と金の試作は `node scripts/ui_room_night_proto/build.mjs` で `/_local/ui_room_night_proto/index.html` を作る（UI 基盤計画 §7.4）。実アプリの撮影は `scripts/ui_room_night_proto/README.md` を参照。本番のバンドルには入らない。
+12. ルームの試作の第3回（大理石の白の窓・宝飾の台座の飾り・操作ボタンの色分け）は `node scripts/ui_room_proto3/build.mjs` で `/_local/ui_room_proto3/index.html` を作る（UI 基盤計画 §7.4 論点7〜9）。本物の素材と `common_ui.css` を使った見本の画面で、アプリは起動しない。本番のバンドルには入らない。
+13. 図鑑の見た目の試作は `node scripts/encyclopedia_proto/build.mjs` で `/_local/encyclopedia_proto/index.html` を作る（E02 の「図鑑の画面」の元になった、第6回で固めた形）。標本箱の扉と同寸の背表紙、3冊一組のスキルの区画、影絵の小物、用語の章別目次と耳を遊ぶ人と GM の両方で試せる単体HTML。`node scripts/encyclopedia_proto/check.mjs --shots` で両方の表示を検査・撮影する。本番のバンドルには入らない。
+14. ホロウデータと「淵の夜」の試作は `node scripts/hollow_data_proto/build.mjs` で `/_local/hollow_data_proto/index.html` を作る（計画35 PR35-2）。本番のバンドルには入らない。
+15. Tier・固定階の編集画面の試作は `node scripts/hollow_tier_proto/build.mjs` で `/_local/hollow_tier_proto/index.html` を作る（計画35 PR35-4）。本番のバンドルには入らない。
+16. ダンジョン入口とホロウの部屋一覧の試作は `node scripts/dungeon_proto/build.mjs` で `/_local/dungeon_proto/index.html` を作る（計画35 PR35-5）。本番のバンドルには入らない。
+17. ホロウの部屋の操作盤（パーティ・参加者・参加コードの窓）の試作は `node scripts/hollow_party_proto/build.mjs` で `/_local/hollow_party_proto/index.html` を作る（計画35 PR35-6）。本番のバンドルには入らない。
+18. ホロウの地図の画面（地図の見せ方と、地図と戦闘の画面の切り替え）の試作は `node scripts/hollow_map_proto/build.mjs` で `/_local/hollow_map_proto/index.html` を作る（計画35 PR35-9）。本番のバンドルには入らない。
+19. マップの選択とパーティメンバーの追加の窓の試作は `node scripts/hollow_map_select_proto/build.mjs` で `/_local/hollow_map_select_proto/index.html` を作る（計画35 PR35-11）。本番のバンドルには入らない。
+20. 淵遺物の窓・戦闘の報酬・虚夢変転の試作は `node scripts/hollow_relic_proto/build.mjs` で `/_local/hollow_relic_proto/index.html` を作る（計画35 PR35-14）。本番のバンドルには入らない。
+21. 魔素だまり・宝箱・町・キャンプの画面とホロウデータのイベントのタブの試作は `node scripts/hollow_event_proto/build.mjs` で `/_local/hollow_event_proto/index.html` を作る（計画35 PR35-16）。本番のバンドルには入らない。
+22. 推薦ピンの試作は `node scripts/hollow_pin_proto/build.mjs` で `/_local/hollow_pin_proto/index.html` を作る（計画35 PR35-18）。本番のバンドルには入らない。
+23. ホロウの仕上げ（未踏の段の霧・50F のクリアと封鎖・右の列の状態の帯）の試作は `node scripts/hollow_finish_proto/build.mjs` で `/_local/hollow_finish_proto/index.html` を作る（計画35 PR35-19）。本番のバンドルには入らない。
+24. 核片と行商人（店・通常戦闘の後の核片・精鋭の報酬の見送り・地図の行商人のマス）の試作は `node scripts/hollow_shop_proto/build.mjs` で `/_local/hollow_shop_proto/index.html` を作る（計画35 §4.10）。本番のバンドルには入らない。
+25. 戦闘の盤面の試作（音源の試作が終わるまで残す。本番の仕様は E01）は `node scripts/battle_board_proto/build.mjs` で `/_local/battle_board_proto/index.html`（対決）と同じ場所の `declare.html`（矢印と手札の宣言、第7回）・`hand.html`（6対6の奥行きの陣形と手札、拡大と視点移動、人物へ寄るキャラ詳細、敵の矢印の切り替え、第15回）・`play.html`（第33回の特殊宣言（`?party=special`）・PvP表示（`?party=pvp`）・第37回の戦闘準備（`?party=prep`、GMとプレイヤーの入れ替え）・第31回の編成変化は `?party=shift`。第30回の陣形とボス戦は `?party=boss` は獣王単独、`?party=escort` は護衛付き、`?party=swarm` は4対10。`?tone=night` で夜色の手札。解決は第38回の複数ダイスの再生で、`?party=dice` が連撃の見本。第40回の攻撃の種類は `?party=arts`、遠隔のカメラは `?party=range`。第43回の緩急は「間」か `?pace=even` で均等と比べる。`?review=1` はラウンドの終わりに点検用の記録の窓を出す。仮の音は先に `python scripts/sound_lab/board/build.py` で書き出す）を作る。第33回の試遊はその後 `.venv\Scripts\python.exe scripts/battle_board_proto/serve.py` で `http://127.0.0.1:8773/` を開く。攻撃の絵は本番の `static/js/battle/duel/attacks.js` を読む。本番のバンドルには入らない。
+26. 間隔の段階（現行・8段階・8段階＋強弱）の試作は `node scripts/ui_spacing_proto/build.mjs` で `/_local/ui_spacing_proto/index.html` を作る（UI 基盤計画 §7.7）。本番のバンドルには入らない。
+27. 効果文を①②ごとに括る表示の試作は `node scripts/skill_effect_proto/build.mjs` で `/_local/skill_effect_proto/index.html` を作る（計画74）。本番のバンドルには入らない。
+28. GMとプレイヤーの戦闘準備の画面の試作は `node scripts/battle_prep_proto/build.mjs` で `/_local/battle_prep_proto/index.html` を作る（計画73 第47回）。陣形・駒・行動チャートの編集画面は本物のコードを組み込む。本番のバンドルには入らない。
 
 ```bash
 # JS 編集後
@@ -152,7 +152,7 @@ python app.py --db _local/agent_db/gemtrpg.db   # 無ければ空のDBを作り�
 
 マニュアル・動画・アプリのアニメーションなどの確認で作る画像・PDF・MP4の部品・ソースの写しは、ストレージを大きく使う。作ること自体はかまわないが、作業の区切り（コミット・push、段階の完了、確認の完了）ごとに整理する。
 
-- 使い捨ての出力は、Git管理外の決まった置き場（本は `typst_manual/_local/`、動画は `typst_manual/動画/out/` と `typst_manual/動画/_local/`、演出の一覧は `/_local/fx_gallery/`、解決パネルの見本は `/_local/resolve_preview/`、攻撃の試作は `/_local/fx_proto/`、管理画面の見本は `/_local/catalog_preview/`、プリセットの画面の試作は `/_local/preset_preview/`）か、エージェント自身の一時フォルダに出す。
+- 使い捨ての出力は、Git管理外の決まった置き場（本は `typst_manual/_local/`、動画は `typst_manual/動画/out/` と `typst_manual/動画/_local/`、演出の一覧は `/_local/fx_gallery/`、演出の試作は `/_local/fx_proto/`、管理画面の見本は `/_local/catalog_preview/`、プリセットの画面の試作は `/_local/preset_preview/`）か、エージェント自身の一時フォルダに出す。
 - 残すのは、組み直し・作り直しに必要なもの（`typst_manual/_local/fonts/`、動画の声キャッシュなど）と、再開の目印になる最新の1点だけ。確認が済んだ画像や古い段階の写しは消す。
 - 消す前に中身を確かめる。Gitにない唯一の成果物はリポジトリへ移してから消し、何を消して何を残したかを報告する。
 - 別の作業者（セッション）が使っている出力は、その作業者が片付ける。

@@ -66,7 +66,7 @@ def test_cost_sources_use_only_new_key():
     cache = json.loads((ROOT / "data/cache/skills_cache.json").read_text(encoding="utf-8"))
     assert len(cache) == 138 and all(NEW in row and OLD not in row for row in cache.values())
     assert "出血を5得る" in cache["E-14"][NEW]
-    paths = [ROOT / "tests/fixtures/skill_text_legacy.json", ROOT / "scripts/resolve_preview/skills.mjs",
+    paths = [ROOT / "tests/fixtures/skill_text_legacy.json",
              *(ROOT / "scripts/catalog_preview").rglob("*")]
     for path in paths:
         if path.suffix in {".js", ".py", ".mjs", ".json", ".html"}:

@@ -1,4 +1,5 @@
 import { smooth } from './scene.mjs'
+import { fellAt } from './duel.mjs'
 
 // 演出用の時計だけを読む。戦闘処理は再生し直さない。
 export function changeSequence(t, people, events) {
@@ -8,15 +9,8 @@ export function changeSequence(t, people, events) {
     summon:boundary+54, reserve:boundary+108, vanish:boundary }
   return events.map(event => {
     const index = people.findIndex(p => p.id === event.id)
-    if (event.kind === 'down' && index >= 0) {
-      let hp = people[index].hp
-      for (const m of t.matches) {
-        if (!m.damage || m.winner == null || m.pair[1-m.winner] !== index) continue
-        hp -= m.damage
-        if (hp <= 0) return { ...event, at:m.hit, index }
-      }
-    }
-    return { ...event, at:timing[event.kind], index }
+    const fell = event.kind === 'down' ? fellAt(t,event.id) : undefined
+    return { ...event, at:fell ?? timing[event.kind], index }
   })
 }
 

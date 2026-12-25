@@ -3,10 +3,10 @@
     <!-- 左ドック (アクションパネル) -->
     <div id="action-dock" class="action-dock">
       <div class="dock-group" role="group" aria-label="戦闘">
-        <button id="dock-immediate-icon" class="dock-icon" type="button" title="即時発動スキル" disabled="disabled" aria-controls="immediate-modal-backdrop">
+        <button id="dock-immediate-icon" class="dock-icon" type="button" title="即時発動スキル" disabled="disabled" aria-controls="battle-hand">
           <img class="dock-glyph" src="/static/icons/dock/dock-immediate-icon.svg" alt="" />
         </button>
-        <button id="dock-item-icon" class="dock-icon" type="button" title="アイテム使用" aria-controls="item-modal-backdrop">
+        <button id="dock-item-icon" class="dock-icon" type="button" title="アイテム使用" aria-controls="battle-hand">
           <img class="dock-glyph" src="/static/icons/dock/dock-item-icon.svg" alt="" />
         </button>
       </div>
@@ -25,7 +25,7 @@
         <button id="dock-glossary-icon" class="dock-icon" type="button" title="図鑑">
           <img class="dock-glyph" src="/static/icons/dock/dock-glossary-icon.svg" alt="" />
         </button>
-        <button id="dock-arrow-toggle-icon" class="dock-icon" type="button" title="矢印表示切替">
+        <button id="dock-arrow-toggle-icon" class="dock-icon" type="button" title="敵の狙い">
           <img class="dock-glyph" src="/static/icons/dock/dock-arrow-toggle-icon.svg" alt="" />
         </button>
         <button id="dock-sound-toggle-icon" class="dock-icon" type="button" title="SE切替">
@@ -37,39 +37,138 @@
       </div>
     </div>
 
-    <div id="map-viewport" class="viewport-container" style="display: block;">
-        <!-- ★ タイムライン（右上に配置） ★ -->
-        <div id="visual-timeline-area">
-            <div class="sidebar-header">
-                <span>タイムライン</span>
-                <span style="font-size: 0.9em; font-weight: normal;">ラウンド: <span id="visual-round-counter"
-                        style="font-weight: bold;">0</span></span>
-                <span class="timeline-toggle-icon">▼</span>
+    <!-- 戦闘の画面。奥から背景・駒・柱・矢印・天幕・手札の順に重ね、下に操作の帯を置く。 -->
+    <div id="battle-stage">
+        <div id="map-viewport" class="viewport-container">
+            <div id="game-map">
+                <div id="map-backdrop" aria-hidden="true">
+                    <canvas id="map-floor"></canvas>
+                    <canvas id="map-motes"></canvas>
+                </div>
+                <div id="map-token-layer"></div>
             </div>
-            <div id="visual-timeline-list" style="overflow-y: auto; max-height: 350px; padding: 5px;">
+            <div id="map-near" aria-hidden="true">
+                <svg class="map-pillar is-left" viewBox="0 0 80 600" preserveAspectRatio="none"><path d="M0 600V0H44L50 26 36 34 40 70 30 76 33 600Z M58 600 52 560 64 520 60 470 72 430 80 600Z"/></svg>
+                <svg class="map-pillar is-right" viewBox="0 0 80 600" preserveAspectRatio="none"><path d="M80 600V0H38L30 22 44 36 38 72 50 80 47 600Z M22 600 28 540 16 500 22 460 8 420 0 600Z"/></svg>
             </div>
+            <svg id="map-arrow-layer" aria-hidden="true"></svg>
+            <section id="battle-canopy" aria-label="狙いの見比べ" hidden></section>
+            <section id="battle-hand" aria-label="手札" hidden>
+                <div class="hand-actor">
+                    <div class="hand-face" aria-hidden="true"></div>
+                    <div>
+                        <b></b>
+                        <div class="hand-slots" role="group" aria-label="速度"></div>
+                        <div class="hand-purse"></div>
+                    </div>
+                </div>
+                <div class="hand-main">
+                    <div class="hand-head">
+                        <div class="hand-tabs hand-tool" role="group" aria-label="分類">
+                            <button type="button" data-category-tab="">全</button>
+                            <button type="button" data-category-tab="物理">物理</button>
+                            <button type="button" data-category-tab="魔法">魔法</button>
+                            <button type="button" data-category-tab="防御">防御</button>
+                            <button type="button" data-category-tab="回避">回避</button>
+                            <button type="button" data-category-tab="補助">補助</button>
+                        </div>
+                        <p class="hand-note" role="status"></p>
+                        <button type="button" class="hand-main-action" data-act="commit"></button>
+                        <button type="button" data-act="cancel"></button>
+                        <button type="button" data-act="uncommit"></button>
+                        <button type="button" data-act="next"></button>
+                        <input type="search" class="hand-tool" placeholder="技名・効果" aria-label="手札を検索">
+                        <div class="hand-pager hand-tool">
+                            <button type="button" data-page="-1" aria-label="前のページ">‹</button>
+                            <span class="hand-page"></span>
+                            <button type="button" data-page="1" aria-label="次のページ">›</button>
+                        </div>
+                        <button type="button" class="hand-tool" data-library></button>
+                    </div>
+                    <div class="hand-cards hand-tool"></div>
+                    <p class="hand-none hand-empty hand-tool">当てはまる技がありません</p>
+                </div>
+                <div class="hand-supplies" hidden>
+                    <div class="supply-head"><b></b><button type="button" class="supply-back">手札へ戻る</button></div>
+                    <div class="supply-cards"></div>
+                    <section class="supply-detail"></section>
+                </div>
+                <div class="hand-round" role="group" aria-label="ラウンドの進行">
+                    <button id="sr-resolve-confirm-btn" class="room-op room-op--progress" type="button" hidden>
+                        <img class="dock-glyph" src="/static/icons/dock/sr-resolve-confirm-btn.svg" alt="" />解決開始
+                    </button>
+                    <button id="visual-round-start-btn" class="room-op room-op--progress" type="button" hidden>
+                        <span aria-hidden="true">▶</span> R開始
+                    </button>
+                    <button id="visual-round-end-btn" class="room-op room-op--end" type="button" hidden>
+                        <span aria-hidden="true">■</span> R終了
+                    </button>
+                </div>
+            </section>
+            <article id="battle-page" class="skill-page" aria-live="polite" hidden></article>
+            <section id="battle-library" aria-label="書庫" hidden>
+                <div class="library-head">
+                    <h2></h2>
+                    <span class="library-count"></span>
+                    <div class="hand-tabs" role="group" aria-label="分類">
+                        <button type="button" data-category-tab="">全</button>
+                        <button type="button" data-category-tab="物理">物理</button>
+                        <button type="button" data-category-tab="魔法">魔法</button>
+                        <button type="button" data-category-tab="防御">防御</button>
+                        <button type="button" data-category-tab="回避">回避</button>
+                        <button type="button" data-category-tab="補助">補助</button>
+                    </div>
+                    <input type="search" placeholder="技名・効果" aria-label="書庫を検索">
+                    <label><input type="checkbox">対象に合う技だけ</label>
+                    <button type="button" class="library-close">手札へ戻る</button>
+                </div>
+                <div class="library-shelf">
+                    <div class="library-cards"></div>
+                    <p class="hand-none hand-empty">当てはまる技がありません</p>
+                    <article class="skill-page"></article>
+                </div>
+                <div class="hand-pager">
+                    <button type="button" data-page="-1" aria-label="前のページ">‹</button>
+                    <span class="hand-page"></span>
+                    <button type="button" data-page="1" aria-label="次のページ">›</button>
+                </div>
+            </section>
+            <section id="battle-states" aria-label="状態の一覧" hidden></section>
+            <div id="battle-skill" hidden>
+                <div>
+                    <article class="skill-page"></article>
+                    <button type="button" class="skill-close" title="閉じる" aria-label="札を閉じる">×</button>
+                </div>
+            </div>
+            <aside id="battle-detail" aria-label="キャラ詳細" hidden>
+                <div class="detail-head"></div>
+                <div class="detail-tabs" role="tablist">
+                    <button type="button" role="tab" data-tab="skill">スキル</button>
+                    <button type="button" role="tab" data-tab="status">ステータス</button>
+                    <button type="button" role="tab" data-tab="passive">パッシブ</button>
+                </div>
+                <div class="detail-body" role="tabpanel"></div>
+            </aside>
         </div>
 
-        <div id="game-map">
-            <div id="map-grid-layer"></div>
-            <div id="map-token-layer"></div>
-            <!-- ★ Arrow Layer (SVG) ★ -->
-            <svg id="map-arrow-layer"
-                style="position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index: 2000; overflow: visible;"></svg>
-        </div>
-
-        <div id="map-controls">
-            <div class="map-control-group">
-                <button id="zoom-in-btn" class="map-btn" title="拡大">＋</button>
-                <button id="zoom-out-btn" class="map-btn" title="縮小">－</button>
-                <button id="reset-view-btn" class="map-btn" title="リセット">⟲</button>
+        <div id="battle-bar" role="group" aria-label="戦闘の操作">
+            <div id="map-controls">
+                <button id="zoom-out-btn" class="map-btn" type="button" title="縮小">－</button>
+                <button id="zoom-in-btn" class="map-btn" type="button" title="拡大">＋</button>
+                <button id="reset-view-btn" class="map-btn" type="button" title="全員が収まる表示に戻す">⟲</button>
+                <button id="battle-bg-settings-btn" class="map-btn room-op room-op--prepare" type="button" title="戦闘背景設定" hidden>
+                    <img class="dock-glyph" src="/static/icons/dock/dock-background-icon.svg" alt="" aria-hidden="true">
+                </button>
             </div>
+            <strong id="battle-round"></strong>
+            <div id="battle-prep-actions"></div>
+            <div id="battle-session-actions"></div>
+            <button id="battle-chat-btn" class="room-op room-op--record" type="button" aria-controls="visual-sidebar">チャット</button>
         </div>
     </div>
 
     <!-- ★ Exploration Viewport ★ -->
-    <div id="exploration-viewport" class="viewport-container"
-        style="display: none; flex: 1; position: relative; overflow: hidden; cursor: grab;">
+    <div id="exploration-viewport" class="viewport-container">
         <div id="exploration-world"
             style="width: 100%; height: 100%; position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform;">
             <div id="exploration-background"
@@ -98,19 +197,8 @@
     </div>
 
     <div id="visual-sidebar">
-
-
-
         <div id="visual-controls-area">
             <div id="combat-session-controls" class="combat-session-controls" aria-live="polite"></div>
-            <div class="room-round-actions">
-                <button id="visual-round-start-btn" class="sidebar-btn room-op room-op--progress" style="display: none;">
-                    <span aria-hidden="true">▶</span> R開始
-                </button>
-                <button id="visual-round-end-btn" class="sidebar-btn room-op room-op--end" style="display: none;">
-                    <span aria-hidden="true">■</span> R終了
-                </button>
-            </div>
         </div>
 
         <div id="visual-room-actions">
@@ -135,7 +223,6 @@
             </div>
         </div>
 
-        <div id="declare-panel-sidebar-host" aria-live="polite"></div>
     </div>
 </div>
 

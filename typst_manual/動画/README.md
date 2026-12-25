@@ -189,6 +189,8 @@ node typst_manual/動画/scripts/verify-r0-upgrade.mjs C:/Users/yharu/tools/egat
 
 ## R1 解決パネルの試作（2026-11-04）
 
+2026-12-25：アプリの解決パネルと演出一覧の `panel_css.mjs` は、盤面の再生に替わってなくなりました（計画73）。このため `prepare-r1-resolve.mjs` と `prepare-round-v3.mjs` は今のソースでは動きません。旧い動画を作り直す時は、計画73より前のコミット（`8cabbb19`）を別の作業フォルダに出して使います。以下は当時の記録です。
+
 本編とは別の `_local/r1-resolve/` に、計画53§6の基本の一太刀どうし（威力9対6、敵HP30→21、味方FP0→1）だけを音声なしで組みます。最新は `out/r1-resolve-latest.html`、比較一覧は `out/r1-resolve-comparison.png`。[Q10の全小文字・Q11・容量・判断事項](r1-resolve-review.md)を確認してからR2へ進みます。今回R2・v3本編には入っていません。
 
 `scripts/prepare-r1-resolve.mjs` は、本番JSの依存グラフとパネルCSSを作業フォルダへ同じ内容で写し、その写しからegatari部品をbundleします。CSSの抽出は演出一覧の `extractResolvePanelCss` を再利用。`r1-resolve-native.mjs` に本番の非公開描画APIとの接続を集め、アプリ専用の時計・Socket・SE・自動進行は動かしません。画像はR0.5の共有CSS参照です。名前→威力→攻撃→勝敗の中は本番と同じ速さで、末尾の姿を1秒保持します。HTMLでは左右キーで段階を見比べ、Aキーで通し再生できます。

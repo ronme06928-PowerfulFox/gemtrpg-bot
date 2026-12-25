@@ -10,6 +10,7 @@ from manager.battle import skill_effect_helpers as _skill_effect_helpers
 from manager.battle import power_preview as _power_preview
 from manager.battle import damage_multiplier as _damage_multiplier
 from manager.battle import lifecycle_effects as _lifecycle_effects
+from manager.battle.action_slot_mode import is_character_targetable
 from manager.battle.timed_buffs import buff_rows, roll_timed_chance
 from manager.json_rule_v2 import BUFF_SKILL_TIMINGS, BUFF_TIMING_LABELS
 from manager.buffs.catalog import get_buff_effect, resolve_runtime_buff_effect
@@ -28,19 +29,6 @@ logger = setup_logger(__name__)
 ensure_system_skills_registered()
 
 
-
-
-def _is_placed_living_character(character):
-    if not isinstance(character, dict):
-        return False
-    try:
-        return (
-            int(character.get("hp", 0) or 0) > 0
-            and float(character.get("x", -1)) >= 0
-            and not bool(character.get("is_escaped", False))
-        )
-    except (TypeError, ValueError):
-        return False
 
 
 def _fallback_get_status_value(char_obj, status_name):
@@ -474,7 +462,7 @@ def process_skill_effects(
                             c for c in context["characters"]
                             if isinstance(c, dict)
                             and str(c.get("type") or "").strip().lower() == killer_team
-                            and _is_placed_living_character(c)
+                            and is_character_targetable(c)
                         ]
             elif t_str == "NEXT_ALLY" and context and context.get("room") and actor:
                 from manager.room_manager import get_room_state
@@ -585,9 +573,6 @@ def calculate_skill_preview(
             'get_effective_origin_id': get_effective_origin_id,
         },
     )
-
-def build_power_result_snapshot(preview_data, roll_result):
-    return _power_preview.build_power_result_snapshot(preview_data, roll_result)
 
 def compute_damage_multipliers(attacker, defender, context=None):
     return _damage_multiplier.compute_damage_multipliers(

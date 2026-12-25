@@ -190,7 +190,7 @@ def _can_float(v):
         return False
 
 
-def _build_char(char_id, name, team, x):
+def _build_char(char_id, name, team):
     return {
         "id": char_id,
         "name": name,
@@ -199,8 +199,7 @@ def _build_char(char_id, name, team, x):
         "maxHp": 100,
         "mp": 50,
         "maxMp": 50,
-        "x": x,
-        "y": 0,
+        "post": 0,
         "is_escaped": False,
         "params": [
             {"label": "敏捷", "value": 10},
@@ -243,9 +242,9 @@ def _set_char_status(char, stat_name, value):
 
 
 def _build_trigger_ready_party():
-    actor = _build_char("actor_a", "SmokeActor", "ally", 0)
-    ally = _build_char("actor_b", "SmokeAlly", "ally", 1)
-    target = _build_char("target_a", "SmokeTarget", "enemy", 2)
+    actor = _build_char("actor_a", "SmokeActor", "ally")
+    ally = _build_char("actor_b", "SmokeAlly", "ally")
+    target = _build_char("target_a", "SmokeTarget", "enemy")
 
     for c in (actor, ally, target):
         _set_char_status(c, "FP", 10)
@@ -691,9 +690,9 @@ def test_skill_effects_smoke_all_timings(monkeypatch):
             continue
 
         for timing in timings:
-            actor = _build_char("actor_a", "SmokeActor", "ally", 0)
-            ally = _build_char("actor_b", "SmokeAlly", "ally", 1)
-            target = _build_char("target_a", "SmokeTarget", "enemy", 2)
+            actor = _build_char("actor_a", "SmokeActor", "ally")
+            ally = _build_char("actor_b", "SmokeAlly", "ally")
+            target = _build_char("target_a", "SmokeTarget", "enemy")
 
             room_state = {
                 "round": 1,

@@ -236,11 +236,9 @@ def _record_used_skill_for_actor(actor, skill_id):
 
 
 def _apply_outcome_to_state(outcome, characters_by_id, room=None):
-    applied = {'cost': {'mp': 0, 'hp': 0, 'fp': 0}, 'damage': [], 'statuses': [], 'flags': [], 'log_lines': []}
+    applied = {'cost': {'mp': 0, 'hp': 0, 'fp': 0}, 'damage': [], 'statuses': [], 'flags': []}
     if not isinstance(outcome, dict):
         return applied
-    if isinstance(outcome.get('log_lines'), list):
-        applied['log_lines'] = [str(x) for x in outcome.get('log_lines') if x is not None]
 
     attacker_id = outcome.get('attacker_id')
     attacker = characters_by_id.get(attacker_id) if attacker_id else None
@@ -591,16 +589,8 @@ def _apply_step_end_timing_from_trace(room, battle_state, trace_entry):
     attacker_skill_data = all_skill_data.get(attacker_skill_id, {}) if attacker_skill_id and isinstance(all_skill_data, dict) else None
     defender_skill_data = all_skill_data.get(defender_skill_id, {}) if defender_skill_id and isinstance(all_skill_data, dict) else None
 
-    rolls = trace_entry.get('rolls', {}) if isinstance(trace_entry.get('rolls'), dict) else {}
-    base_damage = int(
-        rolls.get('total_damage')
-        or rolls.get('final_damage')
-        or rolls.get('base_damage')
-        or 0
-    )
-    if trace_entry.get('exchange'):
-        base_damage = sum(event['amount'] - event['absorbed'] for event in trace_entry['exchange']['events']
-                          if event['type'] == 'damage')
+    base_damage = sum(event['amount'] - event['absorbed'] for event in (trace_entry.get('exchange') or {}).get('events', ())
+                      if event['type'] == 'damage')
 
     applied = 0
     if isinstance(attacker_char, dict) and isinstance(attacker_skill_data, dict):

@@ -22,8 +22,7 @@ def _char(char_id, team, hp=100):
         ],
         "special_buffs": [],
         "flags": {},
-        "x": 0,
-        "y": 0,
+        "post": 0,
     }
 
 

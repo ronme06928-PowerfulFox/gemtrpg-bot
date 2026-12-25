@@ -1,35 +1,3 @@
-// --- Moved from tab_visual_battle.js for Refactoring Phase 1 ---
-
-// --- 定数定義 ---
-window.GRID_SIZE = 90; // マスのサイズ（ピクセル）
-window.FIELD_SIZE = 25; // フィールドのグリッド数（25x25）
-window.MAX_FP = 15; // FP（ファイトポイント）の最大値
-window.TOKEN_OFFSET = 4; // トークンの位置調整オフセット（ピクセル）
-window.PERCENTAGE_MAX = 100; // パーセンテージの最大値
-window.CENTER_OFFSET_X = -900; // 25x25フィールドの中央表示用（X軸）
-window.CENTER_OFFSET_Y = -900; // 25x25フィールドの中央表示用（Y軸）
-
-window.STATUS_CONFIG = {
-    '出血': { icon: 'bleed.png', color: '#dc3545', borderColor: '#ff0000' },
-    '破裂': { icon: 'rupture.png', color: '#28a745', borderColor: '#00ff00' },
-    '亀裂': { icon: 'fissure.png', color: '#007bff', borderColor: '#0000ff' },
-    '戦慄': { icon: 'fear.png', color: '#17a2b8', borderColor: '#00ffff' },
-    '荊棘': { icon: 'thorns.png', color: '#155724', borderColor: '#0f0' },
-    '荊棘重絡': { icon: 'thorns.png', color: '#7b3f00', borderColor: '#c44444' },
-    '凝魔': { icon: 'gyoma.png', color: '#6f42c1', borderColor: '#8b5cf6' },
-    '蓄力': { icon: 'chikuryoku.png', color: '#fd7e14', borderColor: '#ff922b' }
-};
-
-
-// --- ヘルパー: 結果表示フォーマット ---
-window.formatWideResult = function (data) {
-    if (data.error) return data.final_command || "Error";
-    const min = (data.min_damage != null) ? data.min_damage : '?';
-    const max = (data.max_damage != null) ? data.max_damage : '?';
-    // 表示用: Range: X~Y (Command)
-    return `Range: ${min}～${max} (${data.final_command})`;
-};
-
 // --- ★ 追加: スキル詳細HTML生成ヘルパー ---
 // 2つのデータ形式に対応:
 // 1) サーバー変換済み (socket_battle.py): コスト, 効果

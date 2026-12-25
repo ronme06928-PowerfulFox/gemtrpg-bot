@@ -158,7 +158,7 @@ function showCharacterList() {
     // 自分のキャラクターを取得（配置済みのみ）
     const myChars = battleState.characters.filter(c => {
         const isOwner = c.owner === currentUsername || (currentUserId && c.owner_id === currentUserId);
-        const isPlaced = c.x >= 0 && c.y >= 0;
+        const isPlaced = isPlacedCharacter(c);
         return isOwner && isPlaced;
     });
 
@@ -411,7 +411,7 @@ function openUseItemConfirm(charId, itemId) {
         confirmBody.innerHTML = '<div style="margin-bottom: 10px; font-weight: bold;">対象を選択してください:</div>';
 
         const charType = char.type || 'ally';
-        const allies = battleState.characters.filter(c => c.type === charType && c.hp > 0 && c.x >= 0 && c.y >= 0);
+        const allies = battleState.characters.filter(c => c.type === charType && c.hp > 0 && isPlacedCharacter(c));
 
         allies.forEach(target => {
             const radio = document.createElement('div');
@@ -436,10 +436,10 @@ function openUseItemConfirm(charId, itemId) {
         const charType = char.type || 'ally';
         const targets = battleState.characters.filter(c => {
             if (targetType === 'all_allies') {
-                return c.type === charType && c.hp > 0 && c.x >= 0 && c.y >= 0;
+                return c.type === charType && c.hp > 0 && isPlacedCharacter(c);
             } else if (targetType === 'all_enemies') {
                 const enemyType = charType === 'ally' ? 'enemy' : 'ally';
-                return c.type === enemyType && c.hp > 0 && c.x >= 0 && c.y >= 0;
+                return c.type === enemyType && c.hp > 0 && isPlacedCharacter(c);
             }
             return false;
         });

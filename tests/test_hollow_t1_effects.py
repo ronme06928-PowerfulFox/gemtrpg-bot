@@ -294,9 +294,9 @@ def test_human_shaped_soot_checks_party_not_summons(party, host_socket, monkeypa
         "RESOLVE_START", state_name="破裂", value=10, condition=PARTY_STRIKE,
         target="ALL_ENEMIES", once_per_party=True)]}, rank=3)
     _equip(state, run, key)
-    summoned = fighter("召喚", x=8)
+    summoned = fighter("召喚", post=8)
     summoned["is_summoned"] = True
-    state["characters"].extend([summoned, fighter("敵2", "enemy", x=9)])
+    state["characters"].extend([summoned, fighter("敵2", "enemy", post=9)])
     active = state["characters"][:4]
     selected = [(char, "strike") for char in active[:3]]
     selected += [(active[3], "strike" if everyone else "slash"), (active[0], "slash"), (summoned, "slash")]
@@ -391,7 +391,7 @@ def test_leaky_boots_roll_once_and_apply_only_next_round(party, monkeypatch, buf
     third = state["characters"][2]
     if eligibility == "reserve":
         run["active"] = list("0134")
-        third.update(x=-1, y=-1)
+        third.update(post=None)
     elif eligibility == "absent":
         run["party_order"] = list("01")
     _equip(state, run, key)
@@ -433,14 +433,14 @@ def test_crystal_heals_current_field_allies_once_after_normal_and_load(party, mo
     active["mp"] = 10
     _equip(state, run, crystal)
     run["active"].append(reserve["id"])
-    reserve.update(x=0, y=0, mp=0, maxMp=10)
+    reserve.update(post=0, mp=0, maxMp=10)
     fresh, expired, capped, enemy = [fighter(key, team) | {"is_summoned": True, "mp": mp, "maxMp": 10}
         for key, team, mp in (("fresh", "ally", 0), ("expired", "ally", 0), ("cap", "ally", 10), ("enemy_s", "enemy", 0))]
     escaped = fighter("escaped") | {"mp": 0, "maxMp": 10, "is_escaped": True}
     state["characters"].extend((expired, capped, enemy, escaped))
     if summons_only:
         for char in state["characters"][:6]:
-            char.update(hp=0, x=-1, y=-1)
+            char.update(hp=0, post=None)
 
     def expire_and_spawn(candidate, **_):
         candidate["characters"].remove(expired)
@@ -475,7 +475,7 @@ def test_crystal_finds_ally_created_during_mana_load_phase(party, monkeypatch):
         if rows and rows[0]["_timed_order"][0] == 1 and result[0]:
             for char in candidate["characters"]:
                 if char["type"] == "ally":
-                    char.update(hp=0, x=-1, y=-1)
+                    char.update(hp=0, post=None)
             candidate["characters"].append(summon)
         return result
 

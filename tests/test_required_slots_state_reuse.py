@@ -10,7 +10,7 @@ from events.battle import common_routes as routes
 def scenario(count=2):
     room = {"battle_mode": "pvp", "characters": [
         {"id": str(i), "type": "ally" if i == 0 else "enemy", "hp": 30,
-         "x": 0, "y": 0, "special_buffs": [], "flags": {}}
+         "post": 0, "special_buffs": [], "flags": {}}
         for i in range(count)
     ]}
     slots = {f"{i}:{j}": {"actor_id": str(i), "team": room["characters"][i]["type"]}
@@ -47,7 +47,7 @@ def test_next_check_reads_current_actor_state_and_room_mode(monkeypatch):
 
 
 @pytest.mark.parametrize("change", [
-    {"hp": 0}, {"is_escaped": True}, {"x": -1}, {"action_slot_mode": "none"},
+    {"hp": 0}, {"is_escaped": True}, {"post": None}, {"action_slot_mode": "none"},
     {"special_buffs": [{"buff_id": "Bu-02", "lasting": 1, "delay": 0}]},
     {"special_buffs": [{"buff_id": "Bu-04", "lasting": 1, "delay": 0}]},
 ])

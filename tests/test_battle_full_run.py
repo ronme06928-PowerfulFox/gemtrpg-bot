@@ -27,7 +27,7 @@ HANDLERS = {
     "request_new_round": common_routes.on_request_new_round,
     "battle_intent_commit": common_routes.on_battle_intent_commit,
     "battle_resolve_confirm": common_routes.on_battle_resolve_confirm,
-    "battle_resolve_flow_advance_request": common_routes.on_battle_resolve_flow_advance_request,
+    "battle_resolve_flow_control": common_routes.on_battle_resolve_flow_control,
 }
 
 
@@ -98,7 +98,7 @@ class Host:
         half()
         while not self.state.get("is_round_ended"):
             show = self.battle["resolve"]["presentation"]
-            self.send("battle_resolve_flow_advance_request", room_id=ROOM, battle_id=self.battle["battle_id"],
+            self.send("battle_resolve_flow_control", action="next", room_id=ROOM, battle_id=self.battle["battle_id"],
                       round=turn, expected_step_index=show["current_step_index"], expected_revision=show["revision"])
         return trace
 
@@ -128,9 +128,9 @@ def host(tmp_path, monkeypatch, buff_catalog_data):
             live.update(before)
 
 
-def _fighter(name, team, skills, x):
+def _fighter(name, team, skills, post):
     row = char(name, team, 60, params={"魔法補正": 3, "敏捷": 12, "行動回数": 1})
-    row.update(maxHp=60, mp=60, maxMp=60, x=x, y=1,
+    row.update(maxHp=60, mp=60, maxMp=60, post=post,
                commands="\n".join(extensions.all_skill_data[key]["チャットパレット"] for key in skills))
     next(state for state in row["states"] if state["name"] == "FP")["value"] = 15
     return row
@@ -140,8 +140,8 @@ def _fighter(name, team, skills, x):
 def test_three_on_three_from_start_to_end_with_reconnects(host, seed):
     random.seed(seed)
     host.state["characters"] = [
-        _fighter(name, team, skills, x) for team, side in (("ally", PARTY), ("enemy", FOES))
-        for x, (name, skills) in enumerate(side.items(), 1 if team == "ally" else 11)]
+        _fighter(name, team, skills, post) for team, side in (("ally", PARTY), ("enemy", FOES))
+        for post, (name, skills) in enumerate(side.items())]
     host.send("request_combat_enter", room=ROOM)
     kinds, blows, turn = set(), 0, 0
     for turn in range(1, 21):

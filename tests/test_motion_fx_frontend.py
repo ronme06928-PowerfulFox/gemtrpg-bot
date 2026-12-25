@@ -45,8 +45,7 @@ function makeElement(doc, tag) {
 }
 function makeDocument() {
   const doc = {};
-  const tokens={'--ui-fx-win':'#ffd56b','--ui-fx-ally':'#ff7373','--ui-fx-neutral':'#e9e7df','--ui-fx-white':'#ffffff',
-    '--ui-fx-attack-enemy-edge':'#ff9d2e','--ui-fx-attack-ally-edge':'#ff2f55','--ui-fx-attack-neutral-edge':'#a9b4c8','--ui-fx-attack-smoke':'#282430'};
+  const tokens={'--ui-fx-white':'#ffffff'};
   doc.defaultView={devicePixelRatio:1,getComputedStyle:()=>({getPropertyValue:key=>tokens[key]||''})};
   doc.createElement = (tag) => makeElement(doc, tag);
   doc.createElementNS = (_,tag) => doc.createElement(tag);
@@ -64,10 +63,7 @@ function snapshot(el) {
   return JSON.stringify(read(el));
 }
 const EFFECT_CASES = {
-  'float-text': { text: '-9', tone: 'damage' }, 'round-banner': { text: 'ROUND 2' },
-  'power-roll': { text: '12', width: 50, height: 40 },
-  'clash-flash': {}, 'clash-shade': { winner: true, width: 250, height: 300 },
-  'attack-flash': {}, 'resolve-damage': { amount: 9, icon: '/static/images/rupture.png', delay: 0.22 },
+  'float-text': { text: '-9', tone: 'damage' },
   'chat-dice': { text: '17' },
 };
 """ % (SHARED_FILES,)
@@ -163,8 +159,8 @@ for (const [name, params] of Object.entries(EFFECT_CASES)) {
   };
   // 長さは定義に1つだけで、段階で変わらない。
   assert.strictEqual(typeof def.duration, 'number');
-  // 数字は遅れ（delay 0.22秒）の後、膨らむ途中で比べる。
-  const t = ['power-roll','chat-dice'].includes(name) ? def.duration - 0.39 : name === 'resolve-damage' ? 0.3 : 0.1;
+  // ダイスは、転がり終えて膨らむ途中で比べる。
+  const t = name === 'chat-dice' ? def.duration - 0.39 : 0.1;
   assert.notStrictEqual(look('normal', t), look('rich', t), `${name}: rich is stronger`);
   assert.notStrictEqual(look('normal', 0.1), look('light', 0.1), `${name}: light is still`);
 }
@@ -181,7 +177,7 @@ def test_shared_files_do_not_depend_on_the_app_or_on_their_own_clock():
     # アプリの window がなくても読み込める。
     _run_node(r"""
 const Fx = loadShared({});
-assert.ok(Fx.get('float-text') && Fx.get('round-banner'));
+assert.ok(Fx.get('float-text') && Fx.get('gem-blessing'));
 """)
 
 
@@ -230,16 +226,16 @@ def test_play_finishes_by_timer_even_when_frames_never_come():
 const { Fx, timers, doc } = loadPlayer();
 const host = doc.createElement('div');
 let done = 0;
-Fx.play('round-banner', { text: 'ROUND 3' }, { host, onDone: () => { done += 1; } });
+Fx.play('float-text', { text: '-9' }, { host, onDone: () => { done += 1; } });
 assert.strictEqual(host.children.length, 1);
 assert.strictEqual(timers.length, 1);
-assert.strictEqual(timers[0].ms, Fx.get('round-banner').duration * 1000);
+assert.strictEqual(timers[0].ms, Fx.get('float-text').duration * 1000);
 timers[0].fn();
 assert.strictEqual(done, 1);
 assert.strictEqual(host.children.length, 0);
 // 定義がない・置き場所がないときも、呼ぶ側を待たせない。
 Fx.play('missing', {}, { host, onDone: () => { done += 1; } });
-Fx.play('round-banner', {}, { onDone: () => { done += 1; } });
+Fx.play('float-text', {}, { onDone: () => { done += 1; } });
 assert.strictEqual(done, 3);
 """)
 
@@ -257,18 +253,12 @@ assert.strictEqual(handles[12].level, 'light');
 """)
 
 
-def test_app_uses_fx_for_damage_text_and_round_banner():
-    map_js = (ROOT / "static/js/visual/visual_map.js").read_text(encoding="utf-8")
-    ui_js = (ROOT / "static/js/visual/visual_ui.js").read_text(encoding="utf-8")
+def test_app_uses_fx_for_damage_text():
     battle_html = (ROOT / "static/4_visual_battle.html").read_text(encoding="utf-8")
     dock_js = (ROOT / "static/js/action_dock.js").read_text(encoding="utf-8")
     build = (ROOT / "scripts/build_frontend.mjs").read_text(encoding="utf-8")
     css = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "static/css/modules").glob("*.css"))
 
-    assert "Fx.play('float-text'" in map_js
-    assert "Fx.play('round-banner'" in ui_js
-    assert "battle:round:banner:finished" in ui_js
-    assert "ROUND_BANNER_DURATION_MS" not in ui_js
     assert "round-start-banner" not in battle_html
     for marker in ["@keyframes floatUp", "@keyframes roundBannerShow", ".floating-text", ".floating-damage-text"]:
         assert marker not in css

@@ -22,12 +22,13 @@ except Exception:
     # Keep routes importable in that environment.
     def emit_select_resolve_events(*args, **kwargs):
         return None
-from manager.battle.core import run_select_resolve_auto, format_skill_name_for_log
+from manager.battle.core import run_select_resolve_auto
+from manager.battle.runtime_actions import format_skill_name_for_log
 from manager.battle.skill_access import evaluate_skill_access, mark_gem_protect_used
 from manager.battle.action_slot_mode import get_action_unavailable_reason
 from manager.battle.resolve_presentation import (
-    advance_resolve_presentation,
     claim_resolve_presentation,
+    control_resolve_presentation,
     ensure_resolve_presentation,
     finalize_resolve_presentation,
     start_resolve_presentation,
@@ -39,7 +40,7 @@ from manager.battle.progress_authority import add_resolve_presence, can_progress
 from manager.hollow.rooms import is_hollow_room
 from manager.battle.common_manager import (
     _get_round_transition_lock,
-    process_full_round_end, reset_battle_logic, move_token_logic,
+    process_full_round_end, reset_battle_logic,
     process_round_start, update_battle_background_logic,
     get_or_create_select_resolve_state, build_select_resolve_state_payload,
     process_select_resolve_round_start
@@ -221,21 +222,6 @@ def on_request_reset_battle(data):
             return
         reset_battle_logic(room, mode, username, options)
         flush_room_state_now(room)
-
-@socketio.on('request_move_token')
-def on_request_move_token(data):
-    room = data.get('room')
-    char_id = data.get('charId')
-    x = data.get('x')
-    y = data.get('y')
-
-    if not room: return
-    if not _require_in_room(room): return
-    user_info = get_user_info_from_sid(request.sid)
-    username = user_info.get("username", "System")
-    attribute = user_info.get("attribute", "Player")
-
-    move_token_logic(room, char_id, x, y, username, attribute, move_ts=data.get('ts'), user_id=user_info.get("user_id"))
 
 @socketio.on('debug_apply_buff')
 def on_debug_apply_buff(data):
@@ -1123,9 +1109,9 @@ def on_battle_resolve_start(data):
             _start_select_resolve_if_ready(room_id, battle_id, source_event='battle_resolve_start')
 
 
-@socketio.on('battle_resolve_flow_advance_request')
-def on_battle_resolve_flow_advance_request(data):
-    _run_resolve_flow_request(data, _resolve_presentation_routes.handle_advance)
+@socketio.on('battle_resolve_flow_control')
+def on_battle_resolve_flow_control(data):
+    _run_resolve_flow_request(data, _resolve_presentation_routes.handle_control)
 
 
 @socketio.on('battle_resolve_flow_claim_request')

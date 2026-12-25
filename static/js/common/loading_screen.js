@@ -75,6 +75,7 @@
       render();
       if (active) return;
       active = true;
+      if (overlay && !overlay.hidden) return; // 前のロード画面が閉じる途中。そのまま使う
       showTimer = setTimeout(show, SHOW_DELAY);
     },
 

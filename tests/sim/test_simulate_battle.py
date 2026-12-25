@@ -19,8 +19,7 @@ def _make_char(char_id, team, hp=20):
         "maxHp": hp,
         "mp": 10,
         "maxMp": 10,
-        "x": 0,
-        "y": 0,
+        "post": 0,
         "is_escaped": False,
         "states": [],
         "special_buffs": [],
@@ -212,7 +211,6 @@ def test_run_battle_returns_report_when_fixed_intent_wins(monkeypatch):
                 "flags": [],
                 "cost": {"mp": 0, "hp": 0, "fp": 0},
                 "logs": [],
-                "rolls": {"total_damage": 20},
             },
         }
 
@@ -265,7 +263,6 @@ def test_run_battle_reports_no_damage_progress_when_intents_do_not_change_hp(mon
                 "flags": [],
                 "cost": {"mp": 0, "hp": 0, "fp": 0},
                 "logs": [],
-                "rolls": {"total_damage": 0},
             },
         }
 
@@ -385,7 +382,6 @@ def test_run_battle_can_use_auto_ally_intents(monkeypatch):
                 "flags": [],
                 "cost": {"mp": 0, "hp": 0, "fp": 0},
                 "logs": [],
-                "rolls": {"total_damage": 20},
             },
         }
 
@@ -423,7 +419,6 @@ def test_uncommitted_reciprocal_target_does_not_force_clash(monkeypatch):
                 "flags": [],
                 "cost": {"mp": 0, "hp": 0, "fp": 0},
                 "logs": [],
-                "rolls": {"total_damage": 20},
             },
         }
 
@@ -451,7 +446,7 @@ def test_build_room_state_from_presets_uses_stage_formations_and_positions():
     assert len(enemies) == 2
     assert state["play_mode"] == "normal"
     assert state["stage_field_effect_profile"]["id"] == "field_test"
-    assert all(char["x"] >= 0 and char["y"] >= 0 for char in state["characters"])
+    assert [char["post"] for char in state["characters"]] == [0, 0, 1]
 
 
 def test_build_room_state_from_presets_accepts_direct_preset_ids():

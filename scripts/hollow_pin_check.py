@@ -13,7 +13,7 @@ from uuid import uuid4
 from playwright.sync_api import expect
 
 from scripts.hollow_data_proto.check_app import BASE, CONTRAST, ROOT, api, click, launch_and_verify, register
-from scripts.hollow_event_ui_check import choose_node, close_result, make_owned, shot
+from scripts.hollow_event_ui_check import choose_node, close_result, close_victory, make_owned, shot
 from scripts.hollow_run_check import command, enter_room, resolve_round, wait_for
 
 VIEW = "#hollow-map-view"
@@ -116,6 +116,10 @@ def verify(browser):
                 host.locator(f'{VIEW} [data-relic-action="skip"]').click()
                 check_cleared(get_state, reward_scene)
                 lines.append(f"{floor}F 報酬：2本 → 見送りで消えた")
+            else:
+                close_victory(*pages)
+        elif node["type"] == "merchant":
+            command(host, "hollow_shop", floor=floor, action="leave")
         else:
             event_scene = f"{node['type']}:{floor}"
             if node["type"] == "miasma":
@@ -126,7 +130,9 @@ def verify(browser):
                     shot(photos, first, "1280-魔素だまり")
                 choices = get_state()["hollow"]["run"]["current_event"]["choices"]
                 member = get_state()["hollow"]["run"]["party_order"][0]
-                command(host, "hollow_resolve_miasma", floor=floor, choice_index=len(choices) - 1, char_id=member)
+                command(host, "hollow_resolve_miasma", floor=floor, char_id=member,
+                        choice_index=next(i for i, choice in enumerate(choices)
+                                          if not choice.get("cost_shards") and "difficulty" not in choice))
             else:
                 pin(first, '[data-pin="take"]')
                 pin(second, '[data-pin="skip"]')
@@ -145,7 +151,7 @@ def verify(browser):
     else:
         raise AssertionError("route ended")
     if get_state()["hollow"]["run"].get("fusion"):
-        click(host, "変転を終えてボスへ")
+        click(host, "店を出てボスへ")
     scene = get_state()["hollow"]["run"]["pins"]["scene"]
     assert scene and scene.startswith("node:"), scene
 

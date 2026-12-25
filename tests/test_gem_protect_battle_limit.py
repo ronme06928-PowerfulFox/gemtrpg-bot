@@ -96,7 +96,7 @@ def test_cancelled_gem_skill_is_not_marked_used(monkeypatch):
     state, _routes = _setup(monkeypatch, mass=False)
     _make_cost_a_gem(monkeypatch)
     a, b = state['characters'][:2]
-    b['x'] = -1
+    b['post'] = None
     state['battle_state']['intents']['B1']['skill_id'] = None
     state['battle_state']['phase'] = 'resolve_single'
     core.run_select_resolve_auto('room_t', 'battle_test')

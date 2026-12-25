@@ -3,29 +3,32 @@ from socket import create_connection
 
 from playwright.sync_api import sync_playwright
 
+from board_url import PORT, URL
+
 from check_hand import LAYOUT_OK
 
 
 def exercise(page, width, height, size):
     page.set_viewport_size({"width": width, "height": height})
     # ブラウザの先行接続が未使用でも別の接続で試遊を開ける。
-    with create_connection(("127.0.0.1", 8773), timeout=3):
-        page.goto("http://127.0.0.1:8773/", timeout=10000)
+    with create_connection(("127.0.0.1", PORT), timeout=3):
+        page.goto(URL + "?review=1", timeout=10000)
     page.wait_for_selector(".unit .slot")
+    page.keyboard.press("Shift")  # 始まりの演出を飛ばす
     if size != 2:
         page.select_option("#partySize", str(size))
     page.wait_for_function("n => document.querySelectorAll('.unit').length === n", arg=2 * size)
+    page.keyboard.press("Shift")
     locate = page.locator
     checks = page.evaluate(LAYOUT_OK)
     assert checks["reachable"] and checks["scroll"] and checks["clearOfHand"], checks
     cards = locate(".fan .mini")
     assert set(cards.evaluate_all("a => a.map(x => x.dataset.category)")) >= {"物理", "魔法", "防御", "回避"}
     assert cards.evaluate_all("a => a.every(x => x.offsetWidth === 136)")
-    assert locate("#cardTone").count() == 1
-    assert locate("#cardTone").input_value() == "ivory"
+    assert not locate("#cardTone").count()
+    assert locate("body").get_attribute("data-tone") == "ivory"
     for tone in ["night", "ivory"]:
-        page.select_option("#cardTone", tone)
-        assert locate("body").get_attribute("data-tone") == tone
+        page.evaluate("tone => { document.body.dataset.tone = tone }", tone)
         assert cards.first.locator("b").evaluate("b => getComputedStyle(b).color") == (
             "rgb(54, 35, 24)" if tone == "ivory" else "rgb(255, 240, 205)")
         assert page.evaluate("""() => {
@@ -56,7 +59,7 @@ def exercise(page, width, height, size):
             page.bottom <= unit.top || page.top >= unit.bottom) &&
             box('.fan .mini:hover').top >= box('.fan nav').bottom - 1
     }""")
-    locate("#cardTone").hover()
+    locate("#fanLibrary").hover()
     assert locate("#zoom").is_hidden()
     page.mouse.move(70, 90)
     page.fill("#fanKey", "Ms-06")
@@ -74,7 +77,7 @@ def exercise(page, width, height, size):
     page.click('[data-foes="hover"]')
     assert not locate("#paths .foe").count()
     locate(".enemy .slot").first.hover()
-    assert locate("#sideFoe .page").is_visible()
+    assert locate("#pairReadout .pair-skill:last-child .fx").is_visible()
     page.click("#openLibrary")
     page.fill("#libKey", "Ps-01")
     assert locate("#library .mini").count() == 1
@@ -107,7 +110,7 @@ def exercise(page, width, height, size):
     assert locate("#progress").inner_text().startswith("0 /")
     page.click("#fill")
     assert locate("#planGems .set").count() == 2 * size
-    assert locate("#cardTone").input_value() == "ivory"
+    assert locate("body").get_attribute("data-tone") == "ivory"
     assert locate("#paths .matched").count() > 0
     matched = locate(".ally .slot.done")
     for slot in matched.all():
@@ -116,9 +119,8 @@ def exercise(page, width, height, size):
             break
     page.wait_for_selector("#pairReadout [data-grade]")
     assert locate("#pairReadout .pair-skill").count() == 2
-    for i, side in enumerate(["#sideAlly", "#sideFoe"]):
-        assert locate(side + " .page-top h3").inner_text() == locate("#pairReadout .pair-skill b").nth(i).inner_text()
-        assert locate(side + " .page-power strong").text_content() == locate("#pairReadout .pair-skill strong").nth(i).text_content()
+    assert locate("#pairReadout .pair-skill .fx").count() == 2
+    assert all(locate("#pairReadout .pair-skill b").all_text_contents())
     assert locate("#paths .inspected.matched").count() == 1
     assert locate(".slot.inspected").count() == 2
     assert page.evaluate("""() => {
@@ -142,16 +144,15 @@ def exercise(page, width, height, size):
     assert choice.locator('strong').get_attribute('data-change') == locate('#pairReadout .pair-skill strong').first.get_attribute('data-change')
     assert locate("#pairReadout .pair-skill b").first.inner_text() == choice.locator("b").inner_text()
     page.mouse.move(70, 90)
-    page.evaluate("window.pawns = [...document.querySelectorAll('.portrait canvas')]")
-    assert page.evaluate("""window.pawns.every(p => p.height === 640) &&
-        document.querySelector('.face canvas').height === 120""")
-    assert "宝飾" in locate('#replayVersion option[value="24"]').inner_text()
+    page.evaluate("window.pawns = [...document.querySelectorAll('.portrait img')]")
+    assert page.evaluate("""window.pawns.every(p => p.naturalHeight === 640) &&
+        document.querySelector('.face img').naturalHeight === 120""")
     page.evaluate("window.heights = window.pawns.map(p => p.parentElement.getBoundingClientRect().height)")
     page.click("#resolve")
     page.wait_for_selector("#cinema[open]")
     page.wait_for_function("document.querySelector('#liveFps').textContent.match(/^\\d+/)")
     page.click("#pauseFilm")
-    assert page.evaluate("window.pawns.every(p => p.height === 640)")
+    assert page.evaluate("window.pawns.every(p => p.naturalHeight === 640)")
     assert page.evaluate("""() => {
         const far = document.querySelector('#board > .far')?.getBoundingClientRect()
         const floor = document.querySelector('#floor')
@@ -162,7 +163,7 @@ def exercise(page, width, height, size):
     assert locate("#liveFps").inner_text()[0].isdigit()
     assert page.evaluate("""() => document.querySelector('#board #film') &&
         !document.querySelector('#cinema').matches(':modal') &&
-        window.pawns.every((p,i) => p === document.querySelectorAll('.portrait canvas')[i]) &&
+        window.pawns.every((p,i) => p === document.querySelectorAll('.portrait img')[i]) &&
         document.querySelector('#scene').style.transform.includes('scale') &&
         getComputedStyle(document.querySelector('#tray')).opacity === '0'""")
     page.click("#pauseFilm")
@@ -191,15 +192,13 @@ def exercise(page, width, height, size):
     page.wait_for_selector("#report[open]")
     assert "FPS" in locate("#frameStats summary").inner_text()
     assert locate("#frameStats tbody tr").count() >= 2
-    assert "第25回" in locate("#frameStats summary").inner_text()
+    page.wait_for_selector(".afterglow", state="detached")
     assert locate("#scene > .far").count() == 1
-    page.select_option("#replayVersion", "24")
     page.click("#replay")
     page.wait_for_timeout(700)
-    assert page.evaluate("window.pawns.every(p => p.height === 640)")
+    assert page.evaluate("window.pawns.every(p => p.naturalHeight === 640)")
     page.click("#skipFilm")
-    assert "第24回" in locate("#frameStats summary").inner_text()
-    assert page.evaluate("window.pawns.every(p => p.height === 640)")
+    assert page.evaluate("window.pawns.every(p => p.naturalHeight === 640)")
     assert locate("#steps li").count() > 0 and locate("#changes tr").count() == 2 * size
     page.click("#continue")
     assert not locate("body.resolving").count()

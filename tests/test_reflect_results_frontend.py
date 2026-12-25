@@ -21,14 +21,14 @@ const [mode, gain] = process.argv.slice(1);
 let html = '';
 const character = { id: 'char1', name: 'Test', owner_id: 'uuid', owned_character_id: 'owned1', flags: {} };
 const context = {
-  console,
+  console, innerWidth: 1280, innerHeight: 720,
   battleState: { characters: [character], play_mode: mode }, currentUserAttribute: 'Player',
   currentRoomName: 'r1', currentRoomUserList: [],
   setTimeout: () => 0,
   socket: { once: (event, callback) => replies.set(event, callback), emit: (event, payload) => sent.push({ event, payload }) },
   logToBattleLog: (entry) => logs.push(entry),
   document: {
-    documentElement: { scrollTop: 0 }, addEventListener: () => {},
+    addEventListener: () => {},
     getElementById: (id) => nodes.get(id) || null,
     body: { insertAdjacentHTML(_position, content) {
       html = content;

@@ -3,12 +3,18 @@
 @import 'css/modules/common_ui.css';
 @import 'css/modules/layout.css';
 @import 'css/modules/skill_search.css';
-@import 'css/modules/battle_text.css';
 @import 'css/modules/chat_log.css';
 @import 'css/modules/modals.css';
 @import 'css/modules/preset_deployment.css';
 @import 'css/modules/visual_battle.css';
 @import 'css/modules/visual_map.css';
+@import 'css/modules/battle_stage.css';
+@import 'css/modules/battle_board.css';
+@import 'css/modules/battle_duel.css';
+@import 'css/modules/battle_opening.css';
+@import 'css/modules/battle_hand.css';
+@import 'css/modules/battle_detail.css';
+@import 'css/modules/battle_prep.css';
 @import 'css/modules/action_dock.css';
 @import 'css/modules/motion_fx.css';
 @import 'css/modules/hidden_passive.css';
@@ -32,5 +38,4 @@
 @import 'css/modules/system_window.css';
 @import 'css/modules/loading_screen.css';
 @import 'css/modules/drill.css';
-@import 'css/modules/battle_odds.css';
 @import 'css/modules/practice_room.css';

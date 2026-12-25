@@ -1,8 +1,15 @@
+<label id="paceLabel">間
+  <select id="pace"><option value="paced">緩急あり</option><option value="even">均等</option></select>
+</label>
 <label id="partyLabel">編成
   <select id="partySize">
+    <option value="pieces">駒の見本（4対4）</option>
+    <option value="arts">攻撃の見本</option>
+    <option value="range">遠隔の見本</option>
+    <option value="dice">連撃の見本</option>
     <option value="special">特殊宣言・見本</option>
     <option value="pvp">PvP・伏せる</option>
-    <option value="prep">GM 戦闘準備</option>
+    <option value="prep">戦闘準備</option>
     <option value="shift">獣王の覚醒</option>
     <option value="1">1 対 1</option><option value="2" selected>2 対 2</option>
     <option value="3">3 対 3</option><option value="4">4 対 4</option>
@@ -29,19 +36,16 @@
   <canvas id="film" width="1200" height="675"></canvas>
   <div><progress id="filmProgress" value="0" max="1"></progress>
     <output id="liveFps" aria-live="off" title="直近約0.5秒の描画コールバック頻度">— FPS</output>
-    <button id="pauseFilm">一時停止</button>
+    <button id="prevDuel" title="前の対決（←）" aria-label="前の対決">⏮</button>
+    <button id="pauseFilm" title="空白キー">一時停止</button>
+    <button id="nextDuel" title="次の対決（→）" aria-label="次の対決">⏭</button>
     <select id="filmRate" aria-label="再生速度"><option value="1">等速</option><option value="1.5">1.5倍</option><option value="2">2倍</option><option value="3">3倍</option></select>
-    <button id="skipFilm">結果へ ›</button>
+    <select id="filmSound" aria-label="音の大きさ"><option value="0">音 切</option><option value=".45">音 小</option><option value=".8" selected>音 標準</option><option value="1.3">音 大</option></select>
+    <button id="skipFilm" title="Esc">飛ばす ›</button>
   </div>
 </dialog>
 <dialog id="report" aria-labelledby="verdict">
   <div class="summary"><h2 id="verdict"></h2>
-    <select id="replayVersion" aria-label="再視聴の描画方式">
-      <option value="25">第25回　透ける宝石と遠景</option>
-      <option value="24">第24回　宝飾の意匠</option>
-      <option value="23">第23回　従来の表示</option>
-      <option value="22">第22回　素早い切替</option><option value="21">第21回　従来の切替</option><option value="20">第20回　描画比較</option>
-    </select>
     <button id="replayChanges" hidden>編成変化から見る</button>
     <button id="replay">もう一度見る</button><button id="continue" class="gold"></button>
   </div>

@@ -163,7 +163,7 @@ def _resolve_context_characters(state=None, context=None):
 
 
 def _iter_active_characters(state=None, context=None):
-    from manager.battle.action_slot_mode import is_character_deployed
+    from manager.battle.lineup import is_deployed
 
     for char in _resolve_context_characters(state=state, context=context):
         if not isinstance(char, dict):
@@ -172,7 +172,7 @@ def _iter_active_characters(state=None, context=None):
             continue
         if bool(char.get('is_escaped', False)):
             continue
-        if not is_character_deployed(char):
+        if not is_deployed(char):
             continue
         yield char
 

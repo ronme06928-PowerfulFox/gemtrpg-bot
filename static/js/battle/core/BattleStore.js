@@ -6,9 +6,16 @@
  *
  * クラシックスクリプトも window.battleState を参照します。
  */
+import { settle } from './declare_rules.js';
+
 const _battleVerbose = () => (typeof window !== 'undefined' && !!window.BATTLE_DEBUG_VERBOSE);
 const _battleLog = (...args) => { if (_battleVerbose()) console.log(...args); };
 const _battleDebug = (...args) => { if (_battleVerbose()) console.debug(...args); };
+
+// 宣言の選択。editing の間だけ skillId・targetSlotId を下書きとして使う。sent は確定の返事待ち。
+function createDeclare() {
+    return { sourceSlotId: null, editing: false, sent: false, skillId: null, targetSlotId: null, notice: '' };
+}
 
 // 初期状態（ルームに入るたびにここから作り直す）
 function createInitialState() {
@@ -23,33 +30,14 @@ function createInitialState() {
         intents: {},
         redirects: [],
         resolveTrace: [],
-        resolveView: {
-            status: 'idle',
-            phase: null,
-            stepTotal: 0,
-            stepDone: 0,
-            currentStep: null,
-            recentSteps: []
-        },
         resolveReady: false,
         resolveReadyInfo: null,
         resolvePresentation: null,
         room_id: null,
         battle_id: null,
-        selectedSlotId: null,
-        targetSelectMode: false,
         battleError: null,
         usableSkillIds: {},
-        compareCalcBySlot: {},
-        declare: {
-            sourceSlotId: null,
-            targetSlotId: null,
-            targetType: 'single_slot',
-            lastSingleTargetSlotId: null,
-            skillId: null,
-            mode: 'idle',
-            calc: null
-        }
+        declare: createDeclare()
     };
 }
 
@@ -59,7 +47,6 @@ class BattleStore {
         this._listeners = new Set();
         this._initialized = false;
         this._debugLastLogAt = 0;
-        this._resolveStepSeen = new Set();
     }
 
     /**
@@ -83,20 +70,6 @@ class BattleStore {
     initialize(initialState) {
         if (initialState) {
             this._state = { ...this._state, ...initialState };
-        }
-        this._resolveStepSeen.clear();
-        this._state = {
-            ...this._state,
-            resolveView: {
-                ...this._createResolveView(),
-                ...(this._state.resolveView || {})
-            }
-        };
-        if (Array.isArray(this._state.resolveTrace) && this._state.resolveTrace.length > 0) {
-            this._state = {
-                ...this._state,
-                resolveView: this._appendResolveViewSteps(this._state.resolveView, this._state.resolveTrace)
-            };
         }
         this._initialized = true;
         this._publishWindowState();
@@ -155,7 +128,6 @@ class BattleStore {
             _battleDebug(`[BattleStore] guarded slots overwrite phase=${phase}`);
         }
 
-        const nextPhase = newState.phase ?? this._state.phase;
         if (roundChanged) {
             // 前ラウンドの行動枠は新しいラウンド（戦闘終結でのRound 0を含む）では無効。
             // 新ラウンドの行動枠はスロット情報の配信で届くため、ここでは前ラウンド分だけを捨てる。
@@ -163,13 +135,7 @@ class BattleStore {
                 if (!Object.prototype.hasOwnProperty.call(newState, key)) newState[key] = {};
             }
             if (!Object.prototype.hasOwnProperty.call(newState, 'timeline')) newState.timeline = [];
-            this._resolveStepSeen.clear();
-            if (!Object.prototype.hasOwnProperty.call(newState, 'resolveTrace')) {
-                newState.resolveTrace = [];
-            }
-            if (!Object.prototype.hasOwnProperty.call(newState, 'resolveView')) {
-                newState.resolveView = this._createResolveView('idle', nextPhase || 'select');
-            }
+            if (!Object.prototype.hasOwnProperty.call(newState, 'resolveTrace')) newState.resolveTrace = [];
         }
 
         this._state = { ...this._state, ...newState };
@@ -193,7 +159,6 @@ class BattleStore {
             intents: has('intents') ? (payload.intents || {}) : (this._state.intents || {}),
             redirects: has('redirects') ? (payload.redirects || []) : (this._state.redirects || []),
             resolveTrace: has('trace') ? (payload.trace || []) : [],
-            resolveView: this._createResolveView('idle', payload.phase || this._state.phase),
             resolveReady: has('resolve_ready') ? !!payload.resolve_ready : false,
             resolveReadyInfo: has('resolve_ready_info') ? (payload.resolve_ready_info || null) : null,
             resolvePresentation: has('presentation')
@@ -202,21 +167,9 @@ class BattleStore {
             usableSkillIds: has('usable_skill_ids')
                 ? (payload.usable_skill_ids || {})
                 : this._state.usableSkillIds,
-            selectedSlotId: null,
-            targetSelectMode: false,
             battleError: null,
-            compareCalcBySlot: {},
-            declare: {
-                sourceSlotId: null,
-                targetSlotId: null,
-                targetType: 'single_slot',
-                lastSingleTargetSlotId: null,
-                skillId: null,
-                mode: 'idle',
-                calc: null
-            }
+            declare: createDeclare()
         };
-        this._resolveStepSeen.clear();
         this._publishWindowState();
         this._notify();
         this._debugLogSelectResolveSummary('battle_round_started');
@@ -244,28 +197,6 @@ class BattleStore {
             && Array.isArray(oldTimeline) && oldTimeline.length > 0
             && Array.isArray(incomingTimeline) && incomingTimeline.length === 0;
 
-        let resolveView = roundChanged
-            ? this._createResolveView('idle', phase)
-            : (this._state.resolveView || this._createResolveView());
-        if (this._isResolvePhase(phase)) {
-            resolveView = {
-                ...resolveView,
-                status: 'running',
-                phase
-            };
-        } else if (phase === 'round_end' && resolveView.status === 'running') {
-            resolveView = {
-                ...resolveView,
-                status: 'finished',
-                phase
-            };
-        } else {
-            resolveView = {
-                ...resolveView,
-                phase
-            };
-        }
-
         const hasTraceSnapshot = payload.trace_is_snapshot === true && Array.isArray(payload.trace);
         const traceSnapshot = hasTraceSnapshot
             ? payload.trace.filter((entry, idx, allEntries) => {
@@ -278,13 +209,6 @@ class BattleStore {
             })
             : null;
         const baseResolveTrace = traceSnapshot || (roundChanged ? [] : (this._state.resolveTrace || []));
-        if (hasTraceSnapshot) {
-            this._resolveStepSeen.clear();
-            resolveView = this._createResolveView(
-                this._isResolvePhase(phase) ? 'running' : (phase === 'round_end' ? 'finished' : 'idle'),
-                phase
-            );
-        }
 
         this._state = {
             ...this._state,
@@ -298,7 +222,6 @@ class BattleStore {
             intents: payload.intents || {},
             redirects: payload.redirects || [],
             resolveTrace: baseResolveTrace,
-            resolveView,
             resolveReady: payload.resolve_ready !== undefined ? !!payload.resolve_ready : this._state.resolveReady,
             resolveReadyInfo: payload.resolve_ready_info !== undefined ? (payload.resolve_ready_info || null) : this._state.resolveReadyInfo,
             resolvePresentation: payload.presentation !== undefined
@@ -307,20 +230,9 @@ class BattleStore {
             battleError: payload.battle_error || null,
             usableSkillIds: payload.usable_skill_ids !== undefined ? (payload.usable_skill_ids || {}) : this._state.usableSkillIds
         };
-        if (roundChanged) {
-            this._resolveStepSeen.clear();
-        }
-        if (hasTraceSnapshot && traceSnapshot.length > 0) {
-            this._state = {
-                ...this._state,
-                resolveView: this._appendResolveViewSteps(this._state.resolveView, traceSnapshot)
-            };
-        } else if (Array.isArray(payload.trace) && payload.trace.length > 0) {
-            this._state = {
-                ...this._state,
-                resolveTrace: [...baseResolveTrace, ...payload.trace],
-                resolveView: this._appendResolveViewSteps(this._state.resolveView, payload.trace)
-            };
+        this._state.declare = settle(this._state.declare, this._state.intents);
+        if (!hasTraceSnapshot && Array.isArray(payload.trace) && payload.trace.length > 0) {
+            this._state = { ...this._state, resolveTrace: [...baseResolveTrace, ...payload.trace] };
         }
         if (preserveSlots) {
             _battleDebug(`[BattleStore] guarded slots overwrite phase=${phase}`);
@@ -335,29 +247,14 @@ class BattleStore {
 
     setPhase(phase) {
         const nextPhase = phase || this._state.phase;
-        const currentResolveView = this._state.resolveView || this._createResolveView();
-        let nextStatus = currentResolveView.status;
-        if (this._isResolvePhase(nextPhase)) {
-            nextStatus = 'running';
-        } else if (nextPhase === 'round_end' && nextStatus === 'running') {
-            nextStatus = 'finished';
-        }
         const resetResolveForSelect = nextPhase === 'select';
         this._state = {
             ...this._state,
             phase: nextPhase,
             resolveTrace: resetResolveForSelect ? [] : (this._state.resolveTrace || []),
-            resolveView: {
-                ...(resetResolveForSelect ? this._createResolveView('idle', 'select') : currentResolveView),
-                status: resetResolveForSelect ? 'idle' : nextStatus,
-                phase: nextPhase
-            },
             resolveReady: nextPhase === 'select' ? this._state.resolveReady : false,
             resolveReadyInfo: nextPhase === 'select' ? this._state.resolveReadyInfo : null
         };
-        if (resetResolveForSelect) {
-            this._resolveStepSeen.clear();
-        }
         this._publishWindowState();
         this._notify();
         this._debugLogSelectResolveSummary('battle_phase_changed');
@@ -367,8 +264,7 @@ class BattleStore {
         const nextEntries = Array.isArray(traceEntries) ? traceEntries : [];
         this._state = {
             ...this._state,
-            resolveTrace: [...(this._state.resolveTrace || []), ...nextEntries],
-            resolveView: this._appendResolveViewSteps(this._state.resolveView, nextEntries)
+            resolveTrace: [...(this._state.resolveTrace || []), ...nextEntries]
         };
         this._publishWindowState();
         this._notify();
@@ -380,24 +276,9 @@ class BattleStore {
             ...this._state,
             round: round ?? this._state.round,
             phase: 'round_end',
-            resolveView: {
-                ...(this._state.resolveView || this._createResolveView()),
-                status: 'finished',
-                phase: 'round_end'
-            },
             resolveReady: false,
             resolveReadyInfo: null,
-            targetSelectMode: false,
-            compareCalcBySlot: {},
-            declare: {
-                sourceSlotId: null,
-                targetSlotId: null,
-                targetType: 'single_slot',
-                lastSingleTargetSlotId: null,
-                skillId: null,
-                mode: 'idle',
-                calc: null
-            }
+            declare: createDeclare()
         };
         this._publishWindowState();
         this._notify();
@@ -407,7 +288,8 @@ class BattleStore {
     setBattleError(message) {
         this._state = {
             ...this._state,
-            battleError: message || null
+            battleError: message || null,
+            declare: { ...this._state.declare, sent: false, notice: message || '' }
         };
         this._publishWindowState();
         this._notify();
@@ -452,135 +334,10 @@ class BattleStore {
         this._notify();
     }
 
-    selectSlot(slotId) {
+    setDeclare(patch) {
         this._state = {
             ...this._state,
-            selectedSlotId: slotId || null
-        };
-        this._publishWindowState();
-        this._notify();
-    }
-
-    setSelectedSlotId(slotId) {
-        this.selectSlot(slotId);
-    }
-
-    setDeclare(nextDeclare = {}) {
-        const current = this._state.declare || {};
-        const merged = {
-            sourceSlotId: nextDeclare.sourceSlotId !== undefined ? nextDeclare.sourceSlotId : (current.sourceSlotId || null),
-            targetSlotId: nextDeclare.targetSlotId !== undefined ? nextDeclare.targetSlotId : (current.targetSlotId || null),
-            targetType: nextDeclare.targetType !== undefined ? nextDeclare.targetType : (current.targetType || 'single_slot'),
-            lastSingleTargetSlotId: nextDeclare.lastSingleTargetSlotId !== undefined ? nextDeclare.lastSingleTargetSlotId : (current.lastSingleTargetSlotId || null),
-            skillId: nextDeclare.skillId !== undefined ? nextDeclare.skillId : (current.skillId || null),
-            mode: nextDeclare.mode || current.mode || 'idle',
-            calc: nextDeclare.calc !== undefined ? nextDeclare.calc : (current.calc || null)
-        };
-        const identityChanged =
-            String(merged.sourceSlotId || '') !== String(current.sourceSlotId || '')
-            || String(merged.targetSlotId || '') !== String(current.targetSlotId || '')
-            || String(merged.targetType || 'single_slot') !== String(current.targetType || 'single_slot')
-            || String(merged.skillId || '') !== String(current.skillId || '');
-        if (identityChanged && nextDeclare.calc === undefined) {
-            merged.calc = null;
-        }
-        this._state = {
-            ...this._state,
-            compareCalcBySlot: identityChanged ? {} : (this._state.compareCalcBySlot || {}),
-            declare: merged,
-            selectedSlotId: merged.sourceSlotId || null
-        };
-        this._publishWindowState();
-        this._notify();
-    }
-
-    resetDeclare() {
-        this._state = {
-            ...this._state,
-            compareCalcBySlot: {},
-            declare: {
-                sourceSlotId: null,
-                targetSlotId: null,
-                targetType: 'single_slot',
-                lastSingleTargetSlotId: null,
-                skillId: null,
-                mode: 'idle',
-                calc: null
-            }
-        };
-        this._publishWindowState();
-        this._notify();
-    }
-
-    setCompareCalc(slotId, calcPayload) {
-        const sid = (slotId !== undefined && slotId !== null && slotId !== '') ? String(slotId) : null;
-        if (!sid) return;
-        this._state = {
-            ...this._state,
-            compareCalcBySlot: {
-                ...(this._state.compareCalcBySlot || {}),
-                [sid]: calcPayload || null
-            }
-        };
-        this._publishWindowState();
-        this._notify();
-    }
-
-    setDeclareCalc(calcPayload) {
-        const current = this._state.declare || {
-            sourceSlotId: null,
-            targetSlotId: null,
-            targetType: 'single_slot',
-            lastSingleTargetSlotId: null,
-            skillId: null,
-            mode: 'idle',
-            calc: null
-        };
-        this._state = {
-            ...this._state,
-            declare: {
-                ...current,
-                calc: calcPayload || null
-            }
-        };
-        this._publishWindowState();
-        this._notify();
-    }
-
-    setTargetSelectMode(enabled) {
-        this._state = {
-            ...this._state,
-            targetSelectMode: !!enabled
-        };
-        this._publishWindowState();
-        this._notify();
-    }
-
-    upsertIntentLocal(slotId, patch) {
-        if (!slotId) return;
-        const current = (this._state.intents && this._state.intents[slotId]) || {
-            slot_id: slotId,
-            actor_id: this._state.slots?.[slotId]?.actor_id || null,
-            skill_id: null,
-            target: { type: 'none', slot_id: null },
-            tags: { instant: false, mass_type: null, no_redirect: false },
-            committed: false,
-            committed_at: null
-        };
-        const next = {
-            ...current,
-            ...patch,
-            target: {
-                ...(current.target || { type: 'none', slot_id: null }),
-                ...((patch && patch.target) || {})
-            }
-        };
-        this._state = {
-            ...this._state,
-            intents: {
-                ...(this._state.intents || {}),
-                [slotId]: next
-            }
+            declare: settle({ ...this._state.declare, ...patch }, this._state.intents)
         };
         this._publishWindowState();
         this._notify();
@@ -590,237 +347,8 @@ class BattleStore {
      * 状態の一部を取得
      * @param {string} key - 取得するキー
      */
-    _isResolvePhase(phase) {
-        return phase === 'resolve_mass' || phase === 'resolve_single';
-    }
-
-    _createResolveView(status = 'idle', phase = null) {
-        return {
-            status: status || 'idle',
-            phase: phase || null,
-            stepTotal: 0,
-            stepDone: 0,
-            currentStep: null,
-            recentSteps: []
-        };
-    }
-
-    _toNumber(value, fallback = 0) {
-        const n = Number(value);
-        return Number.isFinite(n) ? n : fallback;
-    }
-
-    _normalizeResolveStep(entry, fallbackIndex = 0) {
-        const raw = (entry && typeof entry === 'object') ? entry : {};
-        const idxFromPayload = (raw.step_index !== undefined && raw.step_index !== null)
-            ? this._toNumber(raw.step_index, NaN)
-            : ((raw.step !== undefined && raw.step !== null) ? (this._toNumber(raw.step, 1) - 1) : NaN);
-        const stepIndex = Number.isFinite(idxFromPayload) ? Math.max(0, idxFromPayload) : Math.max(0, this._toNumber(fallbackIndex, 0));
-        const stepTotalRaw = this._toNumber(raw.step_total, 0);
-        const stepTotal = stepTotalRaw > 0 ? stepTotalRaw : 0;
-
-        return {
-            stepIndex,
-            stepTotal,
-            kind: String(raw.kind || 'unknown'),
-            outcome: String(raw.outcome || 'no_effect'),
-            phase: String(raw.phase || this._state.phase || ''),
-            attackerSlotId: raw.attacker_slot_id || raw.attacker_slot || null,
-            defenderSlotId: raw.defender_slot_id || raw.defender_slot || null,
-            attackerActorId: raw.attacker_actor_id || null,
-            defenderActorId: raw.defender_actor_id || raw.target_actor_id || null,
-            notes: raw.notes || null,
-            timestamp: this._toNumber(raw.timestamp, Math.floor(Date.now() / 1000)),
-            lines: Array.isArray(raw.lines) ? raw.lines.slice() : (Array.isArray(raw.log_lines) ? raw.log_lines.slice() : [])
-        };
-    }
-
-    _resolveStepKey(step) {
-        if (!step || typeof step !== 'object') return null;
-        if (Number.isFinite(step.stepIndex)) {
-            return `idx:${step.stepIndex}`;
-        }
-        return [
-            String(step.kind || ''),
-            String(step.attackerSlotId || ''),
-            String(step.defenderSlotId || ''),
-            String(step.outcome || ''),
-            String(step.timestamp || '')
-        ].join('|');
-    }
-
-    _appendResolveViewSteps(baseView, traceEntries) {
-        const entries = Array.isArray(traceEntries) ? traceEntries : [];
-        if (entries.length === 0) return baseView || this._createResolveView();
-
-        const view = {
-            ...this._createResolveView(),
-            ...(baseView || {})
-        };
-        let recent = Array.isArray(view.recentSteps) ? view.recentSteps.slice() : [];
-        let currentStep = view.currentStep || null;
-        let stepDone = this._toNumber(view.stepDone, 0);
-        let stepTotal = this._toNumber(view.stepTotal, 0);
-
-        entries.forEach((rawEntry, idx) => {
-            const normalized = this._normalizeResolveStep(rawEntry, stepDone + idx);
-            const key = this._resolveStepKey(normalized);
-            if (key && this._resolveStepSeen.has(key)) {
-                stepDone = Math.max(stepDone, normalized.stepIndex + 1);
-                if (normalized.stepTotal > 0) stepTotal = Math.max(stepTotal, normalized.stepTotal);
-                return;
-            }
-            if (key) this._resolveStepSeen.add(key);
-
-            currentStep = normalized;
-            stepDone = Math.max(stepDone, normalized.stepIndex + 1);
-            if (normalized.stepTotal > 0) stepTotal = Math.max(stepTotal, normalized.stepTotal);
-
-            const seen = new Set();
-            const nextRecent = [normalized, ...recent];
-            recent = nextRecent.filter((step) => {
-                const k = this._resolveStepKey(step);
-                if (!k) return false;
-                if (seen.has(k)) return false;
-                seen.add(k);
-                return true;
-            }).slice(0, 5);
-        });
-
-        if (stepTotal < stepDone) stepTotal = stepDone;
-
-        return {
-            ...view,
-            status: view.status === 'finished' ? 'finished' : 'running',
-            phase: currentStep?.phase || view.phase || this._state.phase || null,
-            stepTotal,
-            stepDone,
-            currentStep,
-            recentSteps: recent
-        };
-    }
-
     get(key) {
         return this._state[key];
-    }
-
-    _normalizeDiffTargetType(type) {
-        const t = String(type || '').trim();
-        if (t === 'single_slot' || t === 'mass_individual' || t === 'mass_summation' || t === 'none') {
-            return t;
-        }
-        return 'single_slot';
-    }
-
-    _normalizeDiffTarget(target, fallbackSlotId = null) {
-        const raw = (target && typeof target === 'object') ? target : {};
-        const guessedType = raw.type || (fallbackSlotId ? 'single_slot' : 'none');
-        const type = this._normalizeDiffTargetType(guessedType);
-        const slotIdRaw = raw.slot_id ?? raw.slotId ?? fallbackSlotId ?? null;
-        const slotId = (type === 'single_slot' && slotIdRaw !== null && slotIdRaw !== undefined && slotIdRaw !== '')
-            ? String(slotIdRaw)
-            : null;
-        return { type, slotId };
-    }
-
-    _normalizeCommittedForDiff(intent) {
-        if (!intent || typeof intent !== 'object' || !intent.committed) {
-            return {
-                skillId: null,
-                targetType: 'none',
-                targetSlotId: null
-            };
-        }
-        const normalizedTarget = this._normalizeDiffTarget(
-            intent.target || {},
-            intent.target_slot_id ?? intent.targetSlotId ?? null
-        );
-        return {
-            skillId: intent.skill_id || null,
-            targetType: normalizedTarget.type,
-            targetSlotId: normalizedTarget.slotId
-        };
-    }
-
-    _normalizeDraftForDiff(declare) {
-        const draft = (declare && typeof declare === 'object') ? declare : {};
-        const targetType = this._normalizeDiffTargetType(draft.targetType || 'single_slot');
-        const targetSlotIdRaw = draft.targetSlotId ?? null;
-        const targetSlotId = (targetType === 'single_slot' && targetSlotIdRaw !== null && targetSlotIdRaw !== undefined && targetSlotIdRaw !== '')
-            ? String(targetSlotIdRaw)
-            : null;
-        return {
-            skillId: draft.skillId || null,
-            targetType,
-            targetSlotId
-        };
-    }
-
-    _formatDiffSlotLabel(state, slotId) {
-        if (!slotId) return '-';
-        const slots = state?.slots || {};
-        const slot = slots[slotId] || null;
-        if (!slot) return '-';
-
-        const actorId = slot.actor_id ?? slot.actor_char_id ?? null;
-        const actor = (state?.characters || []).find((c) => String(c.id) === String(actorId));
-        const actorName = actor?.name || actorId || 'unknown';
-        const indexRaw = Number(slot.index_in_actor ?? 0);
-        const index = Number.isFinite(indexRaw) ? (indexRaw + 1) : 1;
-        return `${actorName} #${index}`;
-    }
-
-    _formatDiffTarget(state, type, slotId) {
-        const t = this._normalizeDiffTargetType(type);
-        if (t === 'single_slot') {
-            return slotId ? this._formatDiffSlotLabel(state, slotId) : '-';
-        }
-        if (t === 'mass_individual') return 'mass_individual';
-        if (t === 'mass_summation') return 'mass_summation';
-        return '-';
-    }
-
-    compareDeclareWithCommitted(sourceSlotId = null) {
-        const state = this._state || {};
-        const declare = state.declare || {};
-        const sourceId = sourceSlotId || declare.sourceSlotId || null;
-        if (!sourceId) {
-            return {
-                sourceSlotId: null,
-                hasDiff: false,
-                diffSummary: '',
-                committed: this._normalizeCommittedForDiff(null),
-                draft: this._normalizeDraftForDiff(declare)
-            };
-        }
-
-        const intent = (state.intents || {})[sourceId] || null;
-        const committed = this._normalizeCommittedForDiff(intent);
-        const draft = this._normalizeDraftForDiff(declare);
-
-        const skillChanged = String(draft.skillId || '') !== String(committed.skillId || '');
-        const targetChanged =
-            String(draft.targetType || '') !== String(committed.targetType || '')
-            || String(draft.targetSlotId || '') !== String(committed.targetSlotId || '');
-        const hasDiff = skillChanged || targetChanged;
-
-        const lines = [];
-        if (skillChanged) {
-            lines.push(`skill: ${committed.skillId || '-'} -> ${draft.skillId || '-'}`);
-        }
-        if (targetChanged) {
-            lines.push(
-                `target: ${this._formatDiffTarget(state, committed.targetType, committed.targetSlotId)} -> ${this._formatDiffTarget(state, draft.targetType, draft.targetSlotId)}`
-            );
-        }
-
-        return {
-            sourceSlotId: sourceId,
-            hasDiff,
-            diffSummary: lines.join(' / '),
-            committed,
-            draft
-        };
     }
 
     /**
@@ -871,23 +399,6 @@ class BattleStore {
         _battleLog(
             `[BattleStore:${source}] phase=${this._state.phase} slots=${slotsCount} intents=${intentsCount} trace=${traceLen} resolveReady=${resolveReady}`
         );
-    }
-
-    /**
-     * キャラクターを取得
-     * @param {string} charId - キャラクターID
-     * @returns {Object|null}
-     */
-    getCharacter(charId) {
-        return this._state.characters.find(c => c.id === charId) || null;
-    }
-
-    /**
-     * キャラクターリストを取得
-     * @returns {Array}
-     */
-    getCharacters() {
-        return this._state.characters || [];
     }
 }
 

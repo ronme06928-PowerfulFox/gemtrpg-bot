@@ -1,4 +1,4 @@
-"""計画56: 本番の定義・結果計画をそのまま使う単体HTML。"""
+"""計画56: 本番の演出の定義をそのまま使う単体HTML。"""
 import json
 import os
 import re
@@ -26,7 +26,7 @@ def test_gem_audition_table_uses_file_cues_in_comparison_order():
 def test_gallery_samples_cover_exactly_the_registered_effects_and_variants():
     _run_node(r"""
 (async () => {
-  const { effectSamples, sceneSamples } = await import('./scripts/fx_gallery/samples.mjs');
+  const { effectSamples } = await import('./scripts/fx_gallery/samples.mjs');
   const context = {};
   vm.createContext(context);
   vm.runInContext(fs.readFileSync('static/js/fx/fx_core.js', 'utf8'), context);
@@ -34,121 +34,10 @@ def test_gallery_samples_cover_exactly_the_registered_effects_and_variants():
   context.Fx.define = (name, def) => { defined.push(name); define(name, def); };
   vm.runInContext(fs.readFileSync('static/js/fx/fx_effects.js', 'utf8'), context);
   assert.deepStrictEqual([...new Set(effectSamples.map(s => s.effect))].sort(), defined.sort());
-  const all = [...effectSamples, ...sceneSamples];
-  assert.strictEqual(new Set(all.map(s => s.id)).size, all.length);
-  for (const sample of all) {
-    assert.ok(sample.label && ['light','normal','rich'].includes(sample.level));
-  }
-  for (const effect of ['attack-slash','attack-strike','attack-pierce']) {
-    const rows = effectSamples.filter(s => s.effect === effect);
-    for (const tier of ['small','medium','large']) for (const direction of [1,-1]) {
-      for (const mode of ['hit','draw']) {
-        assert.ok(rows.some(s => s.params.tier === tier && s.params.direction === direction && s.params.mode === mode));
-      }
-    }
-  }
-  const damage = effectSamples.filter(s => s.effect === 'resolve-damage');
-  for (const tone of ['ally','enemy']) for (const kind of ['dice','effect']) assert.ok(damage.some(s => s.params.tone === tone && (s.params.kind || 'dice') === kind));
-  assert.ok(damage.every(s => s.params.tone !== 'extra'));
-  assert.ok(damage.every(s => s.params.shake === undefined));
-  for (const status of ['出血','破裂','亀裂','荊棘','戦慄','蓄力','凝魔']) assert.ok(damage.some(s => s.params.label === status));
-  for(const [width,height] of [[590,400],[330,420]]) assert.ok(effectSamples.some(s=>s.effect==='ko-shatter'&&s.previewSize?.width===width&&s.previewSize?.height===height));
-  const effects = effectSamples.filter(s => s.effect === 'effect-band');
-  for (const name of ['power-roll','chat-dice']) {
-    assert.ok(effectSamples.some(s => s.effect === name && s.params.range));
-    assert.ok(effectSamples.some(s => s.effect === name && !s.params.range));
-  }
-  assert.ok(sceneSamples.some(s => s.step.applied.fired_effects.length >= 8));
-  for(const level of ['light','normal','rich']) assert.ok(effectSamples.some(s=>s.effect==='ko-shatter'&&s.params.mode==='hit'&&s.level===level));
-  const css=fs.readFileSync('scripts/fx_gallery/gallery.css','utf8');
-  assert.ok(css.includes('min-width: 660px')&&css.includes('height: 400px'));
-  assert.ok(css.includes('#scenes .cards { grid-template-columns: minmax(0, 1fr); }'));
-  for (const tone of ['ally','enemy','self']) assert.ok(effects.some(s => s.params.groups.some(g=>g.lines.some(line=>line.tone === tone))));
-  assert.ok(effects.some(s => s.params.groups.some(g=>g.lines.filter(line=>line.kind==='result').length > 1)));
-  assert.ok(effects.some(s => s.params.groups.length===1 && s.params.groups[0].lines.length===1 && s.params.groups[0].lines[0].text==='混乱'));
+  assert.strictEqual(new Set(effectSamples.map(s => s.id)).size, effectSamples.length);
+  for (const sample of effectSamples) assert.ok(sample.label && ['light','normal','rich'].includes(sample.level));
+  for (const known of [true, false]) assert.ok(effectSamples.some(s => s.effect === 'chat-dice' && !!s.params.range === known));
 })().catch(e => { console.error(e); process.exitCode = 1; });
-""")
-
-
-def test_scene_events_use_the_production_plan_positions_tones_and_fit_the_derived_outcome_window():
-    _run_node(r"""
-(async () => {
-  global.window = { Fx: loadShared({}) };
-  const { sceneSamples } = await import('./scripts/fx_gallery/samples.mjs');
-  const { collectSceneEvents } = await import('./scripts/fx_gallery/scene.mjs');
-  const { attackTier, resolveOutcomeWindow, resolveStageTiming } = await import('./static/js/battle/components/resolve_flow_fx.js');
-  const { outcomeDamage, knockedOut } = await import('./static/js/battle/components/resolve_exchange.js');
-  const { planResolveOutcome, collectKnockouts } = await import('./static/js/battle/components/resolve_flow_result_fx.js');
-  assert.strictEqual(sceneSamples.length, 20);
-  const panels = new Map();
-  global.document = { getElementById: id => panels.get(id) };
-  for (const scene of sceneSamples) {
-    const {step, state} = scene;
-    assert.ok(step.kind && step.outcome && step.attackerActorId && step.defenderActorId);
-    assert.ok(step.exchange && Array.isArray(step.applied.fired_effects));
-    assert.ok(Array.isArray(step.applied.statuses) && Array.isArray(step.selfDestructed));
-    const measured = [];
-    const panel = {id: scene.id, getBoundingClientRect: () => ({left:0,top:0}),
-      querySelector(selector) {
-        measured.push(selector);
-        return {getBoundingClientRect: () => ({left:100,top:50,width:160,height:240})};
-      }};
-    panels.set(panel.id, panel);
-    const planned = planResolveOutcome(step, outcomeDamage(step), resolveOutcomeWindow(step), window.Fx, id=>id==='a'?'attacker':'defender');
-    const plan = planned.events;
-    for (const level of ['light','normal','rich']) {
-      const {events,groupCount,stopSeconds,endSeconds} = collectSceneEvents(scene, panel, level);
-      assert.strictEqual(endSeconds,planned.endSeconds);
-      assert.ok(Number.isInteger(groupCount));assert.ok(stopSeconds>=0);
-      const actual = events.filter(e => e.at >= 0 && ['resolve-damage','effect-band','ko-shatter'].includes(e.name));
-      const lead = resolveStageTiming(step).at(-2).ms / 1000;
-      assert.deepStrictEqual(actual.map(e => [e.name,e.at]), plan.map(e => [e.name,e.at]));
-      for (const event of events) {
-        // 効果が多くて枠に入らない場面は、本番と同じく表示が終わるまで延びる。
-        // 攻撃は攻撃の段階の頭（決着の開始から段階の長さだけ前）から始まる。
-        assert.ok((event.at >= 0 || (event.name.startsWith('attack-') ? Math.abs(event.at + lead) < 1e-9 : event.at >= -lead - 1e-9)) && event.at + (event.params.duration??window.Fx.get(event.name).duration) <= Math.max(resolveOutcomeWindow(step), planned.endSeconds)+0.000001, scene.id);
-        assert.ok(event.params.width > 0 && event.params.height > 0);
-      }
-      for (const event of actual) {
-        const planned = plan.find(e => e.name === event.name && e.at === event.at && e.params.text === event.params.text);
-        assert.ok(planned);
-        if (event.params.self) assert.strictEqual(event.params.tone,'self');
-        // 追加ダメージも本体と同じく、受けた側の色（計画58 §5.4）。
-        if (event.name === 'resolve-damage' && !event.params.self) assert.ok(['enemy','ally'].includes(event.params.tone));
-      }
-    }
-    if (scene.id === 'fear-ko') {
-      assert.ok(knockedOut(step).has('d'));
-      assert.strictEqual(plan.find(e => e.name === 'effect-band').params.groups[0].lines.at(-1).text,'混乱');
-    }
-    if (scene.id === 'self-destruct') {
-      assert.ok(collectKnockouts(step).has('a'));
-      assert.ok(!knockedOut(step).has('a'));
-      assert.strictEqual(attackTier(2),'small');
-    }
-  }
-  assert.strictEqual(window.Fx.play, undefined);
-})().catch(e => { console.error(e); process.exitCode = 1; });
-""")
-
-
-def test_pr7_gallery_and_panel_samples_keep_grant_order_and_variant_icons():
-    _run_node(r"""
-(async()=>{
-const {sceneSamples}=await import('./scripts/fx_gallery/samples.mjs');
-const {samples}=await import('./scripts/resolve_preview/samples.mjs');
-const {planResolveOutcome}=await import('./static/js/battle/components/resolve_flow_result_fx.js');
-const Fx=loadShared({});
-for(const rows of [sceneSamples,samples]) {
-  const groups=id=>planResolveOutcome(rows.find(s=>s.id===id).step,[],4.6,Fx,()=> 'band').events[0].params.groups;
-  assert.deepStrictEqual(groups('grant-consume').map(g=>g.kind),['grant','effect']);
-  assert.deepStrictEqual(groups('grant-effect-grant').map(g=>g.kind),['grant','effect','grant']);
-  assert.ok(groups('self-charge')[0].self);
-  const variant=groups('variant-grant')[0].lines[0];
-  assert.strictEqual(variant.status,'蓄力');assert.strictEqual(variant.text,'蓄力-誘爆');
-  for(const scene of rows) for(const row of scene.step.applied.fired_effects) assert.ok(['grant','effect'].includes(row.kind));
-}
-})().catch(e=>{console.error(e);process.exitCode=1;});
 """)
 
 
@@ -247,7 +136,7 @@ doc.createTextNode = text => { const n=doc.createElement('text');n.textContent=t
 doc.createElementNS = (_,tag) => doc.createElement(tag);
 doc.body = doc.createElement('body');
 doc.documentElement = {clientWidth:375};
-for (const id of ['scenes','effects']) {
+for (const id of ['effects']) {
   const section=doc.createElement('section');section.id=id;
   const cards=doc.createElement('div');cards.className='cards';section.append(cards);doc.body.append(section);
 }
@@ -277,8 +166,7 @@ context.window=context;
 vm.createContext(context);
 for (const script of scripts) vm.runInContext(script,context);
 const cards=all.filter(node=>node.className.split(' ').includes('gallery-card'));
-    assert.strictEqual(cards.length,38);
-    assert.strictEqual(cards.filter(c=>c.className.includes('scene-card')).length,20);
+assert.strictEqual(cards.length,4);
 for (const card of cards) {
   assert.strictEqual(Boolean(card.querySelector('.sound-choice')), card.dataset.effect==='gem-blessing');
   assert.strictEqual(Boolean(card.querySelector('.sound-volume')), card.dataset.effect==='gem-blessing');
@@ -289,7 +177,6 @@ for (const card of cards) {
   const seek=card.querySelector('.seek'), clock=card.querySelector('.clock');
   seek.value='0.2';seek.events.input();
   assert.ok(clock.value.startsWith('0.20'));
-  if(card.dataset.effect==='power-roll') assert.strictEqual(stage.querySelector('.power-number.attacker').style.visibility,'hidden');
   if(card.dataset.effect==='chat-dice') assert.strictEqual(stage.querySelector('.chat-total').style.visibility,'hidden');
   const shot=snapshot(stage);
   seek.value='0.5';seek.events.input();seek.value='0.2';seek.events.input();
@@ -304,9 +191,6 @@ for (const card of cards) {
   card.querySelector('.pause').events.click();now+=100;raf(now);
   assert.ok(clock.value.startsWith('0.10'));
   const end=Number(seek.max);
-  // 効果が多い場面は、表示が終わるまで枠より延びる。枠は計画58の決着＋待ち（通常2.8秒、KOは4.3秒）。
-  if(card.className.includes('scene-card')) {assert.ok(end>=Number(card.dataset.window));assert.ok([2.8,4.3].includes(Number(card.dataset.window)));assert.ok(Number(card.dataset.groups)>=0&&Number(card.dataset.stop)>=0);assert.ok(card.querySelector('.timing-note').textContent.includes('まとまり'));}
-  if(card.dataset.effect==='effect-band') assert.strictEqual(end,4.5);
   seek.value=String(end);seek.events.input();
   card.querySelector('.loop').checked=true;
   card.querySelector('.play').events.click();now+=end*1000+200;raf(now);
@@ -316,20 +200,6 @@ for (const card of cards) {
   if(select) {
     select.value=select.children.at(-1).value;select.events.change();
     assert.strictEqual(card.dataset.sample,select.value);
-    if(card.dataset.effect==='ko-shatter') {
-      for(const [id,width,height] of [['ko-wide',590,400],['ko-tall',330,420]]) {
-        select.value=id;select.events.change();
-        const stage=card.querySelector('.stage-host').children[0];
-        const background=stage.querySelector('.combatant.defender');
-        assert.strictEqual(background.style.width,width+'px');assert.strictEqual(background.style.height,height+'px');
-        assert.strictEqual(stage.querySelector('.fx-ko-svg').attributes.viewBox,`0 0 ${width} ${height}`);
-      }
-    }
-    if(card.dataset.effect==='effect-band') {
-      select.value='band-heights';select.events.change();assert.strictEqual(Number(seek.max),4.6);
-      const items=card.querySelector('.event-details').children[1].children;
-      assert.ok(items.some(item=>item.textContent.includes('4.60')));
-    }
   }
 }
 (async () => {

@@ -127,7 +127,7 @@ def test_cancelled_single_skills_do_not_pay_or_run_use_effects(monkeypatch, reas
     state, _routes = _setup(monkeypatch, mass=False)
     a, b = state['characters'][:2]
     if reason == 'target_missing':
-        b['x'] = -1
+        b['post'] = None
         state['battle_state']['intents']['B1']['skill_id'] = None
     else:
         for sid, category in [('COST_A', '防御' if reason == 'defense_evade' else '回避'), ('COST_B', '回避')]:

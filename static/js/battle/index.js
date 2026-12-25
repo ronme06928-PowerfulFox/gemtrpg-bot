@@ -6,8 +6,6 @@
  */
 
 // --- Phase 1: Utility Modules ---
-import './utils/Constants.js';
-import './utils/MathUtils.js';
 import './utils/SkillUtils.js';
 
 // --- Phase 2: Core Modules ---
@@ -17,12 +15,13 @@ import { socketClient } from './core/SocketClient.js';
 import { boardPresentationCoordinator } from './core/BoardPresentationCoordinator.js';
 
 // --- Phase 3: UI Components ---
-import { timeline } from './components/Timeline.js?v=20260204_2';
+import { initializeOpening } from './board/opening.js';
 import { actionDock } from './components/ActionDock.js';
-import { mapState } from './components/MapState.js';
 import { visualMap } from './components/VisualMap.js';
-import { declarePanel } from './components/DeclarePanel.js';
-import { resolveFlowPanel } from './components/ResolveFlowPanel.js?v=20260223_1';
+import { replayBar } from './duel/bar.js';
+import { openFilm } from './duel/film.js';
+import { ResolveFlow } from './duel/flow.js';
+import './prep/screen.js';
 
 /**
  * DOM準備後に盤面の購読を開始する。Socketはログイン後に生成されるため待たない。
@@ -38,23 +37,18 @@ function initializeBattleSystem() {
         }
         // Socketの有無にかかわらず購読し、遅延ログイン後の状態更新を受け取る。
         boardPresentationCoordinator.initialize();
+        initializeOpening();
         const visualMapInit = visualMap.initialize();
         console.log(`VisualMap initialized: ${visualMapInit}`);
 
-        const timelineContainer = document.getElementById('visual-timeline-list');
-        if (timelineContainer) {
-            const timelineInit = timeline.initialize();
-            console.log(`Timeline initialized: ${timelineInit}`);
-        } else {
-            console.log('Timeline initialization skipped (Container not found). Will be initialized by visual_main.js later.');
-        }
-
         const actionDockInit = actionDock.initialize();
         console.log(`ActionDock initialized: ${actionDockInit}`);
-        const declarePanelInit = declarePanel.initialize();
-        console.log(`DeclarePanel initialized: ${declarePanelInit}`);
-        const resolveFlowInit = resolveFlowPanel.initialize();
-        console.log(`ResolveFlowPanel initialized: ${resolveFlowInit}`);
+        const flow = new ResolveFlow({ store, socket: socketClient, events: eventBus, board: boardPresentationCoordinator,
+            film: openFilm, bar: replayBar,
+            user: () => ({ userId: window.currentUserId, isGm: window.currentUserAttribute === 'GM' }),
+            ready: () => !!document.getElementById('map-viewport') });
+        flow.initialize();
+        window.ResolveFlow = flow;
     };
 
     if (document.readyState === 'loading') {

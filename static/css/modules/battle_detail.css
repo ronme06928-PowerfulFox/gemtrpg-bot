@@ -1,0 +1,203 @@
+/* キャラ詳細。右の欄、盤面の上に出す状態の一覧と技の大きな札。 */
+#visual-battle-container { --detail-width: min(760px, 46%); }
+
+:is(#battle-detail, #battle-states, #battle-skill)[hidden] { display: none; }
+#map-viewport.is-detailed #battle-canopy { visibility: hidden; }
+
+.map-token.is-focus .piece-portrait::before { border-color: var(--ui-piece-fp); box-shadow: inset 0 0 12px var(--ui-piece-fp), 0 0 14px var(--ui-piece-fp); opacity: 1; }
+.map-token.is-focus .piece-info { outline: 1px solid var(--ui-hand-edge); outline-offset: 3px; border-radius: 2px; }
+
+#battle-detail {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 30;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  box-sizing: border-box;
+  width: var(--detail-width);
+  color: var(--ui-piece-text);
+  background: linear-gradient(160deg, var(--ui-hand-page), var(--ui-hand-plate) 45%);
+  border-left: 1px solid var(--ui-hand-edge);
+  box-shadow: -14px 0 32px var(--ui-hand-drop);
+  font: 14px/1.5 "Yu Gothic UI", "Meiryo", sans-serif;
+  animation: detail-in .22s ease-out;
+}
+
+@keyframes detail-in { from { transform: translateX(48px); opacity: 0; } }
+
+:is(#battle-detail, #battle-skill) button {
+  color: var(--ui-piece-text);
+  background: var(--ui-hand-plate);
+  border: 1px solid var(--ui-hand-edge);
+  border-radius: 4px;
+  font: 700 13px/22px "Yu Gothic UI", "Meiryo", sans-serif;
+  cursor: pointer;
+}
+
+:is(#battle-detail, #battle-skill) button:hover { border-color: var(--ui-piece-fp); }
+:is(#battle-detail, #battle-skill) :is(button, input, summary):focus-visible { outline: 2px solid var(--ui-hand-pick); outline-offset: 1px; }
+
+/* 見出し */
+.detail-head { padding: 12px 16px; border-bottom: 1px solid var(--ui-hand-edge); }
+.detail-title { --side: var(--ui-piece-other); display: flex; gap: 8px; align-items: center; }
+.detail-title[data-side="ally"] { --side: var(--ui-piece-ally); }
+.detail-title[data-side="enemy"] { --side: var(--ui-piece-enemy); }
+.detail-title small { flex: none; padding: 1px 9px; color: var(--ui-piece-ink); background: var(--side); border-radius: 2px; font-size: 12px; font-weight: 700; }
+.detail-title h2 { flex: 1; min-width: 0; margin: 0; color: var(--ui-piece-text); font: 700 24px/1.25 var(--ui-head-font); overflow-wrap: anywhere; }
+#battle-detail .detail-title button { flex: none; width: 32px; height: 32px; padding: 0; font-size: 18px; }
+
+.detail-tags { display: flex; flex-wrap: wrap; gap: 4px; max-height: 52px; margin: 6px 0 0; padding: 0; overflow-y: auto; list-style: none; scrollbar-width: thin; }
+.detail-tags li { padding: 0 8px; color: var(--ui-piece-fp); border: 1px solid color-mix(in srgb, var(--ui-hand-edge) 60%, transparent); border-radius: 2px; font-size: 12px; overflow-wrap: anywhere; }
+.detail-tags .is-off { color: var(--ui-piece-down); text-decoration: line-through; }
+
+.detail-gauge { --bar: var(--ui-piece-hp); display: grid; grid-template-columns: 26px minmax(0, 1fr) 92px; gap: 8px; align-items: center; margin-top: 6px; }
+.detail-gauge.is-mp { --bar: var(--ui-piece-mp); margin-top: 2px; }
+.detail-gauge b { font-size: 12px; }
+.detail-gauge i { height: 8px; background: linear-gradient(90deg, var(--bar) var(--fill), var(--ui-piece-empty) 0); border-radius: 1px; }
+.detail-gauge.is-mp i { height: 5px; }
+.detail-gauge span { font: 700 17px/20px Georgia, serif; font-variant-numeric: lining-nums tabular-nums; text-align: right; }
+.detail-gauge small { color: var(--ui-hand-sub); font-size: 12px; }
+
+.detail-fp { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; color: var(--ui-piece-fp); font-weight: 700; }
+.detail-fp b { font: 700 17px/1 Georgia, serif; font-variant-numeric: lining-nums; }
+#battle-detail .detail-fp button { padding: 1px 14px; }
+#battle-detail .detail-fp [aria-pressed="true"] { color: var(--ui-hand-ink); background: linear-gradient(var(--ui-piece-text), var(--ui-piece-fp)); }
+
+.detail-tabs { display: flex; background: var(--ui-hand-plate); border-bottom: 1px solid var(--ui-hand-edge); }
+
+#battle-detail .detail-tabs button {
+  flex: 1;
+  padding: 7px 0 5px;
+  color: var(--ui-hand-sub);
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  font: 700 15px/20px var(--ui-head-font);
+}
+
+#battle-detail .detail-tabs [aria-selected="true"] { color: var(--ui-piece-fp); border-color: var(--ui-piece-fp); }
+
+.detail-body, #battle-states { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.detail-body { padding: 14px 16px 20px; }
+
+.detail-body h3, #battle-states h3 {
+  margin: 0 0 8px;
+  padding-bottom: 3px;
+  color: var(--ui-piece-fp);
+  border-bottom: 1px solid color-mix(in srgb, var(--ui-hand-edge) 40%, transparent);
+  font: 700 15px/20px var(--ui-head-font);
+  overflow-wrap: anywhere;
+}
+
+.detail-none { margin: 0 0 14px; color: var(--ui-hand-sub); }
+
+/* スキル */
+.kit { display: grid; grid-template-columns: repeat(auto-fill, minmax(166px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.kit-card { position: relative; display: grid; }
+.kit-card.is-hidden { opacity: .6; }
+
+#battle-detail .kit-card button {
+  position: relative;
+  display: grid;
+  grid-template-rows: 60px;
+  align-content: start;
+  padding: 0 0 7px;
+  overflow: hidden;
+  border-color: var(--type, var(--ui-hand-edge));
+  border-radius: 7px;
+  background: linear-gradient(170deg, var(--ui-hand-page), var(--ui-hand-plate));
+  text-align: left;
+}
+
+.kit-card .card-art { margin: 0; border: 0; }
+.kit-card button > em { position: absolute; top: 40px; left: 8px; padding: 0 7px; color: var(--ui-piece-ink); background: var(--type); border-radius: 2px; font-size: 11px; font-style: normal; line-height: 17px; }
+.kit-card strong { padding: 5px 10px 0; font: 700 15px/20px var(--ui-head-font); overflow-wrap: anywhere; }
+.kit-power { padding: 0 10px; color: var(--ui-piece-fp); font: 700 20px/24px Georgia, serif; font-variant-numeric: lining-nums; }
+.kit-card small { padding: 0 10px; color: var(--ui-hand-sub); font-size: 12px; font-weight: 400; line-height: 17px; }
+#battle-detail .kit-card .kit-granted { color: var(--ui-piece-fp); font-weight: 700; }
+.kit-card label { position: absolute; right: 8px; bottom: 7px; display: flex; gap: 3px; align-items: center; padding: 0 5px; background: var(--ui-hand-plate); border-radius: 3px; font-size: 12px; cursor: pointer; }
+.kit-speeds { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; }
+
+:is(.kit-speeds, .detail-speeds) b {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  color: var(--ui-hand-ink);
+  background: linear-gradient(var(--ui-piece-text), var(--ui-piece-fp));
+  border-radius: 50%;
+  font: 700 14px/1 Georgia, serif;
+  font-variant-numeric: lining-nums;
+}
+
+/* ステータス */
+.detail-body dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 6px 10px; margin: 0 0 8px; }
+.detail-body dl div { display: flex; align-items: baseline; justify-content: space-between; padding: 2px 10px; background: var(--ui-hand-shade); border-left: 2px solid var(--ui-hand-edge); }
+.detail-body dt { color: var(--ui-hand-sub); font-size: 13px; }
+.detail-body dd { margin: 0; font: 700 19px/26px Georgia, serif; font-variant-numeric: lining-nums; }
+.detail-body dl + p { margin: 0 0 16px; }
+.detail-body summary { margin-bottom: 8px; color: var(--ui-piece-fp); font: 700 15px/24px var(--ui-head-font); cursor: pointer; }
+.detail-speeds { display: grid; gap: 6px; margin: 0 0 16px; padding: 0; list-style: none; }
+.detail-speeds li { display: flex; gap: 10px; align-items: center; }
+.detail-speeds span { font-weight: 700; }
+.detail-speeds small { min-width: 0; color: var(--ui-piece-mp-text); font-size: 13px; overflow-wrap: anywhere; }
+
+/* パッシブ。札は詳細の窓と同じ物を使い、色だけを夜に合わせる。 */
+.detail-body .character-passive { background: var(--ui-hand-plate); border-color: var(--ui-hand-edge); }
+.detail-body .character-passive-heading { color: var(--ui-piece-text); background: var(--ui-hand-shade); }
+.detail-body .character-passive-kind { color: var(--ui-piece-ink); background: var(--ui-hand-edge); }
+.detail-body .character-passive-chevron { color: var(--ui-hand-sub); }
+.detail-body .character-passive-body { border-color: color-mix(in srgb, var(--ui-hand-edge) 40%, transparent); }
+.detail-body :is(.buff-desc-row, .buff-flavor-row) { color: var(--ui-piece-text); line-height: 1.6; }
+.detail-body .buff-flavor-row { margin-top: 6px; color: var(--ui-hand-sub); font-style: italic; }
+:is(.detail-body, #battle-states) .glossary-term { color: inherit; border-bottom-color: currentColor; }
+
+/* 状態の一覧と技の札は、右の欄を除いた範囲の中央に置く。 */
+#battle-states {
+  position: absolute;
+  inset: 8px calc(var(--detail-width) + 8px) calc(var(--hand-height) + 4px) 8px;
+  z-index: 29;
+  box-sizing: border-box;
+  width: min(560px, 100% - var(--detail-width) - 16px);
+  height: fit-content;
+  max-height: calc(100% - var(--hand-height) - 12px);
+  margin: auto;
+  padding: 12px 16px;
+  color: var(--ui-piece-text);
+  background: var(--ui-hand-ground);
+  border: 1px solid var(--ui-hand-edge);
+  border-radius: 5px;
+  box-shadow: 0 10px 26px var(--ui-hand-drop);
+  font: 13px/1.55 "Yu Gothic UI", "Meiryo", sans-serif;
+}
+
+#battle-states ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px 16px; margin: 0 0 14px; padding: 0; list-style: none; }
+#battle-states li { display: flex; flex-wrap: wrap; gap: 2px 7px; align-content: start; align-items: center; min-width: 0; }
+#battle-states img { width: 20px; height: 20px; border-radius: 50%; }
+#battle-states li b { font-size: 14px; overflow-wrap: anywhere; }
+#battle-states em { color: var(--ui-piece-fp); font: 700 17px/20px Georgia, serif; font-variant-numeric: lining-nums; }
+#battle-states li i { padding: 0 6px; color: var(--ui-piece-fp); border: 1px solid currentColor; border-radius: 3px; font-size: 11px; font-style: normal; line-height: 16px; }
+#battle-states i:is([data-kind="delay"], [data-kind="waiting"]) { color: var(--ui-piece-down); }
+#battle-states li p { flex: 0 0 100%; margin: 0; overflow-wrap: anywhere; }
+#battle-states .flavor { color: var(--ui-hand-sub); font-style: italic; }
+#battle-states table { width: 100%; border-collapse: collapse; }
+#battle-states :is(th, td) { padding: 2px 0; text-align: left; border-bottom: 1px solid color-mix(in srgb, var(--ui-hand-edge) 30%, transparent); font-weight: 400; }
+#battle-states :is(th, td):last-child { text-align: right; }
+
+#battle-skill {
+  position: absolute;
+  inset: 0 var(--detail-width) 0 0;
+  z-index: 31;
+  display: grid;
+  place-items: center;
+  background: var(--ui-hand-drop);
+}
+
+#battle-skill > div { position: relative; display: grid; width: min(380px, 100% - 40px); max-height: calc(100% - 40px); }
+#battle-skill .skill-page { grid-template-rows: auto 104px auto auto minmax(0, 1fr) auto auto; width: 100%; max-height: 100%; min-height: 0; }
+#battle-skill .skill-close { position: absolute; top: -12px; right: -12px; width: 32px; height: 32px; padding: 0; border-radius: 50%; font-size: 18px; }
+#battle-skill .encyclopedia-link-slot:not(:empty) { padding: 0 14px 10px; text-align: right; }
+
+@media (prefers-reduced-motion: reduce) { #battle-detail { animation: none; } }

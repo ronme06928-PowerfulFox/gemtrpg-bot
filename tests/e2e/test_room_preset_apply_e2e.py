@@ -56,11 +56,8 @@ def test_room_encounter_queue_e2e():
         dialog = save_stage(gm)
         expect(pl.locator("#visual-room-preset-btn")).to_be_hidden()
         dialog.get_by_role("button", name="登場", exact=True).click()
-        expect(gm.locator(".rq-board-input")).to_be_visible()
-        expect(pl.locator(".rq-board-input")).to_have_count(0)
-        gm.get_by_role("button", name="自動で置く").click()
         dialog.get_by_role("button", name="確定", exact=True).click()
-        expect(gm.locator(".rq-placement")).to_contain_text("済")
+        expect(dialog).to_contain_text("登場が完了しました。")
         pl.wait_for_function("battleState.characters.length > 0")
         assert pl.evaluate("!('encounter_queue' in battleState)")
 

@@ -36,7 +36,7 @@ def test_valwaire_clash_and_preview_apply_once_with_floor(monkeypatch, power, or
     assert preview["min_damage"] == preview["max_damage"] == expected
     result = core._resolve_clash_by_existing_logic("room_t", state, attacker, defender, attack, defense)
     assert result["ok"]
-    assert result["summary"]["rolls"]["power_snapshot_a"]["final_power"] == expected
+    assert result["summary"]["exchange"]["events"][0]["power"][0] == expected
 
 
 @pytest.mark.parametrize("power", [5, 2, 1, 0])
@@ -76,7 +76,7 @@ def test_valwaire_lowers_only_the_clash_value(monkeypatch, power):
     )
 
     assert result["ok"]
-    assert result["summary"]["rolls"]["power_a"] == power - 1
+    assert result["summary"]["exchange"]["events"][0]["power"][0] == power - 1
     assert defender["hp"] == 100 - _dealt(power)
 
 
@@ -87,7 +87,7 @@ def test_valwaire_lowers_only_the_clash_value_in_mass(monkeypatch, mass_type, po
     attacker, defender, observer = state["characters"]
     defender["params"].append({"label": "出身", "value": "13"})
     # With one opposing actor, both modes roll against ヴァルヴァイレ.
-    observer["x"] = -1
+    observer["post"] = None
     core.all_skill_data.update({"COST_A": _skill("COST_A", power), "COST_B": _skill("COST_B", 0)})
     battle_state = state["battle_state"]
     intent = battle_state["intents"]["A"]

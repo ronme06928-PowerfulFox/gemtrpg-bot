@@ -65,13 +65,22 @@ def _resolve(state, phase="resolve_single"):
     return [step for step in battle["resolve"]["trace"] if step["kind"] != "fizzle"]
 
 
+def _powers(steps):
+    """段ごとの、最後に当たった打の威力。"""
+    return [[event["power"] for event in step["exchange"]["events"] if event["type"] == "blow"][-1] for step in steps]
+
+
+def _bonuses(steps):
+    return [power - 10 for power in _powers(steps)]  # この検査の技は、どれも基礎威力10・ダイスなし
+
+
 def _preview(monkeypatch, state, actor="A", skill="slash", *, details=False):
     emitted = []
     monkeypatch.setattr(duel_solver, "get_room_state", lambda _: state)
     monkeypatch.setattr(duel_solver, "_safe_emit", lambda name, data, **_: emitted.append((name, data)))
     monkeypatch.setattr(duel_solver, "all_skill_data", core.all_skill_data)
     duel_solver.handle_skill_declaration("room_t", {
-        "actor_id": actor, "target_id": "B", "skill_id": skill, "prefix": "declare_panel_a", "commit": False,
+        "actor_id": actor, "target_id": "B", "skill_id": skill, "prefix": "declare_canopy_a", "commit": False,
     }, "tester")
     result = emitted[0][1]
     return result["correction_details"] if details else result["power_breakdown"]["buff_power_bonus"]
@@ -86,15 +95,15 @@ def test_example_uses_current_preview_and_updates_only_after_each_real_roll(scen
     assert {"source": "属性使用の補正", "value": 1} in _preview(monkeypatch, state, details=True)
     assert battle["attribute_usage"] == before
     steps = _resolve(state)
-    assert [step["rolls"]["power_breakdown"]["buff_power_bonus"] for step in steps] == [1, 2]
+    assert _bonuses(steps) == [1, 2]
     assert (_preview(monkeypatch, state), _preview(monkeypatch, state, actor="C")) == (3, 1)
     battle = _round_actions(state, 2, "slash", "slash")
-    assert [step["rolls"]["power_breakdown"]["buff_power_bonus"] for step in _resolve(state)] == [3, 2]
+    assert _bonuses(_resolve(state)) == [3, 2]
     assert battle["attribute_usage"]["A"]["value"] == 1
     _round_actions(state, 3)
     _resolve(state)
     battle = _round_actions(state, 4, "slash")
-    assert [step["rolls"]["power_breakdown"]["buff_power_bonus"] for step in _resolve(state)] == [1]
+    assert _bonuses(_resolve(state)) == [1]
     assert battle["attribute_usage"]["A"] == {
         "value": 1, "used": ["斬撃", "打撃"], "current": ["斬撃"], "previous": [], "round": 4, "slots": ["a0"]
     }
@@ -106,7 +115,7 @@ def test_three_first_uses_cap_and_multiple_previous_attributes_reduce_to_zero(sc
     _resolve(state)
     assert _preview(monkeypatch, state) == 4
     battle = _round_actions(state, 2, "slash", "strike", "pierce", "slash", "strike")
-    assert [step["rolls"]["power_breakdown"]["buff_power_bonus"] for step in _resolve(state)] == [4, 3, 2, 1, 0]
+    assert _bonuses(_resolve(state)) == [4, 3, 2, 1, 0]
     assert battle["attribute_usage"]["A"]["value"] == 0
     assert {"source": "属性使用の補正", "value": 0} in _preview(monkeypatch, state, details=True)
     _round_actions(state, 3)
@@ -136,8 +145,7 @@ def test_clash_and_mass_count_only_normal_resolved_slots(scene, mode):
     assert steps[0]["outcome"] == ("attacker_win" if steps[0]["attacker_actor_id"] == "A" else "defender_win")
     if mode == "mass_individual":
         assert len(steps) == 2
-        assert steps[0]["rolls"]["power_a"] == 11
-        assert steps[1]["rolls"]["power_snapshot"]["final_power"] == 11
+        assert _powers(steps) == [11, 11]
 
 
 @pytest.mark.parametrize("exclusion", ["dead", "fizzle", "instant", "reuse"])
@@ -190,12 +198,12 @@ def test_existing_fixed_bonus_and_unbuffed_rolls_remain_independent(scene, monke
         "power_bonus": [{"operation": "FIXED", "apply_to": "base", "value": 2}]}}]
     _round_actions(state, 1, "slash", "strike")
     assert _preview(monkeypatch, state) == 2
-    assert [step["rolls"]["power_snapshot"]["final_power"] for step in _resolve(state)] == [12, 12]
+    assert _powers(_resolve(state)) == [12, 12]
     assert "attribute_usage" not in state["battle_state"]
     actor["special_buffs"] = []
     _round_actions(state, 2, "slash")
     assert _preview(monkeypatch, state) == 0
-    assert _resolve(state)[0]["rolls"]["power_snapshot"]["final_power"] == 10
+    assert _powers(_resolve(state)) == [10]
 
 
 def test_generated_reuse_does_not_reduce_previous_attribute_twice(scene):
@@ -207,7 +215,7 @@ def test_generated_reuse_does_not_reduce_previous_attribute_twice(scene):
     battle = _round_actions(state, 2, "slash")
     steps = _resolve(state)
     assert [step["attacker_slot"] for step in steps] == ["a0", "a0__EX1"]
-    assert [step["rolls"]["power_snapshot"]["final_power"] for step in steps] == [13, 12]
+    assert _powers(steps) == [13, 12]
     assert battle["attribute_usage"]["A"]["value"] == 2
     assert battle["attribute_usage"]["A"]["slots"] == ["a0"]
 
@@ -301,7 +309,7 @@ def test_durable_hollow_battle_equips_field_entrants_and_restores_history(dungeo
         _set_intent(candidate, slot, actor["id"], "slash", "single_slot", "target")
         core.run_select_resolve_auto(ROOM, "battle_test")
         step = current["resolve"]["trace"][-1]
-        return step["rolls"]["power_breakdown"]["buff_power_bonus"]
+        return _bonuses([step])[0]
 
     monkeypatch.setattr(core, "all_skill_data", deepcopy(SKILLS))
     assert fight(state, "a1") == 1

@@ -22,7 +22,7 @@ from manager.drill.match import calculate_match  # noqa: E402
 
 def character(key, team, correction):
     return {'id':key, 'name':key, 'type':team, 'hp':1, 'maxHp':1, 'mp':10, 'maxMp':10,
-            'x':0, 'y':0, 'is_escaped':False, 'states':[], 'special_buffs':[], 'flags':{'auto_skill_select':True,'auto_target_select':True},
+            'post': 0, 'is_escaped':False, 'states':[], 'special_buffs':[], 'flags':{'auto_skill_select':True,'auto_target_select':True},
             'commands':all_skill_data['E-00']['チャットパレット'],
             'params':[{'label':key,'value':value} for key,value in [
                 ('物理補正',correction), ('魔法補正',correction), ('敏捷',6), ('行動回数',1)]]}

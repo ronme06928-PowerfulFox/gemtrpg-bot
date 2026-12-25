@@ -22,6 +22,7 @@ def run_select_resolve_auto(room, battle_id):
         return
 
     from manager.battle.common_manager import ensure_battle_state_vNext
+    from manager.battle.lineup import posts_of
     battle_state = ensure_battle_state_vNext(state, battle_id=battle_id, round_value=state.get('round', 0))
     if not battle_state:
         return
@@ -54,6 +55,8 @@ def run_select_resolve_auto(room, battle_id):
     # If trace is freshly reset, stale step_total from a previous round must not survive.
     if trace_len <= 0:
         existing_total = 0
+    if trace_len == prelude_steps:
+        resolve_ctx['posts'] = posts_of(state)  # 倒れると番号を失うので、再生のために始めの並びを残す
     resolve_ctx['step_total'] = int(max(existing_total, step_total_est, trace_len))
     resolve_ctx['step_estimate'] = {
         'mass': int(mass_steps_est),

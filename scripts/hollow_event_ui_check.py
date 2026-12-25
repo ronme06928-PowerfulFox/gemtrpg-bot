@@ -128,6 +128,12 @@ def close_result(page):
         control.click()
 
 
+def close_victory(*pages):
+    """通常戦闘の後に出る、制圧と核片の画面を閉じる。"""
+    for page in pages:
+        page.locator('[data-route-action="close-victory"]').click()
+
+
 def choose_node(page, run, wanted):
     layout = run["map"]
     nodes = {node["id"]:node for row in layout["rows"] for node in row}
@@ -147,7 +153,7 @@ def resolve_scene(host, player, get_state, node, seen, photos, contrasts):
     view, guest = (page.locator(VIEW) for page in (host,player))
     floor = node["floor"]
     expect(view.locator(".he-screen")).to_be_visible(timeout=15000)
-    expect(guest.get_by_text("ホストが選んでいます",exact=True)).to_be_visible()
+    expect(guest.locator(".hollow-pin-hint")).to_contain_text("決めるのはホスト")
     expect(guest.locator("[data-event-choice], [data-event-member], [data-event-action]")).to_have_count(0)
     event = get_state()["hollow"]["run"]["current_event"]
     if node["type"] == "miasma":
@@ -177,7 +183,7 @@ def resolve_scene(host, player, get_state, node, seen, photos, contrasts):
             shot(photos,host,"1280-結果" + step)
     else:
         kind = event["loot"]["kind"]
-        step = kind if kind not in seen else "見送り"
+        step = kind if kind in ("item","relic") and kind not in seen else "見送り"
         if step == kind:
             if kind == "item":
                 view.locator(".he-member").filter(has_text="探索者").click()
@@ -196,7 +202,7 @@ def resolve_scene(host, player, get_state, node, seen, photos, contrasts):
     close_result(host)
     expect(guest.locator("[data-event-action=close]")).to_be_visible()
     close_result(player)
-    result = get_state()["hollow"]["run"]["current_event"]["result"]
+    result = get_state()["hollow"]["run"]["current_event"].get("result") or {}   # 9階の後はボス前の店へ移っている
     return f"{floor}F {step}: {result.get('total','—')} / {(result.get('gain') or {}).get('name','—')}"
 
 
@@ -217,7 +223,8 @@ def play_route(host, player, room, owned, photos, contrasts):
     for floor in range(1,11):
         run = get_state()["hollow"]["run"]
         wanted = ({"miasma"} if not miasma <= seen else set()) | ({"chest"} if not chest <= seen else set())
-        node = choose_node(host,run,wanted)
+        # ボスへは、店を出るとそのまま進む。
+        node = {"type":"boss"} if floor == 10 else choose_node(host,run,wanted)
         if node["type"] in ("battle","elite","boss"):
             expect(host.locator("#map-viewport")).to_be_visible()
             for _ in range(5):
@@ -228,11 +235,16 @@ def play_route(host, player, room, owned, photos, contrasts):
             assert run["current_event"]["outcome"] == "VICTORY"
             lines.append(f"{floor}F {node['type']} 勝利")
             if run.get("reward"):
-                click(host,"見送る")
+                host.locator('[data-relic-action="skip"]').click()
+            else:
+                close_victory(host,player)
+        elif node["type"] == "merchant":
+            command(host,"hollow_shop",floor=floor,action="leave")
+            lines.append(f"{floor}F 行商人")
         else:
             lines.append(resolve_scene(host,player,get_state,node,seen,photos,contrasts))
         if floor == 9:
-            click(host,"変転を終えてボスへ")
+            click(host,"店を出てボスへ")
         if floor == 10:
             expect(host.locator(".he-rest")).to_be_visible()
             expect(host.locator(".he-rest li")).to_have_count(2)

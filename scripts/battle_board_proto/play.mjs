@@ -1,6 +1,8 @@
 import { samples } from './exchange.mjs'
+import { isSample, samplesFor } from './duel_samples.mjs'
 import { setupSpecial, sumField, hidePlans, fillSpecial, resolveSpecial } from './special.mjs'
 import { preparation } from './prep.mjs'
+import { closeBattle, finishOpening, openRound } from './opening.mjs'
 import { allies, people, owner, forecasts, installRound, lockedBy } from './declaration.mjs'
 
 export const orders = state => [...state.saved].map(([slot, a]) => ({ slot, target:a.target, skill:a.skill.id }))
@@ -23,8 +25,10 @@ const $ = id => document.getElementById(id)
 const text = (tag, content, style = '') => Object.assign(document.createElement(tag),
   { textContent:content, className:style })
 
-export function trial({ state, redraw, render, say, animate, duel, likeness, quickMode }) {
+export function trial({ state, redraw, render, say, animate, duel, likeness, quickMode, layout }) {
   let round
+  // 点検用。ラウンドと戦闘の終わりに、解決の記録の窓を出す。
+  const review = new URLSearchParams(location.search).get('review') === '1'
   document.body.dataset.tone = new URLSearchParams(location.search).get('tone') === 'night' ? 'night' : 'ivory'
   const gems = document.createElement('span')
   gems.id = 'planGems'
@@ -48,6 +52,11 @@ export function trial({ state, redraw, render, say, animate, duel, likeness, qui
   const show = data => {
     prep?.apply(data.people)
     const preset = $('partySize').value
+    if (preset === 'pieces') {
+      for (const person of data.people) {
+        person.picture = [null,'square','tall','none'][person.seat]
+      }
+    }
     if (preset === 'special') setupSpecial(data)
     if (preset === 'pvp') hidePlans(data)
     document.body.classList.toggle('special',!!data.special)
@@ -59,7 +68,11 @@ export function trial({ state, redraw, render, say, animate, duel, likeness, qui
       button.title = (i ? 'アイテム' : '即時発動') + (data.special ? '' : '（配置見本）')
       button.onclick = data.special ? () => quickMode(i ? 'item' : 'instant') : null
     })
-    if (data.round === 1) log.replaceChildren()
+    if (data.round === 1) {
+      log.replaceChildren()
+    }
+    const order = data.order ?? data.people.flatMap(p => p.slots.map(id => [id,p.speeds[id]])).sort((a,b) => b[1]-a[1]).map(([id]) => id)
+    document.body.classList.remove('settled')
     round = data
     installRound(data)
     state.saved.clear()
@@ -68,6 +81,7 @@ export function trial({ state, redraw, render, say, animate, duel, likeness, qui
     say('第 ' + data.round + ' ラウンド　行動宣言')
     document.body.classList.toggle('shift',data.shift)
     redraw(data.glossary,data)
+    if (!isSample(preset)) openRound({...data,order})
     if (data.shift) {
       const notice = data.round === 1 ? '試遊イベント　カイが生存した場合もラウンド末の残響で戦闘不能になります' :
         data.round === 2 ? '試遊イベント　晶霊ルチルの召喚はこのラウンドまでです' : '編成変化は終了しました'
@@ -96,6 +110,7 @@ export function trial({ state, redraw, render, say, animate, duel, likeness, qui
   }
   const preset = new URLSearchParams(location.search).get('party')
   if ([...$('partySize').options].some(option => option.value === preset)) $('partySize').value = preset
+  if (new URLSearchParams(location.search).get('pace') === 'even') $('pace').value = 'even'
   const requested = new URLSearchParams(location.search).get('sample')
   const watch = () => {
     const id = $('sample').value
@@ -110,7 +125,7 @@ export function trial({ state, redraw, render, say, animate, duel, likeness, qui
   }
   $('watchDice').onclick = watch
   let first = true
-  const start = () => load('/new', { size:['special','pvp'].includes($('partySize').value) ? 3 : $('partySize').value === 'prep' ? 'escort' :
+  const start = () => load('/new', { size:['special','pvp'].includes($('partySize').value) || isSample($('partySize').value) ? 3 : $('partySize').value === 'prep' ? 'escort' :
     Number($('partySize').value) || $('partySize').value }, data => {
     prep?.destroy()
     prep = null
@@ -119,7 +134,10 @@ export function trial({ state, redraw, render, say, animate, duel, likeness, qui
       prep = preparation(data.people, likeness, () => show(data))
       return
     }
+    const duels = isSample($('partySize').value)
+    if (duels) for (const p of data.people) p.hp = p.max = 120
     show(data)
+    if (duels) requestAnimationFrame(() => results({ steps:samplesFor(data.people,$('partySize').value), changes:[], next:null, result:'in_progress', events:[] }))
     if (first && data.special && [...$('sample').options].some(o=>o.value===requested)) {
       $('sample').value = requested
       requestAnimationFrame(watch)
@@ -127,6 +145,7 @@ export function trial({ state, redraw, render, say, animate, duel, likeness, qui
     first = false
   })
   const results = ({ steps, changes, next, result, events }) => {
+    finishOpening()
     const verdict = { ally_win:'味方の勝利', enemy_win:'敵の勝利', draw:'引き分け', in_progress:'解決結果' }
     $('verdict').textContent = '第 ' + round.round + ' ラウンド　' + verdict[result]
     say($('verdict').textContent)
@@ -159,19 +178,23 @@ export function trial({ state, redraw, render, say, animate, duel, likeness, qui
       $('changes').append(row)
     }
     $('continue').textContent = next ? '次のラウンドへ　›' : 'もう一度戦う'
-    $('continue').onclick = () => {
-      $('report').close()
-      if (next) show(next)
-      else start()
+    const proceed = () => next ? show(next) : start()
+    $('continue').onclick = () => { $('report').close(); proceed() }
+    let over = result !== 'in_progress'
+    const report = async () => {
+      if (over) {
+        await closeBattle(result,people,changes,layout)
+        if (!review) return
+        over = false
+      } else if (next && !review) return proceed()
+      $('report').showModal()
+      $('continue').focus()
     }
-    const play = (changesOnly=false) => animate(people, steps, () => $('report').showModal(),
-      {events,next:next?.people ?? [],changesOnly})
+    const play = (changesOnly=false) => animate(people, steps, report,
+      {events,next:next?.people ?? [],changesOnly,homeward:!!next && !review,paced:$('pace').value === 'paced'})
     $('replayChanges').hidden = !events.length
     $('replayChanges').onclick = () => { $('report').close(); play(true) }
     $('replay').hidden = !steps.some(step => step.film || step.field)
-    const version = new URLSearchParams(location.search).get('v')
-    $('replayVersion').hidden = round.special || round.shift || $('replay').hidden || version === '17'
-    $('replayVersion').value = ['20','21','22','23','24'].includes(version) ? version : '25'
     $('replay').onclick = () => { $('report').close(); play() }
     play()
     $('report').scrollTop = 0

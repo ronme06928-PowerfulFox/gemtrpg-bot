@@ -3,6 +3,7 @@
 from copy import deepcopy
 from random import Random
 
+from manager.battle.lineup import withdraw
 from manager.exploration_roll import roll_check, roll_log, skill_level
 from manager.hollow import relics, shards
 from manager.hollow.floors import _roster, alive, promote_survivors
@@ -75,7 +76,7 @@ def _damage_member(char, value):
     after = max(0, before - value)
     char["hp"] = after
     if after == 0:
-        char.update(x=-1, y=-1)
+        withdraw(char)
     return {"char_id": char["id"], "value": before - after,
             "hp_before": before, "hp_after": after, "down": after == 0}
 

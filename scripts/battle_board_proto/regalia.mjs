@@ -21,32 +21,6 @@ export function regalia({ c, gradient, path, ellipse, line, diamond, star, bloom
     return gradient(0,y-r,0,y+r,ivory,'#e3ad57','#875126','#ffe7a0','#ae6e34')
   }
 
-  // 数字の下に濃い石の芯を残す。外周の三角面は光源側を明るくする。
-  function jewel(side, power) {
-    const colors = cuts[side]
-    bloom(0,0,86,83,colors[2]+'66')
-    const rim = metal(0,57)
-    const corners = [[0,-55],[32,-26],[49,0],[32,26],[0,55],[-32,26],[-49,0],[-32,-26]]
-    path(corners,dark,dark,9)
-    path(corners,colors[4],rim,5)
-    const inner = corners.map(([x,y]) => [x*.7,y*.64])
-    const light = [1,2,3,2,3,4,2,0]
-    corners.forEach((a,i) => {
-      const j = (i+1)%8, b = corners[j]
-      const tip = [(a[0]+b[0])*.47,(a[1]+b[1])*.47]
-      path([a,b,inner[j],inner[i]],colors[light[i]])
-      path([inner[i],tip,inner[j]],colors[light[(i+3)%8]],'#ffffff60',.8)
-    })
-    path(inner,gradient(-8,-33,9,36,colors[3],'#071632','#090e20',colors[3]),colors[0],1.6)
-    for (const d of [-1,1]) {
-      path([[-11,d*48],[0,d*62],[11,d*48],[0,d*52]],rim,dark,1.5)
-      diamond(0,d*49,4,colors[0],gold,6)
-      path([[d*43,0],[d*49,-7],[d*56,0],[d*49,7]],rim,dark,1.5)
-    }
-    star(-27,-29,9)
-    type(power,0,2,38,ivory,'center',true,57)
-  }
-
   // 背景が透ける一枚の結晶。上面から入る光を底の二面で返す。
   function crystal(side,power) {
     const [ice,light,hue,deep] = cuts[side]
@@ -84,7 +58,7 @@ export function regalia({ c, gradient, path, ellipse, line, diamond, star, bloom
     ellipse(sx,y,21,21,dark,rim,2.5)
     ellipse(sx,y,17,17,gradient(sx,y-16,sx,y+16,'#284363','#081224'),col,1.4)
     for (const k of [-1,1]) diamond(sx,y+k*20,4,col,gold,6)
-    type(slot,sx,y,22,ivory,'center',true,30)
+    type(slot,sx,y,22,ivory,'center',true,30,'900 22px Cinzel,Georgia,serif')
     type(name,x,y-22,27,ivory,'center',true,layout.width)
     type('威力',x-50,y+22,16,col)
     type(min+' – '+max,x+22,y+22,25,ivory,'center',true,101)
@@ -104,7 +78,8 @@ export function regalia({ c, gradient, path, ellipse, line, diamond, star, bloom
       c.fillRect(x-94,y-3.5,188*Math.min(1,ratio),7)
     }
     fill(previous,gold)
-    fill(hp,gradient(x,y-4,x,y+4,'#ecffe6','#6ff7bc','#149c89'))
+    fill(hp,hp<=.25 ? gradient(x,y-4,x,y+4,'#ffe9d8','#ff7a62','#a32a18')
+      : gradient(x,y-4,x,y+4,'#ecffe6','#6ff7bc','#149c89'))
     for (const k of [-1,0,1]) line(x+47*k,y-4,x+47*k,y+4,'#07142d99',1.4)
     for (const k of [-1,1]) {
       diamond(x+102*k,y,10,dark,rim,9)
@@ -133,5 +108,5 @@ export function regalia({ c, gradient, path, ellipse, line, diamond, star, bloom
       }
     })
   }
-  return { jewel, crystal, caption, gauge, guide }
+  return { crystal, caption, gauge, guide }
 }

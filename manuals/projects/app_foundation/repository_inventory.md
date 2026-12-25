@@ -9,7 +9,7 @@
 
 同日の `REPO-OUTPUTS` では、順次効果の検証を `tests/test_sequential_effects.py` に集約し、出力を作る重複テスト `tests/test_seq_simple.py` と `test_results.txt` を削除した。履歴PDF・移行記録・旧ログの27本は、ユーザー選択1によりすべて現在の場所とGit管理のまま保持する方針となり、変更していない。
 
-同日の `REPO-BOUNDARIES` では、カタログ検証を `manager/skill_catalog_validation.py`、戦闘専用の構築処理を `manager/battle_only_runtime.py`へ集約した。以下の `manager→scripts`・`sim→events` は初回調査時の経路で、現行では解消している。計画65で戦闘専用ルームを廃止し、自動配置は `manager/sim/positions.py` へ移した。[実施結果](backlog.md#repo-boundaries実施結果)を参照する。
+同日の `REPO-BOUNDARIES` では、カタログ検証を `manager/skill_catalog_validation.py`、戦闘専用の構築処理を `manager/battle_only_runtime.py`へ集約した。以下の `manager→scripts`・`sim→events` は初回調査時の経路で、現行では解消している。計画65で戦闘専用ルームを廃止し、自動配置は `manager/sim/positions.py` へ移した（計画73の73-2で `manager/battle/lineup.py` に統合）。[実施結果](backlog.md#repo-boundaries実施結果)を参照する。
 
 同日の `REPO-ENTRYPOINT` では、ユーザー提示のRender設定画面で `render-start.sh` の利用を確認した。本番の `app:app` にProcfileを統一し、未使用のルート `wsgi.py` を削除した。以下の入口不一致と未確認の記載は初回調査時点の記録であり、現在の設定は[F01 §8](../../implemented/F01_Operations_Manual.md#8-起動と接続設定)、検証結果は[課題一覧](backlog.md#repo-entrypoint実施結果)を参照する。
 
@@ -67,7 +67,7 @@ Gitの追跡パス、ルートと主要ディレクトリの用途、起動・HT
 | `Procfile`・`gunicorn_config.py`・`render-start.sh` | Gunicorn入口とワーカー設定。入口の指定に差がある | 次節の不一致を調査。本番設定確認後に整理 |
 | `render-build.sh`・`runtime.txt` | Python依存導入とPython 3.11.5指定 | Render側設定の利用実態を確認して保持 |
 | `requirements.txt`・`requirements-dev.txt` | 本番依存の固定と開発依存。Render・CI・依存整合テストから参照 | ルート維持が自然 |
-| `package.json`・`package-lock.json` | esbuild依存、build/gallery/resolve-previewコマンド | ビルド入口として維持 |
+| `package.json`・`package-lock.json` | esbuild依存、build/gallery/catalog-preview/fx-protoコマンド | ビルド入口として維持 |
 | `pytest.ini` | `testpaths = tests`、警告・E2Eマーカー設定 | テスト入口として維持 |
 | `.editorconfig`・`.gitattributes`・`.gitignore`・`.pre-commit-config.yaml` | 書式、追跡除外、文字検査 | Gitとツールの標準配置として維持 |
 | `AGENTS.md`・`CLAUDE.md`・`CONTRIBUTING.md` | 共通規約、Claudeからの規約参照、文字コード方針 | 導線を保って維持 |
@@ -126,7 +126,7 @@ AST解析対象の内訳はルート5、events26、manager110、plugins24、rout
 | `CharaCreator/GEMDICEBOT_CharaCreator.html` | appの `/chara_creator` から配信 | インラインJS主体の独立HTML。通常バンドルの対象外でも使用中 |
 | `static/js/master_data/skill_text.js`・`skill_text_help.js` | スキル編集の「文章から作る」と早見表 | PR60-12で旧ビルダーを廃止し、通常バンドルへ移した |
 | `CharaCreator/_tmp_builder_check.js` | HTML・ビルド・テストからのファイル名参照を未検出 | ビルダーの現行インラインJSと完全一致しない。唯一の変更がないか比較してから判断 |
-| `scripts/fx_gallery/`・`scripts/resolve_preview/` | `npm run gallery` / `resolve-preview` で `_local/` 内のHTMLを生成 | 検査用ツールとして保持。staticのソース・画像も読んで埋め込む |
+| `scripts/fx_gallery/` | `npm run gallery` で `_local/` 内のHTMLを生成 | 検査用ツールとして保持。staticのソース・画像も読んで埋め込む |
 | `static/mobile/` 10本 | 開発停止、HTTP配信停止の対象 | 今回は所在のみ分類。変更・削除は別途ユーザーへ確認する |
 
 追跡されている `static/js/` の66本は、上記43＋23本ですべて到達できた。ビルド入力と相対import先の存在も確認した。未使用JavaScriptが大量に残っているという根拠は、この範囲では見つからなかった。
@@ -158,7 +158,7 @@ AST解析対象の内訳はルート5、events26、manager110、plugins24、rout
 | `instance/` | ディレクトリ全体を除外。DBとWAL/SHM、検証名のDBが存在 | 実データと実行状態を確認してから扱う。WAL/SHMの存在だけで使用中とは断定しない |
 | `saved_rooms.json`・`battle_state.json`・`users.db` | ルートの旧データとして除外。現行Python/JSからファイル名参照を未検出 | 内容・復元要否は未確認。自動削除しない |
 | `logs/json_rule_v2_audit.jsonl` と `.1` | 除外済み。約2.50 MBと232.94 MB（10進表記） | 現行コードは20 MiB超で1世代ローテーションし、成功の詳細記録は既定オフ。大きい旧世代の由来・保持要否は未確認 |
-| `_local/` | 除外済み。fx_gallery、resolve_preview、resolve_stage_checkの3置き場 | 別セッションの確認結果を含む可能性。作成者が区切りで整理 |
+| `_local/` | 除外済み。fx_galleryなど、道具ごとの置き場 | 別セッションの確認結果を含む可能性。作成者が区切りで整理 |
 | `output/release/`・`tmp/pdfs/` | それぞれルート`.gitignore`で除外 | 配布コピーとPDF確認用出力。正本とは分けて扱う |
 | `typst_manual/_local/`・動画のout/音声キャッシュ等 | 個別ルールで除外 | 必須フォント・素材・再利用音声は保持。全容量の調査は未実施 |
 | `.pytest_cache/` | 自身の`.gitignore`が子を除外 | ルートへの `check-ignore` 結果だけでは判定できない例 |

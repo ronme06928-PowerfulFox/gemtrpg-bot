@@ -56,8 +56,11 @@ def can_claim_resolve(room, user, presentation):
 
 
 def add_resolve_presence(room, presentation):
+    """配信する写しに、進行役の在室と今の段の経過時間を足す。"""
+    from manager.battle.resolve_presentation import elapsed_ms
     from manager.room_access import is_user_in_room
 
+    presentation["elapsed_ms"] = elapsed_ms(presentation)
     controller_id = presentation.get("controller_user_id")
     presentation["controller_present"] = bool(controller_id and is_user_in_room(controller_id, room))
     if is_hollow_room(room):

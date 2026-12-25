@@ -147,14 +147,44 @@ export function paintFloor(canvas, { width, height, places, tracking = false, fi
   return horizon
 }
 
-// 漂う塵。動きを減らす設定では描かない。
-export function motes(canvas) {
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+function specks() {
   const random = seeded(19)
-  const dots = Array.from({ length: 46 }, () => ({ x: random(), y: random(), r: .6 + random()*1.7, v: .00012 + random()*.00035, phase: random()*6.3 }))
+  return Array.from({ length: 46 }, () => ({ x: random(), y: random(), r: .6 + random()*1.7, v: .00012 + random()*.00035, phase: random()*6.3 }))
+}
+
+function speck(g, d, x, y, r, time, alpha = 1) {
+  g.fillStyle = 'rgba(255,222,165,' + alpha*(.18 + .22*Math.sin(time/800 + d.phase)) + ')'
+  g.beginPath()
+  g.arc(x, y, r, 0, Math.PI*2)
+  g.fill()
+}
+
+// 解決中の塵。全画面の層を増やさないよう、演出のキャンバスへ直接描く。
+export function drift() {
+  const dots = specks(), still = reduced()
+  return (g, { scale, x:left, y:top }, time) => {
+    if (still) return
+    for (const d of dots) {
+      const rise = d.y - d.v*time
+      const x = ((d.x + Math.sin(time/2400 + d.phase)*.012)*1600 - 200)*scale + left
+      const y = ((rise - Math.floor(rise))*900 - 110)*scale + top
+      // キャンバスの端で切れて見えないように消す。
+      const edge = Math.min(x, 1200 - x, y, 675 - y)/70
+      if (edge > 0) speck(g, d, x, y, d.r*scale, time, Math.min(1, edge))
+    }
+  }
+}
+
+// 宣言中の漂う塵。動きを減らす設定では描かない。
+export function motes(canvas) {
+  const dots = specks()
   let frame = 0, last = 0, g, width = 0, height = 0
   function tick(time) {
     frame = requestAnimationFrame(tick)
-    if (time - last < 33) return
+    // 解決中は隠れている。
+    if (time - last < 33 || !canvas.clientWidth) return
     last = time
     // カメラの倍率は親の変形で反映される。拡大中も描画バッファは作り直さない。
     const box = canvas.parentElement
@@ -168,14 +198,10 @@ export function motes(canvas) {
       d.y -= d.v*33
       if (d.y < -.02) d.y = 1.02
       const x = (d.x + Math.sin(time/2400 + d.phase)*.012)*width
-      g.fillStyle = 'rgba(255,222,165,' + (.18 + .22*Math.sin(time/800 + d.phase)) + ')'
-      g.beginPath()
-      g.arc(x, d.y*height, d.r, 0, Math.PI*2)
-      g.fill()
+      speck(g, d, x, d.y*height, d.r, time)
     }
   }
   return {
-    start() { if (!frame && !matchMedia('(prefers-reduced-motion: reduce)').matches) frame = requestAnimationFrame(tick) },
-    stop() { cancelAnimationFrame(frame); frame = 0; g?.clearRect(0, 0, width, height) }
+    start() { if (!frame && !reduced()) frame = requestAnimationFrame(tick) }
   }
 }

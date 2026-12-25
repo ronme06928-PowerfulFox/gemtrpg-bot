@@ -1,6 +1,9 @@
 import { homes, timeline, sceneAt, mix, smooth } from './scene.mjs'
 import { choreograph, follow } from './pursuit.mjs'
 import { responses, respond } from './responses.mjs'
+import { duel, duelAt, floating, vitalAt } from './duel.mjs'
+import { leadOf } from './arts.mjs'
+import { restOf, runUp, weigh } from './tempo.mjs'
 
 // 左右は陣営固定。pairの値は人物、winnerはその対決内の左右を表す。
 // 比較用の記録は解決済みの順で渡し、映像側で判定や並べ替えをしない。
@@ -47,10 +50,21 @@ export function roundTimeline(style = 'linked', recording) {
     const rollStart = early ? power + 15 - rollFrames : power
     const extension = rollStart + rollFrames - (power + 15)
     const hold = style === 'shatter' ? duels[i].hold : entry.hold ?? 0
-    // 一方攻撃は打ち合いを待たず、出目確定の4コマ後から踏み込む。
-    const cut = recording?.quickSolo && entry.kind === 'solo' ? 24 : 0
-    const contact = power + base.last - base.power - (dash ? 32 : 0) + extension - 26 - cut
+    const contact = power + base.last - base.power - (dash ? 32 : 0) + extension - 26
     const hit = contact + hold + 26
+    if (entry.exchange) {
+      // 走り寄る間に最初の出目を読ませ、以降は記録の数だけ延ばす。
+      // 遠隔は走らないので、目が決まったらすぐに撃つ。
+      const [clash,blow] = entry.far ? [58,39+leadOf(entry.arts[entry.sides[0]])] : recording.paced ? runUp(entry,!i) : [95,97]
+      const level = recording.max && weigh(entry.exchange,recording.max)
+      const play = duel(entry.exchange, { sides:entry.sides, names:entry.names, arts:entry.arts,
+        roll:rollStart, clash:power + clash, blow:power + blow,
+        ...(recording.paced && { pace:restOf(level) }) })
+      matches.push({ ...entry, play, level, base, power, rollFrames, rollStart, extension, quickCamera, hold:0,
+        kind:play.label === '一方攻撃' ? 'solo' : null, winner:play.winner,
+        contact:play.contact, hit:play.last, back:play.back })
+      continue
+    }
     matches.push({ ...entry, ...(compare ? duels[i] : {}), base, power, rollFrames, rollStart, extension,
       quickCamera, hold, contact, hit, back: hit + (entry.kind ? 55 : base.back - base.last) })
     if (entry.kind) {
@@ -67,7 +81,8 @@ export function roundTimeline(style = 'linked', recording) {
     marks.push(['命中' + number, hit])
   }
   const final = matches.at(-1)
-  if (pursuit) return choreograph(matches, transitions, marks, style, recording?.homes)
+  if (pursuit) return Object.assign(choreograph(matches, transitions, marks, style, recording?.homes),
+    { hp:recording?.hp, ids:recording?.ids })
   const end = final.back + final.base.end - final.base.back
   marks.push(['復帰', final.back + 30], ['終了', end])
   return { style, matches, transitions, marks, end }
@@ -121,6 +136,26 @@ function place(s, key, a, bridge) {
   return pose
 }
 
+// 解決記録の打ごとの姿勢・当たり・向きを、共通の追跡に渡す。
+function perform(s, plan, f) {
+  const now = s.play = duelAt(plan,f), { beat, age } = now
+  const blow = beat.type === 'blow', side = blow ? beat.side : beat.winner
+  s.marks = floating(plan,f)
+  s.age = age
+  s.winner = side
+  s.damage = blow ? beat.wounds.filter(w => w.side === 1-side).reduce((n,w) => n + w.amount - w.absorbed,0) : 0
+  for (const [i,a] of s.actors.slice(0,2).entries()) {
+    const { step, lift } = now.sides[i]
+    a.x = 600 - a.dir * (193.75 - step)
+    a.y = 490 - lift
+    a.angle = a.dir * step / (step > 0 ? 970 : 400)
+  }
+  const dir = blow ? s.actors[side].dir : 1
+  const again = blow && plan.beats.filter(b => b.type === 'blow' && b.side === side).indexOf(beat) % 2
+  s.impact = { x:600 + dir*165, y:366, dir, rotation:-.55, flip:again ? -1 : 1, size:beat.finisher || beat.defeat ? 1.22 : 1 }
+  s.slip = beat.evade?.evaded ? Math.max(0,-now.sides[1-side].step) : 0
+}
+
 export function roundAt(t, f) {
   const i = t.transitions.filter(b => f >= b.middle).length
   const m = t.matches[i]
@@ -133,7 +168,8 @@ export function roundAt(t, f) {
   const local = localFrame(m.base, pursuit ? null : bridge, f + delay, m.hit - m.base.last, reset)
   // 枠なしでは接近と離脱を追跡側で描く。共通の斬撃には対決中の姿勢だけを使う。
   const s = sceneAt(m.base, pursuit && t.style !== 'pursuit' ? Math.max(m.base.power, Math.min(m.base.back, local)) : local)
-  if (m.kind) respond(s, m)
+  if (m.play) perform(s, m.play, f)
+  else if (m.kind) respond(s, m)
   // 左右の控えも必ず同じ陣営の人物にする。
   const order = [...m.pair, ...m.before?.map((_,k) => k).filter(k => !m.pair.includes(k)) ?? m.pair.map(key => (key + 2) % 4)]
   if (pursuit) s.actors = order.map((key,id) => id < 2 ? s.actors[id] :
@@ -150,15 +186,17 @@ export function roundAt(t, f) {
     }
   }
   const damageById = order.map(() => 0), bleedById = order.map(() => 0)
-  for (const match of t.matches) {
+  if (m.play) t.hp.forEach((hp,key) => { damageById[key] = hp - vitalAt(t,key,f).hp })
+  else for (const match of t.matches) {
     if (match.hit > f) break
     if (!match.damage) continue
     const key = match.pair[1 - match.winner]
     damageById[key] += match.damage
-    if (!match.kind && !match.recorded) bleedById[key] += 5
+    if (!match.kind) bleedById[key] += 5
   }
   const done = f >= t.matches.at(-1).back
   const frame = { ...s, f, actors, bridge, damageById, bleedById, match: m, index: i, done,
-    next, nextIndex, matches: t.matches, damage: m.damage }
+    next, nextIndex, matches: t.matches, damage: m.play ? s.damage : m.damage,
+    vitals: m.play && m.pair.map(key => vitalAt(t,key,f)) }
   return pursuit ? follow(t, frame, order) : frame
 }

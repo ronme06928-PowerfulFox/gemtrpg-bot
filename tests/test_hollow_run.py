@@ -29,7 +29,7 @@ def dungeon(expedition, monkeypatch):
     monkeypatch.setattr(room_manager, "_save_retry_counts", {})
     monkeypatch.setattr(room_manager, "_schedule_flush", lambda: None)
     for c in state["characters"]:
-        c.update(x=-1, y=-1, hp=60, maxHp=60, mp=10, maxMp=10, states=[], params=[], commands="")
+        c.update(post=None, hp=60, maxHp=60, mp=10, maxMp=10, states=[], params=[], commands="")
     state["party"]["order"] = list("012345")
     for number in (1, 2):
         unit, _ = save("unit", None, {"domain": "hollow", "name": f"試験敵{number}", "hp": 100,
@@ -172,7 +172,7 @@ def test_runtime_battle_and_scaling(dungeon, size, expected_hp):
     scaling = next(b for b in enemy["special_buffs"] if b.get("buff_id") == "Bu-45")
     assert scaling["value"] == 25
     assert resolve_runtime_buff_effect(scaling)["outgoing_damage_multiplier"] == 1.25
-    assert {c["id"] for c in state["characters"] if c["type"] == "ally" and c["x"] >= 0} == set("0123")
+    assert {c["id"] for c in state["characters"] if c["type"] == "ally" and c["post"] is not None} == set("0123")
     if size == 6:
         assert flush_room_state_now(ROOM)
         active_room_states.pop(ROOM)
@@ -191,13 +191,13 @@ def test_reserve_replaces_at_round_start_then_defeat(dungeon):
     choose_map(ROOM, "owner", "HM-01", 1)
     select_node(ROOM, "owner", "n1a", 1)
     roster = {c["id"]: c for c in state["characters"]}
-    position = roster["0"]["x"], roster["0"]["y"]
+    post = roster["0"]["post"]
     for char_id in "0123":
-        roster[char_id].update(hp=0, x=-1, y=-1)
+        roster[char_id].update(hp=0, post=None)
     assert _resolve_complete(state, "owner", 1)
     assert state["round"] == 2
     assert state["hollow"]["run"]["active"][:2] == ["4", "5"]
-    assert (roster["4"]["x"], roster["4"]["y"]) == position
+    assert roster["4"]["post"] == post
     for char_id in "45":
         roster[char_id]["hp"] = 0
     assert _resolve_complete(state, "owner", 2)
@@ -294,6 +294,7 @@ def test_boss_victory_and_last_departure(dungeon, number, floor, missing_map):
     run.update(map=layout, floor=floor - 1)
     layout["current"] = layout["rows"][-2][0]["id"]
     select_node(ROOM, "owner", f"n{floor}a", number)
+    assert [c["id"] for c in state["characters"] if c["type"] == "enemy" and c["post"] == 0] == [state["boss_id"]]
     for char in state["characters"]:
         if char["type"] == "enemy":
             char["hp"] = 0
@@ -326,14 +327,3 @@ def test_boss_victory_and_last_departure(dungeon, number, floor, missing_map):
         assert cleanup_finished_room(ROOM)
         assert Room.query.filter_by(name=ROOM).first() is None
         assert ROOM not in active_room_states
-
-
-def test_line_up_centers_every_other_cell_and_spills_outward():
-    from manager.hollow.floors import line_up
-    chars = [{"id": str(i)} for i in range(8)]
-    line_up(chars[:4], 20, 15, "ally")
-    assert [(c["x"], c["y"]) for c in chars[:4]] == [(6, 4), (6, 6), (6, 8), (6, 10)]
-    line_up(chars[:5], 20, 9, "enemy")
-    assert [(c["x"], c["y"]) for c in chars[:5]] == [(13, 1), (13, 3), (13, 5), (13, 7), (15, 4)]
-    with pytest.raises(ValueError):
-        line_up(chars, 8, 5, "ally")

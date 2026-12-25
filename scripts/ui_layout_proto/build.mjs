@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 const root = new URL('../../', import.meta.url);
 const read = path => readFile(new URL(path, root), 'utf8');
 const cache = async name => JSON.parse(await read(`data/cache/${name}_cache.json`));
-const [samples, skills, catalogCss, commonCss, template, layoutCss, theme, declaration, script] = await Promise.all([
+const [samples, skills, catalogCss, commonCss, template, layoutCss, theme, script] = await Promise.all([
   read('scripts/ui_layout_proto/sample_units.json').then(JSON.parse),
   cache('skills'),
   read('static/css/modules/master_data.css'),
@@ -11,7 +11,6 @@ const [samples, skills, catalogCss, commonCss, template, layoutCss, theme, decla
   read('scripts/ui_layout_proto/page.html'),
   read('scripts/ui_layout_proto/page.css'),
   read('typst_manual/manual_theme.typ'),
-  read('static/js/battle/components/DeclarePanel.js'),
   read('scripts/ui_layout_proto/page.js'),
 ]);
 
@@ -76,9 +75,12 @@ const mix = (color, paper, rate) => '#' + [1, 3, 5].map(at => Math.round(
   parseInt(color.slice(at, at + 2), 16) * rate + parseInt(paper.slice(at, at + 2), 16) * (1 - rate),
 ).toString(16).padStart(2, '0')).join('');
 const gemTokens = gems.map((gem, index) => `--gem-${index}: ${gem.main}; --gem-soft-${index}: ${mix(gem.main, PAPER, .16)};`).join('\n');
-const badgeBlock = declaration.split('const BADGE_COLORS = {')[1].split('};')[0];
-const skillBadges = Object.fromEntries([...badgeBlock.matchAll(/'([^']+)':\s*\{ bg: '(#[\da-f]+)',\s*color: '(#[\da-f]+)'/g)]
-  .map(([, label, bg, color]) => [label, { bg, color }]));
+const skillBadges = {
+  斬撃: {bg: '#daeaf8', color: '#1a5276'}, 打撃: {bg: '#fde8cc', color: '#a04000'}, 貫通: {bg: '#fadbd8', color: '#922b21'},
+  物理: {bg: '#e8daef', color: '#6c3483'}, 魔法: {bg: '#d6eaf8', color: '#1a4d7a'}, 補助: {bg: '#d5f5e3', color: '#1d6a3a'},
+  近接: {bg: '#ebe6e0', color: '#5d4037'}, 遠隔: {bg: '#d0f0f5', color: '#00695c'},
+  '広域-個別': {bg: '#efefef', color: '#555'}, '広域-合算': {bg: '#e8e8e8', color: '#333'},
+};
 const sideBadges = {
   ally: {bg: '#e6f2ff', color: '#245f9b'},
   enemy: {bg: '#ffebea', color: '#9b342f'},

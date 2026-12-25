@@ -1,4 +1,5 @@
 from manager.battle.hidden_passives import reveal_passive
+from manager.battle.skill_names import skill_name_from_commands
 from manager.battle.skill_rules import (
     _collect_skill_tags,
     _infer_mass_type_from_skill_data,
@@ -25,7 +26,8 @@ from manager.battle.enemy_behavior import (
     BEHAVIOR_ON_NO_TARGET_CANCEL,
     normalize_target_candidates,
 )
-from manager.battle.action_slot_mode import is_action_slot_disabled, is_character_deployed, is_round_action_locked
+from manager.battle.action_slot_mode import is_action_slot_disabled, is_round_action_locked
+from manager.battle.lineup import is_deployed
 from manager.character_tags import get_effective_tag_ids
 
 
@@ -57,7 +59,7 @@ def _is_pve_actionable_character(char):
         return False
     if bool(char.get('is_escaped', False)):
         return False
-    return is_character_deployed(char)
+    return is_deployed(char)
 
 def _remove_summoned_characters(state):
     if not isinstance(state, dict):
@@ -115,9 +117,12 @@ def _build_pve_intent_tags(skill_id, target_type='single_slot'):
         'mass_type': mass_type,
     })
 
-def _resolve_skill_display_name(skill_id):
+def _resolve_skill_display_name(skill_id, actor):
     if not skill_id:
         return None
+    own = skill_name_from_commands(actor, skill_id)
+    if own:
+        return own
     skill_data = all_skill_data.get(skill_id, {})
     if not isinstance(skill_data, dict):
         return str(skill_id)
@@ -183,8 +188,7 @@ def _broadcast_pve_round_start_preview_log(state, room, preview_rows, round_valu
         target_label = row.get('target_label') or 'Target'
         skill_id = row.get('skill_id')
         if skill_id:
-            skill_name = _resolve_skill_display_name(skill_id)
-            lines.append(f"{from_label} -> {target_label} / 使用スキル: [{skill_id}] {skill_name}")
+            lines.append(f"{from_label} -> {target_label} / 使用スキル: [{skill_id}] {row['skill_name']}")
         else:
             lines.append(f"{from_label} -> {target_label}")
 
@@ -793,6 +797,7 @@ def _apply_pve_auto_enemy_intents(state, battle_state, room):
                 'from_label': from_label,
                 'target_label': target_label,
                 'skill_id': effective_skill_id,
+                'skill_name': _resolve_skill_display_name(effective_skill_id, actor),
                 'cancel_reason': cancel_reason,
             })
 

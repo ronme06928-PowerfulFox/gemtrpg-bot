@@ -16,7 +16,6 @@ body {
   grid-template-columns: 60px minmax(0,1fr); grid-template-rows: 46px minmax(0,1fr) var(--tray);
   font: 14px "Yu Gothic UI",Meiryo,sans-serif; background: #080f1b; color: #f1f1eb
 }
-body[data-hand=book] { --tray: 0px }
 button, select, input, a { font: inherit; color: inherit; background: #111d2d; border: 1px solid #414e64; border-radius: 5px; padding: 5px 10px; cursor: pointer; text-decoration: none }
 button:hover:enabled, select:hover, a:hover, button:focus-visible { border-color: var(--gold); color: var(--gold) }
 button:disabled { cursor: default; opacity: .45 }
@@ -30,14 +29,10 @@ h1 { color: var(--gold); font: bold 19px var(--serif); letter-spacing: .08em; ma
 header label { display: flex; align-items: center; gap: 4px; color: #cad8e7 }
 header select { padding: 4px 6px; width: auto }
 .check input { accent-color: var(--gold) }
-#modes { display: flex; border: 1px solid #8d7648; border-radius: 6px; overflow: hidden }
-#modes button { border: 0; border-radius: 0; padding: 5px 12px; background: #0e1828 }
-#modes button + button { border-left: 1px solid #514735 }
-#modes [aria-checked=true] { background: linear-gradient(#f3d79c,#d6a95a); color: #1d1a24; font-weight: bold }
 header a { color: var(--gold) }
 
 #dock { grid-area: 2 / 1 / -1 / 2; display: flex; flex-direction: column; align-items: center; padding: 10px 0; gap: 8px; background: #101724; border-right: 1px solid #625742 }
-#dock button { display: grid; place-items: center; padding: 4px; background: #151823; width: 44px; height: 44px }
+#dock > button { display: grid; place-items: center; padding: 4px; background: #151823; width: 44px; height: 44px }
 #dock img { width: 32px; height: 32px }
 #dock hr { width: 70%; border: none; border-top: 1px solid #a08452; margin: 4px 0 }
 #lines[aria-pressed=false] { opacity: .45 }
@@ -63,10 +58,10 @@ header a { color: var(--gold) }
 .slot.invalid { opacity: .5 }
 .slot.aimed { outline: 2px solid #ffdc87; outline-offset: 3px }
 .portrait { width: 100%; height: var(--portrait); display: grid; place-items: end center; pointer-events: none }
-.portrait canvas { height: var(--portrait); max-width: 100%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 5px 5px #040711) }
+.portrait img { height: var(--portrait); max-width: 100%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 5px 5px #040711) }
 .portrait::before { content: ""; position: absolute; bottom: -5px; width: 74%; height: 15px; border: 1px solid var(--team); border-radius: 50%; box-shadow: inset 0 0 10px var(--team), 0 0 10px var(--team); opacity: .45 }
 .chosen .portrait::before { opacity: 1; border-color: var(--gold); box-shadow: inset 0 0 12px var(--gold), 0 0 14px var(--gold) }
-.back .portrait canvas { filter: drop-shadow(0 5px 5px #040711) brightness(.8) saturate(.82) contrast(.94) }
+.back .portrait img { filter: drop-shadow(0 5px 5px #040711) brightness(.8) saturate(.82) contrast(.94) }
 .stats { width: var(--info-w,100%); height: var(--info-h,70px); padding: 3px 6px; border: 0; border-radius: 4px; display: grid; grid-template-rows: 20px 16px 12px 20px; align-items: center;
   background: linear-gradient(90deg,transparent,#050d1deb 9% 91%,transparent); font-size: 12px; text-shadow: 0 1px 3px #000 }
 .stats:hover { background: linear-gradient(90deg,transparent,#0b1a33f2 9% 91%,transparent) }
@@ -87,9 +82,9 @@ header a { color: var(--gold) }
 .states em { position: absolute; left: 0; bottom: -3px; background: #912d3b; color: white; font: bold 9px sans-serif }
 .states .extra { color: var(--gold); padding: 0 4px }
 
-#paths { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 7 }
+#paths { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9 }
 #paths .draft .line { stroke-dasharray: 9 5; animation: flow .7s linear infinite }
-#paths .foe { opacity: .6 }
+#paths .foe { opacity: .75 }
 #paths .foe .line { stroke-dasharray: 3 5 }
 #paths .matched { filter: drop-shadow(0 0 4px #ffbd31a6) }
 @keyframes flow { to { stroke-dashoffset: -28 } }
@@ -137,19 +132,12 @@ body.dragging { user-select: none; cursor: grabbing }
 .mini strong { padding: 0 6px; font: bold 18px/22px Georgia; color: var(--gold) }
 .mini small { display: flex; justify-content: space-between; padding: 0 6px; background: #060e1cbb; font-size: 10.5px; line-height: 19px; color: #e8eff9 }
 .mini small i { font-style: normal; color: #9bdcff }
-.chip { display: grid; grid-template-columns: 4px minmax(0,1fr); grid-template-rows: 17px 13px; column-gap: 6px; align-content: center; height: 36px; flex: none; padding: 0 4px 0 0; overflow: hidden; text-align: left; background: #13213a; border-color: #34425a }
-.chip i { grid-row: 1 / 3; align-self: stretch; background: var(--type) }
-.chip b { font: bold 13.5px/17px var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.chip span { font: bold 11px/13px Georgia; color: var(--gold); white-space: nowrap; overflow: hidden }
-.chip span small { font: 10.5px "Yu Gothic UI"; color: #9bdcff; margin-left: 5px }
-.chip[aria-disabled=true] { opacity: .45; cursor: not-allowed }
 
 /* ---- 扇 ---- */
 #tray { grid-area: 3 / 2; position: relative; z-index: 12; min-width: 0; overflow: clip; border-top: 1px solid #95815c; background: radial-gradient(ellipse at bottom,#293953,#0b1320 80%) }
-body[data-hand=book] #tray { display: none }
 body[data-hand=fan] #tray { display: grid; grid-template-columns: 220px minmax(0,1fr); gap: 10px; padding: 6px 10px 6px 8px }
 .actor { display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-content: center; border-right: 1px solid #4a5468; padding-right: 8px }
-.actor .face canvas, .link-head .face canvas, #book .face canvas { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 50%; border: 2px solid var(--ally); background: #1b2940 }
+.actor .face img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 50%; border: 2px solid var(--ally); background: #1b2940 }
 .actor h3 { margin: 0; font: bold 17px var(--serif); color: var(--ally) }
 .pips { display: flex; gap: 5px; margin: 4px 0 }
 .pip { width: 30px; height: 30px; padding: 0; border-radius: 50%; font: bold 15px Georgia; border-color: var(--ally); position: relative }
@@ -167,45 +155,6 @@ body[data-hand=fan] #tray { display: grid; grid-template-columns: 220px minmax(0
 .cards { position: relative; min-height: 0 }
 .fan .cards p { text-align: center; color: #9fb0c5 }
 .reader { min-height: 0 }
-
-/* ---- 速度の鎖 ---- */
-.links { height: 100%; display: grid; grid-template-columns: repeat(var(--count),minmax(88px,1fr)); gap: 6px; padding: 6px 8px; overflow-x: auto; overflow-y: hidden }
-.link { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px; border: 1px solid #2f3b51; border-radius: 6px; background: #0b1424c9; position: relative }
-.link::before { content: ""; position: absolute; top: 20px; right: -7px; width: 7px; height: 2px; background: #8d7648 }
-.link:last-child::before { display: none }
-.link.on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 14px #f6d79544; background: #14213a }
-.link.done { border-color: #3f7d68 }
-.link-head { display: grid; grid-template-columns: 26px minmax(0,1fr); grid-template-rows: 18px 13px; column-gap: 6px; align-items: center; padding: 0 2px; border: 0; background: none; text-align: left; min-width: 0 }
-.link-head .face { grid-row: 1 / 3 }
-.link-head b { font: bold 18px/18px Georgia; color: #ffefd3 }
-.link.on .link-head b { color: var(--gold) }
-.link-head small { font-size: 11px; color: var(--ally); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.link .chip.chosen { background: color-mix(in srgb,var(--type) 30%,#13213a); border-color: var(--type) }
-.link.done .link-head small::after { content: "　✓"; color: #87e8bf; font-weight: bold }
-.aim { margin-top: -2px; font-size: 11px; color: #ffe3a3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.more { margin-top: auto; padding: 1px 4px; font-size: 11px; color: #9fc4e4; border-color: transparent; background: none; text-align: right }
-
-/* ---- 駒から開く本 ---- */
-#book { position: absolute; z-index: 20; display: grid; grid-template-columns: 1fr 1fr; padding: 10px; border-radius: 6px;
-  background: linear-gradient(90deg,#2b1d12,#5d3d22 1.5%,#2b1d12 3% 97%,#5d3d22 98.5%,#2b1d12); box-shadow: 0 16px 40px #000c, 0 0 0 1px #c49a5a; animation: open .18s ease-out }
-@keyframes open { from { transform: scaleX(.6); opacity: .3 } }
-#book .page { min-height: 0 }
-#book .list { display: grid; grid-template-rows: auto auto auto minmax(0,1fr); gap: 6px; padding: 10px 12px; background: linear-gradient(90deg,#16243a,#1d2e48 92%,#0d1525); border-radius: 4px 0 0 4px; box-shadow: inset -12px 0 14px -10px #000 }
-#book header { display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; align-items: center }
-#book .list h3 { margin: 0; font: bold 17px var(--serif); color: var(--ally) }
-#book .list h3 span { font: bold 13px "Yu Gothic UI"; color: var(--gold) }
-#book .purse { margin: 0 }
-#closeBook { align-self: start; padding: 0 8px }
-#book input { padding: 4px 8px }
-.rows { overflow-y: auto; display: flex; flex-direction: column; gap: 3px; scrollbar-width: thin; scrollbar-color: #8d7648 #0e1626 }
-.row { display: grid; grid-template-columns: 4px minmax(0,1fr) auto 64px; gap: 8px; align-items: center; height: 31px; flex: none; padding: 0 8px 0 0; overflow: hidden; text-align: left; background: #101c30; border-color: #2c3a52 }
-.row i { align-self: stretch; background: var(--type) }
-.row b { font: bold 14px var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.row span { font: bold 13px Georgia; color: var(--gold) }
-.row small { font-size: 11px; color: #9bdcff; text-align: right }
-.row.pick { border-color: #83ecff }
-.row[aria-disabled=true] { opacity: .45; cursor: not-allowed }
-#book .reader .read { border-radius: 0 6px 6px 0; box-shadow: inset 12px 0 14px -10px #6b4a2c99 }
 
 /* ---- 書庫 ---- */
 #library { position: absolute; inset: 0; z-index: 25; display: grid; grid-template-rows: 48px minmax(0,1fr) 38px; background: #07101cf2; padding: 0 14px }
@@ -240,7 +189,6 @@ body[data-hand=fan] #tray { display: grid; grid-template-columns: 220px minmax(0
 
 /* ---- 第9回　層の背景 ---- */
 body[data-backdrop=layers] #board { background: #070b12 }
-body[data-backdrop=flat] #scene, body[data-backdrop=flat] #near { display: none }
 #scene { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; transform-origin: 0 0 }
 #scene .far { position: absolute; inset: -4% -3% 0; background: var(--ruin) center 30%/cover; filter: blur(1.6px) brightness(.6) saturate(.8);
   transform: translate(calc(var(--px,0)*-16px), calc(var(--py,0)*-8px)) scale(1.06); transition: transform .25s ease-out;
@@ -269,25 +217,6 @@ body[data-backdrop=flat] #scene, body[data-backdrop=flat] #near { display: none 
   background: #0c1628f7; border: 1px solid #b69863; border-radius: 6px; box-shadow: 0 10px 24px #000b }
 #compare .panel label { justify-content: space-between; gap: 12px }
 #compare .panel select { min-width: 130px }
-
-/* ---- 第10回　小さな情報の札 ---- */
-body[data-info=card] .stats { padding: 3px 7px 2px; grid-template-rows: 14px 11px 8px 15px; row-gap: 1px; align-items: center;
-  background: #060d1ae6; border: 1px solid color-mix(in srgb,var(--team) 45%,transparent); border-radius: 5px; box-shadow: 0 2px 6px #000a }
-body[data-info=card] .stats:hover { background: #0b1a33f2 }
-body[data-info=card] .name { justify-content: space-between; font-size: 12.5px; line-height: 14px; gap: 4px }
-body[data-info=card] .name span { overflow: hidden; text-overflow: ellipsis }
-body[data-info=card] .name small i { display: none }
-body[data-info=card] .name small::before { content: "◆"; color: var(--gold); font-size: 9px; margin-right: 1px }
-body[data-info=card] .chosen .name::before { margin-right: -2px }
-body[data-info=card] .gauge { position: relative; grid-template-columns: 1fr; gap: 0 }
-body[data-info=card] .gauge b { display: none }
-body[data-info=card] .gauge.hp i { height: 11px; border-radius: 2px }
-body[data-info=card] .gauge.hp span { position: absolute; right: 4px; top: 0; font-size: 10px; line-height: 11px; color: #fff; text-shadow: 0 0 2px #000, 0 0 3px #000 }
-body[data-info=card] .gauge.mp { grid-template-columns: 1fr 38px; gap: 4px; font-size: 9.5px; line-height: 8px; color: #a9cdfa }
-body[data-info=card] .gauge.mp i { height: 4px }
-body[data-info=card] .states { justify-content: flex-start; gap: 2px; font-size: 10.5px }
-body[data-info=card] .states span { padding: 0 2px 0 1px; background: #16243a }
-body[data-info=card] .states img { width: 13px; height: 13px }
 
 /* ---- 第10回　盤面に重ねる手札 ---- */
 body[data-hand=fan][data-tray=over] { --tray: 0px }
@@ -363,7 +292,7 @@ body[data-info=plain] .states img { width: 12px; height: 12px; filter: drop-shad
 
 /* 盤面と手札の文字は選択しない（ドラッグで名前やHPが範囲選択されないように）。 */
 #board, #tray { user-select: none; -webkit-user-select: none }
-#book, #library, #chat, #detail, #states, #skillPop { user-select: text; -webkit-user-select: text }
+#library, #chat, #detail, #states, #skillPop { user-select: text; -webkit-user-select: text }
 
 /* ---- 第13回　人物へ寄るキャラ詳細 ---- */
 .side .page { width: 340px; grid-template-rows: auto 64px auto auto minmax(0,1fr) auto }
@@ -431,9 +360,9 @@ body[data-info=plain] .states img { width: 12px; height: 12px; filter: drop-shad
 
 
 /* ---- 第15回　敵の矢印の切り替え・広い状態の一覧 ---- */
-#foeArrows { display: flex; align-items: center; gap: 2px; margin-left: 8px; padding-left: 10px; border-left: 1px solid #5d5139 }
-#foeArrows span { min-width: 0; margin-right: 4px; font: 12px "Yu Gothic UI",Meiryo,sans-serif; color: #c9d4e3 }
-#foeArrows button { padding: 2px 9px; border-radius: 3px; font-size: 12px; color: #c9d4e3 }
+#foeArrows { display: grid; gap: 3px; width: 54px; margin-top: 4px; padding: 4px 2px; text-align: center; background: #0a1322d9; border: 1px solid #5d5139; border-radius: 6px }
+#foeArrows span { font: 11px/1.3 "Yu Gothic UI",Meiryo,sans-serif; color: #c9d4e3 }
+#foeArrows button { padding: 3px 0; border-color: #4a5468; border-radius: 3px; font-size: 11px; color: #c9d4e3 }
 #foeArrows [aria-checked=true] { background: #ff9a8326; color: #ffb4a2; box-shadow: inset 0 0 0 1px #ff9a8399 }
 #states { background: #0a1220eb; backdrop-filter: blur(3px) }
 #states .conds { grid-template-columns: repeat(auto-fill,minmax(230px,1fr)); gap: 12px 18px; align-items: start }

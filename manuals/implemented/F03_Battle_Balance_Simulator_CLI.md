@@ -9,7 +9,7 @@
 - `scripts/simulate_battle.py`: CLI 入口。引数解析、入力読み込み、出力整形を担当。
 - `manager/sim/battle_runner.py`: ヘッドレス戦闘実行、決定論ダイス、実行時パッチ、味方 intent 自動投入を担当。
 - `manager/sim/preset_loader.py`: ユニット管理の資源、味方/敵編成、ステージから一時 room_state を生成。
-- `manager/sim/positions.py`: 味方・敵を自動配置する。実行時キャラクターは `manager/units/characters.py` で組み立てる。
+- 配置は `manager/battle/lineup.py` の `deploy` を使う（両陣営とも10人まで。超える編成は読み込みで断る）。実行時キャラクターは `manager/units/characters.py` で組み立てる。
 - `manager/battle/battle_result.py`: 全滅に基づく勝敗を判定する。
 - `manager/sim/reporting.py`: レポート dataclass、HP 集計、膠着理由判定、複数試行集計、コンソール整形を担当。
 - `manager/sim/hollow_runner.py` はホロウの遭遇を列挙し、各編成と種類別の測定結果をまとめる。

@@ -23,18 +23,17 @@ const { BoardPresentationCoordinator } = await import('./static/js/battle/core/B
 const board = new BoardPresentationCoordinator({battleStore: store});
 board.initialize();
 store.initialize({room_name: 'old', phase: 'resolve_mass', round: 3,
-  characters: [{id: 'old-token', name: 'Old', x: 1, y: 1}], slots: {s1: {}}, intents: {s1: {}}});
+  characters: [{id: 'old-token', name: 'Old', post: 0}], slots: {s1: {}}, intents: {s1: {}}});
 board.freeze('resolve-flow');
 
 board.resetForRoom();
-store.resetForRoom({room_name: 'new', round: 0, characters: [{id: 'new-token', name: 'New', x: 2, y: 2}]});
+store.resetForRoom({room_name: 'new', round: 0, characters: [{id: 'new-token', name: 'New', post: 0}]});
 
 assert.deepEqual(board.state.characters.map(c => c.id), ['new-token']);
 assert.deepEqual(store.state.characters.map(c => c.id), ['new-token']);
 assert.deepEqual(store.state.slots, {});
 assert.deepEqual(store.state.intents, {});
 assert.equal(store.state.phase, 'select');
-assert.equal(store.state.resolveView.status, 'idle');
 """)
 
 

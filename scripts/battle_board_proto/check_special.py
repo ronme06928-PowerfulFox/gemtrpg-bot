@@ -3,7 +3,9 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
-URL = "http://127.0.0.1:8773/?party="
+from board_url import URL as BASE
+
+URL = BASE + "?party="
 
 
 def exercise(page, width, height):
@@ -22,6 +24,9 @@ def exercise(page, width, height):
         button = loc(f'.cards [data-skill="{name}"]')
         if not button.count():
             page.click("#fanNext")
+        button.hover()
+        assert loc("#pairReadout .pair-skill").count() == 1
+        assert loc("#pairReadout .pair-skill:first-child b").inner_text() == button.locator("b").inner_text()
         button.click()
         if name in ("rain", "sum"):
             assert loc("#paths .matched").count() == 2
@@ -66,7 +71,7 @@ def exercise(page, width, height):
         page.screenshot(path="_local/battle_board_proto/field33.png")
     page.click("#skipFilm")
     before = loc("#steps").inner_text()
-    assert "追加" not in before and "能力補正" not in before and "第2打　HP −15" in before
+    assert "追加" not in before and "能力補正" not in before and "第1打　HP −10" in before and "第2打　HP −13" in before, before
     assert "マッチ" in before and "一方攻撃" in before and "阻止" in before and "引き分け" in before and before.count("蒼天の槍") == 3
     page.click("#replay")
     page.select_option("#filmRate", "3")
@@ -79,11 +84,18 @@ def exercise(page, width, height):
     page.click("#fill")
     page.wait_for_timeout(350)
     assert not loc(".odds, #paths .matched, #paths .foe").count()
-    assert not loc("#sideFoe .page:visible").count()
+    loc(".ally .slot.done").first.hover()
+    assert loc("#pairReadout .pair-skill:first-child").is_visible()
+    assert not loc("#pairReadout .pair-skill:last-child").count()
+    loc(".enemy .slot").first.click(button="right")
+    assert loc("#detail").is_visible() and "非公開" in loc("#detail .kit").inner_text()
+    assert loc("#skillPop").is_hidden() and not loc(".declared-speed").count()
+    page.click("#detail .close")
+    page.wait_for_timeout(450)
     assert "odds" not in calls
     page.click("#resolve")
     page.click("#skipFilm")
-    page.wait_for_selector("#report[open]")
+    page.wait_for_function("document.querySelector('.round').textContent.includes(' 2 ')")
     assert not errors and calls.count("resolve") == 1, (errors, calls)
     print(width, "OK", flush=True)
 

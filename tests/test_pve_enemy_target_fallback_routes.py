@@ -33,8 +33,7 @@ def _room_state(auto_skill=False, show_planned=False):
                 "id": "E1",
                 "type": "enemy",
                 "hp": 100,
-                "x": 1,
-                "y": 1,
+                "post": 0,
                 "is_escaped": False,
                 "flags": {
                     "auto_target_select": True,
@@ -42,8 +41,8 @@ def _room_state(auto_skill=False, show_planned=False):
                     "show_planned_skill": show_planned,
                 },
             },
-            {"id": "A1", "type": "ally", "hp": 100, "x": 1, "y": 1, "is_escaped": False, "flags": {}},
-            {"id": "A2", "type": "ally", "hp": 100, "x": 1, "y": 1, "is_escaped": False, "flags": {}},
+            {"id": "A1", "type": "ally", "hp": 100, "post": 0, "is_escaped": False, "flags": {}},
+            {"id": "A2", "type": "ally", "hp": 100, "post": 0, "is_escaped": False, "flags": {}},
         ],
     }
 

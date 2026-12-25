@@ -10,6 +10,11 @@ from uuid import uuid4
 from scripts.hollow_data_proto.check_app import BASE, api, launch_and_verify, register
 from scripts.hollow_seed import PREFIX
 
+# 盤面に出た題字を、幕の状態と一緒に覚える。
+TITLES = """() => { window.titles = []; new MutationObserver(rows => rows.forEach(row => row.addedNodes.forEach(el =>
+  el.classList?.contains('opening-title') && titles.push([el.textContent, !HollowMap.covering()]))))
+  .observe(document.getElementById('map-viewport'), {childList: true, subtree: true}); }"""
+
 
 def socket_call(page, event, data=None):
     return page.evaluate("""([event, payload]) => new Promise((resolve, reject) => {
@@ -81,6 +86,7 @@ def create_owned(page, name, skill, *, hp=150, strength=100, portrait="男冒険
 
 
 def enter_room(page, title):
+    page.goto("about:blank")   # 前の部屋から続けて入る時も、画面を読み直す
     page.goto(BASE + "/#dungeon")
     page.locator(".dungeon-room").filter(has_text=title).get_by_role("button", name="入る").click()
     page.wait_for_function("socket.connected && !!document.querySelector('#dock-hollow-party')")
@@ -146,8 +152,8 @@ def resolve_round(page, get_state, room):
             return state
         battle = state["battle_state"]
         presentation = battle["resolve"]["presentation"]
-        socket_call(page, "battle_resolve_flow_advance_request", {
-            "room_id": room, "battle_id": battle["battle_id"], "round": round_number,
+        socket_call(page, "battle_resolve_flow_control", {
+            "action": "next", "room_id": room, "battle_id": battle["battle_id"], "round": round_number,
             "expected_step_index": presentation["current_step_index"], "expected_revision": presentation["revision"],
         })
     raise AssertionError("解決表示が完了しません")
@@ -210,8 +216,14 @@ def verify(browser, *, seeded=False):
     floors, fusions = [], []
     duplicated = False
     for floor in range(1, 12):
+        if floor == 1:
+            winner.evaluate(TITLES)
         choose(winner, get_win(), floor)
         battle_seed = get_win()
+        if floor == 1:   # 幕が開いてから、突入・ラウンドの順に1回ずつ
+            winner.wait_for_function("titles.length === 2")
+            winner.wait_for_function("!document.querySelector('.battle-opening')")
+            assert winner.evaluate("titles") == [["戦闘突入", True], ["ROUND 1", True]], winner.evaluate("titles")
         entered = battle_seed["hollow"]["run"]
         if entered["current_event"]["type"] == "merchant":
             command(winner, "hollow_shop", floor=floor, action="leave")
@@ -267,7 +279,7 @@ def verify(browser, *, seeded=False):
             maps.append(selected)
     command(winner, "hollow_retreat")
     retreat = get_win()["hollow"]["run"]["result"]
-    assert retreat == {"floor": 11, "outcome": "RETREAT"}
+    assert (retreat["floor"], retreat["outcome"]) == (11, "RETREAT"), retreat
     assert not api(winner, "GET", "/api/hollow/rooms")["rooms"]
 
     if seeded:
@@ -280,6 +292,7 @@ def verify(browser, *, seeded=False):
     loser = register(browser, "RunLoser" + suffix)
     lose_room = "控えの確認 " + suffix
     get_lose = expedition(loser, lose_room, 6, 1, 0)
+    choose_map(loser, get_lose, 1, 2)
     choose(loser, get_lose(), 1)
     rotations = []
     for _ in range(12):
@@ -291,7 +304,7 @@ def verify(browser, *, seeded=False):
         for outgoing, incoming in zip(before, run["active"]):
             if outgoing != incoming:
                 rotations.append({"round": state["round"], "out": outgoing, "in": incoming})
-    assert run["result"] == {"floor": 1, "outcome": "DEFEAT"}
+    assert (run["result"]["floor"], run["result"]["outcome"]) == (1, "DEFEAT"), run["result"]
     assert len(rotations) == 2 and not api(loser, "GET", "/api/hollow/rooms")["rooms"]
     return {"maps": maps, "floors": floors, "rotations": rotations, "defeat": run["result"], "retreat": retreat,
             "defeat_scaling": {k: run["current_event"][k] for k in ("type", "hp_multiplier", "attack_percent")}}

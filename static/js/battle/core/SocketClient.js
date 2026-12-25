@@ -57,7 +57,7 @@ class SocketClient {
     }
 
     _getRoomName() {
-        return store.get('room_name') || window.currentRoomName || null;
+        return store.get('room_name') || null;
     }
 
     _normalizeIntentTarget(target) {
@@ -128,7 +128,6 @@ class SocketClient {
         });
 
         this._bindCore('battle_round_started', (payload) => {
-            eventBus.emit('battle:round:will-start', payload || {});
             store.setRoundStarted(payload || {});
             eventBus.emit('battle:round:started', payload || {});
         });
@@ -136,39 +135,29 @@ class SocketClient {
         this._bindCore('battle_state_updated', (payload) => {
             intentPerformance.receive(payload, () => {
                 store.applyBattleState(payload || {});
-                eventBus.emit('battle:state:updated', payload || {});
             });
         });
 
         this._bindCore('battle_resolve_ready', (payload) => {
             store.setResolveReady(payload || { ready: true });
-            eventBus.emit('battle:resolve:ready', payload || {});
         });
 
         this._bindCore('battle_phase_changed', (payload) => {
             eventBus.emit('battle:phase:will-change', payload || {});
             store.setPhase((payload || {}).to);
-            eventBus.emit('battle:phase:changed', payload || {});
         });
 
         this._bindCore('battle_resolve_trace_appended', (payload) => {
             const trace = (payload && payload.trace) || [];
             store.appendResolveTrace(trace);
-            eventBus.emit('battle:resolve:trace:appended', payload || {});
-        });
-
-        this._bindCore('battle_resolve_flow_advance', (payload) => {
-            eventBus.emit('battle:resolve:flow:advance', payload || {});
         });
 
         this._bindCore('battle_resolve_presentation_updated', (payload) => {
             store.setResolvePresentation(payload || {});
-            eventBus.emit('battle:resolve:presentation:updated', payload || {});
         });
 
         this._bindCore('battle_round_finished', (payload) => {
             store.setRoundFinished((payload || {}).round);
-            eventBus.emit('battle:round:finished', payload || {});
         });
 
         this._bindCore('battle_error', (payload) => {
@@ -206,22 +195,6 @@ class SocketClient {
     // ---------------------------------------------------------------------
     // Outbound command API
     // ---------------------------------------------------------------------
-
-    /**
-     * トークン移動リクエスト
-     * @param {string} charId - キャラクターID
-     * @param {number} x - X座標
-     * @param {number} y - Y座標
-     */
-    moveToken(charId, x, y) {
-        const roomName = this._getRoomName();
-        this._emit('request_move_token', {
-            room: roomName,
-            charId: charId,
-            x: x,
-            y: y
-        });
-    }
 
     /**
      * スキル宣言リクエスト
@@ -288,32 +261,15 @@ class SocketClient {
         });
     }
 
-    sendResolveConfirm(roomId, battleId) {
-        if (!this._ensureSocket()) {
-            console.warn(`[emit] battle_resolve_confirm skip: socket missing room=${roomId} battle=${battleId}`);
-            return;
-        }
-        const connected = !!this.socket.connected;
-        _battleLog(`[emit] battle_resolve_confirm connected=${connected} room=${roomId} battle=${battleId}`);
-        this.socket.emit('battle_resolve_confirm', {
-            room_id: roomId,
-            battle_id: battleId
-        });
-    }
-
     sendResolveStart(roomName) {
         const payload = roomName ? { room: roomName } : {};
         _battleInfo('[SocketClient] battle_resolve_start', payload);
         return this._emit('battle_resolve_start', payload, '[SocketClient] battle_resolve_start skip: socket missing');
     }
 
-    sendResolveFlowAdvance(payload) {
-        const body = (payload && typeof payload === 'object') ? payload : {};
-        return this._emit(
-            'battle_resolve_flow_advance_request',
-            body,
-            '[SocketClient] battle_resolve_flow_advance_request skip: socket missing'
-        );
+    /** 進行役の操作。payload の action は pause・resume・prev・next・skip。 */
+    sendResolveFlowControl(payload) {
+        return this._emit('battle_resolve_flow_control', payload, '[SocketClient] battle_resolve_flow_control skip: socket missing');
     }
 
     sendResolveFlowClaim(payload) {
@@ -323,20 +279,6 @@ class SocketClient {
             body,
             '[SocketClient] battle_resolve_flow_claim_request skip: socket missing'
         );
-    }
-
-    sendRoundEnd(roomName, expectedRound = null) {
-        const room = roomName || this._getRoomName();
-        if (!room) {
-            console.warn('[SocketClient] request_end_round skip: room missing');
-            return false;
-        }
-        const payload = { room };
-        const normalizedRound = Number(expectedRound);
-        if (Number.isInteger(normalizedRound) && normalizedRound >= 0) {
-            payload.expected_round = normalizedRound;
-        }
-        return this._emit('request_end_round', payload, '[SocketClient] request_end_round skip: socket missing');
     }
 }
 

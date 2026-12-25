@@ -86,13 +86,13 @@
 |---|---|
 | `manager/drill/match.py:calculate_match` は合計威力の分布から勝敗を計算。純粋な勝敗確率と、勝ち＋引き分けの半分を表す `win_rate` は別。`manager/drill/room_odds.py:calculate_room_odds` は実際にマッチする候補について `advantage/win_rate/has_excluded_effects` のみ返す | `events/battle/match_odds_routes.py` → `static/js/battle/components/MatchOdds.js`・`DeclarePanel.js` に各打到達率は現状届かない。純勝率・有利表示・残存率・途中撃破込みの実行率のどれを表示するか区別する。累積火力は同じ合計でも出目の順に依存。全0・同値と候補多数時の応答時間も検証 |
 | `build_power_result_snapshot` は `dice_terms` を種類別に集計。`resolve_auto_single_phase.py` から `resolve_trace_runtime.py:_append_trace` に `rolls` と結果を渡し、`battle_resolve_trace_appended` で配信。段の終了処理も呼ぶ | 1比較を1段として追加すると終了効果が重複し得る。1対決の中に各比較、両者の位置別面数・出目・消滅位置、決着、補正先、各打のHP差分・発動効果を順に残す案。0値の真偽で存在判定しない |
-| `select_resolve_state.py:build_select_resolve_state_payload` は `resolve.trace` を複製。`room_manager.py:save_specific_room_state` は遅延保存。ログには `_build_trace_popup_payload` や `resolve_legacy_log_adapter.py:to_legacy_duel_log_input` による整形がある | 追記と再接続時の全体配信、保存後の復元、チャット詳細を別々に照合する。JSONで0を保持できても新しい位置情報が全経路で残るかは未確認 |
-| `static/js/battle/components/ResolveFlowPanel.js`、`resolve_stage.js`、`resolve_stage_timing.js`、`resolve_flow_fx.js` は段の威力・ダメージ・結果を表示。宝石の数値表示は `value ?? '—'` で0を表示できる | 現状の合計表示では0固定と消滅を識別できない。位置を固定し「0固定」「消滅」を文字でも区別。入場1回で比較→末尾消滅→決着→各打を再生できるか、3対3最大5比較・途中撃破・再接続で確認。計画72・73の試作は本番の根拠に含めない |
+| `select_resolve_state.py:build_select_resolve_state_payload` は `resolve.trace` を複製。`room_manager.py:save_specific_room_state` は遅延保存。ログには `exchange_log.py:step_log` による整形がある | 追記と再接続時の全体配信、保存後の復元、チャット詳細を別々に照合する。JSONで0を保持できても新しい位置情報が全経路で残るかは未確認 |
+| 旧い解決パネル（計画73の73-8で盤面の再生に替わり、なくなった）は段の威力・ダメージ・結果を表示。宝石の数値表示は `value ?? '—'` で0を表示できる | 現状の合計表示では0固定と消滅を識別できない。位置を固定し「0固定」「消滅」を文字でも区別。入場1回で比較→末尾消滅→決着→各打を再生できるか、3対3最大5比較・途中撃破・再接続で確認。計画72・73の試作は本番の根拠に含めない |
 
 ## 6. 次に参照する既存検査
 
 - 威力と消費は `tests/test_power_modifier_framework.py`、`test_d26_fear_consumption.py`、`test_hard_followup_fear.py`、`test_catalog_power.py`。
 - 勝敗と効果は `tests/test_hit_confirmed_and_losses.py`、`test_clash_winner_fp_gain.py`、`test_fissure.py`。
-- 予測と表示は `tests/test_drill_match.py`、`test_battle_match_odds.py`、`test_battle_match_odds_frontend.py`、`test_resolve_stage_frontend.py`。
+- 予測と表示は `tests/test_drill_match.py`、`test_battle_match_odds.py`、`test_battle_match_odds_frontend.py`、`test_duel_frontend.py`、`test_resolve_scenes.py`。
 
 これらは現行の回帰確認先。新案を検証済みという意味ではない。PvEの行動選択（`manager/battle/pve_intent_planner.py`）、コスト・敵HP・行動数・戦闘時間の調整は12種の比較後に扱う。

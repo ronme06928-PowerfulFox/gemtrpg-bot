@@ -16,7 +16,7 @@ from manager.room_manager import (
 from manager.summons.service import process_summon_round_end
 from manager.granted_skills.service import process_granted_skill_round_end
 from manager.battle.skill_rules import _extract_rule_data_from_skill
-from manager.battle.duel_log_utils import skill_name_from_commands
+from manager.battle.skill_names import skill_name_from_commands
 from manager.battle.effect_presentation import snapshot_gains, record_gains
 from manager.status import set_status_value
 from manager.battle.origin_effects import apply_origin_bonus_buffs, get_round_end_origin_recoveries
@@ -70,39 +70,6 @@ def format_skill_name_for_log(skill_id, skill_data, character=None):
 
     # フォールバック: スキルIDのみ
     return skill_id
-
-def format_skill_display_from_command(command_str, skill_id, skill_data, character=None):
-    """
-    Build a highlighted skill display string for battle logs.
-    Priority:
-    1) custom name from character command palette
-    2) explicit [ ... ] section from command string
-    3) fallback to skill id + skill name
-    """
-    custom_name = None
-    if character and skill_id:
-        custom_name = skill_name_from_commands(character, skill_id)
-
-    text = ""
-    if custom_name:
-        text = f"【{skill_id}: {custom_name}】"
-    else:
-        command_text = str(command_str or "")
-        match = re.search(r'【(.*)】', command_text)
-        if match:
-            text = f"【{match.group(1)}】"
-        elif skill_id and skill_data:
-            name = (
-                skill_data.get('デフォルト名称')
-                or skill_data.get('name')
-                or skill_data.get('名称')
-                or '不明'
-            )
-            text = f"【{skill_id}: {name}】"
-        else:
-            return ""
-
-    return f"<span style='color: #d63384; font-weight: bold;'>{text}</span>"
 
 def _safe_int(value, default=0):
     try:

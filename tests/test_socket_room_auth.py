@@ -158,16 +158,16 @@ def test_end_round_rejects_non_member(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Phase B-2: socket_char.request_move_character ownership
+# Phase B-2: socket_char.request_deploy_character
 # ---------------------------------------------------------------------------
 
-def _patch_move(monkeypatch, username, attribute):
+def _patch_deploy(monkeypatch, username, attribute):
     from manager import room_manager
     state, emits = _patch_char(monkeypatch, in_room=True, attribute=attribute)
     state["character_owners"] = {"C_owner": "owner_user"}
     state["characters"] = [
-        {"id": "C_owner", "name": "Hero", "type": "ally", "x": 3, "y": 4},
-        {"id": "C_enemy", "name": "Goblin", "type": "enemy", "x": 5, "y": 6},
+        {"id": "C_owner", "name": "Hero", "type": "ally", "hp": 5, "post": 0},
+        {"id": "C_enemy", "name": "Goblin", "type": "enemy", "hp": 5, "post": None},
     ]
     monkeypatch.setattr(room_manager, "get_room_state", lambda _r: state)
     monkeypatch.setattr(socket_char, "get_user_info_from_sid",
@@ -175,52 +175,51 @@ def _patch_move(monkeypatch, username, attribute):
     return state, emits
 
 
-def _char_pos(state, char_id):
-    char = next(c for c in state["characters"] if c["id"] == char_id)
-    return char["x"], char["y"]
+def _post(state, char_id):
+    return next(c for c in state["characters"] if c["id"] == char_id)["post"]
 
 
-@pytest.mark.parametrize("char_id,x,y", [
-    ("C_owner", 7, 8),
-    ("C_owner", -1, -1),
-    ("C_enemy", 7, 8),
-    ("C_enemy", -1, -1),
+def _deploy(char_id, deployed):
+    socket_char.handle_deploy_character({"room": "room_t", "character_id": char_id, "deployed": deployed})
+
+
+@pytest.mark.parametrize("char_id,deployed", [("C_owner", False), ("C_enemy", True)])
+def test_deploy_rejects_non_owner_player(monkeypatch, char_id, deployed):
+    state, emits = _patch_deploy(monkeypatch, "other_user", "Player")
+    before = _post(state, char_id)
+    _deploy(char_id, deployed)
+    assert _post(state, char_id) == before
+    assert [e[0] for e in emits] == ["character_operation_denied"]
+
+
+@pytest.mark.parametrize("user,attribute,char_id", [
+    ("owner_user", "Player", "C_owner"), ("gm_user", "GM", "C_owner"), ("gm_user", "GM", "C_enemy"),
 ])
-def test_move_character_rejects_non_owner_player(monkeypatch, char_id, x, y):
-    state, emits = _patch_move(monkeypatch, "other_user", "Player")
-    before = _char_pos(state, char_id)
-
-    socket_char.handle_move_character({"room": "room_t", "character_id": char_id, "x": x, "y": y})
-
-    assert _char_pos(state, char_id) == before
-    assert any(e[0] == "move_denied" for e in emits)
+def test_owner_and_gm_can_deploy_and_withdraw(monkeypatch, user, attribute, char_id):
+    state, emits = _patch_deploy(monkeypatch, user, attribute)
+    for deployed in (False, True, False):
+        _deploy(char_id, deployed)
+        assert _post(state, char_id) == (0 if deployed else None)
+    assert not any(e[0] == "character_operation_denied" for e in emits)
 
 
-@pytest.mark.parametrize("x,y", [(7, 8), (-1, -1)])
-def test_move_character_allows_owner(monkeypatch, x, y):
-    state, emits = _patch_move(monkeypatch, "owner_user", "Player")
-
-    socket_char.handle_move_character({"room": "room_t", "character_id": "C_owner", "x": x, "y": y})
-
-    assert _char_pos(state, "C_owner") == (x, y)
-    assert not any(e[0] == "move_denied" for e in emits)
-
-
-@pytest.mark.parametrize("char_id", ["C_owner", "C_enemy"])
-def test_move_character_allows_gm(monkeypatch, char_id):
-    state, emits = _patch_move(monkeypatch, "gm_user", "GM")
-
-    socket_char.handle_move_character({"room": "room_t", "character_id": char_id, "x": -1, "y": -1})
-
-    assert _char_pos(state, char_id) == (-1, -1)
-    assert not any(e[0] == "move_denied" for e in emits)
+def test_deploy_refuses_a_fallen_character_and_a_full_side(monkeypatch):
+    state, emits = _patch_deploy(monkeypatch, "gm_user", "GM")
+    enemy = state["characters"][1]
+    enemy["hp"] = 0
+    _deploy("C_enemy", True)
+    assert enemy["post"] is None and "戦闘不能" in emits[-1][1]["message"]
+    enemy["hp"] = 5
+    state["characters"] += [{"id": f"e{i}", "type": "enemy", "hp": 5, "post": i} for i in range(10)]
+    _deploy("C_enemy", True)
+    assert enemy["post"] is None and "10人まで" in emits[-1][1]["message"]
 
 
 @pytest.mark.parametrize("operation", ["delete", "scale"])
 @pytest.mark.parametrize("char_id", ["C_owner", "C_enemy"])
 def test_character_edit_rejects_non_owner_without_side_effects(monkeypatch, operation, char_id):
     import copy
-    state, emits = _patch_move(monkeypatch, "other_user", "Player")
+    state, emits = _patch_deploy(monkeypatch, "other_user", "Player")
     before = copy.deepcopy(state)
     effects = []
     monkeypatch.setattr(socket_char, "save_specific_room_state", lambda _r: effects.append("save"))
@@ -249,7 +248,7 @@ def _run_character_edit(operation, char_id):
     ("gm_user", "GM", "C_enemy"),
 ])
 def test_character_edit_allows_authorized_user(monkeypatch, operation, username, attribute, char_id):
-    state, emits = _patch_move(monkeypatch, username, attribute)
+    state, emits = _patch_deploy(monkeypatch, username, attribute)
     effects = []
     monkeypatch.setattr(socket_char, "save_specific_room_state", lambda _r: effects.append("save"))
     monkeypatch.setattr(socket_char, "broadcast_state_update", lambda _r: effects.append("update"))
@@ -277,7 +276,7 @@ def test_character_edit_rejects_non_member_before_loading_state(monkeypatch, ope
 
 @pytest.mark.parametrize("operation", ["delete", "scale"])
 def test_character_edit_missing_character_does_nothing(monkeypatch, operation):
-    state, emits = _patch_move(monkeypatch, "gm_user", "GM")
+    state, emits = _patch_deploy(monkeypatch, "gm_user", "GM")
     effects = []
     monkeypatch.setattr(socket_char, "save_specific_room_state", lambda _r: effects.append("save"))
     monkeypatch.setattr(socket_char, "broadcast_state_update", lambda _r: effects.append("update"))

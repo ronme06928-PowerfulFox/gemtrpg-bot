@@ -55,7 +55,7 @@ def _is_actor_control_allowed(room, actor_id, sid, user_info):
     return is_authorized_for_character(room, actor_id, username, attribute)
 
 
-def _is_declare_panel_preview_only(data):
+def _is_preview_only(data):
     if not isinstance(data, dict):
         return False
     commit_raw = data.get('commit', False)
@@ -66,7 +66,7 @@ def _is_declare_panel_preview_only(data):
     if commit:
         return False
     prefix = str(data.get('prefix', '') or '').strip().lower()
-    return prefix.startswith('declare_panel_') or prefix.startswith('declare_compare_')
+    return prefix.startswith('declare_canopy_')
 
 
 def _require_combat_active(room, sid):
@@ -89,7 +89,7 @@ def on_request_skill_declaration(data):
     if not _require_combat_active(room, sid):
         return
     actor_id = data.get('actor_id')
-    allow_preview_only = _is_declare_panel_preview_only(data)
+    allow_preview_only = _is_preview_only(data)
     if (not allow_preview_only) and (not _is_actor_control_allowed(room, actor_id, sid, user_info)):
         if sid:
             socketio.emit(

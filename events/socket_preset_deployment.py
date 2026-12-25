@@ -14,11 +14,13 @@ from extensions import socketio, user_sids
 from events.preset_deployment_access import catalog_request_context
 from manager.room_access import GM_ROLES
 from manager.battle.common_manager import _get_round_transition_lock
+from manager.battle.preparation import show
 from manager.units.runtime import deployment_store, get_record
 from manager.preset_deployment import (
     PresetDeploymentError,
     apply_deployment,
     build_deployment_catalog,
+    enemy_lineup,
     normalize_deployment_request,
     preview_deployment,
 )
@@ -115,6 +117,8 @@ def _uses_hollow_resources(deployment, hollow):
     if any(row and get_record(hollow, side + "_formation", row["record_id"])
            for side, row in deployment.get("formations", {}).items()):
         return True
+    if any(get_record(hollow, "character", row["unit_id"]) for row in deployment.get("enemy_lineup") or []):
+        return True
     return any(get_record(hollow, "character", row["record_id"])
                for row in deployment.get("characters", []))
 
@@ -123,7 +127,9 @@ def _emit_queue(context, *, summary=None):
     entries = _queue(context["state"])
     if entries:
         hollow = deployment_store(domain="hollow")
-        entries = [row for row in entries if not _uses_hollow_resources(row["deployment"], hollow)]
+        store = deployment_store(domain="session")
+        entries = [{**row, "enemies": enemy_lineup(row["deployment"], store)}
+                   for row in entries if not _uses_hollow_resources(row["deployment"], hollow)]
     socketio.emit("encounter_queue", {
         "room": context["room"], "entries": entries, "summary": summary,
     }, to=request.sid)
@@ -139,10 +145,8 @@ def _encounter(context, encounter_id):
 def _deployment_payload(context, src):
     encounter_id = src.get("encounter_id")
     if not encounter_id:
-        payload = src.get("deployment") if isinstance(src.get("deployment"), dict) else src
-        return payload
-    row = _encounter(context, encounter_id)
-    return {**row["deployment"], "center": src.get("center")}
+        return src.get("deployment") if isinstance(src.get("deployment"), dict) else src
+    return _encounter(context, encounter_id)["deployment"]
 
 
 @socketio.on("request_encounter_queue")
@@ -162,11 +166,13 @@ def handle_encounter_save(data):
         _emit_error("invalid_name", "遭遇名は1〜120文字で指定してください。")
         return
     with _mutation_lock:
+        store = deployment_store(domain="session")
         try:
             payload = _deployment_payload(context, {"deployment": data.get("deployment") or {}})
-            deployment = normalize_deployment_request({**payload, "center": None})
-            summary = preview_deployment(context["state"], deployment, deployment_store(domain="session"),
-                                         **_manager_context(context))
+            deployment = normalize_deployment_request(payload)
+            if deployment["enemy_lineup"] == enemy_lineup({**deployment, "enemy_lineup": None}, store):
+                deployment["enemy_lineup"] = None
+            summary = preview_deployment(context["state"], deployment, store, **_manager_context(context))
             encounter_id = data.get("encounter_id")
             row = _encounter(context, encounter_id) if encounter_id else None
         except PresetDeploymentError as ex:
@@ -184,6 +190,10 @@ def handle_encounter_save(data):
         }
         entries = _queue(context["state"])
         context["state"]["encounter_queue"] = [updated if item is row else item for item in entries] if row else [*entries, updated]
+        prep = context["state"].get("battle_prep")
+        if prep and prep["encounter_id"] == updated["id"]:
+            show(context["state"], updated, store, prep["reveal"])
+            broadcast_state_update(context["room"])
         save_specific_room_state(context["room"])
         _emit_queue(context, summary=summary)
 
@@ -198,6 +208,9 @@ def handle_encounter_delete(data):
         remaining = [row for row in entries if row["id"] != data.get("encounter_id")]
         if len(remaining) != len(entries):
             context["state"]["encounter_queue"] = remaining
+            if (context["state"].get("battle_prep") or {}).get("encounter_id") == data.get("encounter_id"):
+                context["state"]["battle_prep"] = None
+                broadcast_state_update(context["room"])
             save_specific_room_state(context["room"])
         _emit_queue(context)
 
@@ -312,15 +325,16 @@ def handle_preset_deployment_apply(data):
 
 
 def _apply(context, src):
+    """敵と味方を登場させる。今回の呼び出しで登場したら True を返す。"""
     operation_id = str(src.get("operation_id") or "").strip()
     if not operation_id or len(operation_id) > 128:
         _emit_error("invalid_operation_id", "配置操作IDが不正です。")
-        return
+        return False
     cached = _cached_operation(context["room"], operation_id, context["state"])
     if cached is not None:
         cached["duplicate"] = True
         socketio.emit("preset_deployment_applied", cached, to=request.sid)
-        return
+        return False
     try:
         payload = _deployment_payload(context, src)
         expected_unplaced = src.get("expected_unplaced")
@@ -334,11 +348,11 @@ def _apply(context, src):
         )
     except PresetDeploymentError as ex:
         _emit_error(ex.code, ex.message, refresh_required=ex.refresh_required)
-        return
+        return False
     except Exception:
         logger.exception("preset deployment apply failed: room=%s", context["room"])
         _emit_error("apply_failed", "配置を確定できませんでした。")
-        return
+        return False
 
     if src.get("encounter_id"):
         _encounter(context, src["encounter_id"])["done"] = True
@@ -360,3 +374,4 @@ def _apply(context, src):
     )
     _emit_queue(context)
     socketio.emit("preset_deployment_applied", response, to=request.sid)
+    return True

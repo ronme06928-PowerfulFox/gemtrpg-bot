@@ -1,22 +1,19 @@
 import json
-import re
 import subprocess
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
+
 
 def _select(presentation, live_store, legacy, same_object=False):
-    source = Path("static/js/visual/visual_map.js").read_text(encoding="utf-8")
-    match = re.search(r"window\.selectBoardRenderState = function[\s\S]+?\n\};", source)
-    assert match, "selectBoardRenderState not found"
     script = f"""
-const window = {{}};
-{match.group(0)}
+const {{ pickState }} = await import('./static/js/battle/board/board_state.js');
 const live = {json.dumps(live_store)};
 const presentation = {"live" if same_object else json.dumps(presentation)};
-const picked = window.selectBoardRenderState(presentation, live, {json.dumps(legacy)});
+const picked = pickState(presentation, live, {json.dumps(legacy)});
 process.stdout.write(JSON.stringify(picked ? picked.name : null));
 """
-    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=30)
+    result = subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert result.returncode == 0, result.stdout + result.stderr
     return json.loads(result.stdout)
 

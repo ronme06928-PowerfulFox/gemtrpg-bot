@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { timeline, sceneAt } from './scene.mjs'
+import { damagePosition, readings, reserveVisibility, sceneAt, timeline } from './scene.mjs'
 
 for (const mode of ['C', 'B', 'A']) {
   for (const enemy of [false, true]) {
@@ -57,7 +57,10 @@ test('接触前に刃が顔へ上がらず、吹き飛びの間も数値欄が�
       const s = sceneAt(t, t.last + age)
       const target = s.actors[1 - s.winner]
       const fx = s.impact
-      assert.ok(Math.abs(target.x - fx.labelX) >= 181)
+      const label = damagePosition(target,fx.dir,age)
+      assert.ok((label.x-target.x)*fx.dir >= target.h*.35)
+      assert.ok(Math.abs(label.x-target.x) < target.h*.65)
+      assert.ok(label.y < target.y-target.h*.5)
       assert.ok(fx.y - 80 * Math.sin(fx.rotation) - 90 * Math.cos(fx.rotation) > 315)
       if (age === 0) assert.ok(Math.abs(target.x - fx.x) <= 40)
     }
@@ -86,4 +89,28 @@ test('勝者は打ち合った位置を保ち、そのまま斬り抜く', () =>
       assert.deepEqual(at(0), at(7))
     }
   }
+})
+
+test('数字・技名・HPと重なる控えだけが、出ている間だけ退く', () => {
+  const target = { x:812, y:487, h:267 }
+  const at = (age,more) => readings({ damage:7, impact:{dir:1}, winner:0, actors:[null,target], match:{}, age, window:0, ...more })
+  const reserve = { x:960, y:470, h:267 }
+  const seen = (age,actor=reserve,more) => reserveVisibility(actor,at(age,more))
+  assert.equal(seen(-12),1)
+  assert.equal(seen(10),0)
+  assert.equal(seen(80),1)
+  assert.equal(seen(10,{...reserve,x:560}),1)
+  assert.equal(seen(10,{...reserve,y:180}),1)
+
+  // 技名・ダイスとHPは、数字の出ない時も読ませる。
+  const actors = [{dir:1},{dir:-1}], labels = [{x:406,y:110,alpha:1},{x:794,y:110,alpha:1}]
+  const open = readings({ damage:0, age:-90, actors, match:{}, window:1, labels })
+  assert.equal(reserveVisibility({x:387,y:640,h:180},open),0)
+  assert.equal(reserveVisibility({x:806,y:240,h:180},open),0)
+  assert.equal(reserveVisibility({x:70,y:480,h:150},open),1)
+  // 一方攻撃は、技のない側の見出しに座標がない。
+  const solo = readings({ damage:0, age:-90, actors, match:{}, window:1, labels:[{alpha:0,y:0},labels[1]] })
+  assert.equal(reserveVisibility({x:387,y:640,h:180},solo),0)
+  const closed = readings({ damage:0, age:-90, actors, match:{}, window:0, labels:labels.map(l => ({...l,alpha:0})) })
+  assert.equal(reserveVisibility({x:387,y:640,h:180},closed),1)
 })

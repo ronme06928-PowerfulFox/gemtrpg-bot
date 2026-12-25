@@ -1,0 +1,265 @@
+/* 盤面の駒。頭上に速度のスロット、中央に立ち絵、足元に情報を置く。 */
+.map-token {
+  --team: var(--ui-piece-other);
+  --plate: var(--ui-piece-plate-other);
+}
+
+.map-token[data-side="ally"] { --team: var(--ui-piece-ally); --plate: var(--ui-piece-plate-ally); }
+.map-token[data-side="enemy"] { --team: var(--ui-piece-enemy); --plate: var(--ui-piece-plate-enemy); }
+
+/* 立ち絵。足元を枠の下端にそろえ、背の分は上へ伸ばす。 */
+.piece-portrait {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--piece-portrait);
+  display: grid;
+  grid-template: 100% / 100%; /* 絵が枠より広くても、中央を足元にそろえる */
+  place-items: end center;
+}
+
+.piece-portrait::before {
+  content: "";
+  position: absolute;
+  bottom: -6px;
+  width: 78%;
+  height: 16px;
+  border: 1px solid var(--team);
+  border-radius: 50%;
+  box-shadow: inset 0 0 10px var(--team), 0 0 10px var(--team);
+  opacity: .5;
+}
+
+.piece-portrait img {
+  position: relative;
+  width: auto;
+  height: 100%;
+  max-width: calc(var(--piece-portrait) * 1.19);
+  object-fit: contain;
+  object-position: bottom;
+  filter: drop-shadow(0 5px 5px var(--ui-piece-ink));
+}
+
+/* 立て札。金の縁の中に絵か頭文字を入れ、下に台座を敷く。 */
+.piece-portrait[data-kind="plate"]::after,
+.piece-portrait[data-kind="initial"]::after {
+  content: "";
+  position: absolute;
+  bottom: -6px;
+  width: calc(var(--piece-portrait) * .82);
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ui-piece-frame);
+  z-index: -1;
+}
+
+.piece-portrait[data-kind="plate"] img,
+.piece-initial {
+  position: relative;
+  box-sizing: border-box;
+  width: calc(var(--piece-portrait) * .7);
+  height: 100%;
+  border: 4px solid transparent;
+  border-radius: calc(var(--piece-portrait) * .35) calc(var(--piece-portrait) * .35) 9px 9px;
+  background: linear-gradient(var(--plate), var(--plate)) padding-box, var(--ui-piece-frame) border-box;
+}
+
+.piece-portrait[data-kind="plate"] img { object-fit: cover; object-position: center; }
+
+.piece-initial {
+  display: grid;
+  place-items: center;
+  color: var(--ui-piece-fp);
+  font: calc(var(--piece-portrait) * .35) "Zen Antique", "Yu Mincho", serif;
+}
+
+.piece-portrait[data-kind="plate"],
+.piece-portrait[data-kind="initial"] { isolation: isolate; }
+
+/* 陣営の色を、札の下側と足元に出す。 */
+.piece-portrait[data-kind="plate"]::before,
+.piece-portrait[data-kind="initial"]::before {
+  z-index: 1;
+  bottom: 4px;
+  width: calc(var(--piece-portrait) * .7 - 8px);
+  height: 25%;
+  border: 0;
+  border-radius: 0 0 5px 5px;
+  background: linear-gradient(transparent, var(--team));
+  box-shadow: none;
+  opacity: .6;
+}
+
+.map-token.is-boss .piece-name::before { content: "♛ "; color: var(--ui-piece-fp); }
+
+/* 戦闘準備の操作 */
+.map-token.is-movable { cursor: grab; touch-action: none; }
+.map-token.is-held { z-index: 20 !important; cursor: grabbing; opacity: .85; }
+
+.map-token:is(.is-picked, .is-held) .piece-portrait {
+  filter: drop-shadow(0 0 3px var(--ui-piece-fp)) drop-shadow(0 0 9px var(--ui-piece-fp));
+}
+
+.prep-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.prep-bar > span { flex: 1; min-width: 0; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+
+.prep-bar[hidden] { display: none; }
+
+.map-token.is-back .piece-portrait { filter: brightness(.8) saturate(.82) contrast(.94); }
+.map-token.is-low .piece-portrait img { filter: drop-shadow(0 5px 5px var(--ui-piece-ink)) brightness(.77); }
+.map-token.is-disabled .piece-portrait img,
+.map-token.is-disabled .piece-initial { filter: grayscale(1) brightness(.78); }
+
+/* 足元の情報 */
+.piece-info {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  display: grid;
+  grid-template: 15px 7px 11px 13px / minmax(0, 1fr) auto auto;
+  column-gap: 4px;
+  align-items: center;
+  width: var(--piece-info);
+  transform: translateX(-50%);
+  transform-origin: 50% 0;
+  color: var(--ui-piece-text);
+  text-shadow: 0 0 3px var(--ui-piece-ink), 0 1px 2px var(--ui-piece-ink), 0 0 6px var(--ui-piece-ink);
+}
+
+.piece-hp, .piece-mp { display: contents; }
+
+.piece-name {
+  grid-area: 1 / 1;
+  overflow: hidden;
+  color: var(--team);
+  font: 13px/15px "Zen Antique", "Yu Mincho", serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.piece-bar {
+  --bar: var(--ui-piece-hp);
+  grid-area: 2 / 1;
+  height: 6px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, var(--bar) var(--fill, 0%), var(--ui-piece-empty) 0);
+  box-shadow: 0 0 0 1px var(--ui-piece-ink), 0 1px 3px var(--ui-piece-ink);
+}
+
+.is-low .piece-hp .piece-bar { --bar: var(--ui-piece-hp-low); }
+.piece-mp .piece-bar { --bar: var(--ui-piece-mp); grid-area: 3 / 1; height: 4px; }
+
+.piece-number, .piece-fp {
+  font: 900 11px/11px Cinzel, Cambria, serif;
+  text-align: right;
+}
+
+.piece-mp .piece-number { grid-area: 3 / 2; color: var(--ui-piece-mp-text); }
+.piece-fp { grid-area: 3 / 3; color: var(--ui-piece-fp); }
+.piece-fp::before { content: "◆"; margin-right: 1px; font-size: 8px; }
+
+/* HPの数字。縁の上に、同じ数字の金の塗りを重ねる。 */
+.piece-hp .piece-number {
+  --paint: var(--ui-piece-number);
+  --edge: var(--ui-piece-number-edge);
+  --glow: var(--ui-piece-number-glow);
+  position: relative;
+  grid-area: 1 / 2 / 3 / 4;
+  color: var(--edge);
+  font-size: 20px;
+  line-height: 21px;
+  text-shadow: none;
+  -webkit-text-stroke: 3px var(--edge);
+  filter: drop-shadow(0 0 3px var(--glow));
+}
+
+.is-low .piece-hp .piece-number,
+.piece-hp .piece-number.is-hit {
+  --paint: var(--ui-piece-hurt);
+  --edge: var(--ui-piece-hurt-edge);
+  --glow: var(--ui-piece-hurt-glow);
+}
+
+.piece-hp .piece-number::before {
+  content: attr(data-n);
+  position: absolute;
+  inset: 0;
+  color: transparent;
+  -webkit-text-stroke: 0;
+  background: linear-gradient(112deg, transparent 42%, var(--ui-fx-white) 49% 52%, transparent 59%) 130% 0 / 320% 100% no-repeat, var(--paint);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.piece-hp .piece-number::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  width: 11px;
+  height: 11px;
+  background: var(--ui-fx-white);
+  clip-path: polygon(50% 0, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 43%);
+  opacity: 0;
+}
+
+.piece-hp .piece-number.is-hit { animation: piece-shake .3s linear; }
+.piece-hp .piece-number:is(.is-hit, .is-healed)::before { animation: piece-shine .55s ease-out; }
+/* この星が消えたら、揺れと光の印を外す（piece.js）。 */
+.piece-hp .piece-number:is(.is-hit, .is-healed)::after { animation: piece-star .6s .1s ease-out; }
+
+@keyframes piece-shake {
+  0% { transform: translateX(-3px) scale(1.2); }
+  17% { transform: translateX(2.1px) scale(1.14); }
+  33% { transform: translateX(-1.4px) scale(1.09); }
+  50% { transform: translateX(.8px) scale(1.05); }
+  67% { transform: translateX(-.4px) scale(1.02); }
+  100% { transform: none; }
+}
+
+@keyframes piece-shine {
+  from { background-position: 130% 0, 0 0; }
+  to { background-position: -60% 0, 0 0; }
+}
+
+@keyframes piece-star {
+  0%, 100% { opacity: 0; transform: scale(.2); }
+  40% { opacity: 1; transform: scale(1.9) rotate(30deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .piece-hp .piece-number.is-hit,
+  .piece-hp .piece-number::before { animation: none !important; }
+  .piece-hp .piece-number::after { visibility: hidden; }
+}
+
+.piece-states {
+  grid-area: 4 / 1 / 5 / 4;
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  font: bold 10px/13px "Yu Gothic UI", "Meiryo", sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.piece-state { position: relative; display: inline-flex; align-items: center; gap: 1px; }
+.piece-state img { width: 13px; height: 13px; border-radius: 50%; }
+.piece-state i { font-style: normal; }
+.piece-state .is-up { color: var(--ui-piece-up); }
+.piece-state .is-down { color: var(--ui-piece-down); }
+
+.piece-state em {
+  position: absolute;
+  bottom: -3px;
+  left: 0;
+  padding: 0 1px;
+  background: var(--ui-piece-mark);
+  font: bold 8px/9px sans-serif;
+  text-shadow: none;
+}

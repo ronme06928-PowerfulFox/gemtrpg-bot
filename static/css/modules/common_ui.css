@@ -1,15 +1,8 @@
 /* === Design Tokens === */
 :root {
-    /* 背景 */
-    --bg-dark:       #222222;
-    --bg-dark-mid:   #2e2e3a;
-    --bg-light:      #f8f9fa;
-    --bg-modal:      #ffffff;
-
-    /* アクセント: Gold=物理・主要操作 / Cyan=魔法・情報 / Indigo=モーダル主要ボタン */
+    /* アクセント: Gold=物理・主要操作 / Cyan=魔法・情報 */
     --accent-gold:   #c8a84b;
     --accent-cyan:   #26c6da;
-    --accent-indigo: #4f46e5;
 
     /* 機能色 */
     --color-hp:      #28a745;
@@ -19,13 +12,11 @@
     --color-neutral: #6c757d;
 
     /* テキスト */
-    --text-on-dark:  #e8e8e8;
     --text-on-light: #333333;
 
     /* 角丸 */
     --radius-btn:    6px;
     --radius-card:   8px;
-    --radius-badge:  12px;
 }
 
 /* === ボタン種別 === */
@@ -84,132 +75,6 @@ button:disabled,
     opacity: 0.45;
     cursor: not-allowed;
     filter: none;
-}
-
-/* === 共通UIコンポーネント === */
-
-/* --- スキル詳細表示 --- */
-.skill-detail-display {
-    margin-top: 10px;
-    padding: 8px;
-    background: var(--bg-light);
-    border: 1px solid #dee2e6;
-    border-radius: 4px;
-    font-size: 0.85em;
-    max-height: 150px;
-    overflow-y: auto;
-}
-
-.skill-detail-header {
-    margin-bottom: 5px;
-    padding-bottom: 5px;
-    border-bottom: 1px dashed #ccc;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-}
-
-.skill-badge {
-    display: inline-block;
-    padding: 2px 6px;
-    border-radius: 10px;
-    font-size: 0.8em;
-    font-weight: bold;
-    color: white;
-}
-
-.badge-category {
-    background-color: var(--accent-cyan);
-}
-
-.badge-distance {
-    background-color: var(--color-neutral);
-}
-
-.badge-attribute {
-    background-color: var(--color-fp);
-    color: #333;
-}
-
-.skill-desc-section {
-    margin-top: 4px;
-}
-
-.skill-desc-label {
-    font-weight: bold;
-    color: #495057;
-    font-size: 0.9em;
-}
-
-.skill-desc-text {
-    margin-left: 5px;
-    white-space: pre-wrap;
-    color: var(--text-on-light);
-}
-
-/* --- バー (HP/MP etc) --- */
-.bar-container {
-    width: 100%;
-    height: 6px;
-    background-color: #e9ecef;
-    border-radius: 3px;
-    margin-top: 4px;
-    overflow: hidden;
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1);
-}
-
-.bar-fill {
-    height: 100%;
-    transition: width 0.3s ease-in-out;
-}
-
-.hp-fill {
-    background-color: var(--color-hp);
-}
-
-.mp-fill {
-    background-color: var(--color-mp);
-}
-
-.fp-fill {
-    background-color: var(--color-fp);
-}
-
-/* --- ステータスアイコン --- */
-.status-icon-img {
-    width: 24px;
-    height: 24px;
-    object-fit: contain;
-    vertical-align: middle;
-    margin-right: 4px;
-    border-radius: 4px;
-    filter: drop-shadow(0px 1px 2px rgba(0, 0, 0, 0.3));
-}
-
-.token-debuff-item {
-    display: flex;
-    align-items: center;
-    background: #fff;
-    border: 1px solid #ddd;
-    padding: 2px 6px;
-    border-radius: 15px;
-    font-size: 0.9em;
-    font-weight: bold;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-}
-
-.arrow-icon {
-    font-size: 1.2em;
-    margin-right: 4px;
-    line-height: 1;
-}
-
-.arrow-up {
-    color: var(--color-hp);
-}
-
-.arrow-down {
-    color: var(--color-danger);
 }
 
 /* 管理画面・使い方ページの紙テーマ。既存画面の配色は上のトークンを使う。 */
@@ -440,54 +305,71 @@ button:disabled,
   --ui-gem-facet: rgba(255, 255, 255, .55);
 }
 
-/* Resolve stage (plan 57). */
-[data-theme="stage"] {
-  --ui-page: #090d14;
-  --ui-bg: #101721;
-  --ui-soft: #19222f;
-  --ui-line: #303b48;
-  --ui-text: #eeeae0;
-  --ui-sub: #939caa;
-  --ui-gold: #d2b780;
-  --ui-gold-strong: #74603e;
-  --ui-ally: #007bff;
-  --ui-enemy: #dc3545;
-  --ui-stage-ally-deep: #102e53;
-  --ui-stage-enemy-deep: #4c1b29;
-  --ui-stage-bg: #0d121b;
-  --ui-stage-glow: #263446;
-  --ui-stage-black: #000;
-  --ui-stage-white: #fff;
-  --gem-stage-neutral: #6d737c;
-  --ui-stage-body-font: 'Zen Antique', 'Yu Mincho', serif;
-  --ui-stage-label-font: 'Yu Gothic UI', 'Meiryo', sans-serif;
-  --ui-stage-intro-title: #ffe0a4;
-  --ui-stage-intro-caption: #ffd58a;
-  --ui-stage-intro-border: #ffd878;
-  --ui-stage-intro-top: #141826;
-  --ui-stage-intro-bottom: #201208;
-  --ui-stage-intro-glow: #ffb44e;
-  --ui-stage-intro-shadow: #301c06;
-}
-
 /* Effects can also appear in the map, chat, or standalone previews. */
 :root {
+  /* 盤面の駒。数字の塗りは、上から光・地・影・照り返し・縁の光の順。 */
+  --ui-piece-ally: #57d6ff;
+  --ui-piece-enemy: #ff7a5c;
+  --ui-piece-other: #d5dae6;
+  --ui-piece-ink: #050d1d;
+  --ui-piece-empty: #364256;
+  --ui-piece-hp: #69e9bd;
+  --ui-piece-hp-low: #ff7a62;
+  --ui-piece-mp: #6caeff;
+  --ui-piece-mp-text: #b9dcff;
+  --ui-piece-fp: #ffdc8c;
+  --ui-piece-text: #fff5df;
+  --ui-piece-up: #8ff6cb;
+  --ui-piece-down: #ff9686;
+  --ui-piece-mark: #912d3b;
+  --ui-piece-number: linear-gradient(#fffbe2 18%, #ffe08a 42%, #b8741f 54%, #ffd571 62%, #fff0b8 82%);
+  --ui-piece-number-edge: #2a1606;
+  --ui-piece-number-glow: #ffbf4a77;
+  --ui-piece-hurt: linear-gradient(#ffe9d8 18%, #ff9d73 42%, #a32a18 54%, #ff7a52 62%, #ffd0b0 82%);
+  --ui-piece-hurt-edge: #2b0806;
+  --ui-piece-hurt-glow: #ff4b2b99;
+  --ui-piece-frame: linear-gradient(135deg, #fff0bd, #a97b2f 45%, #f0d28a 70%, #7f581f);
+  --ui-piece-plate-ally: #182e4c;
+  --ui-piece-plate-enemy: #482733;
+  --ui-piece-plate-other: #2c3340;
+  /* 盤面の背景・矢印・天幕 */
+  --ui-opening-veil: linear-gradient(#02040a, #050a16 60%, #02040a);
+  --ui-opening-shade: #030812e6;
+  --ui-opening-gold: linear-gradient(#fffbe2 22%, #ffe08a 44%, #b8741f 56%, #ffd571 66%, #fff0b8 82%);
+  --ui-board-ground: #0e1219;
+  --ui-board-vignette: #0006;
+  --ui-board-pillar: #04070c;
+  --ui-board-match-line: #ffe346;
+  --ui-board-ally-line: #7de8f9;
+  --ui-board-enemy-line: #ff9a83;
+  --ui-board-line-edge: #071323aa;
+  --ui-board-canopy: linear-gradient(90deg, #0a2033f7, #0b1627fa 42% 58%, #2a1420f7);
+  /* 手札 */
+  --ui-hand-ground: #070e1df5;
+  --ui-hand-shade: #080f1dcc;
+  --ui-hand-plate: #0b1628;
+  --ui-hand-page: #24324a;
+  --ui-hand-drop: #02050dbd;
+  --ui-hand-edge: #c6a36c;
+  --ui-hand-sub: #b4c2d4;
+  --ui-hand-card: linear-gradient(115deg, #f4dfb4, #fff5dd 52%, #efd39f);
+  --ui-hand-ink: #362318;
+  --ui-hand-cost: #153e61;
+  --ui-hand-short: #921f23;
+  --ui-hand-pick: #53e1ff;
+  --ui-hand-done: #235344;
+  --ui-hand-even: #493015;
+  --ui-hand-physical: #efb384;
+  --ui-hand-magic: #d2afff;
+  --ui-hand-guard: #91d5ff;
+  --ui-hand-evade: #90efd7;
+  --ui-hand-assist: #d2e596;
   --ui-fx-damage: #ff4444;
   --ui-fx-heal: #44ff44;
   --ui-fx-mp-cost: #4488ff;
   --ui-fx-mp-heal: #00ccff;
   --ui-fx-state: #ff44ff;
-  --ui-fx-win: #ffd56b;
-  --ui-fx-ally: #ff7373;
   --ui-fx-white: #fff;
-  --ui-fx-neutral: #e9e7df;
-  --ui-fx-self: #cf95ff;
-  --ui-fx-crystal: #bfe8ff;
-  --ui-fx-shadow: #101322;
-  --ui-fx-attack-enemy-edge: #ff9d2e;
-  --ui-fx-attack-ally-edge: #ff2f55;
-  --ui-fx-attack-neutral-edge: #a9b4c8;
-  --ui-fx-attack-smoke: #282430;
   --gem-fx-gold: #ffe08a;
   --gem-fx-blue: #bfe8ff;
   --gem-fx-pink: #ff9cc4;
@@ -498,26 +380,8 @@ button:disabled,
   --gem-fx-outline: #0a0e1c;
   --gem-fx-ally-team: #007bff;
   --gem-fx-enemy-team: #dc3545;
-  --ui-fx-roll-shadow: #1c202e;
   --ui-fx-black: #000;
-  --ui-fx-roll-highlight: #fff8d9;
-  --ui-fx-roll-text: #fff6d0;
-  --ui-fx-damage-text: #ffe6a6;
-  --ui-fx-damage-shadow: #171323;
-  --ui-fx-dice-shadow: #332a20;
-  --ui-fx-ko-crack: #cdefff;
-  --ui-fx-ko-facet: #d6f0ff;
-  --ui-fx-ko-glint: #effbff;
-  --ui-fx-bleed: #cc0000;
-  --ui-fx-thorns: #228b22;
-  --ui-fx-rupture: #08f500;
-  --ui-fx-fissure: #8a2be2;
   --ui-fx-menu-border: #ccc;
   --ui-fx-menu-active: #ff9800;
   --ui-fx-menu-text: #fff3e0;
-  --ui-fx-bleed-shadow: #8b0000;
-  --ui-fx-thorns-shadow: #006400;
-  --ui-fx-rupture-shadow: #ff8c00;
-  --ui-fx-banner-bg: #141826;
-  --ui-fx-banner-glow: #ffc83c;
 }

@@ -17,6 +17,7 @@ from manager.room_manager import (
 from manager.game_logic import process_battle_start, process_skill_effects
 from manager.battle.combat_session import mark_combat_arrival
 from manager.battle.common_manager import _get_round_transition_lock
+from manager.battle.lineup import MAX_POSTS, deploy, is_deployed, withdraw
 from manager.battle.speed import SPEED_STYLE_LABEL, SPEED_STYLES, get_speed_style
 from manager.status import get_status_value, set_status_value
 from manager.buffs.apply import apply_buff
@@ -291,84 +292,42 @@ def handle_reflect_session_results(data):
     }, to=request.sid)
 
 
-@socketio.on('request_move_character')
-def handle_move_character(data):
+@socketio.on('request_deploy_character')
+def handle_deploy_character(data):
     room = data.get('room')
     char_id = data.get('character_id')
-    x = data.get('x')
-    y = data.get('y')
-    ts = data.get('ts') # Timestamp for sync logic
-
-    if not room or not char_id:
+    deployed = data.get('deployed')
+    from manager.practice_rooms import is_practice
+    if not room or not char_id or not isinstance(deployed, bool) or is_practice(room):
         return
     if not _require_in_room(room):
         return
-
-    # 座標のバリデーション（簡易）
-    if x is None or y is None:
-        return
-
     state = get_room_state(room)
     char = next((c for c in state["characters"] if c.get('id') == char_id), None)
-
-    if not char:
+    if not char or is_deployed(char) == deployed:
         return
+
+    def deny(message):
+        emit('character_operation_denied', {'message': message}, to=request.sid)
 
     user_info = get_user_info_from_sid(request.sid)
-    username = user_info.get("username", "System")
     if not is_authorized_for_character(
-        room, char_id, username, user_info.get("attribute", "Player"), user_id=user_info.get("user_id") or ""
+        room, char_id, user_info.get("username", "System"), user_info.get("attribute", "Player"),
+        user_id=user_info.get("user_id") or ""
     ):
-        emit('move_denied', {'message': '権限がありません。'})
-        return
+        return deny('このキャラクターを操作する権限がありません。')
     if state.get("play_mode") == "hollow":
         from manager.hollow.run import can_place_character
-        if not can_place_character(state, char, x, y):
-            emit('move_denied', {'message': '遠征中は配置を変更できません。'})
-            return
+        if not can_place_character(state, char, deployed):
+            return deny('遠征中は配置を変更できません。')
+    if not deployed:
+        withdraw(char)
+    elif char.get('hp', 0) <= 0:
+        return deny('戦闘不能のキャラクターは配置できません。')
+    elif not deploy(state, char):
+        return deny(f'盤面に並べられるのは、味方・敵とも{MAX_POSTS}人までです。')
 
-    # ★ Server-Side Sync Check
-    current_ts = char.get('last_move_ts', 0)
-    # リクエストにTSが含まれていて、かつ現在のTSより古い(または同じ)場合は無視
-    # (ネットワーク遅延で順番が前後した場合の対策)
-    if ts is not None and current_ts is not None:
-         if ts < current_ts:
-             print(f"[Sync] Ignored old move request for {char.get('name')}: Req({ts}) < Cur({current_ts})")
-             return
-
-    old_x = char.get('x', -1)
-    old_y = char.get('y', -1)
-    char['x'] = x
-    char['y'] = y
-    if state.get("play_mode") == "hollow":
-        from manager.hollow.run import remember_position
-        remember_position(state, char)
-    char['active_round'] = 0 # reset active state
-
-    if ts:
-         char['last_move_ts'] = ts
-
-    # ログ出力（必要に応じて）
-    print(f"[MOVE] Room:{room}, Char:{char.get('name')} -> ({x}, {y}) by {username}")
-
-    # 状態更新をブロードキャスト (Legacy Full Update)
-    # broadcast_state_update(room)
-
-    if old_x < 0 or old_y < 0 or x < 0 or y < 0:
-        # ★ Placement/Dropout (Creation or Removal) -> Full Update
-        # 未配置からの配置、または盤外へのドロップ（撤退）は
-        # DOM生成・削除やリスト更新が必要なため、フルステート更新を行う
-        broadcast_state_update(room)
-    else:
-        # ★ Moving (Existing Token) -> Differential Update
-        # 部屋全体には "移動した" 事実と座標だけを送る
-        socketio.emit('character_moved', {
-            'character_id': char_id,
-            'x': x,
-            'y': y,
-            'last_move_ts': ts if ts else 0
-        }, to=room)
-
+    broadcast_state_update(room)
     save_specific_room_state(room)
 
 

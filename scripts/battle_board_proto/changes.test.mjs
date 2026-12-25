@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { changeSequence, changeAt } from './changes.mjs'
 
 test('倒れた時点と再整列を分け、任意の再生位置で同じ人物だけを表示する', () => {
-  const t = { reform:400, matches:[{pair:[0,1],hit:100,winner:1,damage:6}] }
+  const t = { reform:400, matches:[{play:{vitals:{0:[{at:-1,hp:5},{at:100,hp:0}]}}}] }
   const events = ['down','phase','reinforce','summon','reserve'].map((kind,id) => ({kind,id}))
   const seq = changeSequence(t,[{id:0,hp:5},{id:1,hp:240}],events)
   assert.equal(seq[0].at,100)

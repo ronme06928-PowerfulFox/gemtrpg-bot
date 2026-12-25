@@ -13,7 +13,7 @@ def test_combat_boundary_handles_summons_and_entangle_without_touching_resources
     state = {"characters": [actor, *summons], "combat_phase": "ready" if transition == "start" else "active",
              "character_owners": {"owner": "User", "summon1": "User", "summon2": "User"},
              "battle_state": {"slots": {"old": {}}, "resolve": {}}, "timeline": [{"char_id": "summon1"}]}
-    before = {key: actor[key] for key in ("hp", "mp", "FP", "x", "y")}
+    before = {key: actor[key] for key in ("hp", "mp", "FP", "post")}
     result = start_combat_session(state, "GM") if transition == "start" else conclude_combat_session(state, "GM", "VICTORY")
     assert result
     assert [c["id"] for c in state["characters"]] == (["owner", "summon1", "summon2"] if transition == "start" else ["owner"])

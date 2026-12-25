@@ -1,7 +1,7 @@
 // Real DOM/RAF smoke fixture; the transport and server duration are synthetic.
 import { store } from '../../static/js/battle/core/BattleStore.js';
 import { socketClient } from '../../static/js/battle/core/SocketClient.js';
-import { declarePanel } from '../../static/js/battle/components/DeclarePanel.js';
+import { renderHand, setupHand } from '../../static/js/battle/board/hand.js';
 
 const handlers = new Map();
 const slots = {
@@ -9,7 +9,7 @@ const slots = {
   b: { slot_id: 'b', actor_id: 'enemy', team: 'enemy', initiative: 8 },
 };
 const characters = [
-  { id: 'ally', name: '合成の味方', type: 'ally', hp: 10, mp: 10, states: [], params: [], special_buffs: [] },
+  { id: 'ally', name: '合成の味方', type: 'ally', commands: '【probe 合成スキル】', hp: 10, mp: 10, states: [], params: [], special_buffs: [] },
   { id: 'enemy', name: '合成の敵', type: 'enemy', hp: 10, mp: 10, states: [], params: [], special_buffs: [] },
 ];
 window.currentUserAttribute = 'GM';
@@ -40,10 +40,11 @@ window.socket = {
 };
 socketClient.initialize();
 store.initialize({ room_id: 'synthetic', battle_id: 'synthetic', round: 1, phase: 'select', characters, slots, intents: {}, timeline: ['a', 'b'] });
-declarePanel.initialize();
+setupHand();
+store.subscribe(renderHand);
 document.getElementById('probe-run').onclick = () => {
   window.GemDicePerf.start();
-  store.setDeclare({ sourceSlotId: 'a', targetSlotId: 'b', targetType: 'single_slot', skillId: 'probe', mode: 'idle', calc: null });
+  store.setDeclare({ sourceSlotId: 'a', targetSlotId: 'b', skillId: 'probe', editing: true });
   socketClient.sendIntentPreview('synthetic', 'synthetic', 'a', 'probe', { type: 'single_slot', slot_id: 'b' });
   const refresh = () => {
     const result = window.GemDicePerf.report();

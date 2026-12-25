@@ -7,7 +7,7 @@ const canvas = $('canvas'), ctx = canvas.getContext('2d')
 const sample = $('#sample'), play = $('#play'), seek = $('#seek')
 const art = BOARD_IMAGES.map(src => Object.assign(new Image(), {src}))
 const people = [{id:'a',name:'リュカ'}, {id:'b',name:'遺跡の番兵'}]
-const fx = renderer(canvas,art,null,false,25).effects
+const fx = renderer(canvas,art,null,false,true).effects
 const stage = {
   homes:[[342,490,210],[858,490,210]],
   draw(s) {

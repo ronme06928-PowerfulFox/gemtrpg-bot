@@ -13,19 +13,9 @@
   <!-- trial -->
   <label>味方<select id="allyCount" aria-label="味方の人数"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option></select></label>
   <label>敵<select id="enemyCount" aria-label="敵の人数"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option></select></label>
-  <div id="modes" role="radiogroup" aria-label="手札の形">
-    <button data-hand="fan" aria-checked="true" role="radio">扇</button>
-    <button data-hand="chain" aria-checked="false" role="radio">速度の鎖</button>
-    <button data-hand="book" aria-checked="false" role="radio">駒から開く本</button>
-  </div>
   <details id="compare">
     <summary>見比べ</summary>
     <div class="panel">
-      <label>立ち絵<select id="size"><option value="tiny" selected>極小</option><option value="small">小（第11回）</option><option value="medium">中（第10回）</option><option value="large">大（第9回）</option></select></label>
-      <label>情報<select id="info"><option value="plain">枠なし</option><option value="card">小さな札（第10回）</option><option value="band">帯（第9回）</option></select></label>
-      <label>手札<select id="trayStyle"><option value="over">盤面に重ねる</option><option value="band">帯（第9回）</option></select></label>
-      <label>陣形<select id="formation"><option value="depth">奥行き</option><option value="tier">段差（第8回）</option></select></label>
-      <label>背景<select id="backdrop"><option value="layers">層</option><option value="flat">一枚絵（第8回）</option></select></label>
       <label>技の数<select id="count"><option value="30">30 技</option><option value="100">100 技</option><option value="500">500 技</option></select></label>
       <label class="check"><input type="checkbox" id="boxes">余白を表示</label>
     </div>
@@ -39,6 +29,7 @@
   <hr>
   <button id="openLibrary" title="書庫（全部の技）"><img src="dock:dock-glossary-icon" alt="書庫"></button>
   <button id="lines" title="矢印表示" aria-pressed="true"><img src="dock:dock-arrow-toggle-icon" alt="矢印表示"></button>
+  <div id="foeArrows" role="radiogroup" aria-label="敵の狙いの矢印"><span>敵の狙い</span><button role="radio" data-foes="hover" aria-checked="true">触れた時</button><button role="radio" data-foes="all" aria-checked="false">全部</button></div>
   <button disabled title="効果音（配置見本）"><img src="dock:dock-sound-toggle-icon" alt="効果音"></button>
 </aside>
 <main id="board">
@@ -52,7 +43,6 @@
   <svg id="paths" aria-hidden="true"></svg>
   <div id="camera" aria-label="視点">
     <button id="zoomOut" aria-label="縮小">−</button><span id="zoomLevel">100%</span><button id="zoomIn" aria-label="拡大">＋</button><button id="zoomFit">全体</button>
-    <div id="foeArrows" role="radiogroup" aria-label="敵の狙いの矢印"><span>敵の狙い</span><button role="radio" data-foes="hover" aria-checked="true">触れた時</button><button role="radio" data-foes="all" aria-checked="false">全部</button></div>
   </div>
   <div id="context">
     <span id="hint" role="status"></span>
@@ -61,7 +51,6 @@
     <button id="commit"></button>
     <button id="advance"></button>
   </div>
-  <section id="book" hidden aria-label="技の本"></section>
   <section id="library" hidden aria-label="書庫"></section>
   <aside id="chat" hidden>
     <div class="channel"><b>ルームログ</b><button id="closeChat" aria-label="チャットを閉じる">×</button></div>

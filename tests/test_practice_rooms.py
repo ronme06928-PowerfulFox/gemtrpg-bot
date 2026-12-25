@@ -62,8 +62,8 @@ def test_private_memory_only_and_rebuilds_characters(app):
     state=get_room_state(name)
     assert state['characters'][0]['hp']==20
     assert state['characters'][1]['hp']==30
-    # 25マス四方のマップの真ん中の列に、左右対称に置く。
-    assert [(c['x'],c['y']) for c in state['characters']]==[(10,12),(14,12)]
+    # 味方も敵も1人なので、どちらも先頭の番号に立つ。
+    assert [c['post'] for c in state['characters']]==[0,0]
     assert resolve_room_role('me',name)=='gm'
     assert resolve_room_role('other',name) is None
     assert resolve_room_role('admin',name,app_admin=True) is None
@@ -198,9 +198,9 @@ def test_reserved_names_and_whole_room_overwrite_are_rejected(app):
     assert c.get('/load_room',query_string={'name':name}).status_code==200
 
 
-def test_log_limit_never_archives_and_placement_stays_fixed(app,monkeypatch):
+def test_log_limit_never_archives_and_placement_stays_fixed(app):
     from manager.room_manager import trim_room_logs_with_archive
-    from manager.battle.common_manager import move_token_logic
+    from events.socket_char import handle_deploy_character
     from manager.log_archive import get_archived_room_logs
     from models import RoomLogArchive
     name=create(app).json['room_name']
@@ -211,7 +211,8 @@ def test_log_limit_never_archives_and_placement_stays_fixed(app,monkeypatch):
     assert get_archived_room_logs(name)==[]
     assert RoomLogArchive.query.count()==0
     before=copy.deepcopy(state['characters'])
-    move_token_logic(name,'practice_0',8,8,'me','GM')
+    assert [char['post'] for char in before]==[0,0]
+    handle_deploy_character({'room':name,'character_id':'practice_0','deployed':False})
     assert state['characters']==before
 
 

@@ -41,7 +41,6 @@ const scenario = process.argv[2];
 if (scenario === 'wiring') {
   const { socketClient } = await import('../../static/js/battle/core/SocketClient.js');
   const { store } = await import('../../static/js/battle/core/BattleStore.js');
-  const { declarePanel } = await import('../../static/js/battle/components/DeclarePanel.js');
   const handlers = new Map();
   socket.on = (name, callback) => handlers.set(name, callback);
   window.socket = socket;
@@ -51,8 +50,7 @@ if (scenario === 'wiring') {
     setTimer: recorder.setTimer, clearTimer: recorder.clearTimer, makeId: recorder.makeId,
   });
   let renders = 0;
-  declarePanel._render = () => { renders++; now += 3; };
-  declarePanel.initialize();
+  const leave = store.subscribe(() => intentPerformance.render(() => { renders++; now += 3; }));
   window.GemDicePerf.start();
   socketClient.sendIntentCommit('private-room', 'battle', 'source', 'private-skill', { type: 'none' });
   const row = sent.at(-1);
@@ -62,12 +60,12 @@ if (scenario === 'wiring') {
   now = 30; ack(row);
   const result = window.GemDicePerf.report().samples[0];
   assert.equal(result.status, 'complete');
-  assert.equal(result.declare_panel_ms, 3);
-  assert.equal(renders, 2);
+  assert.equal(result.hand_ms, 3);
+  assert.equal(renders, 1);
   assert.equal(store.state._intent_perf, undefined);
   assert.ok(!JSON.stringify(window.GemDicePerf.report()).includes('private-'));
   window.GemDicePerf.stop();
-  declarePanel.destroy();
+  leave();
 } else if (scenario === 'disabled') {
   send();
   assert.equal(sent[0].length, 2);
@@ -92,7 +90,7 @@ if (scenario === 'wiring') {
     const result = recorder.report().samples[0];
     assert.equal(result.status, 'complete');
     assert.equal(result.store_dispatch_ms, 5);
-    assert.equal(result.declare_panel_ms, 3);
+    assert.equal(result.hand_ms, 3);
     assert.equal(result.send_to_state_ms, 20);
     assert.equal(result.receive_to_frame_ms, 20);
     assert.equal(result.rtt_ms, scenario === 'ordered' ? 50 : 15);

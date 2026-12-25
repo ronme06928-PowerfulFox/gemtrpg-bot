@@ -2,7 +2,6 @@ import random
 
 from manager.dice_roller import roll_dice
 from manager.game_logic import (
-    build_power_result_snapshot,
     calculate_skill_preview,
     process_skill_effects,
 )
@@ -68,26 +67,10 @@ def test_preview_supports_base_and_match_power_lanes(sample_actor, sample_target
     assert int(pb["total_flat_bonus"]) == 7
 
 
-def test_roll_breakdown_and_snapshot(monkeypatch):
+def test_roll_breakdown(monkeypatch):
     monkeypatch.setattr(random, "randint", lambda _a, _b: 4)
     roll = roll_dice("10+1d6-3")
 
     assert int(roll["total"]) == 11
     assert int(roll["breakdown"]["dice_total"]) == 4
     assert int(roll["breakdown"]["constant_total"]) == 7
-
-    preview = {
-        "power_breakdown": {
-            "final_base_power": 10,
-            "total_flat_bonus": -3,
-            "physical_correction": 0,
-            "magical_correction": 0,
-            "dice_stat_correction": 0,
-        }
-    }
-    snapshot = build_power_result_snapshot(preview, roll)
-
-    assert int(snapshot["base_power_after_mod"]) == 10
-    assert int(snapshot["dice_power_after_roll"]) == 4
-    assert int(snapshot["flat_power_bonus"]) == -3
-    assert int(snapshot["final_power"]) == 11
