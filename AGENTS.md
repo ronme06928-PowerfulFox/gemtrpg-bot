@@ -160,6 +160,11 @@ python app.py --db _local/agent_db/gemtrpg.db   # 無ければ空のDBを作り�
 - `_local/playtest/` はユーザーの試遊の記録なので、エージェントは片付けで消さない。
 - 繰り返し使う検査は使い捨てにせず `scripts/` に置く（例：`scripts/check_ruby_clearance.py`）。
 
+## 素材・アイコンとコミットの手引き
+
+- 外の素材（アイコン・音・フォント）を使う時や、小さなアイコンを作る時は、先に [素材の探し方とアイコンの作り方](manuals/asset_and_icon_guide.md) を読む。大きさの確認は `python scripts/icon_lab/sheet.py <SVG>...`。
+- 作業フォルダに別の作業の未コミットの変更がある時は、[自分の分だけをコミットする手順](manuals/operations/shared_checkout_commit.md) に従う。
+
 ## ドキュメント（manuals/）
 
 - `manuals/implemented/` の仕様書は **A〜F 系統のファイルで管理**する（詳細は `manuals/README.md`）。

@@ -10,7 +10,7 @@
 このディレクトリは以下の系統で管理します。
 - `implemented/`: 実装済み仕様の正本
 - `planned/`: 未実装・検討中の計画
-- `operations/`: 運用・デプロイ手順書（例: `account_system_deploy_runbook.md`）
+- `operations/`: 運用・デプロイ手順書（例: `account_system_deploy_runbook.md`）。作業が混ざったフォルダでのコミットは [shared_checkout_commit.md](operations/shared_checkout_commit.md)
 - `projects/`: 継続的に取り組む常設プロジェクト。番号付きの機能計画とは別に、目的・課題・判断・検証結果を管理する。
 - `typst/`: 上記MD文書のTypst（PDF）版。共有テーマ `typst/lib/theme.typ`。詳細は `typst/README.md`
 
@@ -25,6 +25,7 @@
 - [planning_process.md](planning_process.md): 計画策定と一問一答の進め方
 - [module_size_policy.md](module_size_policy.md): Pythonモジュール行数制限の運用
 - [ui_design_decision_log.md](ui_design_decision_log.md): 実装済み画面のデザイン判断・再利用候補・例外を蓄積する覚書
+- [asset_and_icon_guide.md](asset_and_icon_guide.md): 外の素材の探し方・ライセンスと出典、小さなアイコンと派生の作り方・確かめ方、参考サイトの使いどころ
 
 ---
 
