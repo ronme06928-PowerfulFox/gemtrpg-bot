@@ -40,6 +40,7 @@ const context = {
   },
   alert: () => { alerts++; },
   EventBus: { on: () => {} },
+  ExplorationCheck: { receive() {}, hold: () => false },
 };
 context.window = context;
 vm.createContext(context);

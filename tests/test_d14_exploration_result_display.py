@@ -1,30 +1,19 @@
-from types import SimpleNamespace
-
 import pytest
 
-from events import socket_exploration
+from manager import exploration_roll
+from manager.exploration_check import new_check, request_log, roll_for
 
 
-@pytest.mark.parametrize("difficulty,result", [(8, "SUCCESS"), (9, "FAILURE"), (0, None)])
-def test_exploration_status_uses_allowed_markup_and_escapes_user_text(monkeypatch, difficulty, result):
-    monkeypatch.setattr(socket_exploration, "request", SimpleNamespace(sid="sid"))
-    monkeypatch.setattr(socket_exploration, "is_sid_in_room", lambda *_args: True)
-    monkeypatch.setattr(socket_exploration, "get_room_state", lambda _room: {
-        "characters": [{"id": "C", "name": '<img src=x onerror="alert(1)">'}],
-    })
-    monkeypatch.setattr(socket_exploration.random, "randint", lambda *_args: 3)
-    logs = []
-    monkeypatch.setattr(socket_exploration, "broadcast_log", lambda _room, message, kind: logs.append((message, kind)))
-    socket_exploration.handle_exploration_roll({
-        "room": "room_t", "char_id": "C", "skill_name": "<strong>test</strong>",
-        "skill_level": 2, "dice_count": 2, "difficulty": difficulty,
-    })
-    message, kind = logs[0]
-    assert kind == "dice_roll"
+@pytest.mark.parametrize("difficulty,result", [(8, "SUCCESS"), (9, "FAILURE"), (None, None)])
+def test_exploration_status_uses_allowed_markup_and_escapes_the_name(monkeypatch, difficulty, result):
+    char = {"id": "C", "name": '<img src=x onerror="alert(1)">', "params": {"鑑定": 2}}
+    state = {"characters": [char]}
+    monkeypatch.setattr(exploration_roll, "randint", lambda *_args: 3)
+    check = new_check(state, {"char_ids": ["C"], "skill": "鑑定", "dice_count": 2, "difficulty": difficulty})
+    message, _ = roll_for(check, char)
     assert "2d6(6) + Lv2 = 8" in message
-    assert "<span" not in message
-    assert "<img" not in message and "<strong>test</strong>" not in message
-    assert "&lt;img" in message and "&lt;strong&gt;test" in message
+    for text in (message, request_log(state, check)[0]):
+        assert "<img" not in text and "&lt;img" in text
     if result:
         assert f"<strong>【{result}】</strong>" in message
     else:

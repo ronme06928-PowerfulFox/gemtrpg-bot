@@ -6,9 +6,6 @@ if (!window.ExplorationDock) {
 }
 
 (function (scope) {
-    // 探索パラメータ定数
-    const EXPLORATION_PARAMS = ['五感', '採取', '本能', '鑑定', '対話', '尋問', '諜報', '窃取', '隠密', '運動', '制作', '回避'];
-
     function renderExplorationDock(dock, isGM) {
         if (!dock.querySelector('#dock-exploration-roll-icon') ||
             isGM !== Boolean(dock.querySelector('#dock-to-battle-btn'))) {
@@ -16,7 +13,7 @@ if (!window.ExplorationDock) {
             if (isGM) {
                 explore.append(createDockButton('dock-background-icon', '背景変更', openExplorationBgPicker, 'image-picker-modal'));
             }
-            explore.append(createDockButton('dock-exploration-roll-icon', '探索判定', openExplorationRollModal, 'exp-roll-modal'));
+            explore.append(createDockButton('dock-exploration-roll-icon', '探索判定', openExplorationCheckWindow, 'exp-roll-modal'));
 
             const character = createDockGroup('キャラ');
             character.id = 'dock-character-group';
@@ -84,165 +81,6 @@ if (!window.ExplorationDock) {
         } else {
             window.showAppNotice("画像ピッカーが見つかりません", {kind: 'error'});
         }
-    }
-
-    // --- 探索判定モーダル ---
-    function isSelectableCharacterForExplorationRoll(char) {
-        if (!char) return false;
-
-        const hp = Number(char.hp || 0);
-        if (!Number.isFinite(hp) || hp <= 0) return false;
-
-        if (!isPlacedCharacter(char)) return false;
-
-        if (!!char.is_summoned) {
-            const mode = String(char.summon_duration_mode || '').toLowerCase();
-            if (mode === 'duration_rounds') {
-                const remaining = Number(char.remaining_summon_rounds);
-                if (Number.isFinite(remaining) && remaining <= 0) return false;
-            }
-        }
-
-        return true;
-    }
-
-    function openExplorationRollModal() {
-        // キャラクター選択 -> 技能選択 -> 難易度設定 -> ロール
-        const modalHtml = `
-            <div id="exp-roll-modal" class="modal-backdrop" style="display:flex;">
-                <div class="modal-content" style="width:450px; border-radius:12px; overflow:hidden; padding:0; display:flex; flex-direction:column;">
-
-                    <div class="modal-header" style="padding: 15px 20px; display:flex; justify-content:space-between; align-items:center;">
-                        <div style="display:flex; align-items:center;">
-                            <span data-heading-icon style="font-size: 1.5em; margin-right: 10px;">🎲</span>
-                            <h3 style="margin:0; font-size: 1.2em;">探索判定</h3>
-                        </div>
-                        <button id="exp-roll-close" style="width: 30px; height: 30px; border-radius: 50%; cursor:pointer; font-size:1.2em; display:flex; align-items:center; justify-content:center;">×</button>
-                    </div>
-
-                    <div style="padding: 25px;">
-
-                        <div style="margin-bottom:20px;">
-                            <label style="display:block; font-weight:bold; color:var(--ui-sub); margin-bottom:5px;">キャラクター</label>
-                            <select id="exp-roll-char-select" style="width:100%; padding:10px; border:1px solid var(--ui-control); border-radius:6px; background:var(--ui-input-bg); font-size:1em;">
-                                <!-- Options populated by JS -->
-                            </select>
-                        </div>
-
-                        <div style="margin-bottom:20px;">
-                            <label style="display:block; font-weight:bold; color:var(--ui-sub); margin-bottom:5px;">使用技能</label>
-                            <select id="exp-roll-skill-select" style="width:100%; padding:10px; border:1px solid var(--ui-control); border-radius:6px; background:var(--ui-input-bg); font-size:1em;">
-                                ${EXPLORATION_PARAMS.map(p => `<option value="${p}">${p}</option>`).join('')}
-                            </select>
-                        </div>
-
-                        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px; margin-bottom:25px;">
-                            <div>
-                                <label style="display:block; font-weight:bold; color:var(--ui-sub); margin-bottom:5px;">ダイス数</label>
-                                <input type="number" id="exp-roll-dice-count" value="2" min="1" max="10"
-                                    style="width:100%; padding:10px; border:1px solid var(--ui-control); border-radius:6px; font-weight:bold; text-align:center; font-size:1.1em;">
-                            </div>
-                            <div>
-                                <label style="display:block; font-weight:bold; color:var(--ui-sub); margin-bottom:5px;">目標値 (任意)</label>
-                                <input type="number" id="exp-roll-difficulty" value="0" min="0" placeholder="なし"
-                                    style="width:100%; padding:10px; border:1px solid var(--ui-control); border-radius:6px; font-weight:bold; text-align:center; font-size:1.1em;">
-                            </div>
-                        </div>
-
-                        <div style="display:flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--ui-line); padding-top: 20px;">
-                            <button id="exp-roll-cancel" class="btn-set">キャンセル</button>
-                            <button id="exp-roll-execute" class="btn-set is-primary">判定を実行</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        `;
-        document.body.insertAdjacentHTML('beforeend', modalHtml);
-
-        const modal = document.getElementById('exp-roll-modal');
-        applySystemWindow(modal.querySelector('.modal-content'));
-        const charSelect = document.getElementById('exp-roll-char-select');
-
-        // キャラクターリスト設定
-        let hasChar = false;
-        if (battleState && battleState.characters) {
-            battleState.characters.forEach(c => {
-                // Hide incapacitated / unplaced / expired summons from roll candidates.
-                if (!isSelectableCharacterForExplorationRoll(c)) return;
-                // 自分のキャラ or GMなら全員
-                // Candidate ownership check (after availability filter).
-                if (currentUserAttribute === 'GM' || c.owner_id === currentUserId || c.owner === currentUsername) {
-                    const opt = document.createElement('option');
-                    opt.value = c.id;
-                    opt.textContent = c.name;
-                    charSelect.appendChild(opt);
-                    hasChar = true;
-                }
-            });
-        }
-
-        if (!hasChar) {
-            const opt = document.createElement('option');
-            opt.textContent = "対象キャラクターがいません";
-            charSelect.appendChild(opt);
-            charSelect.disabled = true;
-            document.getElementById('exp-roll-execute').disabled = true;
-            document.getElementById('exp-roll-execute').style.opacity = 0.5;
-        }
-
-        // イベント
-        const closeFunc = () => modal.remove();
-        document.getElementById('exp-roll-cancel').onclick = closeFunc;
-        document.getElementById('exp-roll-close').onclick = closeFunc;
-
-        // 背景クリックで閉じる
-        modal.onclick = (e) => {
-            if (e.target === modal) closeFunc();
-        };
-
-        // ボタンのホバーエフェクト
-        const closeBtn = document.getElementById('exp-roll-close');
-
-        document.getElementById('exp-roll-execute').onclick = () => {
-            const charId = charSelect.value;
-            const skillName = document.getElementById('exp-roll-skill-select').value;
-            const diceCount = document.getElementById('exp-roll-dice-count').value;
-            const difficulty = document.getElementById('exp-roll-difficulty').value;
-
-            if (!charId || charSelect.disabled) {
-                window.showAppNotice("キャラクターを選択してください", {kind: 'error'});
-                return;
-            }
-
-            // 技能レベルを取得
-            const char = battleState.characters.find(c => c.id === charId);
-            let skillLevel = 0;
-            if (char && char.params) {
-                // params の構造チェック (Array vs Object)
-                if (Array.isArray(char.params)) {
-                    const p = char.params.find(obj => obj.label === skillName);
-                    if (p) skillLevel = parseInt(p.value, 10) || 0;
-                } else {
-                    skillLevel = parseInt(char.params[skillName], 10) || 0;
-                }
-            }
-
-            // バリデーション
-            if (diceCount < 1) {
-                window.showAppNotice("ダイス数は1以上である必要があります", {kind: 'error'});
-                return;
-            }
-
-            socket.emit('request_exploration_roll', {
-                room: currentRoomName,
-                char_id: charId,
-                skill_name: skillName,
-                skill_level: skillLevel,
-                dice_count: diceCount,
-                difficulty: difficulty
-            });
-            modal.remove();
-        };
     }
 
     // --- 立ち絵追加モーダル (GM Only) ---

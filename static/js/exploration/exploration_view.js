@@ -151,6 +151,7 @@ if (!window.ExplorationView) {
         } catch (e) {
             console.error("[ExplorationView] Error updating tachies:", e);
         }
+        window.ExplorationCheck.sync(state);
     }
 
     function updateBackground(url) {

@@ -47,7 +47,7 @@ def test_participant_state_contains_only_the_count():
     assert public["characters"][0]["hidden_passive_count"] == 1
     assert PASSIVE not in json.dumps(public)
     assert "hp_percent_lte" not in json.dumps(public)
-    assert build_participant_state(state, include_hidden_passives=True)["characters"][0] == char
+    assert build_participant_state(state, gm_view=True)["characters"][0] == char
     assert state == before
 
 

@@ -3,12 +3,11 @@ from flask_socketio import emit
 from extensions import socketio
 from manager.room_manager import (
     get_room_state, save_specific_room_state, broadcast_state_update,
-    broadcast_log, flush_room_state_now,
+    broadcast_log, emit_by_role, flush_room_state_now, get_user_info_from_sid, is_authorized_for_character,
 )
 from manager.room_access import is_sid_in_room, sid_has_room_role, GM_ROLES
 import logging
-import random
-from manager.exploration_roll import roll_check, roll_log
+from manager import exploration_check as checks
 
 logger = logging.getLogger(__name__)
 
@@ -31,9 +30,13 @@ def handle_change_mode(data):
     print(f"[Exploration] Changing mode to {new_mode} for room {room_name}")
     state['mode'] = new_mode
 
+    cancelled = new_mode != 'exploration' and state.pop(checks.FIELD, None)
+
     # 状態保存と通知
     save_specific_room_state(room_name)
     broadcast_state_update(room_name)
+    if cancelled:
+        broadcast_log(room_name, "判定依頼を取り消しました。", 'system')
 
     mode_label = "探索パート" if new_mode == 'exploration' else "戦闘パート"
     broadcast_log(room_name, f"シーンを【{mode_label}】に切り替えました。", 'system')
@@ -111,25 +114,107 @@ def handle_update_tachie_location(data):
     broadcast_state_update(room_name)
 
 
-@socketio.on('request_exploration_roll')
-def handle_exploration_roll(data):
-    room_name = data.get('room')
-    char_id = data.get('char_id')
-    skill_name = data.get('skill_name')
-    skill_level = int(data.get('skill_level', 0))
-    dice_count = int(data.get('dice_count', 2))
-    difficulty = int(data.get('difficulty', 0))
+def _deny(message):
+    emit('character_operation_denied', {'message': message}, to=request.sid)
 
+
+def _can_roll(room_name, char):
+    """持ち主かGMだけが振れる。持ち主は、名前ではなくIDで見分ける。"""
+    user = get_user_info_from_sid(request.sid)
+    if user.get('attribute') != 'GM' and char.get('owner_id'):
+        return char['owner_id'] == user.get('user_id')
+    return is_authorized_for_character(
+        room_name, char['id'], user.get('username'), user.get('attribute'), user_id=user.get('user_id') or '')
+
+
+def _roll(room_name, check, char):
+    """1人分を振り、舞台の再生とログを届ける。"""
+    message, fields = checks.roll_for(check, char)
+    emit_by_role(room_name, 'exploration_check_rolled',
+                 {'check': checks.public_check(check), 'char_id': char['id']},
+                 {'check': check, 'char_id': char['id']})
+    broadcast_log(room_name, message, 'dice_roll', **fields)
+
+
+@socketio.on('request_exploration_check')
+def handle_exploration_check(data):
+    room_name = data.get('room')
+    if not room_name:
+        return
+    if not sid_has_room_role(request.sid, room_name, GM_ROLES):
+        emit('error', {'message': 'GM only'}, to=request.sid)
+        return
+    state = get_room_state(room_name)
+    before = state.get(checks.FIELD)
+    if before and not checks.is_finished(state, before):
+        return _deny('前の判定依頼が残っています。')
+    try:
+        check = checks.new_check(state, data)
+    except ValueError as error:
+        return _deny(str(error))
+    state[checks.FIELD] = check
+    message, fields = checks.request_log(state, check)
+    broadcast_log(room_name, message, 'system', **fields)
+    broadcast_state_update(room_name)
+
+
+@socketio.on('request_exploration_check_roll')
+def handle_exploration_check_roll(data):
+    room_name, char_id = data.get('room'), data.get('char_id')
     if not room_name:
         return
     if not is_sid_in_room(request.sid, room_name):
         emit('error', {'message': 'Not in this room'}, to=request.sid)
         return
-
     state = get_room_state(room_name)
-    char = next((c for c in state['characters'] if c['id'] == char_id), None)
-    char_name = char['name'] if char else "???"
+    check = state.get(checks.FIELD)
+    # 二度押しと、行き違いで届いた返事は無視する。
+    if (not check or check['id'] != data.get('check_id')
+            or char_id not in check['char_ids'] or char_id in check['results']):
+        return
+    char = checks.find_character(state, char_id)
+    if char is None:
+        return
+    if not _can_roll(room_name, char):
+        return _deny('このキャラクターを操作する権限がありません。')
+    _roll(room_name, check, char)
+    if checks.is_finished(state, check):
+        del state[checks.FIELD]
+    save_specific_room_state(room_name)
+    broadcast_state_update(room_name)
 
-    result = roll_check(skill_level, difficulty, dice_count=dice_count, roller=random.randint)
-    log_msg = roll_log(char_name, skill_name, result, difficulty, show_difficulty=difficulty > 0)
-    broadcast_log(room_name, log_msg, 'dice_roll')
+
+@socketio.on('request_exploration_check_cancel')
+def handle_exploration_check_cancel(data):
+    room_name = data.get('room')
+    if not room_name:
+        return
+    if not sid_has_room_role(request.sid, room_name, GM_ROLES):
+        emit('error', {'message': 'GM only'}, to=request.sid)
+        return
+    state = get_room_state(room_name)
+    if (state.get(checks.FIELD) or {}).get('id') != data.get('check_id'):
+        return
+    del state[checks.FIELD]
+    broadcast_log(room_name, "判定依頼を取り消しました。", 'system')
+    broadcast_state_update(room_name)
+
+
+@socketio.on('request_exploration_roll')
+def handle_exploration_roll(data):
+    """依頼なしの判定。その場で振り、ルームの状態には残さない。"""
+    room_name = data.get('room')
+    if not room_name:
+        return
+    if not is_sid_in_room(request.sid, room_name):
+        emit('error', {'message': 'Not in this room'}, to=request.sid)
+        return
+    state = get_room_state(room_name)
+    try:
+        check = checks.new_check(state, data | {'char_ids': [data.get('char_id')], 'hidden': False})
+    except ValueError as error:
+        return _deny(str(error))
+    char = checks.find_character(state, data.get('char_id'))
+    if not _can_roll(room_name, char):
+        return _deny('このキャラクターを操作する権限がありません。')
+    _roll(room_name, check, char)

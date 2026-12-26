@@ -140,7 +140,7 @@ def handle_join_room(data):
             practice_rooms.joined(room)
         preparation_stage = 'participant_payload'
         if attribute == GM_ATTRIBUTE and not practice_rooms.is_practice(room):
-            participant_state = build_participant_state(state, include_hidden_passives=True)
+            participant_state = build_participant_state(state, gm_view=True)
         else:
             participant_state = build_participant_state(state, room_name=room if hollow else None)
     except Exception as exc:
