@@ -33,6 +33,7 @@ OUTFITS = {
     "priest": ((39, 107, 215), lambda r, g, b, s: (b > g + 25 + 15 * s) & (b > r + 35 + 15 * s)),
     "armor": ((129, 50, 56), lambda r, g, b, s: (r > g + 25 + 15 * s) & ((b > g - 4 + 4 * s) | (r > g * 2.2) & (r > 80))),
     "scout": ((49, 60, 84), lambda r, g, b, s: (b > g + 10 + 6 * s) & (b > r + 14 + 8 * s)),
+    "travel": ((59, 74, 104), lambda r, g, b, s: (b > g + 10 + 6 * s) & (b > r + 14 + 8 * s)),
 }
 # 獣耳と、髪に埋もれないように広げる倍率・外へ・上へずらす画素数。
 EARS = {"fox": None, "cat": (1.25, 5, 3), "dog": None, "rabbit": None}
@@ -45,8 +46,8 @@ TAILS = {
 }
 # 持ち物。人物の横（x 210 より左）に描いてある。
 ITEMS = ("sword", "staff", "spear", "bow", "shield", "book")
-# 握った手と、柄の奥に見える手のひらの色。素手・籠手・指なし手袋。
-HANDS = {"bare": (214, 160, 130), "armor": (52, 50, 58), "scout": (80, 50, 35)}
+# 握った手と、柄の奥に見える手のひらの色。素手・籠手・指なし手袋・旅装の手袋。
+HANDS = {"bare": (214, 160, 130), "armor": (52, 50, 58), "scout": (80, 50, 35), "travel": (91, 57, 40)}
 # 原画での手の範囲。上の腕は使わない。
 HAND = [(250, 910), (250, 640), (280, 603), (308, 570), (338, 543), (366, 527), (480, 558), (515, 546), (540, 531), (575, 534), (612, 565), (612, 910)]
 CARD = (840, 1200)
@@ -229,7 +230,7 @@ def build_outfit(name, body):
     values = light(rgb)[dye & (alpha == 1)]
     # 金の縁と布が直に混ざった画素は、金と布の割合に分け、体の側は金だけにする。
     gold = (rgb[..., 0] > rgb[..., 1] + 15) & (rgb[..., 1] > rgb[..., 2] + 25) & (light(rgb) > 125)
-    if name == "scout":  # 金の縁がなく、生成りのシャツを金と取り違える。
+    if name in ("scout", "travel"):  # 金の縁がなく、生成りのシャツを金と取り違える。
         gold[:] = False
     trim = gold[..., None] * rgb
     count = ndimage.uniform_filter(gold.astype(float), 7)
@@ -240,6 +241,8 @@ def build_outfit(name, body):
     mixed = (count > .02) & (light(rgb) > light(cloth) + 6) & ndimage.binary_dilation(dye, ALL, iterations=2) & (alpha == 1)
     main = np.median(values[values > 65])
     gray = shade(rgb, 28, main, max(110, main + 30))
+    if name == "travel":  # 紺の影は線の暗さに近く、淡い色に替えると黒ずむので持ち上げる。
+        gray = np.interp(gray, [0, 40, 150, 255], [0, 80, 150, 255])
     # 布の際の暗い線に残る元の色を抜く。
     stain = ndimage.binary_dilation(dye | mixed, ALL, iterations=4) & ~dye & ~mixed & (light(rgb) < 85) & is_cloth(*(rgb[..., i] for i in range(3)), -1)
     rgb = np.where(stain[..., None], np.minimum(light(rgb), 45)[..., None], rgb)
@@ -350,8 +353,10 @@ def build_item(name):
 
 def build_hand(name):
     """桃色の棒を握った手から、棒と腕を除く。原画は6倍の大きさで、(432, 708) が部品の中央になる。"""
-    a = load(f"hand-{name}")
+    a = load("hand-scout" if name == "travel" else f"hand-{name}")
     rgb, alpha = key(a)
+    if name == "travel":   # 軽装の手袋より少し明るい革。肌の色は変えない。
+        rgb = np.where(light(rgb)[..., None] < 130, rgb * 1.13, rgb)
     area = Image.new("L", (864, 1152))
     ImageDraw.Draw(area).polygon(HAND, fill=1)
     rows, columns = np.indices(alpha.shape)

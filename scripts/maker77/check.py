@@ -193,8 +193,8 @@ def check_items(page, size=1, shape=1):
             if (covered > 150) say('指が隠れている ' + covered)
             const tips = count(hx - 34, hx + 34, Math.round(toY(y + 28)) + 34, Math.round(toY(y + 56)) + 34, (k, a) => side * (a - hx) < 0 && empty[k + 3] > 200 && !moved(k))
             if (tips > 60) say('開いた手が残っている ' + tips)
-            // 柄は、手の上でも下でも切れずに続く。革鎧の袖と軽装の手袋の帯は柄と同じ茶色で、見分けられない。
-            if (name === 'staff' || name === 'spear') for (const b of [...part('outfit') === 'leather' ? [] : part('outfit') === 'scout' ? [hy - 70] : [hy - 70, hy - 56, hy - 44], hy + 28, hy + 42, hy + 60]) if (count(hx - 26, hx + 20, b, b + 1, moved) < 12) say('柄が切れている ' + (b - hy))
+            // 柄は、手の上でも下でも切れずに続く。革鎧の袖と、軽装・旅装の手袋は柄と同じ茶色で、見分けられない。
+            if (name === 'staff' || name === 'spear') for (const b of [...part('outfit') === 'leather' ? [] : ['scout', 'travel'].includes(part('outfit')) ? [hy - 70] : [hy - 70, hy - 56, hy - 44], hy + 28, hy + 42, hy + 60]) if (count(hx - 26, hx + 20, b, b + 1, moved) < 12) say('柄が切れている ' + (b - hy))
           }
           if (count(330, 510, 200 + up, 420 + up, moved) > 60) say('顔に重なる')
           if (count(0, 3, 0, 1200, moved) + count(837, 840, 0, 1200, moved) + count(0, 840, 1195, 1200, moved)) say('枠からはみ出す')
@@ -243,8 +243,8 @@ def check_shapes(page):
         const order = (name, f, sign) => { const v = shots.map(f); if (!(sign * (v[1] - v[0]) > 2 && sign * (v[2] - v[1]) > 2)) say(name + ' ' + v) }
         if (body) order('肩の幅', d => wide(d, at(480)), 1)
         else if (waist(shots[1], at(600)) - waist(full, at(600)) < 3) say('くびれない')
-        // 軽装の紺のベストの、いちばん広い所。
-        if (!body && fields.outfit.options[outfit][1] === 'scout') order('胸の幅', d => {
+        // 軽装と旅装の紺の上着の、いちばん広い所。
+        if (!body && ['scout', 'travel'].includes(fields.outfit.options[outfit][1])) order('胸の幅', d => {
           let most = 0
           for (let y = at(500); y < at(540); y++) {
             const xs = [...Array(840).keys()].filter(x => { const i = (y * 840 + x) * 4; return d[i + 3] > 200 && d[i + 2] > d[i] + 18 && d[i + 2] > d[i + 1] + 8 })

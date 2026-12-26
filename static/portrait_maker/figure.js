@@ -11,7 +11,7 @@ window.PortraitFigure = (() => {
     size:{title:'体格',group:'outfit',options:[['小柄','small',[.84,.74,.9]],['普通','normal',[1,1,1]],['大柄','large',[1.08,1.1,1.15]]]},
     shape:{title:'体つき',group:'outfit',options:[['細め','slim',[1,0]],['標準','normal',[0,.5]],['大きめ','full',[0,1]]]},
     outfit:{title:'衣装',group:'outfit',options:[['魔術師','mage','#60406a'],['革鎧','leather','#425845'],
-      ['神官','priest','#276bd7'],['重鎧','armor','#813238','armor'],['軽装','scout','#313c54','scout']]},
+      ['神官','priest','#276bd7'],['重鎧','armor','#813238','armor'],['軽装','scout','#313c54','scout'],['旅装','travel','#3b4a68','travel']]},
     cloth:{title:'衣装の色',group:'outfit',none:'元の色',palette:{紫:'#60406a',藍:'#34487e',青緑:'#2c6670',深緑:'#42603f',深紅:'#84303b',茶:'#74543a',墨:'#3d3f4b',生成り:'#c9bb9d'}},
     hair:{title:'髪型',group:'hair',options:[['ボブ','short-bob'],['ロング','long','back'],['ポニーテール','ponytail'],['ツインテール','twintails'],['ショート','short'],['無造作','medium']]},
     dye:{title:'髪の色',group:'hair',palette:{栗:'#b2593a',金:'#d9ab52',茶:'#76503b',黒:'#373c52',銀:'#b4bcce',紅:'#b33842',桜:'#dc8fa4',藤:'#8d76b8',青:'#4d74ac',緑:'#5a8a62'}},
@@ -35,10 +35,10 @@ window.PortraitFigure = (() => {
   const HANDS={
     mage:[[253,722,612,722],[280,727,581,728]],leather:[[265,722,598,722],[281,727,580,728]],
     priest:[[264,722,600,722],[283,728,580,728]],armor:[[262,722,601,722],[262,722,601,722]],
-    scout:[[266,726,598,728],[277,727,585,727]],
+    scout:[[266,726,598,728],[277,727,585,727]],travel:[[265,727,600,728],[276,729,588,729]],
   }
   // 魔導書を下げる腰帯の上端の高さ。
-  const BELT={mage:593,leather:610,priest:598,armor:609,scout:621}
+  const BELT={mage:593,leather:610,priest:598,armor:609,scout:621,travel:624}
   // 握った手に替えるときに消す、開いた手の範囲（画面左の手の位置から）。画面右の手は左右を逆にする。
   const CUT=[[-38,-24],[20,-24],[21,-15],[27,-13],[23,28],[14,40],[8,62],[-42,62]]
   const part=(state,key)=>fields[key].options[state[key]][1]
