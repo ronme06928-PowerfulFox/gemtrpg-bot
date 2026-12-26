@@ -3,7 +3,7 @@
 バフの効果の解決。効果は DB のカタログ（HBu- は遺物）と、値で決まるバフ（Bu-32〜47）で決まる。
 """
 
-from manager.buffs.value_driven import VALUE_DRIVEN_BUFF_IDS, build_value_driven_effect, read_value
+from manager.buffs.value_driven import HARMFUL_BUFF_IDS, VALUE_DRIVEN_BUFF_IDS, build_value_driven_effect, read_value
 
 
 def _extract_buff_id(buff_entry):
@@ -79,6 +79,13 @@ def get_buff_effect(buff_name, buff_id=None):
         return None
     record = find_buff_by_name(buff_name)
     return _catalog_effect(record) if record else None
+
+
+def is_harmful(buff_entry):
+    """受けた人に不利なバフ（デバフ）か。判定には使わず、画面の見分けだけに使う。"""
+    buff_id = _extract_buff_id(buff_entry)
+    effect = get_buff_effect(buff_entry.get("name"), buff_id) or {}
+    return effect.get("category") == "debuff" or buff_id in HARMFUL_BUFF_IDS or bool(effect.get("state_receive_bonus"))
 
 
 _ids_by_name = {}  # 名前 → 前に引いたID。引くたびに確かめるので、図鑑が変わっても古い物は返さない

@@ -5,6 +5,7 @@ import { planExchange } from './exchange_plan.js';
 import { GEM } from './gem.js';
 import { WIDE, approachPoint, clearShot, closeUp, shotKeys } from './lens.js';
 import { PLAIN, leadOf, restOf, runUp, runner, weigh } from './pace.js';
+import { placeWords, readWords, readingTime } from './text_plan.js';
 
 const FIRST = 48, HOME = 46, RETURN = 68; // 最初の段が動き出すまで・後の段が動き出すまで・駒が帰る長さ
 
@@ -40,7 +41,7 @@ export function buildTimeline(rows, people, homes, lanes, reach = 600) {
     let from = 0;
 
     // 打ち合い。対決と広域。
-    function exchangeOf({ step, scene, title, exchange, pair: declared, slots, names, arts: own, order, nameOf }, start, prev) {
+    function exchangeOf({ step, scene, title, exchange, fired, pair: declared, slots, names, arts: own, order, nameOf }, start, prev) {
         const { attacker, defender } = exchange, wide = scene === 'wide';
         // 広域は、技の距離によらず立ち位置から撃つ。
         const looks = wide ? own.map((art, i) => (art || !i ? { ...(art ?? PLAIN), ranged: true } : art)) : own;
@@ -57,9 +58,10 @@ export function buildTimeline(rows, people, homes, lanes, reach = 600) {
         const again = wide && prev?.scene === 'wide' && prev.caster === declared[0] && prev.slots[prev.home] === slots[0];
         const roll = start - (again ? HOME - 5 : 39);
         const [spin, clash, blow] = opening(scene, far, walk, !matches.length, arts[sides[0]]);
-        const rest = restOf(weigh(exchange, max));
+        const words = readWords(exchange, fired), rest = restOf(weigh(exchange, max));
         const play = planExchange(exchange, { sides, names: ordered(names), arts, nameOf, roll, spin, clash: roll + clash, blow: roll + blow,
-            pace: wide ? { ...rest, tail: Math.min(rest.tail, 14) } : rest });
+            pace: readingTime(words, wide ? { ...rest, tail: Math.min(rest.tail, 14) } : rest, wide) });
+        play.words = placeWords(words, play, exchange.opening.start);
         const m = { step, scene, title, order, pair, lead, boss, far, arts, slots: ordered(slots), play, again, caster: declared[0], home: sides[0],
             ...ground.meet(pair, lead, far, boss),
             rollStart: roll, depart: roll + 7, reveal: roll + (wide ? 12 : 26), arrive: play.contact - 22,
@@ -69,8 +71,8 @@ export function buildTimeline(rows, people, homes, lanes, reach = 600) {
     }
 
     // 打ち合いのない段。使用者と、値の変わる人へ寄る。
-    function aidOf({ step, scene, title, exchange, pair, name, slot, order, buffs }, start) {
-        const play = planAid(exchange, { from: start - HOME, buffs }), { spots } = ground;
+    function aidOf({ step, scene, title, exchange, pair, name, slot, order }, start) {
+        const play = planAid(exchange, start - HOME), { spots } = ground;
         return { step, scene, title, order, pair, lead: pair[0], far: true, name, slot, play, before: spots, after: spots,
             rollStart: start - 39, depart: start - 14, arrive: play.contact, contact: play.contact, back: play.back,
             shots: [[-Infinity, closeUp(spots, pair)]] };

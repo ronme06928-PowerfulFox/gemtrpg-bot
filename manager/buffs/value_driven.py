@@ -58,6 +58,8 @@ VALUE_DRIVEN_EFFECTS = {
 }
 
 VALUE_DRIVEN_BUFF_IDS = frozenset(VALUE_DRIVEN_EFFECTS)
+# 受けた人に不利なもの
+HARMFUL_BUFF_IDS = frozenset(("Bu-34", "Bu-35", "Bu-37", "Bu-39", "Bu-43", "Bu-46", "Bu-47"))
 
 
 def read_value(buff_entry):

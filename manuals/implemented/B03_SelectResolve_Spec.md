@@ -516,6 +516,7 @@ RoundStart は次の順序で処理する。
 | `evade` | 直前の打への回避 | `rolls`、`power` 回避の威力、`evaded` 避けたか、`lost` 割れたダイス |
 | `damage` | ダメージ1件 | `target`、`source`、`amount` 算出値、`absorbed` バリアの吸収、`hp_after`、`barrier_after` |
 | `status` | 状態異常の値が変わる | `target`、`name`、`value_after` |
+| `buff` | バフが付く・増える・消える | `target`、`name` 表示名、`gained` 付いたか、`harmful` 受けた人に不利か、`amount` 付いた数（加速2など。数を持たないバフと、数が残り回数のバフ `Bu-32`〜`Bu-47` は `null`） |
 | `effect` | 効果が発動した | `index` 段の `applied.fired_effects` の番号（0から）。名前と対象はそちらに持つ |
 | `heal` | HPが増えた（吸収・回復・復活） | `target`、`amount`、`hp_after` |
 | `enter` | 召喚された人が盤面へ出た | `target`、`hp`（出た時のHP） |
@@ -528,7 +529,11 @@ RoundStart は次の順序で処理する。
 - バリアはキャラの状態に1項目として持ち、ラウンド終了時に消す。
 - 広域合算の `clash` は1回だけで、`lost` に負けた側の全ダイスが入る。受けた側が勝ったら `decision` で終わる。
 - 画面は出来事を順に再生するだけで、勝敗やHPを計算しない。盤面の再生・チャットの記録・詳細の窓は、どれも `exchange` と `applied` だけから作る。
-- FPとMPの変化も `status` に入れる（`name` は `FP`・`MP`）。バフの増減は `applied` だけに持つ。
+- FPとMPの変化も `status` に入れる（`name` は `FP`・`MP`）。凝魔・蓄力は仕組みはバフだが、数を持つ状態として `status` に入れる（派生した物は「凝魔-血漿」「蓄力-誘爆」の名前）。
+- `buff` に入れないもの：凝魔・蓄力、亀裂の期限別の内訳（`Bu-Fissure`）、パッシブが付けた分、再回避の印（`Bu-05`）。数が減っただけの時と、期間だけが延びた時も出さない。
+- `harmful` は、バフ図鑑の `effect.category` が `debuff` か、値で決まるバフのうち下げる側（`manager/buffs/value_driven.py` の `HARMFUL_BUFF_IDS`）か、受ける状態異常を増やすバフ（震盪）なら真。
+- 効果で起きた出来事（`effect`・`status`・`buff`・`barrier`・`heal`・`damage`）には、効果の `timing`（`HIT`・`WIN` など。被弾の反応は `ON_DAMAGE`、的中の確定は `HIT_CONFIRMED`）を付ける。効果によらない変化には付けない。
+- 名前のある効果のダメージ（出血氾濫・破裂爆発など）には `name` を付け、同じ名前の `effect` と結び付ける。
 - 段の `actor_visuals` は、その段の2人と、出来事に出てくる人の見た目（`id`・`name`・`type`・`image`・`post`・`maxHp`）。`post` は解決開始時に覚えた並びの番号（`resolve.posts`）で、途中で出た人は出た時の番号。倒れて盤面からいなくなっても、途中参加の画面で描ける。
 - 出来事には、対決している2人以外の値の変化も入る。`hp_after` などは変化後の値なので、`start` にいない人もそのまま再生できる。
 

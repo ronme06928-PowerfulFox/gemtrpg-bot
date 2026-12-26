@@ -3,6 +3,7 @@
 1段の順序と1打の処理は、B03 §8.7を参照。
 """
 import copy
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Callable, NamedTuple
 
@@ -11,7 +12,7 @@ from manager.battle.clash_engine import Log, Reaction, prepare, resolve
 from manager.battle.condition_eval import check_condition
 from manager.battle.damage_context import build_damage_context
 from manager.battle.skill_names import _extract_skill_id_from_data
-from manager.battle.effect_presentation import start_step_effects
+from manager.battle.effect_presentation import stack_values, start_step_effects, told_buffs
 from manager.battle.field_effects import get_stage_damage_dealt_mod
 from manager.battle.match_losses import record_match_loss, reduce_match_loss_damage
 from manager.battle.origin_effects import get_effective_origin_id
@@ -149,6 +150,7 @@ class _Host:
         self.seen = {}
         self.views = {}  # 人 → (ステータスの元, 読んだ値)
         self.log = Log()
+        self.timing = None  # 動かしている効果の時機
 
     # ---- 1段の流れ ----
     def run(self, attacker_skill, defender_skill, pay):
@@ -161,7 +163,7 @@ class _Host:
         self.matched = bool(opponent) and opponent.role != "evade"
         self.unopposed = opponent is None
         self.seen = {char_id: self.view(char) for char_id, char in self.chars.items()}
-        opening = {"start": {char["id"]: self.seen[char["id"]] for char in (self.attacker, self.defender)}, "events": self.log.events}
+        opening = {"start": {char["id"]: self.state(char["id"]) for char in (self.attacker, self.defender)}, "events": self.log.events}
         self.open([(attacker, self.defender, pay)] + ([(opponent, self.attacker, True)] if opponent else []))
         self.sync()
         self.lost = {}
@@ -258,17 +260,30 @@ class _Host:
         states = {row["name"]: row.get("value") for row in char.get("states") or [] if row.get("name")}
         names = [name for name in dict.fromkeys((*states, FISSURE, "FP", "MP")) if name != barrier.BARRIER]
         values = {name: self.get(char, name) for name in names}
+        values.update(stack_values(char))
         return {"hp": int(char.get("hp", 0)), "barrier": barrier.amount(char),
-                "states": {name: value for name, value in values.items() if value}}
+                "states": {name: value for name, value in values.items() if value}, "buffs": told_buffs(char)}
 
     def put(self, char, name, value, label):
         _update_char_stat(self.room, char, name, max(0, value), username=label)
         self.sync()
 
+    @contextmanager
+    def during(self, timing):
+        """この間に起きた出来事に、効果の時機を付ける。"""
+        before, self.timing = self.timing, timing
+        try:
+            yield
+        finally:
+            self.timing = before
+
+    def tell(self, kind, **fields):
+        self.log.add(kind, **fields, **({"timing": self.timing} if self.timing else {}))
+
     def sync(self):
         """前回からの変化を、解決記録の出来事にする。"""
         for index in range(self.told, len(self.fired_effects)):
-            self.log.add("effect", index=index)
+            self.tell("effect", index=index)
         self.told = len(self.fired_effects)
         for char in self.game.get("characters", []):
             old, now = self.seen.get(char["id"]), self.view(char)
@@ -280,20 +295,30 @@ class _Host:
                 continue
             lost, absorbed = old["hp"] - now["hp"], old["barrier"] - now["barrier"]
             if absorbed < 0:
-                self.log.barrier(char["id"], -absorbed, now["barrier"])
+                self.tell("barrier", target=char["id"], amount=-absorbed, barrier_after=now["barrier"])
             if lost > 0 or absorbed > 0:
                 absorbed = max(0, absorbed)
-                self.log.damage(char["id"], "extra", max(0, lost) + absorbed, absorbed, now["hp"], now["barrier"])
+                self.tell("damage", target=char["id"], source="extra", amount=max(0, lost) + absorbed, absorbed=absorbed,
+                          hp_after=now["hp"], barrier_after=now["barrier"])
                 self.lost[char["id"]] = self.lost.get(char["id"], 0) + max(0, lost)
             if lost < 0:
-                self.log.add("heal", target=char["id"], amount=-lost, hp_after=now["hp"])
+                self.tell("heal", target=char["id"], amount=-lost, hp_after=now["hp"])
             for name in dict.fromkeys((*old["states"], *now["states"])):
                 value = now["states"].get(name, 0)
                 if value != old["states"].get(name, 0):
-                    self.log.status(char["id"], name, value)
+                    self.tell("status", target=char["id"], name=name, value_after=value)
+            for name in dict.fromkeys((*old["buffs"], *now["buffs"])):
+                self.tell_buff(char["id"], old["buffs"].get(name), now["buffs"].get(name))
 
-    def hurt(self, char, source, amount, label, kind, use=None):
-        """1回のダメージ。バリアが先に受け、HPが減れば双方の技の「HPが減った時」を動かす。"""
+    def tell_buff(self, char_id, old, now):
+        """バフが付いた・増えた・消えた。数が減っただけなら知らせない。"""
+        label, harmful, count = now or old
+        gained = count - (old[2] if old else 0) if now else 0
+        if not old or not now or gained > 0:
+            self.tell("buff", target=char_id, name=label, gained=bool(now), harmful=harmful, amount=gained or None)
+
+    def hurt(self, char, source, amount, label, kind, use=None, name=None):
+        """1回のダメージ。バリアが先に受け、HPが減れば双方の技の「HPが減った時」を動かす。`name` は効果の名前。"""
         amount = max(0, int(amount))
         self.sync()
         hp, shield = int(char.get("hp", 0)), barrier.amount(char)
@@ -302,7 +327,8 @@ class _Host:
                               damage_context=build_damage_context(use and use.char, use and use.data, kind))
         absorbed = min(shield, amount)
         left, shield = max(0, hp - amount + absorbed), shield - absorbed
-        self.log.damage(char["id"], source, amount, absorbed, left, shield)
+        self.tell("damage", target=char["id"], source=source, amount=amount, absorbed=absorbed, hp_after=left, barrier_after=shield,
+                  **({"name": name} if name else {}))
         self.lost[char["id"]] = self.lost.get(char["id"], 0) + hp - left
         self.seen.setdefault(char["id"], self.view(char)).update(hp=left, barrier=shield)
         self.sync()
@@ -326,16 +352,18 @@ class _Host:
 
     def run_effects(self, timing, use, target, rows=None, *, base=0, skip=("skip_builtin_effects",)):
         """効果を動かし、変化を1件ずつ適用する。何かが起きたら True。"""
-        rows = use.effects if rows is None else rows
-        bonus, lines, changes = process_skill_effects(
-            rows, timing, use.char, target, self.skill_against(use), base_damage=base,
-            context=self.context(actor_skill_data=use.data, skill_use_counts=use.fired, **dict.fromkeys(skip, True)))
-        self.logs.extend(lines or [])
-        for change in changes:
-            self.apply(change, use, target, base)
         self.sync()
-        if bonus > 0 and use.deals_damage and "skip_builtin_effects" in skip:
-            self.hurt(target, "extra", bonus, "[追加ダメージ]", DamageSource.SKILL_EFFECT, use)
+        rows = use.effects if rows is None else rows
+        with self.during(timing):
+            bonus, lines, changes = process_skill_effects(
+                rows, timing, use.char, target, self.skill_against(use), base_damage=base,
+                context=self.context(actor_skill_data=use.data, skill_use_counts=use.fired, **dict.fromkeys(skip, True)))
+            self.logs.extend(lines or [])
+            for change in changes:
+                self.apply(change, use, target, base)
+            self.sync()
+            if bonus > 0 and use.deals_damage and "skip_builtin_effects" in skip:
+                self.hurt(target, "extra", bonus, "[追加ダメージ]", DamageSource.SKILL_EFFECT, use)
         return bool(changes or bonus)
 
     def apply(self, change, use, target, base):
@@ -344,9 +372,9 @@ class _Host:
             self.reuse_die = True
         elif kind == "CUSTOM_DAMAGE":
             if use.deals_damage or char is not target or name == "DEAL_TARGET_MAX_HP_DAMAGE":
-                rupture = name == "破裂爆発"
+                rupture, named = name == "破裂爆発", name in {row["name"] for row in self.fired_effects}
                 self.hurt(char, "rupture" if rupture else "extra", value, f"[{name}]",
-                          DamageSource.RUPTURE if rupture else DamageSource.SKILL_EFFECT, use)
+                          DamageSource.RUPTURE if rupture else DamageSource.SKILL_EFFECT, use, name=name if named else None)
         elif kind == "APPLY_SKILL_DAMAGE_AGAIN":
             self.hurt(char, "extra", base, "[追加ダメージ]", DamageSource.SKILL_EFFECT, use)
         elif kind == "APPLY_STATE" and name == "HP" and value < 0 and char is not use.char:
@@ -360,7 +388,8 @@ class _Host:
 
     # ---- clash_engine から呼ばれる関数 ----
     def state(self, actor_id):
-        return self.view(self.chars[actor_id])
+        view = self.view(self.chars[actor_id])
+        return {key: view[key] for key in ("hp", "barrier", "states")}
 
     def is_down(self, actor_id):
         return int(self.chars[actor_id].get("hp", 0)) <= 0
@@ -420,9 +449,11 @@ class _Host:
                                     skip=("skip_builtin_effects", "skip_timed_buffs")):
                     use.fired[str(index)] = use.fired.get(str(index), 0) + 1
         self.run_effects("HIT", use, target, [], base=normal)
-        self.after_blow(use)
-        confirm_hit(self.room, self.game, use.char, target, use.data, counts=use.fired)
-        self.sync()
+        with self.during("ON_DAMAGE"):
+            self.after_blow(use)
+        with self.during("HIT_CONFIRMED"):
+            confirm_hit(self.room, self.game, use.char, target, use.data, counts=use.fired)
+            self.sync()
         return self.reuse_die
 
     def strike_damage(self, use, target, blow, fissure):

@@ -144,6 +144,32 @@ def _amount(char, status):
     return int(get_status_value(char, status) or 0) + stacks
 
 
+def stack_values(char):
+    """凝魔・蓄力の、今の表示名と数。"""
+    return {_grant_name(status, char): amount for status in ('凝魔', '蓄力') if (amount := _amount(char, status)) > 0}
+
+
+def told_buffs(char):
+    """付いた時・消えた時に知らせるバフ。名前 →（表示名, 不利か, 数）。数で持つ状態と内部の印は除く。"""
+    from manager.battle.skill_effect_helpers import resolve_buff_count
+    from manager.buffs.catalog import get_buff_by_id, is_harmful
+    from manager.buffs.value_driven import VALUE_DRIVEN_BUFF_IDS
+
+    found = {}
+    for buff in char.get('special_buffs') or []:
+        if not isinstance(buff, dict) or buff.get('source') == 'passive':
+            continue
+        data = buff.get('data') if isinstance(buff.get('data'), dict) else {}
+        buff_id, name = buff.get('buff_id') or data.get('buff_id'), str(buff.get('name') or '')
+        if not name or buff_id in {'Bu-Fissure', 'Bu-05'} or _grant_buff_status(name, {'data': {'buff_id': buff_id}}) in {'凝魔', '蓄力'}:
+            continue
+        label = buff.get('display_name') or data.get('display_name') or (get_buff_by_id(buff_id) or {}).get('display_name') or name
+        # 値で強さが決まるバフの数は、残り回数なので数えない。
+        count = 0 if buff_id in VALUE_DRIVEN_BUFF_IDS else resolve_buff_count(buff, default=0)
+        found[name] = str(label), is_harmful(buff), found.get(name, (0, 0, 0))[2] + count
+    return found
+
+
 def _confused(char):
     return any('混乱' in str(b.get('name')) for b in char.get('special_buffs', []))
 

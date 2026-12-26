@@ -1,8 +1,9 @@
 /** ある1コマの、人物・カメラ・文字の位置。同じコマなら、どの順に呼んでも同じ結果を返す。 */
 
 import { mix, sat, smooth } from './ease.js';
-import { exchangeAt, floating } from './exchange_plan.js';
+import { exchangeAt } from './exchange_plan.js';
 import { FLOOR, HALF_GAP, aimAt, shoot } from './lens.js';
+import { numbersAt, pileOf } from './text_plan.js';
 import { vitalAt } from './timeline.js';
 
 // 二つの体の重なり具合。0は離れている、1は同じ所にいる。
@@ -66,7 +67,7 @@ function exchangeFrame(m, f, play, actors, phase, last, reach) {
         window: open * closed,
         windows: actors.slice(0, 2).map((_, id) => (id === m.home && m.again ? 1 : open) * (id === m.home && m.holds ? 1 : closed)),
         labels: labelsOf(m, actors, play.sides, phase),
-        marks: floating(m.play, f),
+        marks: numbersAt(m.play, f),
         struck: age < 0 ? [] : beat.wounds.filter(w => w.source !== 'barrier').map(w => w.side),
         braced: age >= -48 && age < -12,
         finale: beat.defeat && age >= 0 ? smooth(age / 5) * (1 - smooth((age - 34) / 30)) : 0,
@@ -157,12 +158,17 @@ export function damagePosition(target, dir, age, reach = 600) {
 }
 
 /** 読ませる物の矩形（中心・半分の幅と高さ）と、出ている度合い。描く場所（draw.js・aid_draw.js）と揃える。 */
-export function readings({ match, marks, labels, actors, windows, desk, reach, title, notes, shown }) {
+export function readings(s) {
+    const { match, marks, labels, actors, windows, desk, reach, title, notes, shown } = s;
     const list = match.scene === 'aid' ? [
         { x: title.x, y: title.y, w: 190, h: 34, show: shown },
         ...notes.map(note => ({ x: note.x + note.dir * 60, y: note.y, w: 74, h: 18, show: note.alpha })),
     ] : [
-        ...marks.map(({ side, age, alpha }) => ({ ...damagePosition(actors[side], side ? 1 : -1, age, reach), w: 84, h: 44, show: alpha })),
+        ...marks.map(({ side, hit, alpha }) => ({ ...damagePosition(actors[side], side ? 1 : -1, s.f - hit, reach), w: 84, h: 44, show: alpha })),
+        ...[0, 1].flatMap(side => {
+            const { x, dir, rows } = pileOf(s, side);
+            return rows.map(row => ({ x: x + dir * 140, y: row.y, w: 150, h: row.height / 2, show: row.alpha }));
+        }),
         ...labels.flatMap((label, i) => [
             { x: label.x, y: label.y + 12, w: 190, h: 68, show: label.alpha },
             { x: 600 - actors[i].dir * 213, y: desk + 12, w: 112, h: 40, show: windows[i] },

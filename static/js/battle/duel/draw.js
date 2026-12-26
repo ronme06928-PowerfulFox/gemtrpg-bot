@@ -7,14 +7,12 @@ import { drawAid } from './aid_draw.js';
 import { drawAttack, drawBolt, drawSlash } from './attacks.js';
 import { RATE } from './clock.js';
 import { mix, sat, smooth } from './ease.js';
-import { statesAt } from './exchange_plan.js';
-import { damagePosition } from './frame.js';
 import { GOLD, PAPER, TEAMS, barrier, dustOf, fracture, goldNumber, inkOf } from './ink.js';
 import { HALF_GAP, aimAt } from './lens.js';
 import { flightOf, stopOf } from './pace.js';
 import { inscription, regalia } from './regalia.js';
+import { openText } from './text_draw.js';
 
-const SOURCES = { fissure: '亀裂', thorns: '荊棘', rupture: '破裂', extra: '追加' };
 const ABSORBED = '#a9e8ff';
 const NAME = '22px "Zen Antique","Yu Mincho",serif';
 
@@ -22,7 +20,7 @@ const spent = dice => dice.every(die => ['breaking', 'broken'].includes(die.stat
 
 /** people は時間割と同じ並びの人物。screen は演出の座標の置き場所。pictureOf(key) は残像に使う立ち絵で、なければ null。 */
 export function createPainter(canvas, people, screen, pictureOf) {
-    const c = canvas.getContext('2d'), ink = inkOf(c), craft = regalia(ink), dust = dustOf(c);
+    const c = canvas.getContext('2d'), ink = inkOf(c), craft = regalia(ink), dust = dustOf(c), words = openText(ink, people);
     const { paint, path, line, ellipse, bloom, diamond, star, type, sparks } = ink;
 
     // 武器は刃を交え、魔法は光、遠隔は弾をぶつける。
@@ -73,41 +71,6 @@ export function createPainter(canvas, people, screen, pictureOf) {
         });
     }
 
-    function numbers({ marks, actors, play: { total }, window, reach }) {
-        for (const { side, age, alpha, items, evaded, heavy } of marks) {
-            if (age < 0) continue;
-            const out = side ? 1 : -1, at = damagePosition(actors[side], out, age, reach);
-            // 語は数字より長い。駒に近い端を揃え、外へ伸ばす。
-            const word = (value, y, px, color, serif) => type(value, at.x - out * 22, y, px, color, side ? 'left' : 'right', serif);
-            paint(alpha, () => {
-                if (evaded) return word('回避', at.y, 36, TEAMS[side], true);
-                let { y } = at;
-                for (const { source, amount, absorbed } of items) {
-                    const lost = amount - absorbed;
-                    if (source === 'barrier') {
-                        word(`バリア ＋${amount}`, y, 27, TEAMS[side]);
-                        y += 34;
-                    } else if (source === 'normal') {
-                        bloom(at.x, y, 103, 77, lost ? '#fd51465c' : '#4fc8ff5c');
-                        if (lost) type(`−${lost}`, at.x, y, (heavy ? 80 : 66) + 11 * Math.sin(Math.PI * sat(age / 12)), '#ffbbb0', 'center', true);
-                        if (absorbed && lost) type(`吸収 ${absorbed}`, at.x, y + 47, 23, ABSORBED);
-                        else if (absorbed) word(`吸収 ${absorbed}`, y, 32, ABSORBED);
-                        y += lost && absorbed ? 78 : 50;
-                    } else if (lost) {
-                        word(`${SOURCES[source] ?? '追加'} −${lost}`, y, 27, '#ffcf9c');
-                        y += 31;
-                    }
-                }
-            });
-        }
-        if (total) paint(smooth(total.age / 8) * window, () => {
-            bloom(600, 330, 128, 84, '#071326ee');
-            type('合計ダメージ', 600, 289, 19, GOLD, 'center', true);
-            type(total.amount, 600, 336, 54 + 7 * Math.sin(Math.PI * sat(total.age / 14)), PAPER, 'center', true);
-            if (total.absorbed) type(total.absorbed === total.amount ? '全て吸収' : `吸収 ${total.absorbed}`, 600, 379, 20, ABSORBED);
-        });
-    }
-
     function combat(s) {
         const { beat, sides } = s.play, { actors, impact } = s;
         if (beat.type === 'clash') {
@@ -131,7 +94,7 @@ export function createPainter(canvas, people, screen, pictureOf) {
             sparks(impact.x, impact.y, s.age, impact.dir);
             if (beat.finisher || beat.defeat) sparks(impact.x, impact.y, s.age - 3, -impact.dir);
         }
-        numbers(s);
+        words.numbers(s);
     }
 
     // 避けた人の残像。立ち絵のない人は出さない。
@@ -221,16 +184,6 @@ export function createPainter(canvas, people, screen, pictureOf) {
         const cx = 600 - d * 213, cy = s.desk;
         plate(cx, cy, people[key], TEAMS[i], v, since, s.calm);
         if (side.barrier) type(`バリア ${side.barrier}`, cx + 63, cy + 34, 17, ABSORBED);
-        // この対決で変わった状態は、HPの帯の外側へ積む。
-        statesAt(s.match.play, i, s.f).slice(-3).forEach((state, n) => {
-            const age = s.f - state.at, x = cx - d * (124 + 22 * (1 - smooth(age / 9))), y = cy - 14 + n * 27;
-            paint(smooth(age / 7), () => {
-                bloom(x - d * 42, y, 78, 17, '#020612d8');
-                diamond(x, y, 6 + 4 * (1 - smooth(age / 16)), state.name === 'FP' ? GOLD : state.value ? '#ff9a7a' : '#8fa3b5', '#ffe5c4');
-                type(`${state.name}${state.value ? `  ${state.value}` : '  解除'}`, x - d * 15, y, 19,
-                    state.value ? '#ffd9c2' : '#b9c8d6', d > 0 ? 'right' : 'left');
-            });
-        });
         if (v.hp <= 0 && v.at >= 0) fallen(cx, cy + 73, since);
     }
 
@@ -274,6 +227,7 @@ export function createPainter(canvas, people, screen, pictureOf) {
             combat(s);
         });
         titles(s);
+        words.marks(s);
     }
 
     return function draw(s, matches) {
@@ -282,7 +236,7 @@ export function createPainter(canvas, people, screen, pictureOf) {
         c.clearRect(0, 0, width, height);
         c.setTransform(unit, 0, 0, unit, screen.left * width / screen.width, screen.top * width / screen.width);
         if (!s.calm) dust(s.camera, s.f / RATE);
-        if (!s.homeward && s.match.scene === 'aid') drawAid(ink, s, people, plate, fallen);
+        if (!s.homeward && s.match.scene === 'aid') drawAid(ink, s, people, plate, fallen, words.notes);
         else if (!s.homeward) exchange(s);
         guide(s, matches);
     };

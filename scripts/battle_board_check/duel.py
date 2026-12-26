@@ -18,6 +18,9 @@ CATALOG = json.loads((ROOT / "data/cache/skills_cache.json").read_text(encoding=
 # 広域-個別・広域-合算・味方への支援・召喚と、宝石の加護・自身への技。
 ACTS = {"ally0": ("E-30", "mass_individual"), "ally1": ("E-11", "mass_summation"), "ally2": ("E-25", "ally0"), "ally3": ("E-19", "enemy0"),
         "enemy0": ("E-00", "ally3"), "enemy1": ("E-00", "ally0"), "enemy2": ("Pp-03", "ally1"), "enemy3": ("C-00", "enemy3")}
+# 付与・解除・名前のある効果が、使用時・マッチ勝利時・的中時に起きる組み合わせ。
+TEXTS = {"ally0": ("Ms-04", "enemy0"), "ally1": ("Pb-05", "enemy1"), "ally2": ("Ps-14", "enemy2"), "ally3": ("Mb-09", "enemy1"),
+         "enemy0": ("Ms-10", "ally3"), "enemy1": ("C-00", "enemy1"), "enemy2": ("Pb-02", "ally2"), "enemy3": ("C-00", "enemy3")}
 FLOW = """() => { const f = window.ResolveFlow, p = f.playing ? BattleStore.state.resolvePresentation : null;
   return p && f.startedAt !== null ? {step: p.current_step_index, elapsed: f.elapsed, length: f.length,
     film: !!document.getElementById('duel-film'), paused: !!p.paused_at, total: f.steps.length, broken: !f.reel} : null; }"""
@@ -181,6 +184,43 @@ def scenes(browser, base, errors):
     print("広域・支援・召喚・宝石の加護 合格", flush=True)
 
 
+def texts(browser, base, errors):
+    """発動順の帯・数字・足元の状態を、出そろった時刻で撮る。"""
+    page = opened(browser, base, errors)
+    people = team("ally", 4) + team("enemy", 4)
+    for char in people:
+        char.update(hp=60, maxHp=60, mp=12, maxMp=20, commands=CATALOG[TEXTS[char["id"]][0]]["チャットパレット"],
+                    states=[{"name": "FP", "value": 9}],
+                    # 先に破裂を付けてから、破裂爆発を起こす。
+                    params=[{"label": "行動回数", "value": 1}, {"label": "敏捷", "value": 40 if char["id"] == "ally3" else 5}])
+    room = open_room(page, base, people, battle_map_data={"background_image": ""}, battle_mode="pvp")
+    start(page)
+    key = page.evaluate("BattleStore.state.battle_id")
+    slots = {slot["actor_id"]: slot["slot_id"] for slot in page.evaluate("Object.values(BattleStore.state.slots)")}
+    for actor, (skill, target) in TEXTS.items():
+        emit(page, "battle_intent_commit", {"room_id": room, "battle_id": key, "slot_id": slots[actor], "skill_id": skill,
+                                            "target": {"type": "single_slot", "slot_id": slots[target]}})
+    expect(page.locator("#sr-resolve-confirm-btn")).to_be_enabled(timeout=20000)
+    begin(page)
+    page.keyboard.press(" ")
+    page.wait_for_function(f"({FLOW})()?.paused")
+    page.evaluate("cancelAnimationFrame(ResolveFlow.frame)")
+    rows = page.evaluate("""() => ResolveFlow.steps.map(({ index, row }) => ({ index, skill: row.outcome_payload?.skill_id, range: ResolveFlow.reel.ranges.get(index),
+      told: [...row.exchange.opening.events, ...row.exchange.events].filter(e => e.type === 'buff' || e.name).map(e => [e.type, e.name, e.timing ?? '']) }))""")
+    for n, row in enumerate(rows):
+        print(row["skill"], row["told"], flush=True)
+        last = min(row["range"][1], page.evaluate("ResolveFlow.reel.reform") - 46)  # 最後の段は、駒が帰る前
+        for before in (60, 34, 12):
+            page.evaluate("f => ResolveFlow.reel.draw(f)", last - before)
+            page.screenshot(path=OUT / f"text-{n}-{row['skill']}-{before}.jpg", type="jpeg", quality=75)
+    told = {(kind, name) for row in rows for kind, name, _ in row["told"]}
+    # ほかの効果は、マッチの出目しだいで起きないことがある。
+    assert told >= {("buff", "減速"), ("damage", "破裂爆発")}, told
+    page.keyboard.press("Escape")
+    page.wait_for_function("!window.ResolveFlow.playing", timeout=8000)
+    print("文字 合格", flush=True)
+
+
 def arrivals(browser, base, errors):
     """ラウンドの変わり目に出る人・消える人・絵が替わる人が、動いて見える。"""
     page = opened(browser, base, errors)
@@ -225,7 +265,7 @@ def opened(browser, base, errors):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="http://127.0.0.1:5000")
-    parser.add_argument("--only", choices=("both", "scenes", "arrivals", "speed"))
+    parser.add_argument("--only", choices=("both", "scenes", "texts", "arrivals", "speed"))
     parser.add_argument("--no-gpu", action="store_true")
     parser.add_argument("--count", type=int, default=6)
     parser.add_argument("--light", action="store_true", help="小さい画面と「軽め」で流す")
@@ -240,6 +280,8 @@ def main():
             both(browser, args.base, errors)
         if args.only in (None, "scenes"):
             scenes(browser, args.base, errors)
+        if args.only in (None, "texts"):
+            texts(browser, args.base, errors)
         if args.only in (None, "arrivals"):
             arrivals(browser, args.base, errors)
         if args.only in (None, "speed"):

@@ -46,12 +46,15 @@ export async function buildBoardHost(round, work) {
   const plain = bundle.text.replace(/\\u([0-9a-f]{4})/gi, (_, code) => String.fromCharCode(parseInt(code, 16)));
   const chars = [...new Set(plain + JSON.stringify(round) + body)].join('');
   const uris = Object.fromEntries([...pictures].map(url => [names[url], dataUri(`.${decodeURI(url)}`)]));
+  // 状態の絵は、名前から場所を組み立てて読む所があるので、名前で引けるようにする。
+  const icons = Object.fromEntries(fs.readdirSync('static/images').filter(file => file.endsWith('.svg')).map(file => [file, dataUri(`static/images/${file}`)]));
   // 絵は1回だけ埋め込み、使う所で差し替える。
-  const setup = `const PICTURES=${JSON.stringify(uris)};const RUIN=PICTURES[${JSON.stringify(names[ruin])}];window.RUIN=RUIN;`
+  const setup = `const PICTURES=${JSON.stringify(uris)};const RUIN=PICTURES[${JSON.stringify(names[ruin])}];window.RUIN=RUIN;const ICONS=${JSON.stringify(icons)};`
     + `window.ROUND=JSON.parse(${JSON.stringify(swap(JSON.stringify(round)))}.replace(/__PICTURE_\\d+__/g,name=>PICTURES[name]));`
     + `Object.defineProperty(window,'devicePixelRatio',{get:()=>${DENSITY}});`
     + "Object.assign(window,{currentUserId:'video',currentUsername:'video',currentUserAttribute:'Player',currentRoomName:'video',allSkillData:{},allItemData:{},allPassiveData:{},glossaryData:{},battleState:{},socket:{on(){},off(){},emit(){}}});";
-  const code = swap(bundle.text.replaceAll(escaped(ruin), ruin)).replace(/(["'`])(__PICTURE_\d+__)\1/g, 'PICTURES["$2"]');
+  const code = swap(bundle.text.replaceAll(escaped(ruin), ruin)).replace(/(["'`])(__PICTURE_\d+__)\1/g, 'PICTURES["$2"]')
+    .replace(/`\/static\/images\/\$\{([^}]+)\}`/g, 'ICONS[$1]');
   const css = swap(read('static/dist/app.bundle.css')).replace(/url\((["']?)__PICTURE_\d+__\1\)/g, 'none');
   const script = text => `<script>${inScript(text)}</script>`;
   return `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><style>${css}</style><style>${fonts(chars, work)}${FILL}${HIDDEN}${SHARP}</style></head><body>${body}${script(setup)}${script(classic)}${script(code)}</body></html>`;

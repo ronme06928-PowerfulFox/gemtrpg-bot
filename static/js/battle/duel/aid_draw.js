@@ -1,14 +1,13 @@
 /** 支援・自身への技の絵。足元の光、技名、変わった値とHPを描く。打ち合いの絵は使わない。 */
 
-import { sat, smooth } from './ease.js';
+import { smooth } from './ease.js';
 import { GOLD, TEAMS } from './ink.js';
 
-const TONES = { heal: '#8dffc4', guard: '#a9e8ff', state: '#ffe0a6', loss: '#ffb09f' };
 const LIGHT = 24; // 光が使用者から対象へ届く長さ
 
-/** plate・fallen は draw.js の、HPの帯と「戦闘不能」。 */
-export function drawAid({ c, paint, ellipse, bloom, diamond, star, type }, s, people, plate, fallen) {
-    const { f, match, caster, shown, title, notes } = s, { play } = match, pair = s.actors.slice(0, match.pair.length);
+/** plate・fallen は draw.js の、HPの帯と「戦闘不能」。writeNotes は変わった値（text_draw.js）。 */
+export function drawAid({ c, paint, ellipse, bloom, diamond, star, type }, s, people, plate, fallen, writeNotes) {
+    const { f, match, caster, shown, title } = s, { play } = match, pair = s.actors.slice(0, match.pair.length);
     const side = a => (people[a.key].side === 'enemy' ? 1 : 0), color = caster ? TEAMS[side(caster)] : GOLD;
 
     // 使用者の足元に、回る光の輪。
@@ -61,8 +60,5 @@ export function drawAid({ c, paint, ellipse, bloom, diamond, star, type }, s, pe
         if (v.hp <= 0 && v.at >= 0) fallen(cx, a.y - a.h * .4, since);
     });
 
-    for (const { x, y, dir, tone, text, alpha, age: since } of notes) paint(alpha, () => {
-        bloom(x + dir * 56, y, 104, 24, '#020612d8');
-        type(text, x, y, 27 + 5 * Math.sin(Math.PI * sat(since / 14)), TONES[tone], dir > 0 ? 'left' : 'right');
-    });
+    writeNotes(s);
 }

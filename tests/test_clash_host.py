@@ -374,7 +374,7 @@ def _spy(original, ends):
 
     def result(host, exchange, logs):
         ends.append((json.loads(json.dumps(exchange, ensure_ascii=False)),
-                     {actor_id: host.view(host.chars[actor_id]) for actor_id in exchange["start"]}))
+                     {actor_id: host.state(actor_id) for actor_id in exchange["start"]}))
         return original(host, exchange, logs)
     result.original = original
     return result
@@ -442,6 +442,77 @@ def test_nobody_strikes_when_use_effects_already_killed(monkeypatch):
     step, = table.steps
     assert (table.hp(), step["outcome"], table.value("A", "FP")) == ([100, 0], "no_effect", 5)
     assert not table.events("clash") and not table.events("strike")
+
+
+def _told(events, *kinds):
+    """画面の文字が読む項目だけにした出来事。"""
+    keys = ("type", "target", "name", "gained", "harmful", "amount", "value_after", "timing")
+    return [tuple(event[key] for key in keys if key in event) for event in events if event["type"] in kinds]
+
+
+def _give(name, timing="HIT", target="target", **fields):
+    return {"timing": timing, "type": "APPLY_BUFF", "target": target, "buff_name": name, "lasting": 2, **fields}
+
+
+def test_buffs_are_recorded_when_they_happen(table, buff_catalog_data):
+    """付いた時・消えた時に、いつの効果かと、受けた人に不利かを残す。"""
+    table.chars["B"]["special_buffs"] = [{"name": "加速", "buff_id": "Bu-11", "lasting": 2, "delay": 0, "count": 1}]
+    effects = [_give("攻撃威力アップ", "PRE_MATCH", "self", buff_id="Bu-32", data={"value": 2, "count": 1, "display_name": "筋力強化"}),
+               _give("挑発", "WIN", buff_id="Bu-01"), _give("減速", buff_id="Bu-12", data={"count": 2}, limit=1),
+               {"timing": "HIT", "type": "REMOVE_BUFF", "target": "target", "buff_id": "Bu-11", "buff_name": "加速", "die": 2}]
+    _duel(table, skill("atk", 5, [4, 4], effects=effects), skill("ans", 1, [4])).run(4, 4, 1)
+    record = table.steps[0]["exchange"]
+    assert _told(record["opening"]["events"], "buff") == [("buff", "A", "筋力強化", True, False, None, "PRE_MATCH")]
+    assert _told(record["events"], "buff") == [
+        ("buff", "B", "挑発", True, True, None, "WIN"), ("buff", "B", "減速", True, True, 2, "HIT"),
+        ("buff", "B", "加速", False, False, None, "HIT")]
+    order = [event["type"] for event in record["events"] if event["type"] in ("decision", "blow", "buff")]
+    assert order == ["decision", "buff", "blow", "buff", "blow", "buff"]
+
+
+def test_effects_and_states_tell_when_they_happened(table):
+    _duel(table, skill("atk", 5, [4], effects=[_state("破裂", 1, "WIN"), _state("出血", 2)], cost=[("MP", 2)]),
+          skill("ans", 1, [4])).run(4, 1)
+    record = table.steps[0]["exchange"]
+    assert _told(record["opening"]["events"], "status") == [("status", "A", "MP", 18)]   # コストは効果ではない
+    assert _told(record["events"], "status") == [
+        ("status", "A", "FP", 6), ("status", "B", "破裂", 1, "WIN"), ("status", "B", "出血", 2, "HIT")]
+    assert _told(record["events"], "effect") == [("effect", "WIN"), ("effect", "HIT")]
+
+
+def test_named_effect_damage_carries_the_name(table, monkeypatch):
+    import extensions
+    monkeypatch.setitem(extensions.all_glossary_data, "W-01", {"display_name": "出血氾濫"})
+    flood = {"timing": "HIT", "type": "CUSTOM_EFFECT", "target": "target", "value": "出血氾濫"}
+    table.slot("a", "A", skill("atk", 3, [2], effects=[_state("出血", 8), flood]), "b").slot("b", "B", skill("idle"), "a")
+    table.battle["intents"].pop("b")
+    table.run()
+    assert [(e["source"], e.get("name"), e.get("timing")) for e in table.events("damage")] == [
+        ("normal", None, None), ("extra", "出血氾濫", "HIT")]
+    fired = table.steps[0]["applied"]["fired_effects"]
+    assert [fired[e["index"]]["name"] for e in table.events("effect")] == ["出血", "出血氾濫"]
+
+
+def test_stacks_are_values_and_inner_buffs_are_not_told(table, buff_catalog_data):
+    """凝魔・蓄力は数を持つ状態として残す。内部の印とパッシブの分は、付いても知らせない。"""
+    passive = {"name": "鋭敏", "source": "passive", "lasting": -1, "delay": 0}
+    table.chars["B"]["special_buffs"] = [passive]
+    effects = [_give("蓄力", target="self", buff_id="Bu-30", data={"count": 3}), _give("再回避ロック", buff_id="Bu-05")]
+    table.slot("a", "A", skill("atk", 3, [2], effects=effects), "b").slot("b", "B", skill("idle"), "a")
+    table.battle["intents"].pop("b")
+    table.run()
+    record = table.steps[0]["exchange"]
+    assert ("status", "A", "蓄力", 3, "HIT") in _told(record["events"], "status")
+    assert not _told(record["events"], "buff")
+    assert all("buffs" not in row for row in (*record["start"].values(), *record["opening"]["start"].values()))
+
+
+@pytest.mark.parametrize("name, buff_id, harmful", [
+    ("減速", "Bu-12", True), ("加速", "Bu-11", False), ("被ダメージアップ", "Bu-43", True), ("被ダメージダウン", "Bu-44", False),
+    ("震盪", "Bu-29", True), ("鋭敏", "Bu-00", False), ("図鑑にない物", None, False)])
+def test_which_buffs_are_harmful(name, buff_id, harmful, buff_catalog_data):
+    from manager.buffs.catalog import is_harmful
+    assert is_harmful({"name": name, "buff_id": buff_id}) is harmful
 
 
 def test_events_survive_saving_and_reconnecting(table):

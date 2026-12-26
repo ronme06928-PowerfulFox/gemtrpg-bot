@@ -17,7 +17,7 @@ export function planExchange(exchange, { sides, names, arts = [], nameOf = () =>
     if (defender) enter(sides[1], defender, roll);
     const book = ledger(opening.start), { vitals, enters } = book;
     for (const e of opening.events) book.write(e, roll); // コストと使用時効果
-    const beats = [], strikes = [], states = [];
+    const beats = [], strikes = [];
     let end = roll, winner = sides[0], strike, decision;
     const last = () => beats.at(-1);
 
@@ -35,7 +35,7 @@ export function planExchange(exchange, { sides, names, arts = [], nameOf = () =>
             const rest = events.slice(i + 1), stop = rest.findIndex(x => ['strike', 'clash'].includes(x.type));
             const own = stop < 0 ? rest : rest.slice(0, stop);
             strike = { side: sideOf(e.side), count: own.filter(x => x.type === 'blow').length, n: 0, power: heads[sideOf(e.side)].at(-1).skill.base,
-                clash: last()?.type === 'clash', total: 0, absorbed: 0 };
+                clash: last()?.type === 'clash', total: 0 };
             strikes.push(strike);
         }
         if (e.type === 'blow') {
@@ -68,22 +68,21 @@ export function planExchange(exchange, { sides, names, arts = [], nameOf = () =>
                 end += 22;
             }
         }
-        if (e.type === 'status' && actors.includes(e.target)) states.push({ at, side: actors.indexOf(e.target), name: e.name, value: e.value_after });
         book.write(e, at, last()?.power >= STRONG);
         if (['damage','heal','barrier'].includes(e.type)) {
             const side = actors.indexOf(e.target);
             if (side >= 0 && !first && e.type !== 'heal') {
                 last().wounds.push({ side, source: e.type === 'barrier' ? 'barrier' : e.source, amount: e.amount, absorbed: e.absorbed ?? 0 });
             }
-            if (e.source === 'normal' && strike) {
-                strike.total += e.amount;
-                strike.absorbed += e.absorbed ?? 0;
-            }
+            if (e.source === 'normal' && strike) strike.total += e.amount;
         }
     });
 
     const sum = strikes.findLast(s => s.count > 1 && s.total > 0);
-    const total = sum ? { at: last().hit + 36, side: 1 - sum.side, amount: sum.total, absorbed: sum.absorbed } : null;
+    // 亀裂などの追加分と、出血氾濫などの効果の分も数える。
+    const taken = sum ? beats.flatMap(b => b.wounds).filter(w => w.side !== sum.side && w.source !== 'barrier') : [];
+    const absorbed = taken.reduce((n, w) => n + w.absorbed, 0);
+    const total = sum ? { at: last().hit + 36, side: 1 - sum.side, amount: taken.reduce((n, w) => n + w.amount, 0) - absorbed, absorbed } : null;
     // 軽い件でも、結果の題字を読む間は残す。
     const back = Math.max(end + (total ? pace.sum : pace.tail), last().hit + 46);
     const foe = heads[1 - sides[0]].at(-1)?.skill;
@@ -95,7 +94,7 @@ export function planExchange(exchange, { sides, names, arts = [], nameOf = () =>
         : beats[0].type === 'clash' ? null : '一方攻撃';
     // 防御・待機・強硬が続いても、受けた結果は最後のマッチ進行か最後の打で知らせる。
     const settled = beats.findLast(b => b.type === 'clash') ?? last();
-    return { start: roll, beats, heads, arts, actors, vitals, enters, states, total, back, winner, label, settledAt: (label === '回避失敗' || label === '回避成功' ? last() : settled).hit,
+    return { start: roll, beats, heads, arts, actors, vitals, enters, total, back, winner, label, settledAt: (label === '回避失敗' || label === '回避成功' ? last() : settled).hit,
         first: beats[0].hit, last: last().hit, contact: beats[0].hit - (beats[0].type === 'clash' ? 0 : 26), motion: motion(beats, heads, arts) };
 }
 
@@ -219,35 +218,9 @@ function sideAt(d, side, f) {
         dice, power, broken, shown: smooth((f - head.at) / 8) };
 }
 
-// この対決で変わった状態。同じ名前は最後の値だけを、変わった順に返す。
-export function statesAt(d, side, f) {
-    const list = new Map();
-    for (const s of d.states) if (s.side === side && s.at <= f) {
-        list.delete(s.name);
-        list.set(s.name, s);
-    }
-    return [...list.values()];
-}
-
 export function exchangeAt(d, f) {
     const beat = d.beats.findLast(b => b.start <= f) ?? d.beats[0];
     return { beat, age: f - beat.hit, sides: [0, 1].map(side => sideAt(d, side, f)),
         total: d.total && f >= d.total.at ? { ...d.total, age: f - d.total.at } : null,
         label: f >= d.settledAt + 8 ? d.label ?? (d.winner === null ? '引き分け' : '勝　利') : null, labelAge: f - d.settledAt - 8 };
-}
-
-// 肩口に出す数字。連撃の途中は次の打までに消す。
-export function floating(d, f) {
-    const list = [];
-    for (const b of d.beats) {
-        const age = f - b.hit, out = b.follow || b.type === 'clash' ? 34 : Math.min(55, d.back - b.hit - 10);
-        if (age < -10 || age >= out + 16) continue;
-        const alpha = smooth((age + 10) / 10) * (1 - smooth((age - out) / 16));
-        for (const side of [0, 1]) {
-            const items = b.wounds.filter(w => w.side === side && w.amount > 0);
-            const evaded = b.evade?.evaded && side !== b.side;
-            if (items.length || evaded) list.push({ side, age, alpha, items, evaded, heavy: b.finisher || b.defeat || b.strong });
-        }
-    }
-    return list;
 }

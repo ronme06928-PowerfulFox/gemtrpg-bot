@@ -106,9 +106,9 @@ def test_support_never_looks_like_an_attack(monkeypatch):
     _run(table, EVERY + r"""
 assert.deepStrictEqual(scenes, ['aid', 'aid']);
 const [first, second] = time.matches;
-assert.deepStrictEqual(second.play.notes.map(n => n.text), ['MP ＋3']);   // 使用時の効果も見せる
+assert.deepStrictEqual(second.play.notes.map(n => [n.name, n.amount]), [['MP', 3]]);   // 使用時の効果も見せる
 assert.deepStrictEqual([first.pair.map(k => people[k].id), second.pair.map(k => people[k].id)], [['A0', 'A1'], ['A1']]);
-assert.deepStrictEqual(first.play.notes.map(n => [n.target, n.text]), [['A1', 'HP ＋12'], ['A1', 'Power_Atk5 付与']]);
+assert.deepStrictEqual(first.play.notes.map(n => [n.target, n.name, n.amount, n.gained]), [['A1', 'HP', 12, undefined], ['A1', 'Power_Atk5', null, true]]);
 """)
 
 
@@ -121,7 +121,7 @@ def test_someone_killed_before_the_blow_still_gets_a_picture(monkeypatch):
 assert.strictEqual(scenes[0], 'aid');
 assert.strictEqual(opening.B0, 3);
 assert.ok(fellAt(time, 1) > 0);
-assert.deepStrictEqual(time.matches[0].play.notes.map(n => n.text), ['HP −5']);
+assert.deepStrictEqual(time.matches[0].play.notes.map(n => [n.name, n.amount]), [['HP', -5]]);
 """)
 
 
