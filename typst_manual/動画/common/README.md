@@ -12,7 +12,7 @@
 | FPの丸 | [fp](components/fp/README.md) | 勝利と効果の2段階。光と理由札を添えて0→1→3 |
 | 効果文の枠 | [effect-frame](components/effect-frame/README.md) | 2段階。r3-v2と同じ3.5秒のタイミング枠、次の段階の0.7秒で全文へ拡張 |
 | 背景 | [background](components/background/README.md) | 初期表示から採用した青空の遺跡を全面に表示。0.8秒で明るさを整える |
-| 盤面 | [battle-board](components/battle-board/index.js) | アプリ本番の盤面をiframeで開き、時刻に合うコマを描く。使い方は[動画README](../README.md)の「盤面の持ち込み」 |
+| 盤面 | [battle-board](components/battle-board/index.js) | アプリ本番の盤面をiframeで開き、時間割どおりに場面・カメラ・札・赤枠・字幕を動かす。使い方は[動画README](../README.md)の「v4の作り方」 |
 | GMの吹き出し | [gm-bubble](components/gm-bubble/README.md) | 1段階0.6秒。オパール色 `#a8457f` のGMの札と案内。吹き出しのGM：は外す |
 
 ### 組み込み方

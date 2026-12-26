@@ -19,7 +19,6 @@ DB = ROOT / "_local/agent_db/video-round.db"
 PORT = 5000
 DICE = {(4, 7): 6, (3, 6): 4, (1, 5): 5, (1, 4): 2}  # 速度範囲と威力のダイス。（下限, 上限）→ 台本の出目
 SKILL = "Ps-00"
-KEPT = ("デフォルト名称", "分類", "距離", "属性")  # 再生が読む技の項目
 STATE = "() => { const { declare, usableSkillIds, logs, battle_state, ...rest } = structuredClone(BattleStore.state); return rest; }"
 
 
@@ -65,7 +64,7 @@ def fight(page, base):
     page.wait_for_function("!window.ResolveFlow.playing", timeout=8000)
     page.wait_for_function("BattleStore.state.phase === 'round_end'", timeout=8000)
     after = page.evaluate(STATE)
-    return {"before": before, "after": after, "skills": {SKILL: {name: SKILLS[SKILL].get(name, "") for name in KEPT}}}
+    return {"before": before, "after": after, "skills": {SKILL: SKILLS[SKILL]}}
 
 
 def check(round_):

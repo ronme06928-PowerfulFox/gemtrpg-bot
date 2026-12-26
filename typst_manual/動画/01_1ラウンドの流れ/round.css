@@ -1,0 +1,51 @@
+/* 盤面の上に重ねる、動画だけの物。文字は画面上で27px以上（段階表示とGMの札だけ25px）。 */
+#s-round { background: #0e151e; }
+#s-round > h2, #s-round .pn, #deck-cap { display: none !important; } /* 字幕は部品が時間割どおりに出す */
+m-battle-board { position: absolute; inset: 0; display: block; overflow: hidden; color: #262224; font: 28px/1.4 'BIZ UDPGothic', sans-serif; }
+m-battle-board > iframe { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; border: 0; transform-origin: 0 0; pointer-events: none;
+  -webkit-box-reflect: below 0 linear-gradient(transparent 90%, #000 90%); } /* 盤面を上へずらした分の下端を、床の続きで埋める */
+m-battle-board :is(.note, .gm, .phases, .video-opening, .credits), .board-mark { visibility: hidden; opacity: 0; }
+
+.phases { position: absolute; top: 20px; left: 0; right: 0; display: flex; justify-content: center; gap: 12px; font-size: 25px; line-height: 1.2; }
+.phases span { padding: 9px 16px; background: #fff8ef; color: #39332d; border-radius: 9px; }
+.phases .is-now { background: #ad2840; color: #fff; }
+.phases .is-lit { box-shadow: 0 0 0 3px #0e151e, 0 0 0 7px #ffd27a; }
+
+.note { position: absolute; box-sizing: border-box; padding: 6px 16px; background: #fff9ef; border: 2px solid #ad2840; border-radius: 10px; text-align: center; white-space: nowrap; }
+.note strong { color: #ad2840; }
+.at-ally { left: 353px; translate: -50% 0; }
+.at-enemy { left: 926px; translate: -50% 0; }
+.at-foot { top: 480px; }
+
+.range { display: flex; gap: 14px; align-items: center; padding: 6px 12px; }
+.range > span { padding: 0 5px; border-radius: 6px; }
+.range > span.is-lit { background: #ffe3a1; }
+.cells { display: flex; gap: 5px; border-radius: 8px; }
+.cells.is-lit { box-shadow: 0 0 0 4px #ffcf6b; }
+.cells i { width: 36px; background: #e9e1d4; border-radius: 6px; font-style: normal; line-height: 44px; }
+.cells .is-lit { color: #fff; font-weight: 700; }
+.at-ally .cells .is-lit { background: #2a73b8; }
+.at-enemy .cells .is-lit { background: #c23b3b; }
+
+.gm { position: absolute; left: 640px; top: 330px; display: flex; gap: 10px; translate: -50% 0; white-space: nowrap; }
+.gm b, .gm span { padding: 6px 16px; border-radius: 8px; }
+.gm b { background: #8a2a83; color: #fff; }
+.gm span { background: #fff; }
+
+.formula { position: absolute; left: 0; right: 0; top: 332px; display: flex; gap: 14px; align-items: center; justify-content: center; font-size: 38px; line-height: 1.3; }
+.formula.is-sum { top: 408px; }
+.formula .note { position: static; }
+.formula .is-reason { background: #ffe3a1; border-color: #c98a1b; font-size: 30px; }
+
+.effect { left: 516px; top: 262px; width: 248px; text-align: left; line-height: 1.5; }
+.effect b { display: block; color: #ad2840; }
+
+.board-mark { position: absolute; box-sizing: border-box; border: 4px solid #ff3b4e; border-radius: 12px; box-shadow: 0 0 0 2px #0e151e, inset 0 0 0 2px #0e151e; }
+
+.board-caption { position: absolute; z-index: 11; left: 48px; right: 48px; bottom: 18px; box-sizing: border-box; padding: 12px 20px; background: #111a23f5; border: 2px solid #a5c9ed; border-radius: 10px; color: #fff; font-size: 29px; line-height: 1.45; text-align: center; text-wrap: balance; word-break: auto-phrase; }
+.board-caption[hidden] { display: none; }
+.board-caption b { display: block; width: max-content; margin: 0 auto 5px; padding: 1px 10px; background: #b8d5ed; border-radius: 6px; color: #102238; font-size: 27px; font-weight: 400; line-height: 1.4; }
+.board-caption[data-role=novice] { border-color: #f4c995; }
+.board-caption[data-role=novice] b { background: #f4c995; color: #302014; }
+
+.credits { position: absolute; inset: 0; z-index: 20; }

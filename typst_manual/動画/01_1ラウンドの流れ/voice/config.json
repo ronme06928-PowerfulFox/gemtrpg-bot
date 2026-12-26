@@ -1,50 +1,32 @@
 {
-  "engineVersion": "0.26.0",
-  "speaker": "冥鳴ひまり",
-  "style": "ノーマル",
-  "speedScale": 1.1,
-  "pitchScale": 0,
-  "intonationScale": 1.03,
-  "prePhonemeLength": 0.08,
-  "postPhonemeLength": 0.1,
+  "voicevox": "0.26.0",
   "partGap": 0.12,
-  "readings": {
-    "1d2": "いちディーに",
-    "1d3": "いちディーさん",
-    "FP": "エフピー",
-    "基本の一太刀": "きほんのひとたち",
-    "「": "",
-    "」": "",
-    "MP": "エムピー"
-  },
-  "roles": {
+  "voices": {
     "expert": {
-      "speaker": "冥鳴ひまり",
-      "styleId": 14,
+      "name": "冥鳴ひまり",
+      "id": 14,
       "speedScale": 1.1,
       "pitchScale": 0,
       "intonationScale": 1.03
     },
     "novice": {
-      "speaker": "春日部つむぎ",
-      "styleId": 8,
+      "name": "春日部つむぎ",
+      "id": 8,
       "speedScale": 1.08,
       "pitchScale": 0,
       "intonationScale": 1
     }
   },
-  "segmentReadings": {
-    "s-speed:1": {
-      "その値が": "そのあたいが",
-      "出目の値": "でめのあたい"
-    },
-    "s-return:2": {
-      "1得られる": "いちえられる"
-    }
-  },
-  "pauses": {
-    "speakerChange": 0.6,
-    "sameSpeaker": 0.35,
-    "cut": 0.8
+  "readings": {
+    "1d2": "いちディーに",
+    "1d5": "いちディーご",
+    "FP": "エフピー",
+    "MP": "エムピー",
+    "基本の一太刀": "きほんのひとたち",
+    "その値が": "そのあたいが",
+    "何で決まる": "なにで決まる",
+    "1得られる": "いちえられる",
+    "「": "",
+    "」": ""
   }
 }

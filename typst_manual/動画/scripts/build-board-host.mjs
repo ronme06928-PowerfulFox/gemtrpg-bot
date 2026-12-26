@@ -7,11 +7,14 @@ import { build } from 'esbuild';
 const video = path.resolve('typst_manual/動画');
 const read = file => fs.readFileSync(file, 'utf8');
 // 本番の app.bundle.js のうち、盤面を描くのに要る分。
-const CLASSIC = ['buff_data', 'common/glossary_ui', 'common/char_json', 'common/speed_range', 'common/skill_effect_text', 'fx/fx_core', 'fx/fx_effects',
+const CLASSIC = ['buff_data', 'common/glossary_ui', 'common/char_json', 'common/speed_range', 'common/skill_effect_text', 'master_data/skill_notes', 'fx/fx_core', 'fx/fx_effects',
   'fx/hidden_passive_fx', 'fx/fx_player', 'legacy_globals', 'action_dock', 'visual/visual_globals', 'visual/visual_layout', 'visual/visual_ui', 'common/character_parts'];
 const DENSITY = 2; // 寄った時に粗く見えないよう、画面の2倍の細かさで描く
-const HIDDEN = '#action-dock, #battle-bar, #map-motes, #map-near, #visual-sidebar, #exploration-viewport { display: none !important; }'; // 塵は実時間で動くので出さない
-const SHARP = '* { will-change: auto !important; }'; // 寄った倍率に合わせて毎回描き直させる
+// 塵は実時間で動くので出さない。操作の道具は、手札の場面でも出さない。
+const HIDDEN = '#action-dock, #battle-bar, #map-motes, #map-near, #visual-sidebar, #exploration-viewport, #battle-canopy, .hand-round, .hand-head > button { display: none !important; }';
+const STILL = '*, *::before, *::after { will-change: auto !important; animation: none !important; transition: none !important; }'; // 動きは時刻だけで決め、寄った倍率に合わせて描き直させる
+// 手札は字幕の上まで上げ、題字は段階表示の下へ下げる。敵の点線は、動画で見える太さにする。
+const VIDEO = '#battle-hand { bottom: 132px; } #video-page { position: absolute; left: 50%; top: 78px; z-index: 20; } .opening-title.is-round { margin-top: calc(6vh + 36px); } .arrow.is-enemy { --arrow-width: 4; opacity: 1; } .arrow.is-enemy .arrow-line { stroke-dasharray: 5 9; } .arrow.is-enemy .arrow-edge { stroke-width: 8; }';
 const FILL = 'html, body, #visual-battle-container, #battle-stage, #map-viewport { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; min-height: 0; overflow: hidden; }';
 
 const MIME = { '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
@@ -50,16 +53,9 @@ export async function buildBoardHost(round, work) {
   const setup = `const PICTURES=${JSON.stringify(uris)};const RUIN=PICTURES[${JSON.stringify(names[ruin])}];window.RUIN=RUIN;`
     + `window.ROUND=JSON.parse(${JSON.stringify(swap(JSON.stringify(round)))}.replace(/__PICTURE_\\d+__/g,name=>PICTURES[name]));`
     + `Object.defineProperty(window,'devicePixelRatio',{get:()=>${DENSITY}});`
-    + "Object.assign(window,{currentUserId:'video',currentUsername:'video',currentUserAttribute:'Player',currentRoomName:'video',allSkillData:{},allItemData:{},allPassiveData:{},glossaryData:{},battleState:{},socket:{on(){},off(){},emit(){}}});";
+    + "Object.assign(window,{currentUserId:'video',currentUsername:'video',currentUserAttribute:'GM',currentRoomName:'video',allSkillData:{},allItemData:{},allPassiveData:{},glossaryData:{},battleState:{},socket:{on(){},off(){},emit(){}}});";
   const code = swap(bundle.text.replaceAll(escaped(ruin), ruin)).replace(/(["'`])(__PICTURE_\d+__)\1/g, 'PICTURES["$2"]');
   const css = swap(read('static/dist/app.bundle.css')).replace(/url\((["']?)__PICTURE_\d+__\1\)/g, 'none');
   const script = text => `<script>${inScript(text)}</script>`;
-  return `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><style>${css}</style><style>${fonts(chars, work)}${FILL}${HIDDEN}${SHARP}</style></head><body>${body}${script(setup)}${script(classic)}${script(code)}</body></html>`;
-}
-
-if (process.argv[1] && import.meta.filename === path.resolve(process.argv[1])) {
-  const work = path.join(video, '_local/board-proto');
-  const html = await buildBoardHost(JSON.parse(read(path.join(video, '01_1ラウンドの流れ/round.json'))), work);
-  fs.writeFileSync(path.join(work, 'host.html'), html);
-  console.log('host.html', Math.round(html.length / 1024), 'KB');
+  return `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><style>${css}</style><style>${fonts(chars, work)}${FILL}${HIDDEN}${STILL}${VIDEO}</style></head><body>${body}${script(setup)}${script(classic)}${script(code)}</body></html>`;
 }
