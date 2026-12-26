@@ -2,27 +2,13 @@
 Image Manager Module (Database Version)
 画像メタデータの管理をPostgreSQLで行うマネージャー
 """
-import json
 import uuid
 from typing import List, Dict, Optional
 from models import ImageRegistry
 from extensions import db
 
 
-def read_portrait_build(raw: str) -> Dict:
-    """立ち絵の工房の記録を読む。中身のパーツは、工房が開くときに確かめる。"""
-    if len(raw.encode('utf-8')) > 4096:
-        raise ValueError('工房の記録が大きすぎます')
-    try:
-        build = json.loads(raw)
-    except ValueError:
-        build = None
-    if not isinstance(build, dict) or build.get('format') != 'maker77':
-        raise ValueError('工房の記録を読めません')
-    return build
-
-
-def register_image(url: str, public_id: str, name: str, uploader: str, image_type: str = 'user', visibility: str = 'public', build: Optional[Dict] = None) -> Dict:
+def register_image(url: str, public_id: str, name: str, uploader: str, image_type: str = 'user', visibility: str = 'public') -> Dict:
     """
     画像をレジストリに登録
 
@@ -32,7 +18,6 @@ def register_image(url: str, public_id: str, name: str, uploader: str, image_typ
         name: 画像の名前（ユーザー指定）
         uploader: アップロードしたユーザーID
         image_type: 'user', 'default', 'background', 'crop' のいずれか
-        build: 立ち絵の工房で選んだパーツの記録（工房で作った画像だけ）
 
     Returns:
         登録された画像オブジェクト
@@ -44,8 +29,7 @@ def register_image(url: str, public_id: str, name: str, uploader: str, image_typ
         public_id=public_id,
         type=image_type,
         visibility=visibility,
-        uploader=uploader,
-        build=build
+        uploader=uploader
     )
 
     db.session.add(image)

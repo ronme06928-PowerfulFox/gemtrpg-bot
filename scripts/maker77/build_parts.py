@@ -81,6 +81,8 @@ def key(a):
 def save(name, rgb, alpha):
     if rgb.ndim == 2:
         rgb = np.repeat(rgb[..., None], 3, 2)
+    # ごく薄い背景の消し残しは、背景なしで置くと汚れに見える。
+    alpha = np.where(alpha < .03, 0, alpha)
     pixels = np.dstack([rgb, np.clip(alpha, 0, 1) * 255])
     pixels[pixels[..., 3] < 1] = 0
     out = Image.fromarray(np.clip(pixels, 0, 255).round().astype("uint8"), "RGBA")

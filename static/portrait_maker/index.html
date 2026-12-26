@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ジェムリア ｜ 立ち絵の工房</title>
-<link rel="stylesheet" href="maker.css?v=d2dc4cb154a7">
+<link rel="stylesheet" href="maker.css?v=496003dd2ae7">
 <main>
 <header><h1>✦ ジェムリア　立ち絵の工房</h1></header>
 <article>
@@ -12,6 +12,7 @@
 <div class="row"><button id="zoom">顔を拡大</button><button id="reroll">再抽選</button><button id="undoRoll" disabled>抽選を取り消す</button></div>
 <small>再抽選で残す部分</small>
 <div id="locks"></div>
+<div class="row"><button id="savePlain">画像を保存（背景なし）</button><button id="saveScene">画像を保存（背景つき）</button></div>
 <div class="row"><button id="exportBuild">編集データを保存</button><button id="importBuild">編集データを開く</button></div>
 <input id="buildFile" type="file" accept=".json,application/json" hidden>
 <small id="buildStatus" role="status">編集データを開くと、保存した姿から再開できます。</small>
@@ -20,6 +21,7 @@
 </article>
 <footer><button id="reset">初期状態に戻す</button><small id="saveStatus" role="status">拡大中も全身を、背景なしで保存します。</small><button id="save" disabled>立ち絵を保存</button></footer>
 </main>
-<script src="scene.js?v=8eee1f5fc81d"></script>
-<script src="maker.js?v=a09799aba59a"></script>
+<script src="figure.js?v=ce94e6ee2e34"></script>
+<script src="scene.js?v=7bd2df3a248f"></script>
+<script src="maker.js?v=8eeadb886c45"></script>
 </html>

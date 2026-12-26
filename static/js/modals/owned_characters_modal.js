@@ -244,7 +244,7 @@
                     } catch (err) {
                         global.showAppNotice(err.message || String(err), { kind: 'error' });
                     }
-                });
+                }, 'character', character.data?.imageOriginal || character.data?.image);
             }
             const openSheet = (character) => global.openCharacterSheet(character, () => chooseImage(character));
 

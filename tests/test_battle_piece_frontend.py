@@ -47,6 +47,7 @@ class El {
 globalThis.window = {};
 const drawing = new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true });
 globalThis.document = { createElement: tag => Object.assign(new El(tag), tag === 'canvas' && { getContext: () => drawing, toDataURL: () => 'data:image/webp;base64,AA' }), addEventListener() {} };
+await import('./static/portrait_maker/figure.js');
 await import('./static/portrait_maker/scene.js');
 const { pieceView, createPiece, updatePiece, critical } = await import('./static/js/battle/board/piece.js');
 const { transparentEdge, opaqueBounds, portraitOf } = await import('./static/js/battle/board/portrait.js');
@@ -102,7 +103,11 @@ const tools = {
 assert.deepEqual(await portraitOf('cutout', tools), { kind: 'cutout', src: 'trimmed:cutout:1x1' });
 assert.deepEqual(await portraitOf('solid', tools), { kind: 'plate', src: 'solid' });
 assert.deepEqual(await portraitOf('foreign', tools), { kind: 'plate', src: 'foreign' }, '許可のない絵は立て札');
-assert.deepEqual(await portraitOf('cutout#scene=ruins', tools), { kind: 'plate', src: 'cutout#scene=ruins' }, '背景の印がある絵は立て札');
+const { PortraitFigure } = window, made = [];
+PortraitFigure.draw = async url => { made.push(url); return PortraitFigure.read(url) ? 'cutout' : url; };
+const maker = '/static/portrait_maker/figure.svg#body=male&scene=';
+assert.deepEqual(await portraitOf(maker + 'ruins', tools), { kind: 'plate', src: maker + 'ruins' }, '背景を選んだ工房の絵は立て札');
+assert.deepEqual(await portraitOf(maker, tools), { kind: 'cutout', src: 'trimmed:cutout:1x1' }, '背景なしは枠なし');
 assert.deepEqual(await portraitOf('missing', tools), { kind: 'initial' });
 assert.deepEqual(await portraitOf('', tools), { kind: 'initial' });
 const before = loads.length;
@@ -327,17 +332,25 @@ board.destroy();
 """)
 
 
-def test_portrait_scene_is_laid_behind_the_picture():
+def test_portrait_record_is_read_and_scene_is_laid_behind():
     run(r"""
-const { PortraitScene } = window, img = new El('img');
-PortraitScene.show(img, 'a.webp#scene=ruins');
-assert.equal(img.src, 'a.webp#scene=ruins');
+const { PortraitFigure, PortraitScene } = window, { fields, initial, read, url } = PortraitFigure;
+const look = { ...initial, body: 1, outfit: 3, cloth: '#34487e', ears: 0, tail: 0, weapon: 1, scene: 1 };
+assert.deepEqual(read(url(look)), look, '記録から同じ姿に戻る');
+assert.match(url(look), /^\/static\/portrait_maker\/figure\.svg#[\w=&-]+$/);
+const start = url(look).split('#')[0] + '#';
+assert.deepEqual(read(start), initial, '欠けた項目は初めの姿');
+assert.deepEqual(read(start + 'outfit=none&dye=red&body=male&other=1&dye="'), { ...initial, body: 1 }, '知らない値は使わない');
+for (const other of ['', undefined, null, 'https://example.test/a.webp#body=male']) assert.equal(read(other), null);
+
+const img = new El('img');
+PortraitScene.show(img, url(look));
+assert.equal(img.src, url(look));
 assert.match(img.style.background, /scene-ruins\.webp/);
 PortraitScene.show(img, 'a.webp');
-assert.equal(img.style.background, '', '印のない絵には重ねない');
-assert.match(PortraitScene.of('a.webp#scene=sigil-563a8c'), /^url\(data:image/);
-for (const url of ['', undefined, 'a#scene=', 'a#scene=other', 'a#scene=sigil-red', 'a#scene=ruins"x'])
-    assert.equal(PortraitScene.of(url), '');
+assert.equal(img.style.background, '', '工房の絵でなければ重ねない');
+assert.match(PortraitScene.of(url(initial)), /^url\(data:image/);
+assert.equal(PortraitScene.of(url({ ...look, scene: 2 })), '');
 assert.equal(PortraitScene.attr('a.webp'), '');
-assert.match(PortraitScene.attr('a.webp#scene=ruins'), /^ style="background:url\([^"]+"$/);
+assert.match(PortraitScene.attr(url(look)), /^ style="background:url\([^"]+"$/);
 """)
