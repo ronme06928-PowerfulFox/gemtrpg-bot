@@ -7,7 +7,7 @@ import { boardPresentationCoordinator } from '../core/BoardPresentationCoordinat
 import { announce, enterPiece, leavePiece } from './arrivals.js';
 import { bindBackdrop, drawBackdrop } from './backdrop.js';
 import { boardState, legacyState, sideOf } from './board_state.js';
-import { bindCamera, currentView, fitView, lookAt, lookBack, project } from './camera.js';
+import { bindCamera, currentView, fitView, FOCUS_INFO, lookAt, lookBack, project } from './camera.js';
 import { detailId, openDetail, renderDetail, setupDetail, toggleStates } from './detail.js';
 import { floatText } from './float_text.js';
 import { formation } from './formation.js';
@@ -33,7 +33,15 @@ function field(viewport) {
     return { width: viewport.clientWidth, height: viewport.clientHeight - handSpace() };
 }
 
-const spotOf = id => placed.find(([el]) => el.dataset.id === String(id))?.[1];
+// 視点が動く範囲。キャラ詳細の間は手札をたたむので、下端まで使う。
+const sight = viewport => (viewport.classList.contains('is-detailed')
+    ? { width: viewport.clientWidth, height: viewport.clientHeight } : field(viewport));
+
+// 人物の場所と、絵が立て札か。
+function spotOf(id) {
+    const [el, spot] = placed.find(([piece]) => piece.dataset.id === String(id)) || [];
+    return spot && { ...spot, framed: el.querySelector('.piece-portrait').dataset.kind !== 'cutout' };
+}
 
 // 視点に合わせて、背景と駒を置き直す。
 function arrange() {
@@ -67,7 +75,7 @@ export function renderBoard() {
     const viewport = document.getElementById('map-viewport');
     const places = lineup(state, field(viewport));
     const spots = new Map(places.map(place => [`${place.side}${place.post}`, place]));
-    fitView(field(viewport));
+    fitView(sight(viewport));
     drawBackdrop({ width: viewport.clientWidth, height: viewport.clientHeight, places, image: state.battle_map_data?.background_image });
     placed = [];
     const pieces = new Map([...layer.querySelectorAll('.map-token[data-id]')].map(el => [el.dataset.id, el]));
@@ -134,14 +142,19 @@ function bindDetail(viewport) {
         event.preventDefault();
         openDetail(piece.dataset.id, badge?.dataset.slotId);
     });
-    setupDetail({ spotOf, look: (spot, side, at) => lookAt(spot, field(viewport), side, at), leave: lookBack });
+    layer.addEventListener('piece-drawn', ({ target }) => { // 絵が届いて、立て札かどうかが決まった
+        const { id } = target.closest('.map-token').dataset;
+        if (id === detailId()) renderDetail(undefined, spotOf(id));
+    });
+    setupDetail({ spotOf, look: (spot, side, at) => lookAt(spot, sight(viewport), side, at), leave: lookBack });
 }
 
 /** ルームに入るたびに差し替わる盤面へ、視点と触れた時の操作を付ける。 */
 export function setupBoard() {
     const viewport = document.getElementById('map-viewport');
     if (!viewport) return;
-    bindCamera(viewport, () => field(viewport), () => { arrange(); drawOverlay(); });
+    bindCamera(viewport, () => sight(viewport), () => { arrange(); drawOverlay(); });
+    viewport.style.setProperty('--focus-info', FOCUS_INFO);
     bindOverlay(viewport);
     bindBackdrop();
     bindDetail(viewport);

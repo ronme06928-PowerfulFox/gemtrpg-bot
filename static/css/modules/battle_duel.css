@@ -7,7 +7,7 @@
 .is-dueling :is(#map-backdrop, #map-near) { visibility: hidden; }
 .is-dueling #game-map { pointer-events: none; }
 .is-dueling .map-token :is(.slot-badge-container, .piece-info) { opacity: 0; transition: none; }
-.map-token :is(.slot-badge-container, .piece-info) { transition: opacity .3s; }
+.map-token :is(.slot-badge-container, .piece-info) { transition: opacity .3s, transform .3s; }
 
 /* 毎コマ動く絵に、影やぼかしの計算を掛けない。 */
 .is-dueling .piece-portrait { transform-origin: 50% 100%; will-change: transform; }

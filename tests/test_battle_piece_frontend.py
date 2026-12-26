@@ -10,6 +10,7 @@ SETUP = r"""
 import assert from 'node:assert/strict';
 class El {
   getBoundingClientRect() { return { left: 0, top: 0, width: 0, height: 0 }; }
+  dispatchEvent() {}
   constructor(tag) {
     this.tagName = tag; this.children = []; this.dataset = {}; this.attributes = {}; this.text = ''; this.className = '';
     this.vars = {};

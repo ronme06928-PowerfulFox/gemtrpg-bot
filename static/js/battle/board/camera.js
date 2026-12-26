@@ -1,15 +1,16 @@
 /** 盤面の視点。1倍で全員が収まり、拡大すると立ち絵・間隔・背景だけが大きくなる。人物へ寄ることもできる。 */
 
-import { BODY, SLOT } from './formation.js';
+import { BODY, INFO, SLOT } from './formation.js';
 
-const MAX = 2.5, NEAR = 4;    // 倍率の上限と、人物へ寄っている間の上限
-const FILL = .72, LIFT = 12, GLIDE = 360; // 寄った立ち絵が占める高さの割合、足元の情報を見せるために上げる量（px）、寄る時間（ms）
+const MAX = 2.5, NEAR = 4;    // 倍率の上限と、人物へ寄っている間の上限（寄った倍率の方が大きければ、そちら）
+export const FOCUS_INFO = 1.5; // 寄った人物の、足元の情報の倍率
+const PERSON = .85, MARGIN = 8, GLIDE = 360; // 立て札の中の人物の背の割合、寄った時の上下の空き（px）、寄る時間（ms）
 const STEP = 1.25;
 const DRAG = 4; // これより動かしたら、押した操作として扱わない（px）
 const EDGE = 96, SPEED = 14; // ドラッグで視点が動き始める端からの幅と、一番速い1コマ（px）
 
 let view = { s: 1, x: 0, y: 0 };
-let near = null; // 人物へ寄っている間。{ side: 右の欄の幅, back: 元の視点 }
+let near = null; // 人物へ寄っている間。{ side: 右の欄の幅, max: 倍率の上限, back: 元の視点 }
 let gliding = 0;
 export const currentView = () => view;
 
@@ -36,13 +37,14 @@ export function project(place, s) {
         y: s * (place.y + SLOT + place.portrait) - portrait - SLOT };
 }
 
-/** 場所 place の人物が、右の欄を除いた範囲の中央で大きく見える視点。 */
+/** 場所 place の人物の、速度から足元の情報までが、右の欄を除いた範囲の中央で大きく見える視点。framed は立て札の絵。 */
 export function focusView(place, { width, height }, side) {
-    const s = clamp(1, FILL * height / place.portrait, NEAR);
-    return { s, x: (width - side) / 2 - s * (place.x + place.w / 2), y: height / 2 - LIFT - s * (place.y + SLOT + place.portrait / 2) };
+    const info = INFO.h * FOCUS_INFO, room = height - SLOT - info - 2 * MARGIN;
+    const s = Math.max(1, room * (place.framed ? 1 : PERSON) / place.portrait);
+    return { s, x: (width - side) / 2 - s * (place.x + place.w / 2), y: (height + SLOT - info) / 2 - s * (place.y + SLOT + place.portrait / 2) };
 }
 
-const bounds = size => (near ? { ...size, side: near.side, max: NEAR } : size);
+const bounds = size => (near ? { ...size, side: near.side, max: near.max } : size);
 
 /** 盤面の大きさが変わった時に、外が見えない所まで戻す。 */
 export function fitView(size) {
@@ -52,8 +54,9 @@ export function fitView(size) {
 let glide = () => {};
 /** place の人物へ寄る。右の side pxは欄に使う。at は「すぐに」。 */
 export function lookAt(place, size, side, at = false) {
-    near = { side, back: near?.back ?? view };
-    glide(clampView(focusView(place, size, side), bounds(size)), at);
+    const to = focusView(place, size, side);
+    near = { side, max: Math.max(NEAR, to.s), back: near?.back ?? view };
+    glide(clampView(to, bounds(size)), at);
 }
 
 /** 寄る前の視点へ戻る。 */

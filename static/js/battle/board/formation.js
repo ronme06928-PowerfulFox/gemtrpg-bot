@@ -8,7 +8,7 @@ const FOOT = 26;   // 下の空き
 export const SLOT = 44;   // 頭上の速度の段
 const PIPS = 76;   // 速度の円2つの幅
 export const BODY = .84;  // 立ち絵の体の幅（高さに対する割合）
-const INFO = { w: 112, h: 46 };
+export const INFO = { w: 112, h: 46 };
 const BOSS = { grow: 1.95, info: 190, pips: 160 }; // ほかの前列に対する背の倍率と、広げた幅
 const SMALL = [1, .92, .85]; // 奥の列ほど小さくする
 

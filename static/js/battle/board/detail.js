@@ -164,8 +164,8 @@ export function renderDetail(next = state, spot = open?.spot) {
         draw(parts.states, html, () => html);
     }
     drawSkill(char);
-    // 人物の場所か盤面の大きさが変わった時だけ寄り直す。手で動かした視点は、ほかの更新では戻さない。
-    const width = parts.root.offsetWidth, at = [width, parts.root.offsetHeight, spot.x, spot.y, spot.portrait].join();
+    // 人物の場所・絵の種類・盤面の大きさが変わった時だけ寄り直す。手で動かした視点は、ほかの更新では戻さない。
+    const width = parts.root.offsetWidth, at = [width, parts.root.offsetHeight, spot.x, spot.y, spot.portrait, spot.framed].join();
     if (open.at !== at) camera.look(spot, width, !!open.at);
     Object.assign(open, { spot, at });
 }
