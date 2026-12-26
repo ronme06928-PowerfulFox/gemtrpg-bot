@@ -154,7 +154,7 @@ await assert.rejects(frame.onPortrait('png', '工房_魔術師'), /rejected/);  
 assert.equal(notices.length, 0);
 assert.deepEqual([selected.length, removed], [0, 0]);
 
-const saved = {format: 'maker77', parts: {outfit: 8}, locks: []};
+const saved = {format: 'maker77', scene: 'ruins', parts: {outfit: 8}, locks: []};
 frame.src = 'opened';
 open(saved);                                // 記録を渡すと、その姿で読み込み直す
 assert.deepEqual([frame.build, frame.src, children.length], [saved, '/static/portrait_maker/index.html?v=v1', 1]);
@@ -165,9 +165,11 @@ assert.equal(frame.src, 'opened');          // 記録なしなら続きから
 fail = false;
 await frame.onPortrait('png', '工房_魔術師', saved);
 assert.deepEqual(uploads[1], ['webp:png', {name: '工房_魔術師', type: 'character', build: saved}]);
-const url = 'https://example.test/maker.webp';
+const url = 'https://example.test/maker.webp#scene=ruins';  // 背景は焼き込まず、印で覚える
 assert.deepEqual(selected, [{url, id: 'maker-id', name: '工房_魔術師', originalUrl: url, croppedUrl: url}]);
 assert.equal(removed, 1);
+
+assert.equal(context.makerSelection({url: 'a'}, {scene: ''}).croppedUrl, 'a');
 
 modal.isConnected = false;                  // 登録中に窓を閉じたら設定しない
 await frame.onPortrait('png', '工房_魔術師');

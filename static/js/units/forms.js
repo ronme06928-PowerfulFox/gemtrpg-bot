@@ -52,7 +52,7 @@
   const textLines = value => Array.isArray(value) ? value.join('\n') : '';
   const nameOf = p => p?.デフォルト名称 || p?.display_name || p?.name || '';
   const url = value => /^(https?:\/\/|\/(?!\/))/i.test(value || '') ? h(value) : '';
-  const image = value => url(value) ? `<img class="unit-image" src="${url(value)}" alt="">` : '';
+  const image = value => url(value) ? `<img class="unit-image" src="${url(value)}"${PortraitScene.attr(value)} alt="">` : '';
   const imageField = (value, edit) => card('画像', image(value) + '<div class="unit-row-actions">' +
     (edit ? button('画像を選択','image') + (value ? button('解除','clear-image') : '') : '') + '</div>');
 

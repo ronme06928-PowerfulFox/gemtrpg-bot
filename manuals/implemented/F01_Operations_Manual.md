@@ -1113,6 +1113,7 @@ GET /api/room/export_logs?room_name=<room>&format=text
 | DELETE | `/api/owned_characters/<id>` | 論理削除 |
 | POST | `/api/owned_characters/<id>/growth` | 成長画面からの戦闘・輝化スキル追加。パラメータ上昇はAPIに残る不整合（Part 9-5） |
 | PUT | `/api/owned_characters/<id>/speed_style` | 持ちキャラの速度スタイルを選び直す（経験値・通過点の消費なし） |
+| PUT | `/api/owned_characters/<id>/portrait` | 持ちキャラの立ち絵を設定する。本文の `image`（戦闘用）と `imageOriginal`（元画像）を `data` に保存する。キャラ作成ツールの出力には画像が無いので、`PUT /api/owned_characters/<id>` は本文に `image` が無ければ設定済みの2つを引き継ぐ |
 
 ## 4. ルーム投入とセッション成果の反映
 
@@ -1359,7 +1360,7 @@ PR63-5ではactor/targetに任意のskills（スキルIDの配列）を受ける
 
 キャラの切り抜きは 512×512 の WebP として同じ API に送る。`image_registry.type` の `crop` で区別し、`GET /api/images` の検索・種別指定からも除外する。選択結果の `url` と `croppedUrl` は切り抜きの URL、`originalUrl` は元画像の URL。切り抜きの読み込み・変換・送信が失敗した場合は通知し、元画像の URL を選ぶ。キャラを消しても切り抜き画像は消さない（ルームなどの写しが同じ URL を使っている）。
 
-立ち絵の工房で作った画像は、選んだパーツの記録を `build` として同じ API に送り、`image_registry.build`（JSON）に保存する。形は工房の「編集データ」と同じ（`format` は `maker77`、4KB以内）。サーバーは大きさと `format` だけを見て、合わなければ送信せずに断る。中身は工房が開くときに確かめる。作り直した画像は別の行として登録し、元の行は変えない。工房のファイルは `npm run build` が付ける版の印（`?v=`）で更新を区別する。
+立ち絵の工房で作った画像は、選んだパーツの記録を `build` として同じ API に送り、`image_registry.build`（JSON）に保存する。形は工房の「編集データ」と同じ（`format` は `maker77`、4KB以内）。これに、後ろに重ねる背景の名前 `scene`（`sigil-<色>`・`ruins`・空）を足す。`image_registry.url` は印のない元の URL のまま持ち、選んだ時にブラウザが `#scene=` の印を付けて、キャラやユニットの画像の URL に入れる。サーバーは大きさと `format` だけを見て、合わなければ送信せずに断る。中身は工房が開くときに確かめる。作り直した画像は別の行として登録し、元の行は変えない。工房のファイルは `npm run build` が付ける版の印（`?v=`）で更新を区別する。
 
 同梱の状態アイコン7種は透過 PNG のまま長辺 96 px で配信する。
 

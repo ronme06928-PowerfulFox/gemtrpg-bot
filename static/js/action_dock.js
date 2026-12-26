@@ -525,7 +525,7 @@ function renderQuickEditList(container) {
 
         if (char.image) {
             const img = document.createElement('img');
-            img.src = char.image;
+            PortraitScene.show(img, char.image);
             img.className = 'qe-icon';
             img.onerror = () => { img.src = ''; img.style.display = 'none'; iconDiv.textContent = '👤'; iconDiv.style.fontSize = '2em'; };
             iconDiv.appendChild(img);

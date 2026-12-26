@@ -162,7 +162,7 @@ function drawPortrait(box, picture, name) {
     const img = element('img', '');
     img.alt = '';
     img.draggable = false;
-    img.src = picture.src;
+    window.PortraitScene.show(img, picture.src);
     box.replaceChildren(picture.kind === 'plate' ? element('div', 'piece-frame', img) : img);
 }
 
@@ -188,6 +188,7 @@ export function updatePiece(el, view, pictures = portraitOf) {
             // 待っている間に別の絵へ替わっていたら捨てる。
             if (state.view.image !== view.image) return;
             drawPortrait(parts.portrait, picture, state.view.name);
+            parts.portrait.dispatchEvent(new Event('piece-drawn', { bubbles: true }));
             if (before) flashPiece(parts.portrait);
         });
     }

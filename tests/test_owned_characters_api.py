@@ -286,3 +286,46 @@ def test_deleted_character_does_not_count_toward_limit(client):
     for i in range(OWNED_CHARACTER_LIMIT):
         resp = client.post("/api/owned_characters", json=_sample_payload(name=f"キャラ{i}"))
         assert resp.status_code == 201
+
+
+PORTRAIT = {"image": "https://example.com/crop.webp", "imageOriginal": "https://example.com/full.webp"}
+
+
+def _create(client):
+    return client.post("/api/owned_characters", json=_sample_payload()).get_json()["character"]["id"]
+
+
+def test_portrait_is_saved_and_survives_character_creator_edits(client):
+    _login(client, "owner")
+    path = f"/api/owned_characters/{_create(client)}"
+    body = client.put(f"{path}/portrait", json=PORTRAIT).get_json()
+    assert body["character"]["data"].items() >= PORTRAIT.items()
+
+    # キャラ作成ツールの出力には画像が無い。
+    client.put(path, json=_sample_payload("改名"))
+    data = client.get(path).get_json()["character"]["data"]
+    assert data["name"] == "改名" and data.items() >= PORTRAIT.items()
+
+    # 画像を持つ本文では、古い元画像と混ぜない。
+    payload = _sample_payload()
+    payload["data"]["image"] = "/static/images/new.png"
+    client.put(path, json=payload)
+    data = client.get(path).get_json()["character"]["data"]
+    assert data["image"] == "/static/images/new.png" and "imageOriginal" not in data
+
+
+@pytest.mark.parametrize("changes", [{"image": ""}, {"image": None}, {"image": "javascript:alert(1)"},
+                                     {"imageOriginal": "data:image/png;base64,x"}, {"image": "https://e.com/" + "x" * 2048}])
+def test_portrait_rejects_values_that_are_not_image_urls(client, changes):
+    _login(client, "owner")
+    path = f"/api/owned_characters/{_create(client)}"
+    assert client.put(f"{path}/portrait", json=PORTRAIT | changes).status_code == 400
+    assert client.put(f"{path}/portrait", json=["x"]).status_code == 400
+    assert "image" not in client.get(path).get_json()["character"]["data"]
+
+
+def test_portrait_of_another_user_is_not_found(client):
+    _login(client, "owner")
+    character_id = _create(client)
+    _login(client, "stranger")
+    assert client.put(f"/api/owned_characters/{character_id}/portrait", json=PORTRAIT).status_code == 404

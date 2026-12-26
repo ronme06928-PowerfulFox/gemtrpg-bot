@@ -75,6 +75,18 @@
         return AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
     }
 
+    /** 一覧の絵。画像が無いか読めない時は、名前の頭文字を見せる。 */
+    function drawAvatar(avatar, character) {
+        const initial = String(character.name || '?').trim().charAt(0) || '?';
+        avatar.textContent = initial;
+        if (!character.data?.image) return;
+        const img = document.createElement('img');
+        img.alt = '';
+        img.onerror = () => { avatar.textContent = initial; };
+        global.PortraitScene.show(img, character.data.image);
+        avatar.replaceChildren(img);
+    }
+
     // メインメニューの下の全幅の画面（#characters）として、渡された枠の中に描く（E02 Part 6・18）。
     function mountOwnedCharacters(host) {
         const panel = document.createElement('div');
@@ -85,7 +97,7 @@
                 <div class="owned-chars-banner">
                     <div>
                         <h3>🧑‍🎨 マイキャラクター</h3>
-                        <div class="owned-chars-banner-sub">保存・成長・ルームへの投入をここから行えます</div>
+                        <div class="owned-chars-banner-sub">情報の確認・立ち絵の設定・成長をここから行えます</div>
                     </div>
                     <button id="owned-chars-new-btn" class="bo-btn bo-btn--sm bo-btn--accent">＋ 新規作成</button>
                 </div>
@@ -147,24 +159,25 @@
                 return;
             }
             listEl.innerHTML = characters.map((c) => {
-                const updated = c.updated_at ? new Date(c.updated_at).toLocaleString() : '-';
+                const updated = c.updated_at ? new Date(c.updated_at).toLocaleDateString() : '-';
                 const remaining = Number.isFinite(c.remaining_exp) ? c.remaining_exp : (c.exp_total ?? 0);
                 const radianceRemaining = Number.isFinite(c.radiance_remaining) ? c.radiance_remaining : 0;
                 const cleared = c.cleared_hollow_tiers?.at(-1);
-                const initial = escapeHtml(String(c.name || '?').trim().charAt(0) || '?');
                 const avatarColor = avatarColorFor(c.name);
                 const speedRange = SpeedRange.calculate(c.data?.params);
                 return `
                     <div class="owned-chars-card" style="border-left-color:${avatarColor};" data-id="${escapeHtml(c.id)}">
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
                             <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-                                <div class="owned-chars-avatar" style="background:${avatarColor};">${initial}</div>
+                                <button type="button" class="owned-chars-avatar owned-chars-image-btn" data-id="${escapeHtml(c.id)}" style="background:${avatarColor};" title="画像を設定"></button>
                                 <div style="min-width:0;">
                                     <div style="font-weight:700; font-size:1.02rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(c.name)}</div>
                                     <div class="owned-chars-meta">残り経験値 <strong class="owned-chars-exp">${escapeHtml(remaining)}</strong> ・ 残り通過点 <strong class="owned-chars-pass">${escapeHtml(radianceRemaining)}</strong>${cleared ? ` ・ <strong class="owned-chars-hollow-clear">T${escapeHtml(cleared)} 踏破</strong>` : ''} ・ 更新 ${escapeHtml(updated)}</div>
                                 </div>
                             </div>
                             <div style="flex:0 0 auto; display:flex; gap:6px;">
+                                <button class="bo-btn bo-btn--xs owned-chars-detail-btn" data-id="${escapeHtml(c.id)}" title="能力値・スキル・持ち物を見る">📖 詳細</button>
+                                <button class="bo-btn bo-btn--xs owned-chars-image-btn" data-id="${escapeHtml(c.id)}" title="立ち絵を選ぶ・工房で作る">🖼️ 画像</button>
                                 <button class="owned-chars-icon-btn owned-chars-icon-btn--growth owned-chars-growth-btn" data-id="${escapeHtml(c.id)}" title="成長（スキル習得・速度スタイル）">🌱</button>
                                 <button class="owned-chars-icon-btn owned-chars-icon-btn--edit owned-chars-edit-btn" data-id="${escapeHtml(c.id)}" title="キャラ作成ツールで編集">📝</button>
                                 <button class="owned-chars-icon-btn owned-chars-icon-btn--export owned-chars-export-btn" data-id="${escapeHtml(c.id)}" title="JSONを出力">📤</button>
@@ -209,6 +222,43 @@
                     </div>
                 `;
             }).join('');
+
+            const characterOf = (el) => characters.find((c) => String(c.id) === el.dataset.id);
+            const avatarOf = (c) => listEl.querySelector(`.owned-chars-avatar[data-id="${CSS.escape(c.id)}"]`);
+            characters.forEach((c) => drawAvatar(avatarOf(c), c));
+
+            function chooseImage(character) {
+                global.openImagePicker(async (selected) => {
+                    try {
+                        const resp = await fetchJson(`/api/owned_characters/${encodeURIComponent(character.id)}/portrait`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ image: selected.croppedUrl || selected.url, imageOriginal: selected.originalUrl || selected.url }),
+                        });
+                        const body = await resp.json().catch(() => ({}));
+                        if (!resp.ok) throw new Error(body.error || '画像を保存できませんでした。');
+                        character.data = body.character.data;
+                        const avatar = avatarOf(character);
+                        if (avatar) drawAvatar(avatar, character);
+                        if (document.querySelector('[data-sheet-image]')) openSheet(character);
+                    } catch (err) {
+                        global.showAppNotice(err.message || String(err), { kind: 'error' });
+                    }
+                });
+            }
+            const openSheet = (character) => global.openCharacterSheet(character, () => chooseImage(character));
+
+            listEl.querySelectorAll('.owned-chars-image-btn').forEach((btn) => {
+                btn.addEventListener('click', () => chooseImage(characterOf(btn)));
+            });
+            listEl.querySelectorAll('.owned-chars-detail-btn').forEach((btn) => {
+                btn.addEventListener('click', async () => {
+                    await Promise.all([ensureSkillData(), ensureRadianceData(),
+                        global.allPassiveData || global.reloadResourceCatalogData('passive'),
+                        Object.keys(global.allItemData || {}).length || global.loadItemData()]);
+                    openSheet(characterOf(btn));
+                });
+            });
 
             listEl.querySelectorAll('.owned-chars-growth-btn').forEach((btn) => {
                 btn.addEventListener('click', () => {

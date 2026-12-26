@@ -35,7 +35,7 @@
       ${canEdit ? `<button type="button" class="btn-set hollow-party-grip" data-party-action="move" data-id="${escape(char.id)}"
         draggable="true" aria-label="${escape(char.name)}を並べ替え（上下キー）" title="並べ替え">⠿</button>` : ''}
       <span class="hollow-party-number">${index + 1}</span>
-      ${char.image ? `<img class="hollow-party-face" src="${escape(char.image)}" alt="">`
+      ${char.image ? `<img class="hollow-party-face" src="${escape(char.image)}"${PortraitScene.attr(char.image)} alt="">`
         : `<span class="hollow-party-face" aria-hidden="true">${escape(Array.from(char.name || '？')[0])}</span>`}
       <div class="hollow-party-character"><strong>${escape(char.name)}</strong>
         <span>${escape(char.owner || party.members.find(member => member.id === char.owner_id)?.name || '—')}</span>

@@ -10,6 +10,7 @@ SETUP = r"""
 import assert from 'node:assert/strict';
 class El {
   getBoundingClientRect() { return { left: 0, top: 0, width: 0, height: 0 }; }
+  dispatchEvent() {}
   constructor(tag) {
     this.tagName = tag; this.children = []; this.dataset = {}; this.attributes = {}; this.text = ''; this.className = '';
     this.vars = {};
@@ -44,7 +45,9 @@ class El {
   }
 }
 globalThis.window = {};
-globalThis.document = { createElement: tag => new El(tag), addEventListener() {} };
+const drawing = new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true });
+globalThis.document = { createElement: tag => Object.assign(new El(tag), tag === 'canvas' && { getContext: () => drawing, toDataURL: () => 'data:image/webp;base64,AA' }), addEventListener() {} };
+await import('./static/portrait_maker/scene.js');
 const { pieceView, createPiece, updatePiece, critical } = await import('./static/js/battle/board/piece.js');
 const { transparentEdge, opaqueBounds, portraitOf } = await import('./static/js/battle/board/portrait.js');
 const base = { id: 'a', name: 'リオ', hp: 40, maxHp: 40, mp: 20, maxMp: 20, states: [{ name: 'FP', value: 3 }] };
@@ -99,6 +102,7 @@ const tools = {
 assert.deepEqual(await portraitOf('cutout', tools), { kind: 'cutout', src: 'trimmed:cutout:1x1' });
 assert.deepEqual(await portraitOf('solid', tools), { kind: 'plate', src: 'solid' });
 assert.deepEqual(await portraitOf('foreign', tools), { kind: 'plate', src: 'foreign' }, '許可のない絵は立て札');
+assert.deepEqual(await portraitOf('cutout#scene=ruins', tools), { kind: 'plate', src: 'cutout#scene=ruins' }, '背景の印がある絵は立て札');
 assert.deepEqual(await portraitOf('missing', tools), { kind: 'initial' });
 assert.deepEqual(await portraitOf('', tools), { kind: 'initial' });
 const before = loads.length;
@@ -320,4 +324,20 @@ assert.equal(hp(piece('a')).textContent, '31', '演出中は描き替えない')
 board.release('resolve-flow');
 assert.equal(hp(piece('a')).textContent, '8', '固定を解いたら最新になる');
 board.destroy();
+""")
+
+
+def test_portrait_scene_is_laid_behind_the_picture():
+    run(r"""
+const { PortraitScene } = window, img = new El('img');
+PortraitScene.show(img, 'a.webp#scene=ruins');
+assert.equal(img.src, 'a.webp#scene=ruins');
+assert.match(img.style.background, /scene-ruins\.webp/);
+PortraitScene.show(img, 'a.webp');
+assert.equal(img.style.background, '', '印のない絵には重ねない');
+assert.match(PortraitScene.of('a.webp#scene=sigil-563a8c'), /^url\(data:image/);
+for (const url of ['', undefined, 'a#scene=', 'a#scene=other', 'a#scene=sigil-red', 'a#scene=ruins"x'])
+    assert.equal(PortraitScene.of(url), '');
+assert.equal(PortraitScene.attr('a.webp'), '');
+assert.match(PortraitScene.attr('a.webp#scene=ruins'), /^ style="background:url\([^"]+"$/);
 """)
