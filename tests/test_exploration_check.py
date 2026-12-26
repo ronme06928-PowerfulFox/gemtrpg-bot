@@ -2,6 +2,7 @@
 import json
 import os
 import re
+from threading import Thread
 
 os.environ["GEMTRPG_SKIP_IMPORT_STARTUP"] = "1"
 
@@ -126,6 +127,33 @@ def test_everyone_rolls_their_own_and_the_request_ends_with_the_last(table, monk
     assert set(got["kai"]["exploration_check_rolled"][0]["check"]["results"]) == {"ミレイ", "カイ"}
     assert table.check is None
     assert not any("exploration_check_rolled" in row for row in table.roll("kai", "カイ", key).values())   # 終わった依頼
+
+
+@pytest.mark.parametrize("asked, user, event, cancelled", [
+    (["ミレイ", "カイ"], "kai", "request_exploration_check_roll", False),   # 最後の2人が同時に振る
+    (["ミレイ"], "gm", "request_exploration_check_cancel", False),   # 振り終わりと取り消しが重なる
+    (["ミレイ", "カイ"], "gm", "request_exploration_check_cancel", True),
+])
+def test_what_arrives_during_a_roll_waits_for_its_turn(table, monkeypatch, asked, user, event, cancelled):
+    table.ask(*asked)
+    key, order = table.check["id"], []
+    other = Thread(target=lambda: table.sockets[user].emit(event, {"room": ROOM, "check_id": key, "char_id": "カイ"}))
+    log, share = socket_exploration.broadcast_log, socket_exploration.broadcast_state_update
+
+    def slow_log(room, message, *args, **fields):
+        order.append("取り消し" if "取り消し" in message else fields["char_id"])
+        log(room, message, *args, **fields)
+        if order == ["ミレイ"]:
+            other.start()
+            other.join(.5)   # 割り込めるなら、この間に終わる
+
+    monkeypatch.setattr(socket_exploration, "broadcast_log", slow_log)
+    monkeypatch.setattr(socket_exploration, "broadcast_state_update", lambda room: (order.append("状態"), share(room)))
+    table.roll("mirei", "ミレイ")
+    other.join(5)
+    then = ["取り消し", "状態"] if cancelled else ["カイ", "状態"] if user == "kai" else []
+    assert order == ["ミレイ", "状態", *then]
+    assert table.check is None
 
 
 def test_only_the_gm_asks_and_cancels_and_only_the_owner_rolls(table):

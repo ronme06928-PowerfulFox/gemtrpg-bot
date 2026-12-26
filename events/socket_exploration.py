@@ -1,3 +1,5 @@
+from functools import wraps
+
 from flask import request
 from flask_socketio import emit
 from extensions import socketio
@@ -5,13 +7,25 @@ from manager.room_manager import (
     get_room_state, save_specific_room_state, broadcast_state_update,
     broadcast_log, emit_by_role, flush_room_state_now, get_user_info_from_sid, is_authorized_for_character,
 )
+from manager.battle.common_manager import _get_round_transition_lock
 from manager.room_access import is_sid_in_room, sid_has_room_role, GM_ROLES
 import logging
 from manager import exploration_check as checks
 
 logger = logging.getLogger(__name__)
 
+
+def _in_turn(handler):
+    """同じルームの判定に関わる操作を、配り終えるまで1つずつ行う（E02「探索の判定」）。"""
+    @wraps(handler)
+    def run(data):
+        with _get_round_transition_lock(data.get('room')):
+            return handler(data)
+    return run
+
+
 @socketio.on('request_change_mode')
+@_in_turn
 def handle_change_mode(data):
     room_name = data.get('room')
     new_mode = data.get('mode')  # 'battle' or 'exploration'
@@ -156,6 +170,7 @@ def _roll(room_name, check, char):
 
 
 @socketio.on('request_exploration_check')
+@_in_turn
 def handle_exploration_check(data):
     room_name = data.get('room')
     if not room_name:
@@ -178,6 +193,7 @@ def handle_exploration_check(data):
 
 
 @socketio.on('request_exploration_check_roll')
+@_in_turn
 def handle_exploration_check_roll(data):
     room_name, char_id = data.get('room'), data.get('char_id')
     if not room_name:
@@ -204,6 +220,7 @@ def handle_exploration_check_roll(data):
 
 
 @socketio.on('request_exploration_check_cancel')
+@_in_turn
 def handle_exploration_check_cancel(data):
     room_name = data.get('room')
     if not room_name:
