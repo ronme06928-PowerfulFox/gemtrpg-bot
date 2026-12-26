@@ -5,9 +5,11 @@
 window.PortraitFigure = (() => {
   const [WIDTH,HEIGHT]=[864,1152]
 
-  // 選ぶ項目。options は選択肢の名前と素材の名前（衣装は元の色と握った手、背中へ下ろす髪は back、閉じた目は closed、持ち物は握る点と傾きの度数が続く）、palette は色。'' は元の色（獣の毛は髪の色）に従う。
+  // 選ぶ項目。options は選択肢の名前と素材の名前（衣装は元の色と握った手、背中へ下ろす髪は back、閉じた目は closed、体格は胴の縦・脚の縦・幅の倍率、体つきは女性・男性の変形の強さ、持ち物は握る点と傾きの度数が続く）、palette は色。'' は元の色（獣の毛は髪の色）に従う。
   const fields={
     body:{title:'体',group:'outfit',options:[['女性','female'],['男性','male']]},
+    size:{title:'体格',group:'outfit',options:[['小柄','small',[.84,.74,.9]],['普通','normal',[1,1,1]],['大柄','large',[1.08,1.1,1.15]]]},
+    shape:{title:'体つき',group:'outfit',options:[['細め','slim',[1,0]],['標準','normal',[0,.5]],['大きめ','full',[0,1]]]},
     outfit:{title:'衣装',group:'outfit',options:[['魔術師','mage','#60406a'],['革鎧','leather','#425845'],
       ['神官','priest','#276bd7'],['重鎧','armor','#813238','armor'],['軽装','scout','#313c54','scout']]},
     cloth:{title:'衣装の色',group:'outfit',none:'元の色',palette:{紫:'#60406a',藍:'#34487e',青緑:'#2c6670',深緑:'#42603f',深紅:'#84303b',茶:'#74543a',墨:'#3d3f4b',生成り:'#c9bb9d'}},
@@ -26,7 +28,7 @@ window.PortraitFigure = (() => {
     tone:{title:'紋章の色',group:'scene',palette:{紫:'#563a8c',青:'#465c96',青緑:'#346c70',緑:'#30684c',金:'#80682c',茶:'#785434',紅:'#8c343c',桜:'#96486e'}},
   }
   const initial={
-    body:0,outfit:0,cloth:'',hair:0,dye:fields.dye.palette.栗,eyes:0,iris:fields.iris.palette.翠,brow:0,mouth:0,
+    body:0,size:1,shape:1,outfit:0,cloth:'',hair:0,dye:fields.dye.palette.栗,eyes:0,iris:fields.iris.palette.翠,brow:0,mouth:0,
     ears:1,tail:1,fur:'',weapon:0,offhand:0,scene:0,tone:fields.tone.palette.紫,
   }
   // 衣装ごとの手の位置（親指と他の指のすき間の上端）。女性・男性の順で、画面左の手、画面右の手。
@@ -40,6 +42,99 @@ window.PortraitFigure = (() => {
   // 握った手に替えるときに消す、開いた手の範囲（画面左の手の位置から）。画面右の手は左右を逆にする。
   const CUT=[[-38,-24],[20,-24],[21,-15],[27,-13],[23,28],[14,40],[8,62],[-42,62]]
   const part=(state,key)=>fields[key].options[state[key]][1]
+
+  // 体格ごとの、素材の座標の移り先。頭は up だけ上下にずらし、首から足首までを伸び縮みさせる。
+  const CENTER=431.5,NECK=392,HIP=690,FOOT=1070
+  function stature(state){
+    const [body,leg,width]=fields.size.options[state.size][2]
+    const hip=Math.round(FOOT-(FOOT-HIP)*leg),neck=Math.round(hip-(HIP-NECK)*body)
+    const move=(v,from,to)=>{
+      const i=[1,2].find(i=>v<from[i])
+      return v<from[0]?v-from[0]+to[0]:i?to[i-1]+(v-from[i-1])*(to[i]-to[i-1])/(from[i]-from[i-1]):v
+    }
+    const wide=y=>1+(width-1)*Math.min(1,Math.max(0,(y-NECK)/60))
+    return {
+      up:neck-NECK,width,wide,
+      x:(x,y)=>CENTER+(x-CENTER)*wide(y),
+      y:v=>move(v,[NECK,HIP,FOOT],[neck,hip,FOOT]),
+      from:v=>move(v,[neck,hip,FOOT],[NECK,HIP,FOOT]),
+    }
+  }
+  // 体つきで動かす所の高さと、今の素体の、胴の端・腕の内側・腕の外側（中心からの距離）。
+  const ROWS=[392,430,480,520,555,600,640,690,740,790,860,910,980,1050,1128]
+  const EDGES=[
+    [50,82,88,88,87,82,86,96,103,104,104,107,109,109,109],
+    [60,86,92,96,99,102,111,129,138,144,150,150,150,150,150],
+    [70,106,128,137,145,158,166,174,178,184,190,190,190,190,190],
+  ]
+  // 強さ1で外へ動かす量。女性は「細め」、男性は「大きめ」。女性の「大きめ」は専用の絵を使う。
+  const SHAPES={
+    female:[
+      [0,0,-3,-8,-6,-4,0,0,0,0,0,0,0,0,0],
+      [0,0,-3,-6,-4,-2,0,0,0,0,0,0,0,0,0],
+      [0,0,-5,-7,-5,-3,0,0,0,0,0,0,0,0,0],
+    ],
+    male:[
+      [0,14,20,18,11,-8,-10,-6,2,8,10,9,6,2,0],
+      [0,17,20,16,11,5,2,0,0,1,3,3,3,0,0],
+      [0,27,37,36,33,27,19,5,0,1,3,3,3,0,0],
+    ],
+  }
+  // 点を通るなめらかな線。点の間で行き過ぎない。
+  function curve(values){
+    const h=ROWS.slice(1).map((y,i)=>y-ROWS[i]),d=h.map((n,i)=>(values[i+1]-values[i])/n)
+    const slope=values.map((_,i)=>{
+      if(!(d[i-1]*d[i]>0))return 0
+      const [a,b]=[2*h[i]+h[i-1],h[i]+2*h[i-1]]
+      return (a+b)/(a/d[i-1]+b/d[i])
+    })
+    return y=>{
+      const i=Math.max(0,ROWS.findLastIndex((v,n)=>v<=y && n<h.length)),t=Math.min(1,Math.max(0,(y-ROWS[i])/h[i])),u=1-t
+      return values[i]*(1+2*t)*u*u+slope[i]*h[i]*t*u*u+values[i+1]*t*t*(3-2*t)-slope[i+1]*h[i]*t*t*u
+    }
+  }
+  const ease=t=>{
+    t=Math.min(1,Math.max(0,t))
+    return t*t*(3-2*t)
+  }
+  // 体格と体つきに合わせて、首から下の画素を移す。shaped は体つきでも変形する絵（衣装）。
+  function warp(state,im,shaped){
+    const amount=shaped?fields.shape.options[state.shape][2][state.body]:0
+    if(!im || part(state,'size')==='normal' && !amount)return im
+    const {up,wide,from}=stature(state),sex=part(state,'body'),bust=sex==='female'?amount:0
+    const edges=EDGES.map(curve),moves=SHAPES[sex].map(curve)
+    const layer=new OffscreenCanvas(WIDTH,HEIGHT),c=layer.getContext('2d')
+    c.drawImage(im,0,0)
+    const source=new Uint32Array(c.getImageData(0,0,WIDTH,HEIGHT).data.buffer),s=new Uint8Array(source.buffer)
+    const out=c.createImageData(WIDTH,HEIGHT),o=out.data
+    for(let y=NECK+up-40;y<HEIGHT;y++){
+      const v=from(y),k=wide(v)
+      // 中心からの距離の、元の位置 a と移り先 b。
+      const a=[0],b=[0]
+      edges.forEach((edge,i)=>{
+        a.push(Math.max(edge(v),a[i]+4))
+        b.push(Math.max(a[i+1]+moves[i](v)*amount,b[i]+3))
+      })
+      const chest=bust*ease((v-450)/65)*ease((595-v)/50)
+      // 衣装も尾も、中心から320より外には出ない。
+      for(let x=Math.ceil(CENTER-320*k),end=Math.min(WIDTH,CENTER+320*k);x<end;x++){
+        const far=Math.abs(x-CENTER)/k,i=far<b[1]?1:far<b[2]?2:far<b[3]?3:0
+        let r=i?a[i-1]+(far-b[i-1])*(a[i]-a[i-1])/(b[i]-b[i-1]):far-b[3]+a[3]
+        const f=chest && chest*ease((104-far)/40)
+        r/=1-.1*f
+        const sx=CENTER+(x<CENTER?-r:r),sy=v+4*f,x0=Math.floor(sx),y0=Math.floor(sy)
+        if(x0<0 || x0>WIDTH-2 || y0>HEIGHT-2)continue
+        const p=y0*WIDTH+x0
+        if(!(source[p] || source[p+1] || source[p+WIDTH] || source[p+WIDTH+1]))continue
+        const dx=sx-x0,dy=sy-y0,p0=p*4,p1=p0+4,p2=p0+WIDTH*4,p3=p2+4
+        const w0=(1-dx)*(1-dy)*s[p0+3],w1=dx*(1-dy)*s[p1+3],w2=(1-dx)*dy*s[p2+3],w3=dx*dy*s[p3+3],alpha=w0+w1+w2+w3,q=(y*WIDTH+x)*4
+        for(let n=0;n<3;n++)o[q+n]=(w0*s[p0+n]+w1*s[p1+n]+w2*s[p2+n]+w3*s[p3+n])/alpha
+        o[q+3]=alpha
+      }
+    }
+    c.putImageData(out,0,0)
+    return layer
+  }
 
   const images={}
   function image(name){
@@ -74,15 +169,18 @@ window.PortraitFigure = (() => {
 
   // 持ち物を置く所 at と、握る手。side は画面左の手が 1、右の手が -1。盾は手を隠し、魔導書は腰に下げるので、開いた手のままでよい。
   function grip(state,key){
-    const [,item,hold]=fields[key].options[state[key]],left=key==='weapon'
+    const [,item,hold]=fields[key].options[state[key]],left=key==='weapon',to=stature(state)
     if(!item)return
-    if(item==='book')return {item,hold,at:[493,BELT[part(state,'outfit')]]}
+    if(item==='book')return {item,hold,at:[493,Math.round(to.y(BELT[part(state,'outfit')]))]}
     const [x,y]=HANDS[part(state,'outfit')][state.body].slice(left?0:2)
     const side=left?1:-1
-    return {item,hold,at:[x-side*4,y-10],x,y,side,hand:item!=='shield' && 'hand-'+(fields.outfit.options[state.outfit][3]??'bare')}
+    const at=[Math.round(to.x(x,y))-side*4,Math.round(to.y(y))-10],[gx,gy,tilt]=hold
+    // 杖と槍は、石突きが足元にそろう所を握る。
+    const slide=item==='staff' || item==='spear'?at[1]-(y-10):0
+    return {item,hold:[gx,gy+slide,tilt],at,x,y,side,hand:item!=='shield' && 'hand-'+(fields.outfit.options[state.outfit][3]??'bare')}
   }
-  // 握った手に替えるために、開いた手を消した衣装。
-  function cut(cloth,grips){
+  // 塗り分けた層まで重ねた衣装や尾。握った手に替える側は、開いた手を消す。
+  function cut(cloth,grips=[]){
     const layer=new OffscreenCanvas(WIDTH,HEIGHT),c=layer.getContext('2d')
     for(const im of cloth)c.drawImage(im,0,0)
     c.globalCompositeOperation='destination-out'
@@ -119,20 +217,26 @@ window.PortraitFigure = (() => {
 
   async function layers(state){
     const own=key=>part(state,key)
-    const outfit=`outfit-${own('outfit')}-${own('body')}`,ears=own('ears'),tail=own('tail'),fur=state.fur||state.dye
+    const figure=own('body')==='female' && own('shape')==='full'?'full':own('body')
+    const outfit=`outfit-${own('outfit')}-${figure}`,ears=own('ears'),tail=own('tail'),fur=state.fur||state.dye
     const cloth=await Promise.all([image(outfit),tint(outfit+'-dye',state.cloth||fields.outfit.options[state.outfit][2])])
     const grips=['weapon','offhand'].map(key=>grip(state,key)).filter(Boolean),fists=grips.filter(g=>g.hand)
     const [,hair,back]=fields.hair.options[state.hair]
-    return Promise.all([
+    const {up}=stature(state)
+    const [back1,back2,backHair,body,...rest]=await Promise.all([
       tail && image(`tail-${tail}`),tail && tint(`tail-${tail}-dye`,fur),
       back && tint(`hair-${hair}-back`,state.dye),
-      ...fists.length?[cut(cloth,fists)]:cloth,
+      cut(cloth,fists),
       ears && image(`ears-${ears}`),ears && tint(`ears-${ears}-dye`,fur),
       image(ears?'head-animal':'head'),
       image('eyes-'+own('eyes')),!fields.eyes.options[state.eyes][2] && tint('iris-'+own('eyes'),state.iris),
       image('mouth-'+own('mouth')),tint('brow-'+own('brow'),state.dye),tint(`hair-${hair}${ears && '-animal'}`,state.dye),
-      ...grips.map(held),
     ])
+    const head=im=>im && [im,up]
+    return [
+      back1 && [warp(state,cut([back1,back2])),0],head(backHair),[warp(state,body,true),0],...rest.map(head),
+      ...(await Promise.all(grips.map(held))).map(im=>[im,0]),
+    ].filter(Boolean)
   }
 
   // 840×1200 の枠へ、背景なしで重ねる。背景を選んでいれば、足元に影を付ける。
@@ -145,13 +249,13 @@ window.PortraitFigure = (() => {
       shadow.addColorStop(1,'#0a081400')
       c.save()
       c.translate(w/2,h-38)
-      c.scale(250,34)
+      c.scale(250*stature(state).width,34)
       c.fillStyle=shadow
       c.fillRect(-1,-1,2,2)
       c.restore()
     }
-    // 素材の左右の中心 431.5 と足元 1128 を、枠の中央と下端に合わせる。
-    for(const layer of list)if(layer)c.drawImage(layer,w/2-431.5,h-38-1128)
+    // 素材の左右の中心と足元 1128 を、枠の中央と下端に合わせる。
+    for(const [layer,dy] of list)c.drawImage(layer,w/2-CENTER,h-38-1128+dy)
   }
 
   // 後ろに重ねる背景の名前（scene.js）。
@@ -208,5 +312,5 @@ window.PortraitFigure = (() => {
     if(img.getAttribute('src')===text)img.src=picture
   },true)
 
-  return {fields,initial,HANDS,BELT,image,part,grip,layers,compose,scene,url,read,draw,src}
+  return {fields,initial,HANDS,BELT,image,part,grip,stature,layers,compose,scene,url,read,draw,src}
 })()
