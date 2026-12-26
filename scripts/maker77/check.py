@@ -3,6 +3,7 @@ import hashlib
 import json
 import re
 from concurrent.futures import ProcessPoolExecutor
+from time import monotonic
 
 import numpy as np
 from PIL import Image
@@ -54,12 +55,12 @@ def check_embedded(page):
       frame.style.cssText = 'width:1100px;height:800px'
       frame.src = location.href
       document.body.append(frame)
-      for (let n = 0; !frame.contentDocument?.querySelector('#save:enabled'); n++) {
+      for (let n = 0; !frame.contentDocument?.querySelector('body[data-ready]'); n++) {
         if (n > 300) throw new Error('開かない')
         await new Promise(r => setTimeout(r, 30))
       }
-      const doc = frame.contentDocument, save = doc.getElementById('save'), box = save.getBoundingClientRect()
-      const label = save.textContent, header = doc.querySelector('header').offsetHeight
+      const doc = frame.contentDocument, save = doc.getElementById('next'), box = save.getBoundingClientRect()
+      const label = save.textContent, header = doc.querySelector('h1').offsetHeight
       const shown = box.top >= 0 && box.bottom <= frame.contentWindow.innerHeight
       save.click()
       const pixels = async from => {
@@ -334,77 +335,170 @@ def check_long_hair(page):
     assert not bad, "\n".join(bad)
 
 
-def check_editor(page):
-    """固定・再抽選・取消・編集データの保存と復元。"""
-    page.get_by_label("髪", exact=True).check()
-    page.evaluate("choose('dye', '#123456')")
-    page.wait_for_selector("#save:enabled")
-    before = page.evaluate("({...state})")
+def at(page):
+    """今の段階の名前。"""
+    page.wait_for_selector("body[data-ready]")
+    return page.locator("#tabs [aria-current]").inner_text().lstrip("0123456789").strip()
+
+
+def cell(page, title, label):
+    """見出しが title の欄の、label の見本。"""
+    return page.locator("section", has=page.get_by_role("heading", name=title, exact=True)).get_by_role("button", name=label, exact=True)
+
+
+def look(page):
+    return page.evaluate("({...state})")
+
+
+def check_flow(page):
+    """始まりから7つの段階を通って仕上げへ進む。札・直す・絵を押しても移れ、どの変更も元に戻せる。"""
+    steps = ["体", "髪", "顔", "獣性", "衣装", "持ち物", "背景", "仕上げ"]
+    page.evaluate("go('始まり')")
+    assert at(page) == "始まり" and page.locator("#looks .cell").count() == 8
+    # 雛形に書いた素材と色は、すべて今の工房にある。
+    assert page.evaluate("LOOKS.filter(([, text]) => !text.split('&').every(pair => PortraitFigure.url(PortraitFigure.read(record(text))).split(/[#&]/).includes(pair))).map(l => l[0])") == []
+    page.locator("#looks").get_by_role("button", name="革鎧の剣士").click()
+    for name, after in zip(steps, steps[1:]):
+        assert at(page) == name
+        label = page.locator("#next").inner_text()
+        assert label == ("仕上げへ" if after == "仕上げ" else "次へ：" + after), label
+        assert page.locator(".zoom").count() == (name in ("髪", "顔")), name
+        page.locator("#next").click()
+    assert at(page) == "仕上げ" and page.locator("#sum dd").all_inner_texts()[:5] == ["男性・普通・標準", "無造作", "きりり", "なし", "革鎧"]
+    # 「直す」で飛んだ後は、「次へ」でも「戻る」でも仕上げに帰る。
+    for button in ("#next", "#back"):
+        page.locator("#sum button").nth(4).click()
+        assert at(page) == "衣装" and page.locator("#next").inner_text() == "仕上げへ"
+        cell(page, "衣装", "神官" if button == "#next" else "重鎧").click()
+        page.locator(button).click()
+        assert at(page) == "仕上げ"
+    assert page.locator("#sum dd").nth(4).inner_text() == "重鎧"
+    page.locator("#undo").click()
+    assert page.locator("#sum dd").nth(4).inner_text() == "神官"
+    page.locator("#redo").click()
+    page.locator("#back").click()
+    assert at(page) == "背景" and page.locator("#sum").count() == 0
+    # 札と「仕上げへ」は、順番を飛ばす。
+    page.locator("#tabs").get_by_role("button", name="髪").click()
+    assert at(page) == "髪" and page.locator("#next").inner_text() == "次へ：顔"
+    page.locator("#skip").click()
+    assert at(page) == "仕上げ"
+    # 絵の押した所の段階が開く。
+    box = page.locator("#stage canvas").bounding_box()
+    for x, y, name in ((.5, .3, "顔"), (.5, .55, "衣装"), (.5, .16, "髪")):
+        page.evaluate("go('仕上げ')")
+        page.mouse.click(box["x"] + box["width"] * x, box["y"] + box["height"] * y)
+        assert at(page) == name
+    # 始まりへ戻っても今の姿は消えず、選び直しも元に戻せる。
+    before = look(page)
+    page.locator("#tabs").get_by_role("button", name="始まり").click()
+    page.locator("#resume").click()
+    assert at(page) == "髪" and look(page) == before
+    page.evaluate("go('始まり')")
+    page.locator("#blank").click()
+    assert at(page) == "体" and look(page)["ears"] == 0
+    page.locator("#undo").click()
+    assert look(page) == before
+
+
+def check_random(page):
+    """おまかせは、全体でも1つの段階でも引ける。段階のおまかせは、ほかの段階を変えない。"""
     seen = set()
     for _ in range(12):
-        page.locator("#reroll").click()
-        now = page.evaluate("({...state})")
-        assert now["eyes"] == now["brow"] == now["mouth"]
+        page.evaluate("go('始まり')")
+        page.locator("#roll").click()
+        now = look(page)
+        assert now["eyes"] == now["brow"] == now["mouth"] and now["scene"] != 2
         assert page.evaluate("part('tail') === (part('ears') === 'rabbit' ? '' : part('ears'))")
-        assert (now["hair"], now["dye"]) == (before["hair"], "#123456") and now["scene"] != 2
         seen.add(json.dumps(now))
     assert len(seen) > 8
-    page.evaluate("previousRoll = null; $('undoRoll').disabled = true")
-    before = page.evaluate("({...state})")
-    page.locator("#reroll").click()
-    page.locator("#undoRoll").click()
-    assert page.evaluate("({...state})") == before and page.locator("#undoRoll").is_disabled()
-    page.wait_for_selector("#save:enabled")
-    with page.expect_download() as download:
-        page.locator("#exportBuild").click()
-    data = json.loads(download.value.path().read_text(encoding="utf-8"))
-    assert data["parts"] == before and data["locks"] == [False, True, False, False, False, False]
-    page.locator("#reset").click()
-    assert page.evaluate("JSON.stringify(state) === JSON.stringify(initial)") and page.locator("#locks :checked").count() == 0
+    own = {"体": ["body", "size", "shape"], "髪": ["hair", "dye"], "顔": ["eyes", "brow", "mouth", "iris"], "獣性": ["ears", "tail", "fur"],
+           "衣装": ["outfit", "cloth"], "持ち物": ["weapon", "offhand"], "背景": ["scene", "tone"]}
+    for name, keys in own.items():
+        page.evaluate("name => go(name)", name)
+        before = look(page)
+        drawn = page.evaluate("[...Array(8)].map(() => { $('again').click(); return state })")
+        changed = {key for now in drawn for key, value in now.items() if value != before[key]}
+        assert changed and changed <= set(keys), (name, changed)
+        page.evaluate("for (let i = 0; i < 8; i++) $('undo').click()")
+        assert look(page) == before
 
-    def give(value):
-        page.locator("#buildStatus").evaluate("el => el.dataset.result = ''")
-        page.locator("#buildFile").set_input_files({"name": "a.json", "mimeType": "application/json", "buffer": json.dumps(value).encode()})
-        page.wait_for_function("$('buildStatus').dataset.result")
-        return page.locator("#buildStatus").get_attribute("data-result")
 
-    assert give(data) == "ok" and page.evaluate("({...state})") == before
-    parts = data["parts"]
-    for wrong in ({**parts, "outfit": 9}, {**parts, "dye": ""}, {**parts, "iris": "red"}, {**parts, "extra": 1}, {}):
-        assert give({**data, "parts": wrong}) == "error", wrong
-    assert give({**data, "format": "x"}) == give({**data, "locks": [1]}) == give([]) == "error"
-    assert page.evaluate("({...state})") == before
-    page.locator("#reset").click()
+def check_keeps(page):
+    """控えはブラウザに残り、始まりから選べて、消せる。"""
+    page.evaluate("localStorage.clear(); go('仕上げ')")
+    before = look(page)
+    for _ in range(2):
+        page.locator("#keep").click()
+    page.reload()
+    assert at(page) == "始まり" and page.locator("#keeps .cell").count() == 1   # 同じ姿は1つ
+    page.locator("#keeps .cell").click()
+    assert at(page) == "体" and look(page) == before
+    page.evaluate("go('始まり')")
+    page.once("dialog", lambda d: d.dismiss())
+    page.locator(".drop").click()
+    assert page.locator("#keeps .cell").count() == 1
+    page.once("dialog", lambda d: d.accept())
+    page.locator(".drop").click()
+    assert page.locator("#keeps .cell").count() == 0 and page.evaluate("keeps()") == []
 
 
 def check_screen(page):
-    """押したボタンに印が付き、関係のない色は隠れる。背景なしは透け、狭い画面でもはみ出さない。"""
-    page.wait_for_selector("#save:enabled")
-    for key, label in (("body", "男性"), ("outfit", "革鎧"), ("hair", "ショート"), ("ears", "なし"), ("tail", "なし"), ("scene", "なし")):
-        page.locator(f"#{key}").get_by_text(label, exact=True).click()
-        assert page.locator(f"#{key} .on").inner_text() == label
-    assert not page.locator("#fur").is_visible() and not page.locator("#tone").is_visible()
-    # 表情は目・眉・口をまとめて替える。1つでも変えると印が消え、そろえ直すと付く。
-    page.locator("#face").get_by_text("不敵", exact=True).click()
-    assert [page.locator(f"#{key} .on").inner_text() for key in ("face", "eyes", "brow", "mouth")] == ["不敵"] * 4
-    page.locator("#mouth").get_by_text("笑顔", exact=True).click()
-    assert page.locator("#face .on").count() == 0 and page.locator("#eyes .on").inner_text() == "不敵"
-    page.locator("#mouth").get_by_text("不敵", exact=True).click()
-    assert page.locator("#face .on").inner_text() == "不敵"
+    """押した見本に印が付き、関係のない色は隠れる。背景は絵に入れず後ろに重ねる。どの段階も、狭い画面からはみ出さない。"""
+    on = "[...document.querySelectorAll('#panel .cell[aria-pressed=true]')].map(b => b.textContent)"
+    page.evaluate("begin(initial, '獣性')")
+    assert at(page) == "獣性" and page.locator("#fur").is_visible()
+    # 獣の種類は耳と尾をまとめて替える。片方だけ替えると印が消える。
+    cell(page, "獣の種類", "兎").click()
+    assert page.evaluate(on) == ["兎", "兎", "なし"]
+    page.locator("summary").click()
+    cell(page, "尾", "猫").click()
+    assert page.evaluate(on) == ["兎", "猫"]
+    cell(page, "獣の種類", "なし").click()
+    assert page.evaluate(on) == ["なし"] * 3 and not page.locator("#fur").is_visible()
+    # 表情は目・眉・口をまとめて替える。目を閉じると、瞳の色が隠れる。
+    page.evaluate("go('顔')")
+    cell(page, "表情", "不敵").click()
+    assert page.evaluate(on) == ["不敵"] * 4
+    page.locator("summary").click()
+    cell(page, "口", "笑顔").click()
+    assert page.evaluate(on) == ["不敵", "不敵", "笑顔"]
     for label, shown in (("笑顔", False), ("怒り", True)):
-        page.locator("#eyes").get_by_text(label, exact=True).click()
+        cell(page, "目", label).click()
         assert page.locator("#iris").is_visible() == shown
-    page.wait_for_selector("#save:enabled")
+    # 色は、見本の色と自由な色から選ぶ。自由な色は、選んでいる間の途中の色を履歴に残さない。
+    page.evaluate("go('髪')")
+    count = page.evaluate("past.length")
+    page.evaluate("""() => {
+      const input = document.querySelector('#dye input')
+      for (const color of ['#ff0000', '#00ff00', '#123456']) { input.value = color; input.dispatchEvent(new Event('input')) }
+      input.dispatchEvent(new Event('change'))
+    }""")
+    assert look(page)["dye"] == "#123456" and page.evaluate("past.length") == count + 1
+    page.get_by_role("button", name="銀", exact=True).click()
+    assert page.locator("#dye [aria-pressed=true]").get_attribute("aria-label") == "銀"
+    # 見本には、今の姿に着せた絵が全部出る。
+    for name in ("体", "髪", "顔", "獣性", "衣装", "持ち物", "背景"):
+        page.evaluate("name => go(name)", name)
+        assert at(page) == name
+        empty = page.evaluate("""() => [...document.querySelectorAll('#panel > section .cell')].filter(b => {
+          const c = b.querySelector('canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+          let n = 0
+          for (let i = 3; i < d.length; i += 4) n += d[i] > 200
+          return n < d.length / 4 * .1
+        }).map(b => b.innerText)""")
+        assert empty == [], (name, empty)
+    assert page.evaluate("[...document.querySelectorAll('#panel .cell canvas')].map(c => c.style.backgroundImage.slice(0, 4))") == ["url(", "url(", ""]
     # 背景は絵に入れず、後ろに重ねて見せる。
-    look = "[ctx.getImageData(5, 5, 1, 1).data[3], canvas.style.background.includes('scene-ruins')]"
-    assert page.evaluate(look) == [0, False]
-    page.locator("#scene").get_by_text("遺跡").click()
-    page.wait_for_selector("#save:enabled")
-    assert page.evaluate(look) == [0, True]
+    shown = "[ctx.getImageData(5, 5, 1, 1).data[3], canvas.style.background.includes('scene-ruins')]"
+    cell(page, "背景", "遺跡").click()
+    at(page)
+    assert page.evaluate(shown) == [0, True] and not page.locator("#tone").is_visible()
     # 紋章は選んだ色で描かれ、頭の後ろが足元より明るい。
-    page.locator("#scene").get_by_text("紋章").click()
+    cell(page, "背景", "紋章").click()
     red, blue = (page.evaluate("""async tone => {
-      await choose('tone', tone)
+      state = {...state, tone}
+      await draw()
       const im = new Image()
       im.src = canvas.style.background.match(/data:[^")]+/)[0]
       await im.decode()
@@ -414,36 +508,35 @@ def check_screen(page):
     }""", tone) for tone in ("#c02020", "#2020c0"))
     assert red[0][0] > red[0][2] + 30 and blue[0][2] > blue[0][0] + 30, (red, blue)
     assert sum(red[0][:3]) > sum(red[1][:3]) + 100
-    page.locator("#scene").get_by_text("遺跡").click()
-    page.wait_for_selector("#save:enabled")
-    page.locator("#zoom").click()
-    assert page.locator(".zoom").count() == 1
-    with page.expect_download() as download:
-        page.locator("#save").click()
-    assert download.value.suggested_filename == "ジェムリア_革鎧.png" and download.value.path().stat().st_size > 100_000
-    # 背景なしと背景つきでダウンロードできる。背景がなければ、背景つきは押せない。
+    # 仕上げで、背景なしと背景つきを保存できる。背景がなければ、背景つきは押せない。
+    page.evaluate("go('仕上げ')")
+    at(page)
     corner = {}
     for key in ("savePlain", "saveScene"):
         with page.expect_download() as download:
             page.locator(f"#{key}").click()
         image = Image.open(download.value.path())
-        corner[key] = (image.size, image.convert("RGBA").getpixel((2, 2))[3])
-    assert corner == {"savePlain": ((840, 1200), 0), "saveScene": ((840, 1200), 255)}, corner
-    page.locator("#scene").get_by_text("なし", exact=True).click()
-    page.wait_for_selector("#save:enabled")
-    assert page.locator("#saveScene").is_disabled() and page.locator("#savePlain").is_enabled()
-    page.locator("#reset").click()
+        corner[key] = (download.value.suggested_filename, image.size, image.convert("RGBA").getpixel((2, 2))[3])
+    assert corner == {"savePlain": ("ジェムリア_魔術師.png", (840, 1200), 0), "saveScene": ("ジェムリア_魔術師_背景つき.png", (840, 1200), 255)}, corner
+    page.evaluate("pick({scene: 2})")
+    at(page)
+    assert page.locator("#saveScene").is_disabled() and page.locator("#savePlain").is_enabled() and page.evaluate(shown) == [0, False]
     # 続けて選んでも、最後に選んだ姿になる。
     assert page.evaluate("""async () => {
-      const shot = () => canvas.toDataURL()
-      await choose('body', 1); const want = shot()
-      choose('body', 0); choose('outfit', 1); choose('outfit', 0); await choose('body', 1)
-      await new Promise(r => setTimeout(r, 300))
-      return shot() === want
+      // 薄い影の値は描くたびに揺れるので、不透明な所だけを比べる。
+      const shot = () => ctx.getImageData(0, 0, 840, 1200).data
+      state = {...initial, body: 1}; await draw(); const want = shot()
+      for (const part of [{body: 0}, {outfit: 1}, {outfit: 0}, {body: 1}]) pick(part)
+      while (!('ready' in document.body.dataset)) await new Promise(r => setTimeout(r, 30))
+      return shot().every((v, i, all) => all[i | 3] < 250 || Math.abs(v - want[i]) < 3)
     }""")
-    for width in (375, 768, 1366):
-        page.set_viewport_size({"width": width, "height": 760})
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    # 横にはみ出さず、下のボタンはいつも画面の中にある。
+    for width, height in ((375, 700), (768, 760), (1366, 760)):
+        page.set_viewport_size({"width": width, "height": height})
+        for name in page.evaluate("ORDER"):
+            page.evaluate("name => go(name)", name)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight"), (width, name)
+            assert page.evaluate("[...document.querySelectorAll('footer button:not([hidden]), #tabs button')].every(b => b.getBoundingClientRect().bottom <= innerHeight && b.offsetHeight < 50 && b.scrollWidth <= b.clientWidth + 1)"), (width, name)
 
 
 def run(steps):
@@ -454,10 +547,17 @@ def run(steps):
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("requestfailed", lambda r: errors.append(r.url))
         page.goto(url)
-        page.wait_for_selector("#save:enabled")
+        page.wait_for_selector("body[data-ready]")
+        # 見本と写しのない画面にして、絵の検査を速くする。
+        page.evaluate("for (const key of ['image', 'HANDS', 'BELT']) window[key] = PortraitFigure[key]; window.grip = key => PortraitFigure.grip(state, key); go('仕上げ'); $('panel').replaceChildren()")
         for step in steps:
-            step(page)
-            print(step.__name__, "合格", flush=True)
+            began = monotonic()
+            try:
+                step(page)
+            except Exception:
+                print(step.__name__, "不合格", errors, flush=True)
+                raise
+            print(step.__name__, "合格", f"{monotonic() - began:.0f}秒", flush=True)
         assert not errors, errors
         browser.close()
 
@@ -465,7 +565,7 @@ def run(steps):
 def check():
     """時間のかかる組み合わせの検査は、男女と衣装で分けてほかの検査と並行で走らせる。"""
     check_files()
-    groups = [[check_women], [check_women_outfits], [check_men], [check_men_outfits], [check_items_small], [check_items_large], [check_items_full], [check_sizes], [check_shapes], [check_parts, check_items, check_long_hair, check_editor, check_embedded, check_screen]]
+    groups = [[check_women], [check_women_outfits], [check_men], [check_men_outfits], [check_items_small], [check_items_large], [check_items_full], [check_sizes], [check_shapes], [check_parts, check_items, check_long_hair, check_embedded], [check_flow, check_keeps], [check_random, check_screen]]
     with ProcessPoolExecutor(len(groups)) as pool:
         list(pool.map(run, groups))
 

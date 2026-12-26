@@ -3,25 +3,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ジェムリア ｜ 立ち絵の工房</title>
-<link rel="stylesheet" href="maker.css?v=c61d96ee44fc">
+<link rel="stylesheet" href="maker.css?v=1ca0599db7ce">
 <main>
-<header><h1>✦ ジェムリア　立ち絵の工房</h1></header>
-<article>
-<aside>
-<div id="stage"><canvas width="840" height="1200"></canvas></div>
-<div class="row"><button id="zoom">顔を拡大</button><button id="reroll">再抽選</button><button id="undoRoll" disabled>抽選を取り消す</button></div>
-<small>再抽選で残す部分</small>
-<div id="locks"></div>
-<div class="row"><button id="savePlain">画像を保存（背景なし）</button><button id="saveScene">画像を保存（背景つき）</button></div>
-<div class="row"><button id="exportBuild">編集データを保存</button><button id="importBuild">編集データを開く</button></div>
-<input id="buildFile" type="file" accept=".json,application/json" hidden>
-<small id="buildStatus" role="status">編集データを開くと、保存した姿から再開できます。</small>
-</aside>
-<section id="fields"></section>
-</article>
-<footer><button id="reset">初期状態に戻す</button><small id="saveStatus" role="status">拡大中も全身を、背景なしで保存します。</small><button id="save" disabled>立ち絵を保存</button></footer>
+<div id="start">
+<h1>立ち絵の工房</h1>
+<small>近い姿を選ぶと、そこから少しずつ直せます。</small>
+<div id="looks"></div>
+<div class="ways"><button id="blank">一から作る</button><button id="roll">おまかせで作る</button><button id="resume" class="go">今の姿に戻る</button></div>
+<section id="kept"><h2>控え</h2><div id="keeps"></div></section>
+</div>
+<div id="view">
+<div id="stage" title="直したい所を押すと、その段階が開きます"><canvas width="840" height="1200"></canvas></div>
+<div id="tools"><button id="zoom">顔を拡大</button><div id="piece"><canvas class="copy framed" width="98" height="140"></canvas><small>戦闘の駒の大きさ</small></div></div>
+</div>
+<nav id="tabs"></nav>
+<div id="panel"></div>
+<footer><button id="back">戻る</button><button id="undo">元に戻す</button><button id="redo">やり直す</button><button id="again">この段階をおまかせ</button><button id="skip">仕上げへ</button><button id="next" class="go"></button></footer>
 </main>
-<script src="figure.js?v=ecc4b26f2f87"></script>
+<script src="figure.js?v=fe76d63ff256"></script>
 <script src="scene.js?v=7bd2df3a248f"></script>
-<script src="maker.js?v=48de6d24750b"></script>
+<script src="maker.js?v=319e4a05443f"></script>
 </html>

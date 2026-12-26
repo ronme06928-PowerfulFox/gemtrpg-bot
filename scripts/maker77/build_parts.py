@@ -1,9 +1,10 @@
 """sources/ の原画（緑の背景）から、重ねて使う部品を static/portrait_maker/parts/ に作る。
 
 原画はどれも共用の素体に描き足した 864×1152 の絵。素体との差で、描き足した分だけを切り出す。
-色を替える層は明るさだけの灰色にする。0 が線、150 が地の色、255 が光沢（maker.js の tint が色を当てる）。
+色を替える層は明るさだけの灰色にする。0 が線、150 が地の色、255 が光沢（figure.js の tint が色を当てる）。
 """
 from concurrent.futures import ProcessPoolExecutor
+from io import BytesIO
 from pathlib import Path
 
 import numpy as np
@@ -87,7 +88,11 @@ def save(name, rgb, alpha):
     pixels = np.dstack([rgb, np.clip(alpha, 0, 1) * 255])
     pixels[pixels[..., 3] < 1] = 0
     out = Image.fromarray(np.clip(pixels, 0, 255).round().astype("uint8"), "RGBA")
-    out.save(FOLDER / f"parts/{name}.webp", method=6, lossless=True)
+    # 色数の少ない小さな部品は、劣化なしの方が小さい。透明度はどちらでも劣化しない。
+    files = [BytesIO(), BytesIO()]
+    out.save(files[0], "WEBP", method=6, lossless=True)
+    out.save(files[1], "WEBP", method=6, quality=90)
+    (FOLDER / f"parts/{name}.webp").write_bytes(min((f.getvalue() for f in files), key=len))
 
 
 def shade(rgb, dark, main, shine):

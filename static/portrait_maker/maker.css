@@ -1,46 +1,87 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+html,body{height:100%}
 body{margin:0;background:#161628;color:#fff4d6;font:15px/1.5 "Yu Gothic",sans-serif}
-main{max-width:1040px;margin:auto;padding:16px 20px}
-main[inert]{opacity:.6}
-header{padding-bottom:12px;border-bottom:1px solid #847054}
-footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
-h1{margin:0;font:bold 24px "Yu Mincho",serif;letter-spacing:.12em}
-h2{margin:0 0 7px;font:bold 16px "Yu Mincho",serif;color:#f1d496;letter-spacing:.12em}
+main{overflow:hidden;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(270px,36%) minmax(0,1fr);height:100%;max-width:1180px;margin:auto}
+h1,h2{font-family:"Yu Mincho",serif;letter-spacing:.1em}
+h1{margin:0;font-size:25px}
+h2{margin:0 0 8px;font-size:16px;color:#f1d496}
 small{font-size:13px;color:#dcc69f}
-article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:28px;margin:16px 0}
-aside{position:sticky;top:12px;align-self:start;width:min(100%,360px);margin:0 auto;text-align:center}
-/* 戦闘画面の金枠と同じ形で見せる。 */
-#stage{width:min(100%,calc((100vh - 374px)*.7));min-width:220px;aspect-ratio:7/10;margin:auto;overflow:hidden;border:5px solid #d6b060;border-radius:50% 50% 9px 9px/35% 35% 9px 9px;background:repeating-conic-gradient(#2b2b40 0 25%,#232336 0 50%) 0 0/24px 24px}
-canvas{display:block;width:100%;height:100%;transform-origin:50% 21%}
-.zoom canvas{transform:scale(2.1) translateY(var(--head))}
-button,input{font:inherit;cursor:pointer}
-button{padding:7px 12px;color:#fff4dc;background:#29293e;border:1px solid #57536b;border-radius:6px}
+button{padding:8px 14px;font:inherit;color:#fff4dc;white-space:nowrap;background:#29293e;border:1px solid #57536b;border-radius:6px;cursor:pointer}
 button:hover{border-color:#ffd990}
-button:disabled{opacity:.52;cursor:default}
-button.on,#save{color:#332039;background:#f4d694;border-color:#ffe2a6}
-button:focus-visible,input:focus-visible{outline:3px solid #76edd1}
-#fields{display:grid;gap:14px;align-content:start}
-.options{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
-.options button:not(.swatch){min-width:88px}
-.swatch{width:29px;height:29px;padding:0;border:2px solid #ffffff55;border-radius:50%}
-.swatch.on{outline:2px solid #f9d997;outline-offset:2px}
-input[type=color]{width:40px;height:30px;padding:0;background:none;border:0}
-.row{margin-top:10px}
-.row button{flex:1;padding:7px 4px;white-space:nowrap}
-#locks{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin-top:5px}
-#locks label{display:flex;align-items:center;gap:4px;padding:4px 8px;font-size:14px;background:#232237;border:1px solid #48435d;border-radius:5px;cursor:pointer}
-#locks label:has(:checked){color:#ffdf9d;background:#382f34;border-color:#b3935b}
-#locks input{width:16px;height:16px;margin:0;accent-color:#f4d694}
-#buildStatus{display:block;margin-top:5px}
-[data-result=error]{color:#ffa994}
-footer{flex-wrap:wrap;padding-top:12px;border-top:1px solid #847054}
-#save{font-weight:bold}
-.embedded header{display:none}
-.embedded footer{position:sticky;bottom:0;padding:10px 0;background:#161628}
+button:disabled{opacity:.45;cursor:default}
+:is(button,input,summary):focus-visible{outline:3px solid #76edd1}
+.go,.text[aria-pressed=true],#tabs [aria-current]{color:#332039;background:#f4d694;font-weight:bold}
+
+/* 左：今の姿。戦闘画面の金枠と同じ形で見せる。 */
+#view{grid-row:1/3;display:flex;flex-direction:column;align-items:center;gap:10px;min-height:0;padding:14px}
+#stage{flex:1;min-height:0;aspect-ratio:7/10;max-width:100%;overflow:hidden;border:5px solid #d6b060;border-radius:50% 50% 9px 9px/35% 35% 9px 9px;cursor:pointer}
+#stage canvas{display:block;width:100%;height:100%;transform-origin:50% 21%;transition:transform .2s}
+#stage.zoom canvas{transform:scale(2.1) translateY(var(--head))}
+#tools,#piece{display:flex;align-items:end;gap:8px}
+#piece canvas{height:70px}
+.framed{border:2px solid #d6b060;border-radius:50% 50% 4px 4px/35% 35% 4px 4px}
+.framed.bare{border-color:transparent}
+
+/* 右：段階の札と見本 */
+#tabs{display:flex;gap:4px;overflow-x:auto;padding:14px 14px 0;border-bottom:1px solid #847054}
+#tabs button{flex:1 0 auto;padding:9px 6px;font-size:14px;border-bottom:0;border-radius:8px 8px 0 0}
+#tabs i{display:inline-block;width:18px;margin-right:4px;font:12px/18px sans-serif;color:#f1d496;background:#161628;border-radius:50%}
+#tabs .done i{color:#161628;background:#b3935b}
+#panel{min-height:0;overflow-y:auto;padding:14px}
+#panel section+section{margin-top:20px}
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
+.cell{display:grid;padding:0;overflow:hidden;background:#232237}
+.cell canvas{width:100%;background:#35304f}
+.cell span{padding:3px 2px;font-size:13px;text-align:center}
+.cell[aria-pressed=true]{border-color:#ffe2a6;box-shadow:0 0 0 2px #f4d694}
+.cell[aria-pressed=true] span{color:#332039;background:#f4d694}
+.colors{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.swatch{width:34px;height:34px;padding:0;border:2px solid #ffffff55;border-radius:50%}
+.swatch[aria-pressed=true]{outline:2px solid #f9d997;outline-offset:2px}
+.text{padding:4px 12px}
+input[type=color]{width:44px;height:34px;padding:0;background:none;border:0;cursor:pointer}
+summary{margin:16px 0 12px;color:#f1d496;cursor:pointer}
+.enter{animation:enter .22s ease-out}
+.enter.back{--from:-28px}
+@keyframes enter{from{opacity:0;transform:translateX(var(--from,28px))}}
+@media(prefers-reduced-motion:reduce){.enter{animation:none}#stage canvas{transition:none}}
+footer{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid #847054}
+#next{min-width:170px;margin-left:auto}
+
+/* 始まり */
+#start{grid-area:1/1/-1/-1;overflow-y:auto;padding:22px 20px;text-align:center}
+#looks,#keeps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;max-width:760px;margin:18px auto}
+.ways{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+#kept{margin-top:26px}
+.keep{position:relative}
+.keep .cell{width:100%}
+.drop{position:absolute;top:4px;right:4px;width:30px;height:30px;padding:0}
+.embedded h1{display:none}
+
+/* 仕上げ */
+.views{display:flex;flex-wrap:wrap;gap:14px}
+.saves{display:grid;gap:8px;align-content:start}
+.views figure{margin:0;text-align:center}
+.views canvas{display:block;height:128px;margin:0 auto 5px}
+.plain{padding:0 26px;background:linear-gradient(#5b7a8c,#8fa69a 62%,#6d7650 62%,#4c5638);border-radius:6px}
+#sum{display:grid;grid-template-columns:auto 1fr auto;margin:4px 0 0}
+#sum>div{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center;gap:16px;padding:4px 8px;border-top:1px solid #48435d}
+#sum dt{color:#f1d496;font-weight:bold}
+#sum dd{margin:0}
+#sum button{padding:3px 14px}
+#status{display:block;min-height:1.5em}
+
 @media(max-width:700px){
-  main{padding:12px}
-  article{grid-template-columns:minmax(0,1fr);gap:15px}
-  aside{position:static}
-  #stage{width:min(72%,260px)}
+  main{grid-template:minmax(0,38%) auto minmax(0,1fr) auto/minmax(0,1fr)}
+  #view{grid-row:1;flex-direction:row;justify-content:center;padding:8px}
+  #stage{flex:none;height:100%}
+  #tools,#piece{flex-direction:column;align-items:center}
+  #tabs{padding:0 6px}
+  #tabs button{padding:7px 10px}
+  footer{flex-wrap:wrap;gap:6px;padding:8px}
+  footer button{flex:1;padding:8px 2px;font-size:13px}
+  #back{order:-2}
+  #next{order:-1;flex:1 0 80%;font-size:15px}
+  #looks,#keeps{grid-template-columns:repeat(2,1fr)}
 }

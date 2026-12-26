@@ -1,203 +1,325 @@
 const $=id=>document.getElementById(id)
-const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
+const canvas=document.querySelector('#stage canvas'),ctx=canvas.getContext('2d')
 // 素材と描き方はアプリと共用する。
-const {fields,initial,image,HANDS,BELT}=PortraitFigure
+const {fields,initial}=PortraitFigure
+const record=text=>'/static/portrait_maker/figure.svg#'+text
 
-const groups={face:'顔',hair:'髪',animal:'獣',outfit:'体・衣装',item:'持ち物',scene:'背景'}
-let state={...initial}
-const part=key=>PortraitFigure.part(state,key),grip=key=>PortraitFigure.grip(state,key)
-const closed=()=>fields.eyes.options[state.eyes][2]
-function ready(on){
-  $('save').disabled=$('savePlain').disabled=!on
-  $('saveScene').disabled=!on || !part('scene')
+// 見本に切り出す範囲（完成した絵の座標）と、見本の大きさ。head は、体格で頭が上下にずれる分だけ動かす。
+const BODY={box:[0,0,840,1200],size:[168,240]},LOWER={box:[90,350,660,660],size:[184,184]}
+const HEAD={box:[215,85,410,410],size:[184,184],head:true},FACE={box:[320,225,200,200],size:[184,184],head:true}
+const BUST={box:[110,0,620,620],size:[360,360],head:true}
+// 段階ごとの欄。[項目, 見本の範囲, 添える色]。2つ目からの欄を畳む段階は、FOLDED に見出しを書く。
+const STEPS={
+  体:[['body',BODY],['size',BODY],['shape',BODY]],
+  髪:[['hair',HEAD,'dye']],
+  顔:[['face',FACE,'iris'],['eyes',FACE],['brow',FACE],['mouth',FACE]],
+  獣性:[['beast',BODY,'fur'],['ears',HEAD],['tail',LOWER]],
+  衣装:[['outfit',BODY,'cloth']],
+  持ち物:[['weapon',LOWER],['offhand',LOWER]],
+  背景:[['scene',BODY,'tone']],
 }
-let turn=0
-async function draw(){
+const FOLDED={顔:'目・眉・口を別々に選ぶ',獣性:'耳と尾を別々に選ぶ'}
+const NAMES=Object.keys(STEPS),ORDER=['始まり',...NAMES,'仕上げ']
+// いくつかの項目をまとめて選ぶ欄。記録には残らない。
+const SETS={
+  face:{title:'表情',options:fields.brow.options,to:i=>({eyes:i,brow:i,mouth:i})},
+  beast:{title:'獣の種類',options:fields.ears.options,to:i=>({ears:i,tail:Math.max(0,fields.tail.options.findIndex(o=>o[1]===fields.ears.options[i][1]))})},
+}
+// 雛形。書かない項目は初めの姿と同じ。
+const LOOKS=[
+  ['狐の魔術師','weapon=staff'],
+  ['革鎧の剣士','body=male&outfit=leather&hair=medium&dye=76503b&eyes=stern&brow=stern&mouth=stern&ears=&tail=&weapon=sword&tone=30684c'],
+  ['兎の神官','outfit=priest&hair=long&dye=d9ab52&iris=3a6c9c&ears=rabbit&tail=&offhand=book&tone=465c96'],
+  ['重鎧の騎士','body=male&size=large&shape=full&outfit=armor&hair=short&dye=373c52&eyes=stern&brow=stern&mouth=stern&ears=&tail=&weapon=spear&offhand=shield&tone=8c343c'],
+  ['猫の斥候','size=small&shape=slim&outfit=scout&hair=twintails&dye=dc8fa4&eyes=smirk&brow=smirk&mouth=smirk&ears=cat&tail=cat&tone=96486e'],
+  ['犬の狩人','body=male&outfit=travel&cloth=74543a&hair=short&ears=dog&tail=dog&weapon=bow&tone=785434'],
+  ['銀髪の魔導師','body=male&cloth=3d3f4b&hair=medium&dye=b4bcce&iris=7d59a8&ears=&tail=&weapon=staff&offhand=book&tone=465c96'],
+  ['旅の槍使い','size=large&shape=full&outfit=travel&cloth=42603f&hair=ponytail&dye=b33842&eyes=smile&brow=smile&mouth=smile&ears=&tail=&weapon=spear&tone=80682c'],
+]
+
+let state={...initial},past=[],future=[]
+// screen は今の画面、last は始まりへ来る前の画面。started は姿を選んだ後、fixing は仕上げから直しに来ている間。
+let screen='',last='',started=false,fixing=false
+const part=key=>PortraitFigure.part(state,key)
+const change=(key,value)=>SETS[key]?.to(value)??{[key]:value}
+const chosen=(key,value)=>Object.entries(change(key,value)).every(([k,v])=>state[k]===v)
+const options=key=>(SETS[key]??fields[key]).options
+const label=key=>options(key).find((_,i)=>chosen(key,i))?.[0]
+// 今の姿では使わない色。
+const UNUSED={
+  iris:()=>!!fields.eyes.options[state.eyes][2],
+  fur:()=>!part('ears') && !part('tail'),
+  tone:()=>part('scene')!=='sigil',
+}
+
+function make(tag,props,...children){
+  const el=Object.assign(document.createElement(tag),props)
+  el.append(...children)
+  return el
+}
+
+/* 描く */
+async function picture(look){
+  const c=new OffscreenCanvas(840,1200)
+  PortraitFigure.compose(c.getContext('2d'),look,await PortraitFigure.layers(look))
+  return c
+}
+function copy(el,from,[x,y,w,h]=BODY.box){
+  const c=el.getContext('2d')
+  c.imageSmoothingQuality='high'
+  c.clearRect(0,0,el.width,el.height)
+  c.drawImage(from,x,y,w,h,0,0,el.width,el.height)
+}
+// 描くのは1枚ずつ。続けて選んだら、途中の姿は飛ばして最後の姿を描く。
+let turn=0,busy
+function draw(){
   const mine=++turn
-  ready(false)
-  show()
+  delete document.body.dataset.ready
+  for(const b of document.querySelectorAll('.save'))b.disabled=true
+  return busy=Promise.resolve(busy).catch(()=>{}).then(()=>mine===turn && paint(mine))
+}
+async function paint(mine){
   const list=await PortraitFigure.layers(state)
-  if(mine!==turn)return   // 後から選んだ姿を先に描いた
-  canvas.style.background=PortraitScene.backdrop(PortraitFigure.scene(state))
+  if(mine!==turn)return
+  const scene=PortraitScene.backdrop(PortraitFigure.scene(state))
   PortraitFigure.compose(ctx,state,list)
+  canvas.style.background=scene
   canvas.style.setProperty('--head',PortraitFigure.stature(state).up/-canvas.height*100+'%')
-  ready(true)
+  for(const el of document.querySelectorAll('.copy')){
+    if(!el.offsetParent)continue
+    copy(el,canvas)
+    if(!el.classList.contains('framed'))continue
+    el.style.background=scene
+    el.classList.toggle('bare',!part('scene'))
+  }
+  for(const b of document.querySelectorAll('.save'))b.disabled=b.id==='saveScene' && !part('scene')
+  for(const {look,crop,firstChild:el} of document.querySelectorAll('main>:not([hidden]) .cell')){
+    if(el.closest('details:not([open])'))continue
+    const s=look(),from=await picture(s),[x,y,w,h]=crop.box
+    if(mine!==turn)return
+    copy(el,from,[x,y+(crop.head?PortraitFigure.stature(s).up:0),w,h])
+    if(crop===BUST || el.parentElement.dataset.key==='scene')el.style.background=PortraitScene.backdrop(PortraitFigure.scene(s))
+  }
+  document.body.dataset.ready=''
 }
 
-// 表情は、目・眉・口がそろっている時の番号。
-const chosen=key=>key!=='face'?state[key]:state.brow===state.eyes && state.mouth===state.eyes?state.eyes:null
-function show(){
-  for(const key of ['face',...Object.keys(fields)])for(const btn of $(key).querySelectorAll('button')){
-    const on=btn.value===String(chosen(key))
-    btn.classList.toggle('on',on)
-    btn.setAttribute('aria-pressed',on)
-  }
-  for(const key in fields)if(fields[key].palette)$(key).querySelector('input').value=state[key]||'#808080'
-  $('fur').parentElement.hidden=!part('ears') && !part('tail')
-  $('iris').parentElement.hidden=!!closed()
-  $('tone').parentElement.hidden=part('scene')!=='sigil'
+/* 画面を組む */
+// 姿の見本のボタン。look は見本に描く姿。
+function cell(text,crop,look,onclick){
+  const [width,height]=crop.size
+  return make('button',{className:'cell',crop,look,onclick},make('canvas',{width,height}),make('span',{textContent:text}))
 }
-function choose(key,value){
-  if(key==='face')state.eyes=state.brow=state.mouth=value
-  else state[key]=value
-  return draw()
+// 選ぶボタン。on は、今選ばれているか。
+function choice(b,on){
+  b.on=on
+  b.setAttribute('aria-pressed',false)
+  return b
 }
-function button(key,label,value){
-  const btn=document.createElement('button')
-  btn.textContent=label
-  btn.value=value
-  btn.onclick=()=>choose(key,value)
-  $(key).append(btn)
-  return btn
-}
-function field(key,title,options){
-  const box=document.createElement('div')
-  box.innerHTML=`<h2>${title}</h2><div class="options" id="${key}"></div>`
-  $('fields').append(box)
-  options?.forEach(([label],i)=>button(key,label,i))
-}
-for(const [key,{title,options,palette,none}] of Object.entries(fields)){
-  if(key==='eyes')field('face','表情',fields.brow.options)
-  field(key,title,options)
-  if(!palette)continue
-  if(none)button(key,none,'')
+function colors(key){
+  const {title,none,palette}=fields[key]
+  const button=(props,value)=>choice(make('button',{...props,onclick:()=>pick({[key]:value})}),()=>state[key]===value)
+  const box=make('div',{id:key,className:'colors'})
+  if(none)box.append(button({className:'text',textContent:none},''))
   for(const [name,color] of Object.entries(palette)){
-    const btn=button(key,'',color)
-    btn.className='swatch'
-    btn.title=name
-    btn.setAttribute('aria-label',name)
-    btn.style.background=color
+    const b=button({className:'swatch',title:name,ariaLabel:name},color)
+    b.style.background=color
+    box.append(b)
   }
-  const input=document.createElement('input')
-  input.type='color'
-  input.title=title+'を自由に選ぶ'
-  input.setAttribute('aria-label',input.title)
-  input.oninput=()=>choose(key,input.value)
-  $(key).append(input)
+  // 自由な色は、選んでいる間も絵に出し、決めた時に1回分の変更として残す。
+  let before
+  const input=make('input',{type:'color',title:title+'を自由に選ぶ',ariaLabel:title+'を自由に選ぶ'})
+  input.oninput=()=>{
+    before??=state
+    state={...state,[key]:input.value}
+    draw()
+  }
+  input.onchange=()=>{
+    state=before??state
+    before=undefined
+    pick({[key]:input.value})
+  }
+  box.append(input)
+  return box
+}
+function field([key,crop,color]){
+  const cells=options(key).map(([text],i)=>{
+    const b=choice(cell(text,crop,()=>({...state,...change(key,i)}),()=>pick(change(key,i))),()=>chosen(key,i))
+    b.dataset.key=key
+    return b
+  })
+  return make('section',{},make('h2',{textContent:(SETS[key]??fields[key]).title}),make('div',{className:'cells'},...cells),...color?[colors(color)]:[])
+}
+function step(name){
+  const list=STEPS[name].map(field)
+  if(!FOLDED[name])return list
+  return [list[0],make('details',{ontoggle:e=>e.target.open && draw()},make('summary',{textContent:FOLDED[name]}),...list.slice(1))]
+}
+const SUMMARY={
+  体:()=>['body','size','shape'].map(label).join('・'),
+  髪:()=>label('hair'),
+  顔:()=>label('face')??'目・眉・口を別々に選択',
+  獣性:()=>label('beast')??`耳 ${label('ears')}・尾 ${label('tail')}`,
+  衣装:()=>label('outfit'),
+  持ち物:()=>['weapon','offhand'].map(label).filter(v=>v!=='なし').join('・')||'なし',
+  背景:()=>label('scene'),
+}
+function finish(){
+  const view=(className,text)=>make('figure',{},make('canvas',{className:'copy '+className,width:180,height:256}),make('small',{textContent:text}))
+  const rows=NAMES.map(name=>make('div',{},make('dt',{textContent:name}),make('dd',{text:SUMMARY[name]}),make('button',{textContent:'直す',ariaLabel:name+'を直す',onclick:()=>go(name)})))
+  return [
+    make('h2',{textContent:'見え方'}),
+    make('div',{className:'views'},view('framed','戦闘の駒'),view('plain','探索'),make('div',{className:'saves'},
+      make('button',{id:'keep',textContent:'控えに残す',onclick:keep}),
+      make('button',{id:'savePlain',className:'save',textContent:'画像を保存（背景なし）',onclick:()=>download(canvas,'')}),
+      make('button',{id:'saveScene',className:'save',textContent:'画像を保存（背景つき）',onclick:downloadScene}))),
+    make('small',{id:'status',role:'status'}),
+    make('dl',{id:'sum'},...rows),
+  ]
+}
+function start(){
+  $('looks').replaceChildren(...LOOKS.map(([name,text])=>{
+    const look=PortraitFigure.read(record(text))
+    return cell(name,BUST,()=>look,()=>begin(look,'体'))
+  }))
+  const list=keeps()
+  $('kept').hidden=!list.length
+  $('keeps').replaceChildren(...list.map(url=>{
+    const look=PortraitFigure.read(url)
+    const drop=make('button',{className:'drop',textContent:'✕',title:'控えを消す',ariaLabel:'控えを消す',onclick:()=>{
+      if(!confirm('この控えを消しますか？'))return
+      store(keeps().filter(v=>v!==url))
+      start()
+      draw()
+    }})
+    return make('div',{className:'keep'},cell(fields.outfit.options[look.outfit][0],BUST,()=>look,()=>begin(look,'体')),drop)
+  }))
+  $('resume').hidden=!started
 }
 
-for(const [key,title] of Object.entries(groups)){
-  const label=document.createElement('label')
-  label.innerHTML=`<input type="checkbox" value="${key}">${title}`
-  $('locks').append(label)
+/* 段階を移る */
+$('tabs').append(...ORDER.map((name,i)=>make('button',{onclick:()=>go(name)},...NAMES.includes(name)?[make('i',{textContent:i})]:[],name)))
+function go(to,fix=screen==='仕上げ'){
+  const from=ORDER.indexOf(screen),at=ORDER.indexOf(to),middle=NAMES.includes(to)
+  if(to==='始まり' && screen!==to)last=screen
+  fixing=middle && (fixing || fix)
+  screen=to
+  $('start').hidden=at>0
+  for(const el of [$('view'),$('tabs'),$('panel'),document.querySelector('footer')])el.hidden=!at
+  if(at){
+    $('panel').replaceChildren(...middle?step(to):finish())
+    $('panel').scrollTop=0
+    $('panel').className=''
+    void $('panel').offsetWidth   // 続けて移っても、動きを初めから出す
+    $('panel').className=at<from?'enter back':'enter'
+  }else start()
+  ;[...$('tabs').children].forEach((b,i)=>{
+    b.className=i<at?'done':''
+    if(i===at)b.setAttribute('aria-current','step')
+    else b.removeAttribute('aria-current')
+  })
+  if(at)$('tabs').children[at].scrollIntoView({block:'nearest',inline:'center'})
+  $('piece').hidden=$('again').hidden=!middle
+  $('skip').hidden=!middle || fixing || to==='背景'
+  $('next').hidden=!middle && !frame
+  $('next').textContent=!middle?'この立ち絵を使う':fixing || to==='背景'?'仕上げへ':'次へ：'+ORDER[at+1]
+  zoom(to==='髪' || to==='顔')
+  show()
 }
-const locks=[...$('locks').querySelectorAll('input')]
-const locked=()=>locks.map(input=>input.checked)
-function updateLocks(values){
-  locks.forEach((input,i)=>input.checked=values[i])
-  $('reroll').disabled=values.every(Boolean)
-}
-for(const input of locks)input.onchange=()=>updateLocks(locked())
-let previousRoll
-function setUndo(value){
-  previousRoll=value
-  $('undoRoll').disabled=!value
-}
-function buildStatus(message,result=''){
-  $('buildStatus').textContent=message
-  $('buildStatus').dataset.result=result
-}
-const pick=list=>list[Math.floor(Math.random()*list.length)]
-$('reroll').onclick=()=>{
-  setUndo({...state})
-  const kept=locks.filter(input=>input.checked).map(input=>input.value)
-  for(const [key,{group,options,palette,none}] of Object.entries(fields)){
-    // 背景の「なし」は枠なしの駒になるので、抽選では選ばない。
-    if(!kept.includes(group))state[key]=options?pick([...options.keys()].filter(i=>key!=='scene' || options[i][1])):pick([...Object.values(palette),...(none?['']:[])])
-  }
-  // 眉と口は目と同じ表情に、尾は獣耳と同じ獣にそろえる。
-  if(!kept.includes('face'))state.brow=state.mouth=state.eyes
-  if(!kept.includes('animal'))state.tail=Math.max(0,fields.tail.options.findIndex(o=>o[1]===part('ears')))
-  buildStatus('抽選前の姿に一度だけ戻せます。')
-  draw()
-}
-$('undoRoll').onclick=()=>{
-  state=previousRoll
-  setUndo(null)
-  buildStatus('抽選前の姿に戻しました。')
-  draw()
-}
+$('back').onclick=()=>go(fixing?'仕上げ':ORDER[ORDER.indexOf(screen)-1],false)
+$('skip').onclick=()=>go('仕上げ')
+$('next').onclick=()=>screen==='仕上げ'?frame.onPortrait(PortraitFigure.url(state)):go(fixing?'仕上げ':ORDER[ORDER.indexOf(screen)+1])
+$('resume').onclick=()=>go(last)
 
-const title=()=>fields.outfit.options[state.outfit][0]
-const currentBuild=()=>({format:'maker77',parts:{...state},locks:locked()})
-function download(url,name){
-  const a=document.createElement('a')
-  a.href=url
-  a.download=name
-  a.click()
-  setTimeout(()=>URL.revokeObjectURL(url),10000)
-}
-const toBlob=from=>new Promise(done=>from.toBlob(done))
-async function downloadPortrait(from,label){
-  download(URL.createObjectURL(await toBlob(from)),`ジェムリア_${title()}${label}.png`)
-  buildStatus('画像の保存を開始しました。')
-}
-$('savePlain').onclick=()=>downloadPortrait(canvas,'')
-$('saveScene').onclick=async()=>{
-  const whole=canvas.cloneNode(),scene=new Image()
-  scene.src=canvas.style.background.match(/url\("?([^")]+)/)[1]
-  await scene.decode()
-  const c=whole.getContext('2d')
-  c.drawImage(scene,0,0,whole.width,whole.height)
-  c.drawImage(canvas,0,0)
-  await downloadPortrait(whole,'_背景つき')
-}
-$('exportBuild').onclick=()=>{
-  download(URL.createObjectURL(new Blob([JSON.stringify(currentBuild(),null,2)],{type:'application/json'})),`立ち絵の工房_${title()}.json`)
-  buildStatus('編集データの保存を開始しました。')
-}
-function validBuild(data){
-  const parts=data?.parts
-  return data?.format==='maker77' && Array.isArray(data.locks) && data.locks.length===locks.length &&
-    data.locks.every(v=>typeof v==='boolean') && !!parts && Object.keys(parts).length===Object.keys(fields).length &&
-    Object.entries(fields).every(([key,{options,none}])=>options
-      ?Number.isInteger(parts[key]) && !!options[parts[key]]
-      :typeof parts[key]==='string' && (/^#[0-9a-f]{6}$/i.test(parts[key]) || !!none && parts[key]===''))
-}
-async function openBuild(data){
-  if(!validBuild(data)){
-    buildStatus('読み込めません。今の工房で保存した編集データを選んでください。','error')
-    return draw()
+/* 姿を変える */
+// 今の姿に合わせて、印・色の欄・一覧を直し、描き直す。
+function show(){
+  for(const b of $('panel').querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',b.on())
+  for(const box of $('panel').querySelectorAll('.colors')){
+    box.hidden=!!UNUSED[box.id]?.()
+    box.lastChild.value=state[box.id]||'#808080'
   }
-  state={...data.parts}
-  updateLocks(data.locks)
-  setUndo(null)
-  await draw()
-  buildStatus('保存した姿と、再抽選で残す部分を復元しました。','ok')
+  for(const el of $('panel').querySelectorAll('dd'))el.textContent=el.text()
+  $('undo').disabled=!past.length
+  $('redo').disabled=!future.length
+  draw()
 }
-$('importBuild').onclick=()=>$('buildFile').click()
-$('buildFile').onchange=async event=>{
-  const file=event.target.files[0]
-  if(!file)return
-  event.target.value=''
-  let data
-  try{
-    if(file.size<=16384)data=JSON.parse(await file.text())
-  }catch{}
-  await openBuild(data)
+function pick(change){
+  past.push(state)
+  future=[]
+  state={...state,...change}
+  show()
 }
+$('undo').onclick=()=>{
+  future.push(state)
+  state=past.pop()
+  show()
+}
+$('redo').onclick=()=>{
+  past.push(state)
+  state=future.pop()
+  show()
+}
+// 始まりで選んだ姿から進む。
+function begin(look,to){
+  if(started)past.push(state)
+  future=[]
+  started=true
+  state={...look}
+  go(to)
+}
+const any=list=>list[Math.floor(Math.random()*list.length)]
+function random(names){
+  const look={}
+  for(const [key,,color] of names.flatMap(name=>FOLDED[name]?STEPS[name].slice(0,1):STEPS[name])){
+    // 背景の「なし」は枠なしの駒になるので、おまかせでは選ばない。
+    Object.assign(look,change(key,any([...options(key).keys()].filter(i=>key!=='scene' || options(key)[i][1]))))
+    if(color)look[color]=any([...Object.values(fields[color].palette),...fields[color].none?['']:[]])
+  }
+  return look
+}
+$('again').onclick=()=>pick(random([screen]))
+$('blank').onclick=()=>begin({...initial,...change('beast',0)},'体')
+$('roll').onclick=()=>begin(random(NAMES),'仕上げ')
+
 function zoom(on){
   $('stage').classList.toggle('zoom',on)
   $('zoom').textContent=on?'全身に戻す':'顔を拡大'
 }
 $('zoom').onclick=()=>zoom(!$('stage').classList.contains('zoom'))
-$('reset').onclick=()=>{
-  updateLocks(locks.map(()=>false))
-  setUndo(null)
-  zoom(false)
-  buildStatus('初期状態に戻しました。')
-  state={...initial}
-  draw()
+// 絵の、押した所の段階を開く。
+$('stage').onclick=e=>{
+  const box=canvas.getBoundingClientRect(),x=(e.clientX-box.left)/box.width*840-420,y=(e.clientY-box.top)/box.height*1200
+  const head=y-PortraitFigure.stature(state).up
+  go(head<130?'獣性':head<430?head>270 && Math.abs(x)<90?'顔':'髪':x>140 && y<760?'獣性':x<-120?'持ち物':'衣装')
 }
 
-// アプリの枠の中では、保存の代わりに、姿の記録を枠に付いた onPortrait へ渡す。
-// 枠に portrait が付いていれば、その記録の姿から始める。
-const frame=window.frameElement?.onPortrait && window.frameElement
-if(frame){
-  document.body.classList.add('embedded')
-  $('save').textContent='この立ち絵を使う'
-  $('saveStatus').textContent='背景は、戦闘画面の金枠の駒などで後ろに重なります。探索では背景なしで立ちます。'
-  if(frame.portrait)state=PortraitFigure.read(frame.portrait)
+/* 残す */
+// 控えは、姿の記録をこのブラウザに持つ。新しい順。
+const keeps=()=>JSON.parse(localStorage.getItem('portraitKeeps')||'[]')
+const store=list=>localStorage.setItem('portraitKeeps',JSON.stringify(list))
+function keep(){
+  const url=PortraitFigure.url(state)
+  store([url,...keeps().filter(v=>v!==url)])
+  $('status').textContent='控えに残しました。「始まり」から選べます。'
 }
-$('save').onclick=()=>frame?frame.onPortrait(PortraitFigure.url(state)):downloadPortrait(canvas,'')
-draw()
+async function download(from,suffix){
+  const url=URL.createObjectURL(await new Promise(done=>from.toBlob(done)))
+  make('a',{href:url,download:`ジェムリア_${label('outfit')}${suffix}.png`}).click()
+  setTimeout(()=>URL.revokeObjectURL(url),10000)
+  $('status').textContent='画像の保存を開始しました。'
+}
+async function downloadScene(){
+  const whole=canvas.cloneNode(),scene=new Image(),c=whole.getContext('2d')
+  scene.src=canvas.style.background.match(/url\("?([^")]+)/)[1]
+  await scene.decode()
+  c.drawImage(scene,0,0,whole.width,whole.height)
+  c.drawImage(canvas,0,0)
+  await download(whole,'_背景つき')
+}
+
+// アプリの枠の中では、「この立ち絵を使う」で姿の記録を枠に付いた onPortrait へ渡す。
+// 枠に portrait が付いていれば、その記録の姿を仕上げから直す。
+const frame=window.frameElement?.onPortrait && window.frameElement
+document.body.classList.toggle('embedded',!!frame)
+if(frame?.portrait)begin(PortraitFigure.read(frame.portrait),'仕上げ')
+else go('始まり')
