@@ -98,16 +98,16 @@ const tools = {
     return { url };
   },
   read: img => ({ pixels: img.url === 'cutout' ? clear : solid, w: 3, h: 3 }),
-  trim: async (img, box) => `trimmed:${img.url}:${box.w}x${box.h}`,
+  trim: async (img, box) => `trimmed:${img.url}:${box.w}x${box.h}@${box.y}`,
 };
-assert.deepEqual(await portraitOf('cutout', tools), { kind: 'cutout', src: 'trimmed:cutout:1x1' });
+assert.deepEqual(await portraitOf('cutout', tools), { kind: 'cutout', src: 'trimmed:cutout:1x1@1' });
 assert.deepEqual(await portraitOf('solid', tools), { kind: 'plate', src: 'solid' });
 assert.deepEqual(await portraitOf('foreign', tools), { kind: 'plate', src: 'foreign' }, '許可のない絵は立て札');
 const { PortraitFigure } = window, made = [];
 PortraitFigure.draw = async url => { made.push(url); return PortraitFigure.read(url) ? 'cutout' : url; };
 const maker = '/static/portrait_maker/figure.svg#body=male&scene=';
 assert.deepEqual(await portraitOf(maker + 'ruins', tools), { kind: 'plate', src: maker + 'ruins' }, '背景を選んだ工房の絵は立て札');
-assert.deepEqual(await portraitOf(maker, tools), { kind: 'cutout', src: 'trimmed:cutout:1x1' }, '背景なしは枠なし');
+assert.deepEqual(await portraitOf(maker, tools), { kind: 'cutout', src: 'trimmed:cutout:1x2@0' }, '背景なしは枠なし。上の余白を残して背の差を出す');
 assert.deepEqual(await portraitOf('missing', tools), { kind: 'initial' });
 assert.deepEqual(await portraitOf('', tools), { kind: 'initial' });
 const before = loads.length;

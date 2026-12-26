@@ -392,7 +392,7 @@ def build():
     jobs = [(build_heads, base), (build_scene,)]
     jobs += [(build_hair, name, body) for name, body in HAIRS.items()]
     jobs += [(build_face, name, base) for name in FACES]
-    jobs += [(build_outfit, name, body) for name in OUTFITS for body in ("female", "male")]
+    jobs += [(build_outfit, name, body) for name in OUTFITS for body in ("female", "full", "male")]
     jobs += [(build_ears, name, load("base-female")) for name in EARS]
     jobs += [(build_tail, name, base) for name in TAILS]
     jobs += [(build_item, name) for name in ITEMS]
