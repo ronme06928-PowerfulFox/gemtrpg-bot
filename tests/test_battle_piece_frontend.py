@@ -124,6 +124,7 @@ await null; await null;
 const portrait = el.querySelector('.piece-portrait');
 assert.equal(portrait.dataset.kind, 'plate');
 assert.equal(portrait.querySelector('img').src, 'new.png');
+assert.equal(portrait.querySelector('.piece-frame').querySelector('img').src, 'new.png', '立て札は縁の中に絵を入れる');
 show('');
 assert.equal(portrait.dataset.kind, 'initial');
 assert.equal(portrait.querySelector('img'), null);

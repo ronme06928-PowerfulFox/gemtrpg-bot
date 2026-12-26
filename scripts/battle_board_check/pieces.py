@@ -77,6 +77,9 @@ def verify(page, base):
     seen = {key: piece(key).locator(".piece-portrait").get_attribute("data-kind") for key in kinds}
     print("絵の見分け", seen)
     assert all(want is None or seen[key] == want for key, want in kinds.items()), seen
+    # 絵そのものを切ると縮小が粗くなるので、はみ出しは縁の側で隠す。
+    expect(piece("solid").locator(".piece-frame")).to_have_css("overflow", "hidden")
+    expect(piece("solid").locator(".piece-frame img")).to_have_css("overflow", "visible")
     expect(piece("broken").locator(".piece-name")).to_have_text("<b>読めない絵</b>")
 
     boxes = page.evaluate("""() => [...document.querySelectorAll('.map-token')].map(el => {

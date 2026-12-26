@@ -163,7 +163,7 @@ function drawPortrait(box, picture, name) {
     img.alt = '';
     img.draggable = false;
     img.src = picture.src;
-    box.replaceChildren(img);
+    box.replaceChildren(picture.kind === 'plate' ? element('div', 'piece-frame', img) : img);
 }
 
 export function updatePiece(el, view, pictures = portraitOf) {

@@ -12,10 +12,10 @@
 /* 毎コマ動く絵に、影やぼかしの計算を掛けない。 */
 .is-dueling .piece-portrait { transform-origin: 50% 100%; will-change: transform; }
 .is-dueling .map-token.is-back .piece-portrait,
-.is-dueling .map-token .piece-portrait :is(img, .piece-initial) { filter: none; }
-.is-dueling .map-token.is-low .piece-portrait :is(img, .piece-initial) { filter: brightness(.77); }
-.is-dueling .map-token.is-disabled .piece-portrait :is(img, .piece-initial) { filter: grayscale(1) brightness(.78); }
-.is-dueling .map-token.is-impact .piece-portrait :is(img, .piece-initial) { filter: brightness(1.85); }
+.is-dueling .map-token .piece-portrait > :is(img, .piece-frame, .piece-initial) { filter: none; }
+.is-dueling .map-token.is-low .piece-portrait > :is(img, .piece-frame, .piece-initial) { filter: brightness(.77); }
+.is-dueling .map-token.is-disabled .piece-portrait > :is(img, .piece-frame, .piece-initial) { filter: grayscale(1) brightness(.78); }
+.is-dueling .map-token.is-impact .piece-portrait > :is(img, .piece-frame, .piece-initial) { filter: brightness(1.85); }
 
 /* 絵は枠より広いので、輪と台座も中央へそろえる。 */
 .is-dueling .piece-portrait::before,
@@ -35,5 +35,4 @@
   box-shadow: 0 0 28px var(--team), inset 0 0 18px var(--team);
 }
 
-.is-dueling .piece-portrait[data-kind="plate"] img,
-.is-dueling .piece-initial { border-width: calc(var(--piece-portrait) * .027); }
+.is-dueling :is(.piece-frame, .piece-initial) { border-width: calc(var(--piece-portrait) * .027); }
