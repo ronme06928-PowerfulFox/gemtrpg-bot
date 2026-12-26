@@ -2,7 +2,7 @@
 
 ## 現在の動画
 
-計画54 R3の「1ラウンドの流れ」v3を、[確定台本](01_1ラウンドの流れ/narration-v3-dialogue.md)と[承認済みの16カット](01_1ラウンドの流れ/storyboard-v3.md)で制作しました。通し確認待ちです。最新は `01_1ラウンドの流れ/out/deck-v3-latest.html`（Git管理外）、通常の再生ボタン付き表示・字幕Aが初期ONです。252.24秒、10MB未満。指定された2枚は `_local/round-v3/` にあります。MP4・公開・pushは行いません。
+計画54 R3の「1ラウンドの流れ」v3を、[確定台本](01_1ラウンドの流れ/narration-v3-dialogue.md)と[承認済みの16カット](01_1ラウンドの流れ/storyboard-v3.md)で制作しました。今のルール・画面と食い違うため公開せず、v4として作り直します（計画54 §8）。以下はv3の記録です。最新は `01_1ラウンドの流れ/out/deck-v3-latest.html`（Git管理外）、通常の再生ボタン付き表示・字幕Aが初期ONです。252.24秒、10MB未満。指定された2枚は `_local/round-v3/` にあります。MP4・公開・pushは行いません。
 
 味方HP100・MP10・FP0／敵HP30・MP6・FP0、速度6／4、最終威力9対6、敵HP21、勝利FP1、終了時FP3／2を保ちます。本物のパネルの名前0.5秒・威力1.2秒・攻撃0.7秒・勝敗2.2秒は等倍で、説明は段階末尾に置きます。最後のクレジットは5秒です。
 
@@ -81,20 +81,53 @@ C07は段階1をダイスだけの2.6秒、段階2を従来の語りにし、式
 
 - Windows 11、Node 24.22.1（上流の対応範囲は ^22.23.4 / ^24.22.1 / >=26.12.1）、Typst 0.15、Microsoft Edgeを使います。
 - Pythonが必要なときは `C:/Users/yharu/anaconda3/python.exe` を使います。
-- egatari-studioはアプリのリポジトリの外に置き、タグ `v0.6.3` に固定します。
-  タグのコミットは `bfb9a41b56d5998bf09db378c3eb21fef60ef42f` です。
-- [公式README（v0.6.3）](https://github.com/egatari/egatari-studio/blob/v0.6.3/README.ja.md) と
-  [リファレンス（v0.6.3）](https://github.com/egatari/egatari-studio/blob/v0.6.3/docs/reference.ja.md) を参照します。
+- egatari-studioはアプリのリポジトリの外に置き、版を固定します。v4からはタグ `v0.7.0`
+  （コミット `f84408ebd3b553fcff64eab58f2a09e0b0ea9ec7`）を使います。
+- v3までの手順とスクリプトは `v0.6.3`（コミット `bfb9a41b56d5998bf09db378c3eb21fef60ef42f`）のままです。v3を片付けるN4で、一緒に外します。
+- [公式README（v0.7.0）](https://github.com/egatari/egatari-studio/blob/v0.7.0/README.ja.md) と
+  [リファレンス（v0.7.0）](https://github.com/egatari/egatari-studio/blob/v0.7.0/docs/reference.ja.md) を参照します。
 
 PowerShellで初回だけ実行します。
 
 ```powershell
-git clone --branch v0.6.3 --depth 1 https://github.com/egatari/egatari-studio.git C:/Users/yharu/tools/egatari-studio-0.6.3
-npm --prefix C:/Users/yharu/tools/egatari-studio-0.6.3 ci --ignore-scripts
+git clone --branch v0.7.0 --depth 1 https://github.com/egatari/egatari-studio.git C:/Users/yharu/tools/egatari-studio-0.7.0
+npm --prefix C:/Users/yharu/tools/egatari-studio-0.7.0 ci --ignore-scripts
 ```
 
 `git clone` は注釈付きタグを経由してdetached HEADにします。タグのコミットを使うため、そのままにします。
 アプリ本体の `package.json`・依存関係・`static/` は変更しません。
+
+### N2の比較（2026-12-26）
+
+v3の同じ原稿を0.6.3・0.6.26・0.7.0で組み、全64段階を3時点ずつ、192枚で比べました。時間割（252.24秒）と埋め込み音声は同じです。0.6.3との違いは字の輪郭だけで、配置・折り返し・色は同じに見えます。0.6.26と0.7.0は158枚が完全に一致し、残りの34枚も1階調の差でした。HTMLは6.77MBから5.38MBに減ります。
+
+品質チェックは3版ともエラー0、警告は29・37・47です。増えた分は、古い書き方の部品（`DECK.define`）と、本文枠の移動の知らせです。v4の部品は `egatariParts.define` で書きます。プラグインでは入れず、これまでどおり版を固定した複製を使います。
+
+### 盤面の持ち込み（N3、2026-12-26）
+
+アプリの盤面を写さず、本番のコードをそのまま動画の中で動かします。対決の絵はコマの番号だけで決まるので、止める・戻す・飛ばすが自由にできます。
+
+- `scripts/record-round.py`：空のDBでアプリを起動し、出目を固定して1ラウンドを戦わせ、`01_1ラウンドの流れ/round.json` へ記録します。台本の数値（速度6・4、威力9・6、敵HP21、FP3・2）と違えば止まります。
+- `common/board/host.js`：iframeの中身。記録を盤面へ入れ、`Board.draw(コマ)` で描きます。`Board.cues` は、鳴らす音とコマの一覧です。
+- `scripts/build-board-host.mjs`：本番のJS・CSSと絵・字体を、外に何も頼らない1枚のHTML（約1.5MB）にまとめます。実時間で動く塵と、操作の道具は出しません。
+- `common/components/battle-board/`：そのiframeを開き、段の時刻をコマとカメラに変える部品。デッキには「何秒から何コマ目を流すか」と「どこへ寄るか」だけを書きます。
+- `scripts/build-board-proto.mjs`：確認用の短いデッキ（17.75秒、声なし）。`_local/board-proto/out/deck.html` に出します。
+
+```powershell
+C:/Users/yharu/anaconda3/python.exe typst_manual/動画/scripts/record-round.py
+node typst_manual/動画/scripts/build-board-proto.mjs
+```
+
+アプリの盤面のコードやCSSが変わったら、組み直すだけで動画にも入ります。スキルや戦闘の計算が変わった時は、記録も取り直します。
+
+作る時の注意：
+
+- 盤面の用意には1〜2秒かかります。デッキの先頭で `DECK.ready` を盤面の用意に合わせ、再生・検査・MP4の書き出しを待たせます（`build-board-proto.mjs` の `WAIT`）。
+- 盤面は1枚のスライドに1つだけ置き、場面を段で進めます。スライドを分けると、iframeも分かれます。
+- 9→4→9の数え直しは174〜197コマです。172で止めて198へつなぐと、駒の位置もほぼ動きません。
+- 試作で確かめたのは対決だけです。題字・速度の丸・手札・矢印を時刻で動かす所は、N4で足します。
+
+時刻を行き来した32枚の差は最大1階調、品質チェックはエラー0です。本物のアプリで撮った絵コンテ（C06〜C11）とも、配置と見た目が揃っています。
 
 ### R0の比較（2026-11-04）
 
