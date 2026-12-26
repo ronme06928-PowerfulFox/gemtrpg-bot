@@ -70,7 +70,7 @@ let now = 0; const sent = [];
 const d = new Director({ send: (name, data) => sent.push([name, data]), user: 'me', now: () => now });
 const last = () => sent.at(-1)[1].presentation;
 const press = action => d.control({ action, expected_revision: last().revision });
-d.openRound(round); d.resolve(round);
+d.openRound(round); d.begin(round); d.resolve(round);
 assert.deepEqual(sent.map(([name]) => name.replace('battle_', '')), ['round_started', 'phase_changed', 'resolve_presentation_updated',
   'resolve_trace_appended', 'state_updated', 'resolve_presentation_updated']);
 assert.equal(sent[2][1].presentation.elapsed_ms, null);
@@ -85,7 +85,7 @@ d.control({ action: 'next', expected_revision: 1 }); assert.equal(last().current
 d.loop = true; now += 5000; press('next'); assert.deepEqual([last().current_step_index, last().elapsed_ms], [steps[0], 0]);
 d.jump(steps.at(-1)); d.loop = false; press('next');
 assert.equal(sent.at(-1)[0], 'battle_round_finished'); assert.equal(sent.at(-2)[1].presentation.status, 'completed');
-d.resolve(round); press('skip'); assert.deepEqual([last().skipped, last().current_step_index], [true, steps.at(-1)]);
+d.begin(round); d.resolve(round); press('skip'); assert.deepEqual([last().skipped, last().current_step_index], [true, steps.at(-1)]);
 d.loop = true; press('next'); assert.equal(sent.at(-1)[0], 'battle_round_finished');
 """)
 

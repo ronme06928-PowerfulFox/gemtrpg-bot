@@ -51,7 +51,10 @@ def flow(browser, base, errors, light):
     people = team("ally", 4) + team("enemy", 4)
     for char in people:
         char.update(mp=12, maxMp=12, commands="\n".join(FIRST))
-    room = open_room(page, base, people, battle_map_data={"background_image": ""}, battle_mode="pvp")
+    # 探索の位置も渡しておく。無いと、切り替えた時に置く処理が続いて、次の知らせが遅れる。
+    places = {char["id"]: {"x": 80 * i, "y": 0, "scale": 1} for i, char in enumerate(people)}
+    room = open_room(page, base, people, battle_map_data={"background_image": ""}, battle_mode="pvp",
+                     exploration={"backgroundImage": None, "tachie_locations": places})
     guest = join(browser, base, room, page, "ally0")
     guest.on("pageerror", lambda error: errors.append(error.stack))
     for who in (page, guest):
@@ -92,7 +95,13 @@ def flow(browser, base, errors, light):
 
     # 探索の画面にいる間に始まったラウンドは、戻っても流さない。
     declare(page, room)
+    # 始める権限のない人が押しても、断られたら宣言の姿へ戻る。
+    guest.locator("#sr-resolve-confirm-btn").click()
+    guest.wait_for_function("BattleStore.state.battleError && !document.querySelector('.is-resolving')")
+    expect(guest.locator("#sr-resolve-confirm-btn")).to_be_enabled()
+    assert guest.evaluate(PLAIN) and guest.evaluate("getComputedStyle(document.getElementById('game-map')).scale") == "none", "断られた後"
     begin(page)
+    assert guest.evaluate("sounds.filter(([name]) => name === 'resolve').length") == 2, "ほかの人の画面で鳴らない"
     page.keyboard.press("Escape")
     page.wait_for_function("!window.ResolveFlow.playing && BattleStore.state.phase === 'round_end'", timeout=30000)
     expect(guest.locator(".hand-actor")).to_be_hidden()   # 次のラウンドまで宣言へ戻らない

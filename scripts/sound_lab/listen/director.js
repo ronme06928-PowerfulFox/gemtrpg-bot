@@ -20,12 +20,16 @@ export class Director {
         this.send('battle_round_started', { ...this.head, phase: 'select', slots, intents, timeline, presentation: this.presentation() });
     }
 
-    /** 解決の始めから。結果は先に全て届き、画面は段の順に見せる。 */
-    resolve({ after }) {
+    /** 計算の前に届く、解決の始まりの知らせ。 */
+    begin({ after }) {
         this.steps = after.resolveTrace.filter(row => !HIDDEN.includes(row.kind)).map(row => row.step_index);
         this.show = { status: 'playing', current_step_index: 0, startedAt: null, pausedAt: null, skipped: false };
         this.send('battle_phase_changed', { ...this.head, to: 'resolve_single' });
         this.publish();
+    }
+
+    /** 計算が終わった所から。結果は先に全て届き、画面は段の順に見せる。 */
+    resolve({ after }) {
         this.send('battle_resolve_trace_appended', { ...this.head, trace: after.resolveTrace });
         this.send('state_updated', { characters: after.characters });
         this.jump(this.steps[0]);

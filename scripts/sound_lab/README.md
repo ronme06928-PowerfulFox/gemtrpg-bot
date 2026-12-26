@@ -5,7 +5,7 @@
 | 場所 | 作る音 |
 |---|---|
 | [listen/](listen/README.md) | 作らない。本番のコードで1ラウンドを流し、案を聴き比べる |
-| [match/](match/README.md) | ダイスとマッチ、ROUND N |
+| [match/](match/README.md) | ダイスとマッチ |
 | [near/](near/README.md)・[attack/](attack/README.md) | 近接の斬撃と貫通・それ以外の攻撃 |
 | [moment/](moment/README.md)・[hand/](hand/README.md)・[rest/](rest/README.md) | 節目・手元の操作・支援と広域と駒の出入り |
 | [whole/](whole/README.md) | 作らない。1ラウンドを通した音量と間を測る |

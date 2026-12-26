@@ -11,7 +11,8 @@ from scipy import signal
 from make import TARGET, TITLE
 from bench import HZ, ROOT, measure
 
-SPAN = dict(enter=(TITLE - 30, TITLE + 600), ready=(0, 260), victory=(0, 900), defeat=(40, 900))  # いちばん強くてよい時
+SPAN = {'enter': (TITLE - 30, TITLE + 600), 'round': (TITLE - 60, TITLE + 120), 'speed': (0, 60), 'speed-2': (0, 60), 'resolve': (0, 170),
+        'ready': (0, 260), 'victory': (0, 900), 'defeat': (40, 900)}  # いちばん強くてよい時
 
 
 def load(name):
@@ -42,7 +43,7 @@ def main():
         rows.append((name, x, curve))
     if len(sys.argv) > 1:
         import matplotlib.pyplot as plt
-        fig, axes = plt.subplots(2, 2, figsize=(18, 8), constrained_layout=True)
+        fig, axes = plt.subplots(2, 4, figsize=(24, 8), constrained_layout=True)
         for ax, (title, x, curve) in zip(axes.flat, rows):
             f, t, s = signal.spectrogram(x.mean(axis=1), HZ, nperseg=2048, noverlap=1536)
             ax.pcolormesh(t * 1000, f, 10 * np.log10(s + 1e-12), vmin=-110, vmax=-45, cmap='magma')

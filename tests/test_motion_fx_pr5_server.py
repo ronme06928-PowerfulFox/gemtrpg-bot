@@ -125,9 +125,28 @@ def test_start_route_moves_queue_before_calculation_and_late_use_waits(monkeypat
                consume_mass_costs_on_resolve_start=lambda *a: [], server_ts_ms=lambda: 123,
                start_resolve_presentation=lambda room, s: start_resolve_presentation(s),
                run_select_resolve_auto=calculate, finalize_resolve_presentation=lambda s: {},
-               socketio=SimpleNamespace(emit=noop), logger=SimpleNamespace(info=noop, warning=noop), request_sid='sid')
+               socketio=SimpleNamespace(emit=noop, sleep=noop), logger=SimpleNamespace(info=noop, warning=noop), request_sid='sid')
     _start_select_resolve_if_ready('room', 'battle', 'battle_resolve_start', ctx=ctx)
     assert len(seen) == int(with_pending)
     assert state['pending_gem_blessings'][0]['skill_name'] == 'late'
     if seen:
         assert seen[0]['gem_blessings'][0]['skill_name'] == 'first'
+
+
+def test_everyone_hears_of_the_start_before_the_long_calculation():
+    from events.battle.phase_flow import _start_select_resolve_if_ready
+    from types import SimpleNamespace
+    state = {'phase': 'select', 'round': 1, 'intents': {'a': {'committed': True}}, 'resolve': {}}
+    order, noop = [], lambda *a, **k: None
+    ctx = {key: noop for key in ['emit', 'emit_battle_state_updated', 'broadcast_state_update', 'save_specific_room_state', 'complete_empty_resolve', 'log_battle_emit']}
+    ctx.update(get_or_create_select_resolve_state=lambda *a, **k: state,
+               is_select_phase=lambda s: True, required_slots=lambda *a: {'a'},
+               consume_mass_costs_on_resolve_start=lambda *a: [], server_ts_ms=lambda: 123,
+               start_resolve_presentation=lambda room, s: start_resolve_presentation(s),
+               emit_select_resolve_events=lambda *a, **k: order.append(state['resolve']['presentation']['status']),
+               run_select_resolve_auto=lambda *a: order.append('calculate'), finalize_resolve_presentation=lambda s: {},
+               socketio=SimpleNamespace(emit=lambda name, *a, **k: order.append(name), sleep=lambda seconds: order.append('yield')),
+               logger=SimpleNamespace(info=noop, warning=noop), request_sid='sid')
+    _start_select_resolve_if_ready('room', 'battle', 'battle_resolve_start', ctx=ctx)
+    # 「解決中」の表示に要る状態まで積んでから、1度だけ譲る。
+    assert order == ['battle_phase_changed', 'playing', 'yield', 'calculate', 'playing']

@@ -7,14 +7,12 @@ python scripts/sound_lab/match/make.py    static/audio/ へ書き出す
 from pathlib import Path
 import sys
 
-import numpy as np
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from bench import (  # noqa: E402
     BLADE, Bench, C6, C7, F5, F6, Layer, directions, fall, fit, load_blessing, load_sources, publish, shimmer, weight)
 
 # 聞こえる大きさの上限（LUFS-M）。場面の中では、これに sounds.js の LEVEL が掛かる。
-TARGET = dict(clash=-20, flash=-20, guard=-20, chip=-22.6, shatter=-20, evade=-21, soak=-20, round=-28)
+TARGET = dict(clash=-20, flash=-20, guard=-20, chip=-22.6, shatter=-20, evade=-21, soak=-20)
 
 
 def decided(bank):
@@ -78,14 +76,6 @@ def decided(bank):
     for i, (hz, level) in enumerate(((F5, .11), (C6, .1), (F6, .09), (C7, .06))):
         b.bell(x, hz, level, 3 + i * 9, 520 - i * 70, (-1)**i * .3)
     out['flash'] = [x.finish(b.rng, .1)]
-    # ROUND N。厚めの紙を、右から左へめくる。紙の張りを残すため、強弱も高い所もならさない。
-    b, x = Bench(bank, 1801), Layer(1000)
-    leaf = b.cut(449607, 12900, 860, 1, 200, 11000)
-    leaf = np.tanh(leaf / np.max(np.abs(leaf)))
-    side = np.clip(np.linspace(-.3, 1.3, len(leaf)), 0, 1)
-    for part, pan in ((leaf * (1 - side), .3), (leaf * side, -.3)):
-        x.add(part, .5 * np.max(np.abs(part)) / np.max(np.abs(leaf)), 0, pan, 15, 200)
-    out['round'] = [x.finish(b.rng, .03)]
     return out
 
 

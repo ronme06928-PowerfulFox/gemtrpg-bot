@@ -1,4 +1,4 @@
-"""決まった音と試聴待ちの音を組み立てる道具。段階2（match）・段階3（attack）・段階4（moment）で使う。長さはミリ秒。"""
+"""戦闘の音を組み立てる道具。段階2（match）・段階3（attack）・段階4（moment）で使う。長さはミリ秒。"""
 from pathlib import Path
 import subprocess
 import sys

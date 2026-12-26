@@ -11,13 +11,13 @@ export const LEVEL = {
     circle: .85, bladeFly: .85, hammerFly: .85, needleFly: .85, bladeBolt: .85, hammerBolt: .85, needleBolt: .85,
     slashFly: .85, strikeFly: .85, pierceFly: .85, slashBolt: .75, strikeBolt: .85, pierceBolt: .85,
     heavy: .55, soak: .55, evade: .5, clash: .7, flash: .6, chip: .4, shatter: .62, guard: .58,
-    fall: .7, run: .5, round: .75, enter: .75, ready: .6, victory: .75, defeat: .75, 'gem-blessing': .63,
+    fall: .7, run: .5, round: .75, speed: .5, enter: .75, ready: .6, resolve: .75, victory: .75, defeat: .75, 'gem-blessing': .63,
     pick: .4, aim: .4, commit: .5, cancel: .4, deny: .5,
     aid: .55, wide: .65, appear: .5, vanish: .45,
 };
 
-/** 再生の外の音を、すぐに1回鳴らす。演出の「軽め」でも鳴らす。 */
-export const sound = name => window.SoundFx?.playNamed?.(name, performance.now(), { gain: LEVEL[name] });
+/** 再生の外の音を1回鳴らす。wait は鳴らすまで（ms）、take は何種類目か。演出の「軽め」でも鳴らす。返り値は鳴らすのをやめる関数。 */
+export const sound = (name, { wait = 0, ...how } = {}) => window.SoundFx?.playNamed?.(name, performance.now() + wait, { gain: LEVEL[name], ...how });
 
 // 近接の音。踏み込み（命中より何コマ前か）・命中・振り抜き。
 const MELEE = { slash: ['rise', 10, 'cut', 'sweep'], strike: ['swing', 15, 'blow'], pierce: ['rush', 6, 'thrust'] };

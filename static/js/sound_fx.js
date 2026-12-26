@@ -65,6 +65,8 @@
         heavy: ['/static/audio/heavy.mp3'],
         fall: ['/static/audio/fall.mp3'],
         run: ['/static/audio/run.mp3'],
+        speed: ['/static/audio/speed.mp3', '/static/audio/speed-2.mp3'],
+        resolve: ['/static/audio/resolve.mp3'],
         'gem-blessing': ['/static/audio/gem-blessing.mp3']
     };
     const LEGACY_DEFAULT_DICE_SOURCES = new Set([

@@ -775,7 +775,7 @@ Select中の引き寄せ履歴は`battle_state.redirects`にのみ記録し、Re
 - `round`、`status`（`idle|playing|completed`）
 - `current_step_index`、`step_total`、単調増加する`revision`
 - `controller_user_id`、`controller_username`、`controller_present`
-- 現在の段が始まったサーバー時刻`step_started_at`。解決の計算が終わるまでは`null`で、画面は「解決中」の表示で待つ
+- 現在の段が始まったサーバー時刻`step_started_at`。解決の計算が終わるまでは`null`で、画面は「解決中」の表示で待つ。計算を始める前に、フェーズの変更とこの状態を全員へ送り出す（`socketio.sleep`で一度譲る。譲らないと、eventletでは計算が終わるまで届かない）。譲る間もルームの進行のロックを持つので、リセット・終結・ラウンドの進行は計算の後になる
 - 止めた時刻`paused_at`（動いている間は`null`）
 - `skipped`。最後の段を、駒が元の場所へ帰る所から見せる
 

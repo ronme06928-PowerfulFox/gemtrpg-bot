@@ -1,6 +1,6 @@
 # ダイスとマッチの音
 
-[E01 §8.8](../../../manuals/implemented/E01_Visual_Battle_Architecture.md#battle-sound) の、ダイスとマッチの音を作る所。段階1で決まった方向「A 石と鋼」に揃える。「ROUND N」だけは、本のページをめくる録音から作る。
+[E01 §8.8](../../../manuals/implemented/E01_Visual_Battle_Architecture.md#battle-sound) の、ダイスとマッチの音を作る所。段階1で決まった方向「A 石と鋼」に揃える。
 
 ```powershell
 python scripts/sound_lab/strike/restore.py

@@ -18,8 +18,8 @@ swing.mp3・blow.mp3（打撃）
   ffmpeg -i <名前>.wav -c:a libmp3lame -b:a 160k <名前>.mp3
 
 clash.mp3・clash-2.mp3・clash-3.mp3（武器の衝突）
-flash.mp3（魔法の衝突）、guard.mp3（防御）、chip.mp3・shatter.mp3（ダイスが欠ける・砕ける）、evade.mp3（回避）、soak.mp3（全て吸収）、round.mp3（ROUND N の題字）
-  ダイスとマッチの音（E01 §8.8。round は本のページをめくる音）。48 kHz、ステレオ。-2・-3 は、続けて鳴る時に順に替わる種類。
+flash.mp3（魔法の衝突）、guard.mp3（防御）、chip.mp3・shatter.mp3（ダイスが欠ける・砕ける）、evade.mp3（回避）、soak.mp3（全て吸収）
+  ダイスとマッチの音（E01 §8.8）。48 kHz、ステレオ。-2・-3 は、続けて鳴る時に順に替わる種類。
   Freesound の CC0 の録音を加工したもの。出典は scripts/sound_lab/strike/sources.json。
   python scripts/sound_lab/strike/restore.py       録音を取得
   python scripts/sound_lab/match/make.py           mp3 へ書き出し
@@ -37,7 +37,8 @@ slashFly.mp3・slashBolt.mp3（遠隔の斬撃）、strikeFly.mp3・strikeBolt.m
 charge.mp3・heavy.mp3（最後の打の溜めと重さ）、fall.mp3（倒れる）、run.mp3（走り寄り）
   Fly は飛ぶ音、Bolt は命中（E01 §8.8）。出典と書き出し方は上と同じ。
 
-enter.mp3（戦闘突入）、ready.mp3（全員の宣言が揃う）、victory.mp3（勝利）、defeat.mp3（敗北）
+enter.mp3（戦闘突入）、round.mp3（ROUND N の題字）、speed.mp3・speed-2.mp3（速度の円が降りる・最後の1つ）、resolve.mp3（解決の始まり）
+ready.mp3（全員の宣言が揃う）、victory.mp3（勝利）、defeat.mp3（敗北）
   節目の音（E01 §8.8）。出典は上と同じ。
   python scripts/sound_lab/moment/make.py          mp3 へ書き出し
 

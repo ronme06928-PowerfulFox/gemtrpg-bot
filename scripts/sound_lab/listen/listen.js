@@ -5,9 +5,10 @@ import { Choice, LIVE, MUTE } from './plans.js';
 
 const ROUNDS = ['arts', 'duels', 'long', 'wide'];
 // 1回の試聴で決める音は4つまで（E01 §8.8）。組の名前 → 音の名前。飛ぶ音と命中は合わせて1つと数える。
-const TURNS = {};
+const TURNS = { 'ラウンドと解決の始まり': ['round', 'speed', 'resolve'] };
 const USER = 'listener';
 const OPENING = 1900; // ROUND N を見せてから解決を始めるまで（ms）
+const THINK = 1000; // サーバーが解決を計算する長さ（ms）。本番の4対4に合わせる
 // 本番の app.bundle.js のうち、戦闘の画面が使う分。順番は scripts/build_frontend.mjs と同じ。
 const CLASSIC = ['buff_data', 'common/glossary_ui', 'common/log_core', 'common/char_json', 'common/speed_range', 'common/skill_effect_text', 'master_data/skill_notes',
     'common/system_window', 'sound_fx', 'fx/fx_core', 'fx/fx_effects', 'fx/hidden_passive_fx', 'fx/fx_player', 'legacy_globals', 'action_dock',
@@ -19,7 +20,7 @@ const LABELS = { roll: 'ダイスを振る', reroll: '振り直す', charge: '�
     needleFly: '魔法の針：飛ぶ', needleBolt: '魔法の針：命中', slashFly: '遠隔の斬撃：飛ぶ', slashBolt: '遠隔の斬撃：命中',
     strikeFly: '遠隔の打撃：飛ぶ', strikeBolt: '遠隔の打撃：命中', pierceFly: '遠隔の貫通：飛ぶ', pierceBolt: '遠隔の貫通：命中', heavy: '最後の打の重さ', soak: '全て吸収', evade: '回避',
     clash: '衝突（武器）', flash: '衝突（魔法）', chip: 'ダイスが欠ける', shatter: 'ダイスが砕ける', guard: '防御',
-    fall: '倒れる', run: '走り寄り', enter: '戦闘突入', round: 'ROUND N', ready: '全員の宣言が揃う', victory: '勝利', defeat: '敗北',
+    fall: '倒れる', run: '走り寄り', enter: '戦闘突入', round: 'ROUND N', speed: '速度の円が降りる', resolve: '解決の始まり', ready: '全員の宣言が揃う', victory: '勝利', defeat: '敗北',
     pick: '技を選ぶ', aim: '相手を決める', commit: '確定', cancel: '取り消し', deny: '使えない',
     aid: '支援', wide: '広域の始まり', appear: '登場', vanish: '退場', 'gem-blessing': '宝石の加護' };
 
@@ -33,12 +34,14 @@ const load = src => new Promise((done, fail) => {
 const heard = new Map();
 const send = (name, data) => { for (const run of heard.get(name) ?? []) run(structuredClone(data)); };
 const director = new Director({ send, user: USER });
+let startResolve = () => {}; // 「解決開始」が押された時
 const socket = {
     connected: true, id: USER,
     on(name, run) { heard.set(name, [...heard.get(name) ?? [], run]); },
     off(name) { heard.delete(name); },
     emit(name, data) {
         if (name === 'battle_resolve_flow_control') setTimeout(() => director.control(data));
+        if (name === 'battle_resolve_start') setTimeout(() => startResolve(), 40);
         if (name.startsWith('battle_intent_')) setTimeout(() => answer(name, data), 40);
     },
     timeout() { return this; },
@@ -50,6 +53,7 @@ $('main-content').innerHTML = await (await fetch('/static/4_visual_battle.html')
 for (const name of CLASSIC) await load(`/static/js/${name}.js`);
 await import('/static/js/battle/index.js');
 const { LEVEL } = await import('/static/js/battle/duel/sounds.js');
+const { heardLandings, landings } = await import('/static/js/battle/board/opening_cues.js');
 window.setBattleView('battle');
 window.setupChatDrawer();
 window.setupBoard();
@@ -66,9 +70,10 @@ function answer(name, { slot_id, skill_id, target }) {
 }
 
 // 解決の外の音は、短い場面を続けて見せる。names は鳴る音、round は始めのラウンド、wait は次の場面までの長さ（ms）。
+const speeds = ({ before }) => heardLandings(landings(Object.keys(before.slots).length)).map(() => 'speed');
 const conclude = outcome => window.showCombatConclusionResult({ id: `${outcome}-${performance.now()}`, outcome });
 const MOMENTS = [
-    { name: '戦闘突入', names: ['enter', 'round'], wait: 4000, round: 0, phase: 'ready', run(scene) {
+    { name: '戦闘突入', names: ['enter', 'round', ...speeds(rounds[0])], wait: 4000, round: 0, phase: 'ready', run(scene) {
         store.setState({ combat_phase: 'active' });
         director.openRound(scene);
     } },
@@ -112,6 +117,18 @@ const COMINGS = [
     { name: '増援が2人現れる', names: ['appear'], wait: 3400, away: ['enemy1', 'enemy2'],
         steps: [[1100, arrive()]] },
 ];
+// ラウンドの始まりと解決の始まり。「解決開始」は本物のボタンを押し、計算の長さだけ待たせる。
+const calculate = think => scene => {
+    startResolve = () => { director.begin(scene); later(() => director.resolve(scene), think); };
+    document.getElementById('sr-resolve-confirm-btn').click();
+};
+const duel = rounds[ROUNDS.indexOf('duels')];
+const STARTS = [
+    { name: 'ROUND N と速度の円', names: ['round', ...speeds(duel)], wait: 2600, round: 0, run: scene => director.openRound(scene) },
+    { name: '解決開始　待ち1秒（4対4）', names: ['resolve'], wait: 4600, run: calculate(1000) },
+    { name: '解決開始　待ち2秒（6対6）', names: ['resolve'], wait: 5600, run: calculate(2000) },
+    { name: '解決開始　待ちなし', names: ['resolve'], wait: 3600, run: calculate(0) },
+];
 // 音の鳴る段だけを抜いた短いラウンド。支援は、値の変わる段を別の記録から借りる。
 const heal = rounds[ROUNDS.indexOf('duels')].after.resolveTrace.find(row => row.step_index === 11);
 const pick = [25, 11, 1, 2, 3, 21].map(n => (n === 11 ? heal : wide.after.resolveTrace.find(row => row.step_index === n)));
@@ -120,7 +137,7 @@ const short = { ...wide, title: '残りの音　支援・広域・召喚（短�
 const last = rounds[0];
 rounds.unshift({ ...last, title: '節目　戦闘突入・宣言が揃う・勝利・敗北', scenes: MOMENTS });
 rounds.unshift({ ...desk, title: '手元の操作　技・相手・確定・取り消し・使えない', scenes: DESK });
-rounds.unshift(short, { ...wide, title: '駒の出入り　登場・退場', scenes: COMINGS });
+rounds.unshift({ ...duel, title: '始まり　ROUND N・速度の円・解決開始', scenes: STARTS }, short, { ...wide, title: '駒の出入り　登場・退場', scenes: COMINGS });
 const choice = new Choice(plans, { ...table });
 const rows = new Map(), buttons = [LIVE, ...Object.keys(plans)];
 
@@ -217,16 +234,17 @@ function start() {
     $('listen-step').disabled = true;
     count([]);
     director.openRound(round);
+    later(() => director.begin(round), OPENING);
     later(() => {
         director.resolve(round);
-        count(['round', ...[...flow.reel.cues.values()].flat().map(cue => cue.name)]); // 題字の音は、再生の外で1回鳴る
+        count(['round', ...speeds(round), 'resolve', ...[...flow.reel.cues.values()].flat().map(cue => cue.name)]); // 始まりの音は、再生の外で鳴る
         $('listen-step').replaceChildren(...flow.steps.map(({ index, order, row }) => {
             const who = before.characters.concat(Object.values(row.actor_visuals ?? {})).find(char => char.id === row.attacker_actor_id)?.name;
             const skill = skills[row.outcome_payload?.skill_id]?.['デフォルト名称'];
             return new Option(order[0] ? `${order[0]}　${[who, skill].filter(Boolean).join('・')}` : '宝石の加護', index);
         }));
         $('listen-step').disabled = false;
-    }, OPENING);
+    }, OPENING + THINK);
 }
 
 /** all は、このラウンドで鳴る音の名前。 */
@@ -239,7 +257,7 @@ function count(all) {
 }
 
 store.subscribe(({ resolvePresentation: now }) => {
-    if (now?.status === 'playing' && !$('listen-step').disabled) $('listen-step').value = now.current_step_index;
+    if (now?.status === 'playing' && !$('listen-step').disabled && !rounds[$('listen-round').value].scenes) $('listen-step').value = now.current_step_index;
 });
 $('listen-turn').append(...Object.keys(TURNS).map(turn => new Option(turn)));
 $('listen-turn').parentElement.hidden = !Object.keys(TURNS).length;

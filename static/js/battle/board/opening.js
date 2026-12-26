@@ -4,13 +4,15 @@ import { store } from '../core/BattleStore.js';
 import { eventBus } from '../core/EventBus.js';
 import { sound } from '../duel/sounds.js';
 import { renderBoard } from './board.js';
-import { OpeningCues } from './opening_cues.js';
+import { OpeningCues, heardLandings, landings } from './opening_cues.js';
 
 const EASE = 'cubic-bezier(.2, .8, .3, 1)';
 const ENTER = 1950, NAMED = 1150; // 戦闘突入の長さと、ラウンドの題字の長さ（ms）
 const TOOLS = { '#action-dock': '-105% 0', '#battle-bar': '0 105%', '#battle-hand': '0 110%', '#battle-canopy': '0 -105%' };
 
-let running = [], layer = null;
+const DROP = 360, LAND = 86; // 速度の円の動きの長さと、床に着くまで（ms）。緩急が全体に掛かるので、着くのは早い
+
+let running = [], layer = null, waiting = []; // waiting は、これから鳴る音をやめる関数
 
 const light = () => window.Fx?.getLevel?.() === 'light';
 const all = selector => [...document.querySelectorAll(`#map-token-layer .map-token[data-id] ${selector}`)];
@@ -31,6 +33,7 @@ export function finishOpening() {
 
 function skip() {
     cues.drop();
+    waiting.splice(0).forEach(stop => stop?.());
     finishOpening();
 }
 
@@ -101,9 +104,10 @@ function nameRound(round) {
     if (light()) return;
     // 速い順に降りる。順番がそのまま行動の順になる。
     const speed = badge => Number(store.state.slots?.[badge.dataset.slotId]?.initiative) || 0;
-    const badges = all('.slot-badge').sort((a, b) => speed(b) - speed(a)), span = Math.min(620, badges.length * 55);
+    const badges = all('.slot-badge').sort((a, b) => speed(b) - speed(a)), times = landings(badges.length);
     badges.forEach((badge, i) => run(badge, [{ opacity: 0, translate: '0 -46px', scale: 1.5 }, { opacity: 1, translate: '0 3px', scale: .92, offset: .7 },
-        { opacity: 1, translate: '0 0', scale: 1 }], { delay: 380 + span * i / Math.max(1, badges.length - 1), duration: 360 }));
+        { opacity: 1, translate: '0 0', scale: 1 }], { delay: times[i], duration: DROP }));
+    waiting = heardLandings(times).map(({ at, take }) => sound('speed', { wait: at + LAND, take }));
     tools(['#battle-hand', '#battle-canopy'], 520);
 }
 

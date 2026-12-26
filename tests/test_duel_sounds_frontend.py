@@ -157,7 +157,7 @@ def test_every_material_exists_and_is_small():
     files = {name: re.findall(r"'(/static/audio/[\w-]+\.mp3)'", paths) for name, paths in re.findall(r"'?([\w-]+)'?: \[(.*?)\]", table)}
     level = re.search(r"LEVEL = \{(.*?)\n\};", levels, re.S)[1]
     assert set(files) == set(re.findall(r"'?([\w-]+)'?: [\d.]+", level))   # 大きさを決めた名前は、全て素材を持つ
-    assert {name: len(paths) for name, paths in files.items() if len(paths) > 1} == {"clash": 3}   # 何度も鳴る音
+    assert {name: len(paths) for name, paths in files.items() if len(paths) > 1} == {"clash": 3, "speed": 2}   # 何度も鳴る音と、最後の1つだけ替える音
     readme = (ROOT / "static/audio/README.txt").read_text(encoding="utf-8")
     for name, path in [(name, path) for name, paths in files.items() for path in paths]:
         assert (ROOT / path.lstrip("/")).stat().st_size < 60_000, name
