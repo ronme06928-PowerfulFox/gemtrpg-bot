@@ -1,4 +1,4 @@
-"""本物のアプリにGMと2人のプレイヤーで入り、探索の判定依頼を通す（計画75 A1、E02「探索の判定」）。
+"""本物のアプリにGMと2人のプレイヤーで入り、立ち絵の初期位置と、探索の判定依頼を通す（E02「探索の立ち絵の位置」「探索の判定」）。
 
 先に `python app.py --db _local/agent_db/gemtrpg.db` でアプリを起動しておく。撮った絵は `_local/exploration_check/` に出る。
 """
@@ -27,18 +27,23 @@ def person(key, index, name, owner, user, level, image, side="ally"):
 def enter(browser, base, tag, name, errors, width):
     page = browser.new_context(base_url=base, viewport={"width": width, "height": 760}).new_page()
     page.on("pageerror", lambda error: errors.append(f"{name}: {error}"))
-    page.sent = []   # サーバーから届いた生の通信
-    page.on("websocket", lambda ws: ws.on("framereceived", lambda data: page.sent.append(str(data))))
-    page.on("response", lambda res: page.sent.append(res.text()) if "socket.io" in res.url and res.ok else None)
     page.user = post(page, "/api/register", {"login_name": f"{name}{tag}", "password": uuid4().hex, "display_name": f"{name}{tag}"})["user_id"]
     page.name = f"{name}{tag}"
     return page
 
 
-def verify(browser, base):
+def listen(page):
+    page.sent = []   # サーバーから届いた生の通信
+    page.on("websocket", lambda ws: ws.on("framereceived", lambda data: page.sent.append(str(data))))
+    page.on("response", lambda res: page.sent.append(res.text()) if "socket.io" in res.url and res.ok else None)
+
+
+def verify_checks(browser, base):
     errors, tag = [], uuid4().hex[:6]
     gm = enter(browser, base, tag, "gm", errors, 1440)
     mirei, kai = enter(browser, base, tag, "mirei", errors, 1280), enter(browser, base, tag, "kai", errors, 1024)
+    listen(mirei)
+    listen(kai)
     room = f"判定の確認 {tag}"
     created = post(gm, "/create_room", {"room_name": room, "gm_pin": "5219"})
     people = [person("m", 0, "ミレイ", mirei.name, mirei.user, 3, "女冒険者"), person("k", 1, "カイ", kai.name, kai.user, 1, "男冒険者"),
@@ -185,12 +190,77 @@ def verify(browser, base):
     assert not errors, errors
 
 
+COUNT = """() => { window.placed = []; window.updates = 0; const send = socket.emit;
+  socket.emit = function (event, data) { if (/tachie/.test(event)) placed.push(event); return send.apply(this, arguments); };
+  socket.on('state_updated', () => updates++); }"""
+LOCATIONS = "() => JSON.stringify(battleState.exploration.tachie_locations)"
+
+
+def verify_entry(browser, base):
+    """位置のない8人を連れて探索へ切り替える。GMと持ち主が同時に開いていても、位置は1回の配信でそろう。"""
+    errors, tag = [], uuid4().hex[:6]
+    gm, mirei = enter(browser, base, tag, "gm", errors, 1440), enter(browser, base, tag, "mirei", errors, 1280)
+    room = f"入場の確認 {tag}"
+    created = post(gm, "/create_room", {"room_name": room, "gm_pin": "5219"})
+    people = [person(f"p{i}", i, f"仲間{i}", (mirei if i < 4 else gm).name, (mirei if i < 4 else gm).user, 1, "女冒険者") for i in range(8)]
+    late = person("late", None, "後から来た人", mirei.name, mirei.user, 1, "男冒険者")
+    post(gm, "/save_room", {"room_name": room, "state": created["state"] | {
+        "mode": "battle", "characters": [*people, late], "character_owners": {char["id"]: char["owner"] for char in [*people, late]}}})
+    for page, role in ((gm, "GM"), (mirei, "Player")):
+        page.goto(base + "/#sessions")
+        page.wait_for_function("window.socket?.connected && typeof joinRoom === 'function'")
+        page.evaluate("([name, role]) => joinRoom(name, null, {role, gmPin: ''})", [room, role])
+        expect(page.locator(".map-token")).to_have_count(8)
+        page.locator(".app-loading").wait_for(state="hidden")
+    gm.wait_for_timeout(1000)   # 入室の配信を数えない
+    for page in (gm, mirei):
+        page.evaluate(COUNT)
+
+    def settle(what, count):
+        """全員に位置が付いて2つの画面でそろい、そのための配信が1回だけ。"""
+        for page in (gm, mirei):
+            expect(page.locator(".exploration-tachie")).to_have_count(count)
+            page.wait_for_function("count => Object.keys(battleState.exploration.tachie_locations).length === count", arg=count)
+        gm.wait_for_timeout(1500)
+        assert gm.evaluate(LOCATIONS) == mirei.evaluate(LOCATIONS)
+        sent, updates = [len(page.evaluate("placed.splice(0)")) for page in (gm, mirei)], gm.evaluate("[updates, updates = 0][0]")
+        print(f"{what}：位置の送信 GM {sent[0]}・持ち主 {sent[1]}、状態の配信 {updates}", flush=True)
+        assert updates == 2, "操作の1回と、位置の1回だけ"
+
+    gm.evaluate("socket.emit('request_change_mode', {room: currentRoomName, mode: 'exploration'})")
+    settle("切り替え", 8)
+    mirei.evaluate("socket.emit('request_deploy_character', {room: currentRoomName, character_id: 'late', deployed: true})")
+    settle("後から配置", 9)
+    gm.evaluate("socket.emit('request_update_tachie_location', {room: currentRoomName, char_id: 'p7', remove: true})")
+    settle("位置の削除", 9)
+
+    # GMが動かした位置は、入り直しても変わらない
+    box = gm.locator('.exploration-tachie[data-char-id="late"]').bounding_box()
+    gm.mouse.move(box["x"] + 20, box["y"] + 20)
+    gm.mouse.down()
+    gm.mouse.move(box["x"] + 140, box["y"] + 60, steps=4)
+    gm.mouse.up()
+    mirei.wait_for_function("battleState.exploration.tachie_locations.late.last_move_ts > 0")
+    moved = gm.evaluate(LOCATIONS)
+    with mirei.expect_navigation():
+        mirei.evaluate("() => { socket.disconnect(); socket.connect(); }")   # アプリがページを作り直し、同じ部屋へ戻る
+    expect(mirei.locator(".exploration-tachie")).to_have_count(9)
+    mirei.wait_for_timeout(1000)
+    assert gm.evaluate(LOCATIONS) == mirei.evaluate(LOCATIONS) == moved
+    assert not errors, errors
+
+
+PARTS = {"entry": verify_entry, "checks": verify_checks}
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="http://127.0.0.1:5000")
+    parser.add_argument("--part", choices=PARTS, help="片方だけを確かめる（entry：初期位置、checks：判定依頼）")
+    args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
         chrome = p.chromium.launch(channel="chrome")
-        verify(chrome, parser.parse_args().base)
+        for name in [args.part] if args.part else PARTS:
+            PARTS[name](chrome, args.base)
+            print(f"{name}：成功", flush=True)
         chrome.close()
-    print("判定依頼の確認：成功")
