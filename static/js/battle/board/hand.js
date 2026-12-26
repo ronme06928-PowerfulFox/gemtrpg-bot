@@ -195,7 +195,7 @@ function drawActor(actor) {
             if (!src || box.dataset.actor !== String(actor.id)) return;
             const img = element('img');
             img.alt = '';
-            img.src = src;
+            window.PortraitScene.show(img, src);
             face.replaceChildren(img);
         });
     }

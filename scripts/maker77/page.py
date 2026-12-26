@@ -9,6 +9,10 @@ FOLDER = Path(__file__).resolve().parents[2] / "static/portrait_maker"
 
 
 class Quiet(SimpleHTTPRequestHandler):
+    def translate_path(self, path):
+        # 背景の絵は、アプリと同じ場所の URL で読む。
+        return super().translate_path(path.removeprefix("/static/portrait_maker"))
+
     def log_message(self, *args):
         pass
 

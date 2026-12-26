@@ -39,6 +39,8 @@ _SKILL_ID_RE = re.compile(r'【([A-Za-z0-9\-]+)\s+.*?】')
 _MAGIC_ID_PREFIXES = ('Ms', 'Mb', 'Mp')
 _SKILL_COST_FIELD = '取得コスト'
 _RADIANCE_COST_FIELD = 'cost'
+_PORTRAIT_FIELDS = ('image', 'imageOriginal')
+_PORTRAIT_URL_RE = re.compile(r'(?:https?://|/)\S{1,2000}')
 
 
 def _get_param_value(data, label, default=0):
@@ -314,6 +316,9 @@ def update_owned_character(character_id):
     if error:
         return _owned_write_error({"error": error}, 400)
 
+    # キャラ作成ツールの出力には画像が無いので、設定済みの立ち絵を引き継ぐ。
+    if 'image' not in data:
+        data.update({key: character.data[key] for key in _PORTRAIT_FIELDS if key in (character.data or {})})
     character.data = data
     character.name = str(data.get('name') or '').strip()
     character.updated_at = datetime.utcnow()
@@ -332,6 +337,23 @@ def delete_owned_character(character_id):
     character.deleted_at = datetime.utcnow()
     db.session.commit()
     return jsonify({"message": "削除しました。"})
+
+
+@owned_characters_bp.route('/api/owned_characters/<character_id>/portrait', methods=['PUT'])
+@session_required
+def change_owned_portrait(character_id):
+    payload = request.get_json(silent=True)
+    portrait = {key: payload.get(key) for key in _PORTRAIT_FIELDS} if isinstance(payload, dict) else {}
+    if not portrait or not all(isinstance(url, str) and _PORTRAIT_URL_RE.fullmatch(url) for url in portrait.values()):
+        return jsonify({"error": "画像のURLが正しくありません。"}), 400
+
+    character = _get_owned_character_or_404(character_id, session.get('user_id'), write=True)
+    if not character:
+        return _owned_write_error({"error": "指定された持ちキャラが見つかりません。"}, 404)
+    character.data = {**(character.data or {}), **portrait}
+    character.updated_at = datetime.utcnow()
+    db.session.commit()
+    return jsonify({"character": _character_to_dict_with_exp(character)})
 
 
 @owned_characters_bp.route('/api/owned_characters/<character_id>/speed_style', methods=['PUT'])

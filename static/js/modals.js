@@ -279,9 +279,9 @@ function renderFissureDetail(view) {
  * 2. バフ表示: スキル定義等から継承された flavor/description を優先表示
  *    (Gouged Wound等が動的定義のデフォルトテキストに上書きされないようにする)
  */
-function renderCharacterSkills(char) {
+function renderCharacterSkills(char, { sheet = false } = {}) {
     if (!char.commands) return '';
-    const isGM = typeof currentUserAttribute !== 'undefined' && currentUserAttribute === 'GM';
+    const isGM = !sheet && typeof currentUserAttribute !== 'undefined' && currentUserAttribute === 'GM';
     const items = characterSkills(char).map(({ id, name, hidden, granted }) => `
         <div class="char-skill-item skill-item${hidden ? ' hidden' : ''}${granted ? ' granted' : ''}" data-skill-id="${escapeDetailHtml(id)}" data-skill-name="${escapeDetailHtml(name)}">
             <div style="display:flex; flex-direction:column; overflow:hidden;">
@@ -330,7 +330,8 @@ async function refreshOpenCharacterPassives(previousState, nextState) {
     window.HiddenPassiveFx?.observe(region);
 }
 
-function renderCharacterCard(char) {
+/** sheet は、ルームに入れる前の持ちキャラ。状態・バフ・ルームの設定を出さず、持ち物を足す。 */
+function renderCharacterCard(char, { sheet = false } = {}) {
     const fpState = char.states.find(s => s.name === 'FP');
     const fpVal = fpState ? fpState.value : 0;
 
@@ -346,7 +347,7 @@ function renderCharacterCard(char) {
     };
 
     // Determine default view mode based on global BattleState
-    const isExploration = (typeof battleState !== 'undefined' && battleState.mode === 'exploration');
+    const isExploration = (!sheet && typeof battleState !== 'undefined' && battleState.mode === 'exploration');
     const displayBattle = isExploration ? 'none' : 'block';
     const displayExploration = isExploration ? 'block' : 'none';
     const btnText = isExploration ? '戦闘ステータスへ' : '探索技能へ';
@@ -405,6 +406,10 @@ function renderCharacterCard(char) {
     const passivesHtml = renderCharacterPassives(char, newPassiveIds)
         || (specialBuffsHtml ? '' : '<span class="cat-caption">なし</span>');
 
+    const itemsHtml = Object.entries(char.inventory || {}).filter(([, count]) => count > 0).map(([id, count]) =>
+        `<div class="detail-buff-item">${escapeDetailHtml(window.allItemData?.[id]?.name || id)} ×${escapeDetailHtml(count)}</div>`).join('')
+        || '<span class="cat-caption">なし</span>';
+
     // --- Inline CSS ---
     const inlineStyle = `
         <style>
@@ -453,6 +458,7 @@ function renderCharacterCard(char) {
                 grid-template-columns: repeat(3, 1fr);
                 gap: 8px;
                 width: 100%;
+                box-sizing: border-box;
             }
             .char-param-item {
                 display: flex;
@@ -654,18 +660,18 @@ function renderCharacterCard(char) {
         <div class="char-detail-modal-content" data-char-id="${charIdAttr}">
             <div class="detail-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; padding-bottom:14px; ">
                 <div class="character-detail-identity">
-                    <h2 style="margin:0; font-size:1.6em; font-weight:800; border-left:5px solid ${char.color}; padding-left:12px; letter-spacing:0; line-height:1.3;">${char.name}</h2>
+                    <h2 style="margin:0; font-size:1.6em; font-weight:800; border-left:5px solid ${char.color}; padding-left:12px; letter-spacing:0; line-height:1.3;">${escapeDetailHtml(char.name)}</h2>
                     ${characterTagsHtml}
                 </div>
                 <div style="display:flex; gap:15px; align-items:center;">
-                    <button class="modal-settings-btn" id="modal-settings-trigger" style="background:none; border:none; font-size:1.5em; cursor:pointer; color:var(--ui-text);" title="設定">⚙</button>
+                    ${sheet ? '<button class="btn-set is-primary" data-sheet-image>🖼️ 画像を設定</button>' : `<button class="modal-settings-btn" id="modal-settings-trigger" style="background:none; border:none; font-size:1.5em; cursor:pointer; color:var(--ui-text);" title="設定">⚙</button>`}
                     <button class="modal-close-btn" style="background:none; border:none; font-size:2em; cursor:pointer; color:var(--ui-sub); line-height:1;">&times;</button>
                 </div>
             </div>
 
             <div class="clasp" aria-hidden="true"><i></i></div>
             <div id="char-image-preview" style="text-align:center; ${char.image ? '' : 'display: none;'} margin-bottom:15px;">
-                <img id="char-preview-img" src="${char.image || ''}" style="max-height: 120px; border: 1px solid var(--ui-control); border-radius: 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                <div class="portrait-frame"><img id="char-preview-img" src="${escapeDetailHtml(char.image)}"${PortraitScene.attr(char.image)} alt=""></div>
             </div>
 
             <div class="detail-stat-grid" style="display:flex; gap:10px; margin-bottom:20px;">
@@ -687,17 +693,22 @@ function renderCharacterCard(char) {
                 ${paramsHtml}
             </div>
 
-            <div class="detail-section" style="margin-bottom:20px;">
+            ${sheet ? '' : `<div class="detail-section" style="margin-bottom:20px;">
                 <h4 class="detail-section-title">状態</h4>
                 <div class="detail-buff-list">${statesHtml}</div>
-            </div>
+            </div>`}
 
             <div class="detail-section" style="margin-bottom:20px;">
-                <h4 class="detail-section-title">特殊効果 / バフ</h4>
+                <h4 class="detail-section-title">${sheet ? 'パッシブ・輝化スキル' : '特殊効果 / バフ'}</h4>
                 <div class="detail-buff-accordion-list">${specialBuffsHtml}
                     <div class="character-modal-passives" data-has-other="${Boolean(specialBuffsHtml)}">${passivesHtml}</div>
                 </div>
             </div>
+
+            ${sheet ? `<div class="detail-section" style="margin-bottom:20px;">
+                <h4 class="detail-section-title">持ち物</h4>
+                <div class="detail-buff-list">${itemsHtml}</div>
+            </div>` : ''}
 
             <div class="detail-section" style="margin-bottom:20px;">
                 <details open style="border: 1px solid var(--ui-line); border-radius: 4px;">
@@ -706,7 +717,7 @@ function renderCharacterCard(char) {
                         <span style="font-size: 0.8em; color: var(--ui-sub);">▼</span>
                     </summary>
                     <div class="character-modal-skills" style="padding: 10px; background: var(--ui-bg);">
-                        ${renderCharacterSkills(char)}
+                        ${renderCharacterSkills(char, { sheet })}
                     </div>
                 </details>
             </div>
@@ -741,10 +752,9 @@ function refreshOpenCharacterSkills(previousState, nextState) {
     bindCharacterSkills(region, after);
 }
 
-function openCharacterModal(charId) {
+/** 詳細の窓を開き、中身の要素を返す。 */
+function showCharacterCard(char, options) {
     closeCharacterModal();
-    const char = battleState.characters.find(c => c.id === charId);
-    if (!char) return;
     const modalBackdrop = document.createElement('div');
     modalBackdrop.id = 'char-modal-backdrop';
     modalBackdrop.className = 'modal-backdrop';
@@ -754,7 +764,7 @@ function openCharacterModal(charId) {
     modalContent.style.scrollbarGutter = 'stable';
 
     // Call the single unified renderer
-    modalContent.innerHTML = renderCharacterCard(char);
+    modalContent.innerHTML = renderCharacterCard(char, options);
 
     applySystemWindow(modalContent);
     modalBackdrop.appendChild(modalContent);
@@ -764,6 +774,39 @@ function openCharacterModal(charId) {
         if (e.target === modalBackdrop) closeCharacterModal();
     });
     modalContent.querySelector('.modal-close-btn').addEventListener('click', closeCharacterModal);
+
+    bindCharacterSkills(modalContent.querySelector('.character-modal-skills'), char);
+
+    // --- Parameter Toggle Listener ---
+    const paramToggleBtn = modalContent.querySelector('.params-toggle-btn');
+    if (paramToggleBtn) {
+        paramToggleBtn.addEventListener('click', () => {
+            const currentMode = paramToggleBtn.dataset.mode;
+            const battleContainer = modalContent.querySelector('.params-battle');
+            const explorationContainer = modalContent.querySelector('.params-exploration');
+
+            if (currentMode === 'exploration') {
+                // Switch TO Battle
+                if (battleContainer) battleContainer.style.display = 'block';
+                if (explorationContainer) explorationContainer.style.display = 'none';
+                paramToggleBtn.textContent = '探索技能へ';
+                paramToggleBtn.dataset.mode = 'battle';
+            } else {
+                // Switch TO Exploration
+                if (battleContainer) battleContainer.style.display = 'none';
+                if (explorationContainer) explorationContainer.style.display = 'block';
+                paramToggleBtn.textContent = '戦闘ステータスへ';
+                paramToggleBtn.dataset.mode = 'exploration';
+            }
+        });
+    }
+    return modalContent;
+}
+
+function openCharacterModal(charId) {
+    const char = battleState.characters.find(c => c.id === charId);
+    if (!char) return closeCharacterModal();
+    const modalContent = showCharacterCard(char);
 
     // --- Context Menu for Settings ---
     const settingsBtn = modalContent.querySelector('#modal-settings-trigger');
@@ -799,32 +842,13 @@ function openCharacterModal(charId) {
             }, 2000);
         }
     });
+}
 
-    bindCharacterSkills(modalContent.querySelector('.character-modal-skills'), char);
-
-    // --- Parameter Toggle Listener ---
-    const paramToggleBtn = modalContent.querySelector('.params-toggle-btn');
-    if (paramToggleBtn) {
-        paramToggleBtn.addEventListener('click', () => {
-            const currentMode = paramToggleBtn.dataset.mode;
-            const battleContainer = modalContent.querySelector('.params-battle');
-            const explorationContainer = modalContent.querySelector('.params-exploration');
-
-            if (currentMode === 'exploration') {
-                // Switch TO Battle
-                if (battleContainer) battleContainer.style.display = 'block';
-                if (explorationContainer) explorationContainer.style.display = 'none';
-                paramToggleBtn.textContent = '探索技能へ';
-                paramToggleBtn.dataset.mode = 'battle';
-            } else {
-                // Switch TO Exploration
-                if (battleContainer) battleContainer.style.display = 'none';
-                if (explorationContainer) explorationContainer.style.display = 'block';
-                paramToggleBtn.textContent = '戦闘ステータスへ';
-                paramToggleBtn.dataset.mode = 'exploration';
-            }
-        });
-    }
+/** 持ちキャラの中身を、ルームの外で見せる。 */
+function openCharacterSheet(owned, onImage) {
+    const { charData } = parseCharacterJsonToCharacterData('ally', JSON.stringify({ data: owned.data }));
+    showCharacterCard({ ...charData, id: owned.id }, { sheet: true })
+        .querySelector('[data-sheet-image]').addEventListener('click', onImage);
 }
 
 /**
@@ -1013,7 +1037,7 @@ function createSettingsContextMenu(triggerEl, char) {
             const previewImg = document.getElementById('char-preview-img');
             const previewArea = document.getElementById('char-image-preview');
             if (previewImg) {
-                previewImg.src = battleImage;
+                PortraitScene.show(previewImg, battleImage);
                 previewArea.style.display = 'block';
             }
             closeMenu();
@@ -1575,4 +1599,5 @@ function openResetTypeModal(callback) {
 
 // Global Alias for Character Detail Modal (Used by Battle/Exploration views)
 window.showCharacterDetail = openCharacterModal;
+window.openCharacterSheet = openCharacterSheet;
 window.openSkillDetailModal = openSkillDetailModal;

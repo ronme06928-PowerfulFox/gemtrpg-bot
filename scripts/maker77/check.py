@@ -15,7 +15,7 @@ from page import FOLDER, serve
 def check_files():
     """版の印が中身と合い、使う素材だけが置いてある。"""
     html = (FOLDER / "index.html").read_text(encoding="utf-8")
-    for name in ("maker.css", "maker.js"):
+    for name in ("maker.css", "maker.js", "scene.js"):
         stamp = re.search(re.escape(name) + r"\?v=([0-9a-f]+)", html)[1]
         assert stamp == hashlib.sha256((FOLDER / name).read_bytes()).hexdigest()[:12], f"{name}: npm run build を実行する"
     size = sum(p.stat().st_size for p in (FOLDER / "parts").iterdir())
@@ -45,7 +45,7 @@ def check_embedded(page):
 
     失敗の理由は保存ボタンの隣に出し、ボタンはいつも見える所に置く。"""
     result = page.evaluate("""async () => {
-      const given = {format: 'maker77', parts: {...initial, body: 1, outfit: 1, scene: 2}, locks: [true, false, true, false, true, false]}
+      const given = {format: 'maker77', scene: 'ruins', parts: {...initial, body: 1, outfit: 1, scene: 1}, locks: [true, false, true, false, true, false]}
       const frame = document.createElement('iframe')
       const got = []
       let finish, refuse
@@ -305,15 +305,22 @@ def check_screen(page):
         page.locator("#eyes").get_by_text(label, exact=True).click()
         assert page.locator("#iris").is_visible() == shown
     page.wait_for_selector("#save:enabled")
-    assert page.evaluate("ctx.getImageData(5, 5, 1, 1).data[3]") == 0
+    # 背景は絵に入れず、後ろに重ねて見せる。
+    look = "[ctx.getImageData(5, 5, 1, 1).data[3], canvas.style.background.includes('scene-ruins')]"
+    assert page.evaluate(look) == [0, False]
     page.locator("#scene").get_by_text("遺跡").click()
     page.wait_for_selector("#save:enabled")
-    assert page.evaluate("ctx.getImageData(5, 5, 1, 1).data[3]") == 255
+    assert page.evaluate(look) == [0, True]
     # 紋章は選んだ色で描かれ、頭の後ろが足元より明るい。
     page.locator("#scene").get_by_text("紋章").click()
     red, blue = (page.evaluate("""async tone => {
       await choose('tone', tone)
-      return [[250, 330], [100, 1100]].map(([x, y]) => [...ctx.getImageData(x, y, 1, 1).data])
+      const im = new Image()
+      im.src = canvas.style.background.match(/data:[^")]+/)[0]
+      await im.decode()
+      const c = new OffscreenCanvas(840, 1200).getContext('2d')
+      c.drawImage(im, 0, 0, 840, 1200)
+      return [[250, 330], [100, 1100]].map(([x, y]) => [...c.getImageData(x, y, 1, 1).data])
     }""", tone) for tone in ("#c02020", "#2020c0"))
     assert red[0][0] > red[0][2] + 30 and blue[0][2] > blue[0][0] + 30, (red, blue)
     assert sum(red[0][:3]) > sum(red[1][:3]) + 100

@@ -844,3 +844,14 @@
     overflow: visible;
   }
 }
+
+/* 詳細の窓の絵。戦闘の駒と同じ金の縁に入れ、はみ出しは縁の側で隠す（絵を切ると縮小が粗くなる）。 */
+.portrait-frame {
+  display: inline-block;
+  overflow: hidden;
+  border: 4px solid transparent;
+  border-radius: 52px 52px 9px 9px;
+  background: linear-gradient(var(--ui-piece-plate-other), var(--ui-piece-plate-other)) padding-box, var(--ui-piece-frame) border-box;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 25%);
+}
+.portrait-frame img { display: block; width: auto; height: 142px; max-width: 220px; object-fit: cover; overflow: visible; }

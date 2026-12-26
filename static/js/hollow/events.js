@@ -25,7 +25,7 @@
 
   const memberName = (party, id) => party.find(char => char.id === id)?.name || '—';
   const image = char => /^(https?:\/\/|\/(?!\/))/i.test(char.image || '')
-    ? `<img src="${h(char.image)}" alt="">` : '<span class="he-face" aria-hidden="true">◇</span>';
+    ? `<img src="${h(char.image)}"${PortraitScene.attr(char.image)} alt="">` : '<span class="he-face" aria-hidden="true">◇</span>';
 
   function members(run, party, member, choice, chest) {
     const check = choice && Object.hasOwn(choice, 'difficulty');
