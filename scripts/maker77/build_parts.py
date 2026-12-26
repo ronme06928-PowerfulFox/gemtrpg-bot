@@ -3,6 +3,7 @@
 原画はどれも共用の素体に描き足した 864×1152 の絵。素体との差で、描き足した分だけを切り出す。
 色を替える層は明るさだけの灰色にする。0 が線、150 が地の色、255 が光沢（maker.js の tint が色を当てる）。
 """
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -30,7 +31,15 @@ OUTFITS = {
     "armor": ((129, 50, 56), lambda r, g, b, s: (r > g + 25 + 15 * s) & ((b > g - 4 + 4 * s) | (r > g * 2.2) & (r > 80))),
     "scout": ((49, 60, 84), lambda r, g, b, s: (b > g + 10 + 6 * s) & (b > r + 14 + 8 * s)),
 }
-EARS = ["fox"]
+# 獣耳と、髪に埋もれないように広げる倍率・外へ・上へずらす画素数。
+EARS = {"fox": None, "cat": (1.25, 5, 3), "dog": None, "rabbit": None}
+# 尾と、体や腕に隠れて描かれていない所の上端・下端の線（左の体の奥から、右の見えている尾まで）。
+# 先頭の数は、青÷赤がこれ以上なら塗り替えない淡い毛とする境目。
+TAILS = {
+    "fox": (.47, [(485, 650), (523, 633), (540, 622), (562, 600), (586, 577)], [(485, 690), (533, 709), (557, 726), (585, 722), (612, 725)]),
+    "cat": (.6, [(485, 666), (529, 665), (553, 658), (575, 645), (595, 616)], [(485, 690), (529, 688), (558, 681), (580, 670), (600, 650)]),
+    "dog": (.6, [(485, 632), (523, 636), (547, 641), (575, 638), (597, 630)], [(485, 690), (532, 705), (552, 719), (563, 718), (590, 720), (609, 722)]),
+}
 CARD = (840, 1200)
 LINE = np.array([33., 25., 18.])
 ALL = np.ones((3, 3))
@@ -74,7 +83,8 @@ def shade(rgb, dark, main, shine):
 
 
 def still(name, a, base, rows):
-    moved = int((np.abs(a - base).max(2)[rows] > 60).sum())
+    """描き直しで輪郭線が1画素ほど揺れるのは許し、それより太いずれを数える。"""
+    moved = int(ndimage.binary_opening((np.abs(a - base).max(2)[rows] > 60), ALL).sum())
     if moved > 300:
         raise ValueError(f"{name}: 素体が動いている（{moved} 画素）")
 
@@ -213,16 +223,69 @@ def build_outfit(name, body):
     save(f"outfit-{name}-{body}-dye", gray, cover)
 
 
+def save_fur(name, rgb, fur, cover):
+    """毛の部分を塗り替える層に分ける。淡い毛先と耳の内側は元の色のまま残す。"""
+    fur = np.clip(ndimage.gaussian_filter(big(fur, 60).astype(float), .8), 0, 1)
+    values = light(rgb)[(fur > .9) & (cover == 1)]
+    main = np.median(values[values > 65])
+    save(name, rgb, cover)
+    save(f"{name}-dye", shade(rgb, 28, main, main + 85), fur * cover)
+
+
+def raise_ears(rgb, fur, cover, scale, out, up):
+    """左右の耳を、それぞれの下端の中央を軸に広げてずらす。"""
+    # 耳につながった頭の輪郭線は除く。
+    cover = cover * ndimage.binary_dilation(ndimage.binary_opening(cover > .5, ALL, iterations=4), ALL, iterations=2)
+    layers = np.dstack([rgb * cover[..., None], fur, cover])
+    result = np.zeros(layers.shape)
+    columns = np.arange(cover.shape[1])
+    for side, one in ((-1, columns < 431), (1, columns > 431)):
+        rows, places = np.where((cover > .5) & one)
+        foot, middle = rows.max(), (places.min() + places.max()) / 2
+        for i in range(5):
+            result[..., i] += ndimage.affine_transform(layers[..., i] * one, np.eye(2) / scale, order=1, offset=(
+                foot - (foot - up) / scale, middle - (middle + side * out) / scale))
+    cover = np.clip(result[..., 4], 0, 1)
+    return result[..., :3] / np.maximum(cover, .01)[..., None], result[..., 3] > .5, cover
+
+
 def build_ears(name, base):
     a = load(f"ears-{name}")
     still(name, a, base, slice(1000, None))
     rgb, alpha = key(a)
     ear = big((np.abs(a - base).max(2) > 45) & (alpha > .05) & (np.arange(len(a))[:, None] < 236), 400)
     ear = ndimage.binary_closing(ear, iterations=2)
-    save(f"ears-{name}", rgb, ear * alpha)
     fur = ear & (rgb[..., 0] - rgb[..., 2] > 12) & ~((rgb[..., 0] > 150) & (rgb[..., 2] > 85))
-    fur = np.clip(ndimage.gaussian_filter(big(fur, 60).astype(float), .8), 0, 1) * ear
-    save(f"ears-{name}-dye", shade(rgb, 28, 105, 190), fur * alpha)
+    cover = ear * alpha
+    if EARS[name]:
+        rgb, fur, cover = raise_ears(rgb, fur, cover, *EARS[name])
+    save_fur(f"ears-{name}", rgb, fur, cover)
+
+
+def build_tail(name, base):
+    a = load(f"tail-{name}")
+    still(name, a, base, slice(760, None))
+    rgb, alpha = key(a)
+    # 体の輪郭線から離れた所だけを、描かれた尾として使う。
+    seen = (np.abs(a - base).max(2) > 45) & (alpha > .05) & ~ndimage.binary_dilation(key(base)[1] > .05, ALL, iterations=2)
+    seen &= ~((rgb[..., 1] > rgb[..., 0] - 5) & (light(rgb) > 60))
+    seen = big(seen, 150)
+    # 隠れた所は、一番近い毛の色で埋め、上下に輪郭線を引く。
+    pale, top, bottom = TAILS[name]
+    size = (a.shape[1] * 4, a.shape[0] * 4)
+    area, line = Image.new("L", size), Image.new("L", size)
+    middle = ((top[-1][0] + bottom[-1][0]) / 2 + 10, (top[-1][1] + bottom[-1][1]) / 2)
+    ImageDraw.Draw(area).polygon([(x * 4, y * 4) for x, y in [*top, middle, *bottom[::-1]]], fill=255)
+    for path in (top, bottom):
+        ImageDraw.Draw(line).line([(x * 4, y * 4) for x, y in path], fill=255, width=14, joint="curve")
+    area, line = (np.asarray(im.resize(a.shape[1::-1], Image.BOX)) / 255 for im in (area, line))
+    fur = ndimage.binary_erosion(seen, ALL, iterations=2) & (light(rgb) > 65)
+    near = ndimage.distance_transform_edt(~fur, return_distances=False, return_indices=True)
+    under = rgb[tuple(near)] * (1 - line[..., None]) + LINE * line[..., None]
+    cover = seen * alpha
+    total = cover + (1 - cover) * np.maximum(area, line)
+    rgb = (rgb * cover[..., None] + under * (total - cover)[..., None]) / np.maximum(total, .01)[..., None]
+    save_fur(f"tail-{name}", rgb, (total > .05) & (rgb[..., 0] - rgb[..., 2] > 12) & (rgb[..., 2] < rgb[..., 0] * pale), total)
 
 
 def build_scene():
@@ -240,17 +303,15 @@ def build():
     for old in out.glob("*.webp"):
         old.unlink()
     base = load("base-male")
-    build_heads(base)
-    for name, body in HAIRS.items():
-        build_hair(name, body)
-    for name in FACES:
-        build_face(name, base)
-    for name in OUTFITS:
-        for body in ("female", "male"):
-            build_outfit(name, body)
-    for name in EARS:
-        build_ears(name, load("base-female"))
-    build_scene()
+    jobs = [(build_heads, base), (build_scene,)]
+    jobs += [(build_hair, name, body) for name, body in HAIRS.items()]
+    jobs += [(build_face, name, base) for name in FACES]
+    jobs += [(build_outfit, name, body) for name in OUTFITS for body in ("female", "male")]
+    jobs += [(build_ears, name, load("base-female")) for name in EARS]
+    jobs += [(build_tail, name, base) for name in TAILS]
+    with ProcessPoolExecutor(4) as pool:
+        for done in [pool.submit(*job) for job in jobs]:
+            done.result()
     files = list(out.glob("*.webp"))
     print(len(files), "枚", round(sum(p.stat().st_size for p in files) / 1e6, 2), "MB")
 

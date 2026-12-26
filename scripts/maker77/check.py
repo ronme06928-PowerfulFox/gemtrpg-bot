@@ -2,10 +2,12 @@
 import hashlib
 import json
 import re
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 from PIL import Image
 from playwright.sync_api import sync_playwright
+from scipy import ndimage
 
 from page import FOLDER, serve
 
@@ -18,6 +20,10 @@ def check_files():
         assert stamp == hashlib.sha256((FOLDER / name).read_bytes()).hexdigest()[:12], f"{name}: npm run build を実行する"
     size = sum(p.stat().st_size for p in (FOLDER / "parts").iterdir())
     assert size < 5_000_000, size
+    # 尾は1つにつながり、体の奥まで届く。腕の細い衣装でも、腰との間が切れない。
+    for path in (FOLDER / "parts").glob("tail-*[!e].webp"):
+        solid = np.asarray(Image.open(path))[..., 3] > 128
+        assert ndimage.label(solid)[1] == 1 and np.where(solid.any(0))[0][0] < 505, path.name
     # 暗い背景に置いても、人物の縁が白く光らない。
     for path in (FOLDER / "parts").glob("outfit-*male.webp"):
         a = np.asarray(Image.open(path)).astype(int)
@@ -96,7 +102,7 @@ def check_parts(page):
     wanted = page.evaluate("""() => {
       const names = key => fields[key].options.map(o => o[1]).filter(Boolean), out = ['head', 'head-animal', 'scene-ruins']
       for (const o of names('outfit')) for (const b of names('body')) out.push(`outfit-${o}-${b}`, `outfit-${o}-${b}-dye`)
-      for (const e of names('ears')) out.push('ears-' + e, `ears-${e}-dye`)
+      for (const key of ['ears', 'tail']) for (const n of names(key)) out.push(`${key}-${n}`, `${key}-${n}-dye`)
       for (const e of names('eyes')) out.push('eyes-' + e, 'iris-' + e)
       for (const h of names('hair')) out.push(`hair-${h}-animal`)
       for (const o of fields.hair.options) if (o[2]) out.push(`hair-${o[1]}-back`)
@@ -106,18 +112,18 @@ def check_parts(page):
     assert sorted(wanted) == sorted(p.stem for p in (FOLDER / "parts").iterdir())
 
 
-def check_combinations(page):
+def check_combinations(page, body):
     """どの組み合わせでも、首がつながり、顔が見え、色替えの後に元の色が残らない。"""
-    bad = page.evaluate("""async () => {
+    bad = page.evaluate("""async body => {
       const bad = [], [ox, oy] = [420 - 431.5, 1200 - 38 - 1128], kept = state
       const n = key => [...fields[key].options.keys()]
-      // 目と衣装は重ならないので、目の全種は最初の衣装で見て、ほかの衣装では交互に替える。
-      for (const body of n('body')) for (const outfit of n('outfit')) for (const hair of n('hair')) for (const ears of n('ears')) for (const eyes of outfit ? [(outfit + hair) % n('eyes').length] : n('eyes')) {
-        const dye = '#ffe040', cloth = '#c9bb9d', iris = '#00c0c0'
-        state = {...initial, body, outfit, hair, ears, eyes, brow: eyes, mouth: eyes, scene: 2, dye, cloth, iris}
+      // 目・獣耳は衣装と重ならないので、全種は最初の衣装で見て、ほかの衣装では交互に替える。
+      for (const outfit of n('outfit')) for (const hair of n('hair')) for (const ears of outfit ? [0, 1 + (outfit + hair) % (n('ears').length - 1)] : n('ears')) for (const eyes of outfit || ears > 1 ? [(outfit + hair) % n('eyes').length] : n('eyes')) {
+        const tail = (body + outfit + hair + ears) % n('tail').length, dye = '#ffe040', cloth = '#c9bb9d', iris = '#00c0c0'
+        state = {...initial, body, outfit, hair, ears, tail, eyes, brow: eyes, mouth: eyes, scene: 2, dye, cloth, iris}
         await draw()
         const all = ctx.getImageData(0, 0, 840, 1200).data, at = (x, y) => { const i = (Math.round(y + oy) * 840 + Math.round(x + ox)) * 4; return [...all.slice(i, i + 4)] }
-        const say = text => bad.push([text, body, outfit, hair, ears, eyes].join(' '))
+        const say = text => bad.push([text, body, outfit, hair, ears, tail, eyes].join(' '))
         for (let y = 130; y < 720; y++) if (at(431, y)[3] < 250) { say('体の中央に穴 y=' + y); break }
         if (at(431, 345)[0] < 230) say('顔が隠れている')
         for (const left of [350, 450]) {
@@ -141,8 +147,16 @@ def check_combinations(page):
       state = kept
       await draw()
       return bad
-    }""")
+    }""", body)
     assert not bad, "\n".join(bad)
+
+
+def check_women(page):
+    check_combinations(page, 0)
+
+
+def check_men(page):
+    check_combinations(page, 1)
 
 
 def check_long_hair(page):
@@ -150,7 +164,7 @@ def check_long_hair(page):
     bad = page.evaluate("""async () => {
       const bad = [], kept = state, long = fields.hair.options.findIndex(o => o[1] === 'long')
       for (const body of [0, 1]) for (const outfit of fields.outfit.options.keys()) {
-        const shot = async (hair, dye) => { state = {...initial, body, outfit, hair, dye, ears: 0, scene: 2}; await draw(); return ctx.getImageData(0, 0, 840, 1200).data }
+        const shot = async (hair, dye) => { state = {...initial, body, outfit, hair, dye, ears: 0, tail: 0, scene: 2}; await draw(); return ctx.getImageData(0, 0, 840, 1200).data }
         const [red, blue] = [await shot(long, '#ff0000'), await shot(long, '#0000ff')]
         // 髪の色で変わる画素が、髪。
         const hair = (x, y) => { const i = ((y + 34) * 840 + x - 12) * 4; return Math.abs(red[i] - blue[i]) > 60 }
@@ -176,6 +190,7 @@ def check_editor(page):
     for _ in range(12):
         page.locator("#reroll").click()
         now = page.evaluate("({...state})")
+        assert page.evaluate("part('tail') === (part('ears') === 'rabbit' ? '' : part('ears'))")
         assert (now["hair"], now["dye"]) == (before["hair"], "#123456") and now["scene"] != 2
         seen.add(json.dumps(now))
     assert len(seen) > 8
@@ -210,7 +225,7 @@ def check_editor(page):
 def check_screen(page):
     """押したボタンに印が付き、関係のない色は隠れる。背景なしは透け、狭い画面でもはみ出さない。"""
     page.wait_for_selector("#save:enabled")
-    for key, label in (("body", "男性"), ("outfit", "革鎧"), ("hair", "ショート"), ("ears", "なし"), ("scene", "なし")):
+    for key, label in (("body", "男性"), ("outfit", "革鎧"), ("hair", "ショート"), ("ears", "なし"), ("tail", "なし"), ("scene", "なし")):
         page.locator(f"#{key}").get_by_text(label, exact=True).click()
         assert page.locator(f"#{key} .on").inner_text() == label
     assert not page.locator("#fur").is_visible() and not page.locator("#tone").is_visible()
@@ -248,8 +263,7 @@ def check_screen(page):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
 
 
-def check():
-    check_files()
+def run(steps):
     with serve() as url, sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome")
         page = browser.new_page(viewport={"width": 1366, "height": 860})
@@ -258,11 +272,19 @@ def check():
         page.on("requestfailed", lambda r: errors.append(r.url))
         page.goto(url)
         page.wait_for_selector("#save:enabled")
-        for step in (check_parts, check_combinations, check_long_hair, check_editor, check_embedded, check_screen):
+        for step in steps:
             step(page)
-            print(step.__name__, "合格")
+            print(step.__name__, "合格", flush=True)
         assert not errors, errors
         browser.close()
+
+
+def check():
+    """時間のかかる組み合わせの検査は、男女に分けてほかの検査と並行で走らせる。"""
+    check_files()
+    groups = [[check_women], [check_men], [check_parts, check_long_hair, check_editor, check_embedded, check_screen]]
+    with ProcessPoolExecutor(len(groups)) as pool:
+        list(pool.map(run, groups))
 
 
 if __name__ == "__main__":

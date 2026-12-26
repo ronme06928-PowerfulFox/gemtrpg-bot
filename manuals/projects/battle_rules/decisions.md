@@ -12,7 +12,7 @@
 | 管理画面、効果文の表示 | [E02](../../implemented/E02_UI_Component_Specs.md) |
 | 執筆の言葉 | [表記規則](text_rules.md) |
 
-計画74から残した作業は、戦闘画面が[計画73](../../planned/73_Battle_Board_Plan.md)（2026-12-25 実装・反映。仕様は [E01](../../implemented/E01_Visual_Battle_Architecture.md)）、ホロウの敵の基準値の測り直しが[計画35の設計表](../../planned/35_Hollow_Content_Design.md)。反撃・追加攻撃・召喚の新しい規則は保留で、戦闘ルールの議論として続ける。
+計画74から残した作業は、戦闘画面が計画73（2026-12-26 完了。仕様は [E01](../../implemented/E01_Visual_Battle_Architecture.md)）、ホロウの敵の基準値の測り直しが[計画35の設計表](../../planned/35_Hollow_Content_Design.md)。反撃・追加攻撃・召喚の新しい規則は保留で、戦闘ルールの議論として続ける。
 
 ## 決定
 

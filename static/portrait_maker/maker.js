@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
 const [WIDTH,HEIGHT]=[864,1152]
 
-// 選ぶ項目。options は選択肢の名前と素材の名前（衣装は元の色、背中へ下ろす髪は back が続く）、palette は色。'' は元の色（獣耳は髪の色）に従う。
+// 選ぶ項目。options は選択肢の名前と素材の名前（衣装は元の色、背中へ下ろす髪は back が続く）、palette は色。'' は元の色（獣の毛は髪の色）に従う。
 const fields={
   body:{title:'体',group:'outfit',options:[['女性','female'],['男性','male']]},
   outfit:{title:'衣装',group:'outfit',options:[['魔術師','mage','#60406a'],['革鎧','leather','#425845'],
@@ -14,15 +14,16 @@ const fields={
   iris:{title:'瞳の色',group:'face',palette:{翠:'#2f8a76',青:'#3a6c9c',鋼:'#46637a',琥珀:'#bd8132',紅:'#b0404c',紫:'#7d59a8',茶:'#80573c',灰:'#75798a'}},
   brow:{title:'眉',group:'face',options:[['おだやか','calm'],['きりり','stern']]},
   mouth:{title:'口',group:'face',options:[['微笑み','calm'],['一文字','stern']]},
-  ears:{title:'獣耳',group:'animal',options:[['なし',''],['狐','fox']]},
-  fur:{title:'獣耳の色',group:'animal',none:'髪に合わせる',palette:{狐色:'#b45a30',茶:'#76503b',黒:'#373c52',灰:'#8d909c',白:'#e2dccf'}},
+  ears:{title:'獣耳',group:'animal',options:[['なし',''],['狐','fox'],['猫','cat'],['犬','dog'],['兎','rabbit']]},
+  tail:{title:'尾',group:'animal',options:[['なし',''],['狐','fox'],['猫','cat'],['犬','dog']]},
+  fur:{title:'毛の色',group:'animal',none:'髪に合わせる',palette:{狐色:'#b45a30',茶:'#76503b',黒:'#373c52',灰:'#8d909c',白:'#e2dccf'}},
   scene:{title:'背景',group:'scene',options:[['紋章','sigil'],['遺跡','ruins'],['なし','']]},
   tone:{title:'紋章の色',group:'scene',palette:{紫:'#563a8c',青:'#465c96',青緑:'#346c70',緑:'#30684c',金:'#80682c',茶:'#785434',紅:'#8c343c',桜:'#96486e'}},
 }
-const groups={face:'顔',hair:'髪',animal:'獣耳',outfit:'体・衣装',scene:'背景'}
+const groups={face:'顔',hair:'髪',animal:'獣',outfit:'体・衣装',scene:'背景'}
 const initial={
   body:0,outfit:0,cloth:'',hair:0,dye:fields.dye.palette.栗,eyes:0,iris:fields.iris.palette.翠,brow:0,mouth:0,
-  ears:1,fur:'',scene:0,tone:fields.tone.palette.紫,
+  ears:1,tail:1,fur:'',scene:0,tone:fields.tone.palette.紫,
 }
 let state={...initial}
 const part=key=>fields[key].options[state[key]][1]
@@ -113,12 +114,13 @@ function sigil(c){
 }
 
 async function layers(){
-  const outfit=`outfit-${part('outfit')}-${part('body')}`,ears=part('ears')
+  const outfit=`outfit-${part('outfit')}-${part('body')}`,ears=part('ears'),tail=part('tail'),fur=state.fur||state.dye
   const [,hair,back]=fields.hair.options[state.hair]
   return Promise.all([
+    tail && image(`tail-${tail}`),tail && tint(`tail-${tail}-dye`,fur),
     back && tint(`hair-${hair}-back`,state.dye),
     image(outfit),tint(outfit+'-dye',state.cloth||fields.outfit.options[state.outfit][2]),
-    ears && image(`ears-${ears}`),ears && tint(`ears-${ears}-dye`,state.fur||state.dye),
+    ears && image(`ears-${ears}`),ears && tint(`ears-${ears}-dye`,fur),
     image(ears?'head-animal':'head'),
     image('eyes-'+part('eyes')),tint('iris-'+part('eyes'),state.iris),
     image('mouth-'+part('mouth')),tint('brow-'+part('brow'),state.dye),tint(`hair-${hair}${ears && '-animal'}`,state.dye),
@@ -158,7 +160,7 @@ function show(){
     btn.setAttribute('aria-pressed',btn.value===String(state[key]))
   }
   for(const key in fields)if(fields[key].palette)$(key).querySelector('input').value=state[key]||'#808080'
-  $('fur').parentElement.hidden=!part('ears')
+  $('fur').parentElement.hidden=!part('ears') && !part('tail')
   $('tone').parentElement.hidden=part('scene')!=='sigil'
 }
 function choose(key,value){
@@ -224,6 +226,8 @@ $('reroll').onclick=()=>{
     // 背景の「なし」は枠なしの駒になるので、抽選では選ばない。
     if(!kept.includes(group))state[key]=options?pick([...options.keys()].filter(i=>key!=='scene' || options[i][1])):pick([...Object.values(palette),...(none?['']:[])])
   }
+  // 尾は獣耳と同じ獣にそろえる。
+  if(!kept.includes('animal'))state.tail=Math.max(0,fields.tail.options.findIndex(o=>o[1]===part('ears')))
   buildStatus('抽選前の姿に一度だけ戻せます。')
   draw()
 }

@@ -58,11 +58,9 @@
 22. 推薦ピンの試作は `node scripts/hollow_pin_proto/build.mjs` で `/_local/hollow_pin_proto/index.html` を作る（計画35 PR35-18）。本番のバンドルには入らない。
 23. ホロウの仕上げ（未踏の段の霧・50F のクリアと封鎖・右の列の状態の帯）の試作は `node scripts/hollow_finish_proto/build.mjs` で `/_local/hollow_finish_proto/index.html` を作る（計画35 PR35-19）。本番のバンドルには入らない。
 24. 核片と行商人（店・通常戦闘の後の核片・精鋭の報酬の見送り・地図の行商人のマス）の試作は `node scripts/hollow_shop_proto/build.mjs` で `/_local/hollow_shop_proto/index.html` を作る（計画35 §4.10）。本番のバンドルには入らない。
-25. 戦闘の盤面の試作（音源の試作が終わるまで残す。本番の仕様は E01）は `node scripts/battle_board_proto/build.mjs` で `/_local/battle_board_proto/index.html`（対決）と同じ場所の `declare.html`（矢印と手札の宣言、第7回）・`hand.html`（6対6の奥行きの陣形と手札、拡大と視点移動、人物へ寄るキャラ詳細、敵の矢印の切り替え、第15回）・`play.html`（第33回の特殊宣言（`?party=special`）・PvP表示（`?party=pvp`）・第37回の戦闘準備（`?party=prep`、GMとプレイヤーの入れ替え）・第31回の編成変化は `?party=shift`。第30回の陣形とボス戦は `?party=boss` は獣王単独、`?party=escort` は護衛付き、`?party=swarm` は4対10。`?tone=night` で夜色の手札。解決は第38回の複数ダイスの再生で、`?party=dice` が連撃の見本。第40回の攻撃の種類は `?party=arts`、遠隔のカメラは `?party=range`。第43回の緩急は「間」か `?pace=even` で均等と比べる。`?review=1` はラウンドの終わりに点検用の記録の窓を出す。仮の音は先に `python scripts/sound_lab/board/build.py` で書き出す）を作る。第33回の試遊はその後 `.venv\Scripts\python.exe scripts/battle_board_proto/serve.py` で `http://127.0.0.1:8773/` を開く。攻撃の絵は本番の `static/js/battle/duel/attacks.js` を読む。本番のバンドルには入らない。
-26. 間隔の段階（現行・8段階・8段階＋強弱）の試作は `node scripts/ui_spacing_proto/build.mjs` で `/_local/ui_spacing_proto/index.html` を作る（UI 基盤計画 §7.7）。本番のバンドルには入らない。
-27. 効果文を①②ごとに括る表示の試作は `node scripts/skill_effect_proto/build.mjs` で `/_local/skill_effect_proto/index.html` を作る（計画74）。本番のバンドルには入らない。
-28. GMとプレイヤーの戦闘準備の画面の試作は `node scripts/battle_prep_proto/build.mjs` で `/_local/battle_prep_proto/index.html` を作る（計画73 第47回）。陣形・駒・行動チャートの編集画面は本物のコードを組み込む。本番のバンドルには入らない。
-29. 戦闘の音の試聴は `python scripts/sound_lab/listen/serve.py` を動かして `http://127.0.0.1:8774/` で行う（計画55）。記録した1ラウンドを本番のコードで流し、`_local/sound_lab/plans/<案>/` の音と切り替える。本番のバンドルには入らない。
+25. 間隔の段階（現行・8段階・8段階＋強弱）の試作は `node scripts/ui_spacing_proto/build.mjs` で `/_local/ui_spacing_proto/index.html` を作る（UI 基盤計画 §7.7）。本番のバンドルには入らない。
+26. 効果文を①②ごとに括る表示の試作は `node scripts/skill_effect_proto/build.mjs` で `/_local/skill_effect_proto/index.html` を作る（計画74）。本番のバンドルには入らない。
+27. 戦闘の音の試聴は `python scripts/sound_lab/listen/serve.py` を動かして `http://127.0.0.1:8774/` で行う（計画55）。記録した1ラウンドを本番のコードで流し、`_local/sound_lab/plans/<案>/` の音と切り替える。本番のバンドルには入らない。
 
 ```bash
 # JS 編集後
