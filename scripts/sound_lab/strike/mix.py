@@ -78,6 +78,25 @@ class Layer:
         return x
 
 
+def measure(track, rate=1):
+    # 区間別の基準では99〜137コマが等速。残心に入った後の着地だけ0.9倍を考慮。
+    mix = np.zeros((HZ * 8, 2))
+    for frame, samples in track:
+        offset = frame - 99
+        if frame > 137 and rate == 1:
+            offset += (frame - 137) / 9
+        start = int(round(offset * 800 / rate))
+        mix[start:start+len(samples)] += samples
+    # 48 kHz用のBS.1770のK特性。瞬間ラウドネスの最大値で試聴の初期音量を合わせる。
+    weighted = signal.lfilter([1.53512486, -2.69169619, 1.19839281],
+                              [1, -1.69065929, .73248077], mix, axis=0)
+    weighted = signal.lfilter([1, -2, 1], [1, -1.99004745, .99007225], weighted, axis=0)
+    energy = np.cumsum((weighted ** 2).sum(axis=1))
+    length = int(.4 * HZ)
+    loudness = -.691 + 10 * np.log10(np.max(energy[length:] - energy[:-length]) / length)
+    return loudness, np.max(np.abs(mix))
+
+
 def design(bank, key, strong, omit='full'):
     rng = np.random.default_rng(8430 + ord(key) + strong)
     a, b, c = key == 'A', key == 'B', key == 'C'

@@ -4,7 +4,7 @@ import { Director } from './director.js';
 import { Choice, LIVE, MUTE } from './plans.js';
 
 const ROUNDS = ['arts', 'duels', 'long', 'wide'];
-// 1回の試聴で決める音は4つまで（計画55 §14.4）。組の名前 → 音の名前。飛ぶ音と命中は合わせて1つと数える。
+// 1回の試聴で決める音は4つまで（E01 §8.8）。組の名前 → 音の名前。飛ぶ音と命中は合わせて1つと数える。
 const TURNS = {};
 const USER = 'listener';
 const OPENING = 1900; // ROUND N を見せてから解決を始めるまで（ms）

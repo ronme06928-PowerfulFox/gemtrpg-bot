@@ -1,4 +1,4 @@
-"""攻撃の音を「A 石と鋼」の方向で作る（計画55 §14.9）。
+"""攻撃の音を「A 石と鋼」の方向で作る（E01 §8.8）。
 
 python scripts/sound_lab/attack/make.py    決まった音を static/audio/ へ書き出す
 
@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from bench import (  # noqa: E402
     BODY, Bench, C6, C7, F4, F6, HZ, Layer, fit, load_blessing, load_sources, fall, measure, publish, shimmer, soften, weight)
 from edges import sweep  # noqa: E402
-from magic import compose, refine  # noqa: E402
+from magic import circle as ring, gather  # noqa: E402
 from mix import design  # noqa: E402
 
 LOUD = -20  # 1つの攻撃を通した、聞こえる大きさの上限（LUFS-M）
@@ -60,8 +60,8 @@ def strong(bank):
 
 
 def circle(bank):
-    """魔法陣。§13 の3回目の版のまま。"""
-    return dict(refine(bank, 'blade', compose(bank, 'blade', True)))[75]
+    """魔法陣。"""
+    return gather(bank, ring(bank, np.random.default_rng(7213)))
 
 
 def spells(bank, blessing):
@@ -232,7 +232,7 @@ def decided(bank):
     """名前 → 大きさを揃えた波形。"""
     out = strong(bank)
     pairs = spells(bank, load_blessing()) | shots(bank)
-    # 遠隔の斬撃は、命中だけを後から作り直した（§14.14）。飛ぶ音の大きさが動かないよう、別々に揃える。
+    # 遠隔の斬撃は、命中だけを後から作り直した。飛ぶ音の大きさが動かないよう、別々に揃える。
     single = dict(zip(('slashFly', 'slashBolt'), pairs.pop('slash')))
     for name, (fly, bolt) in pairs.items():
         gain = level([(-FLY[name], fly), (0, bolt)])

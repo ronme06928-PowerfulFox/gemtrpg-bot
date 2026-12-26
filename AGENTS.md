@@ -60,7 +60,7 @@
 24. 核片と行商人（店・通常戦闘の後の核片・精鋭の報酬の見送り・地図の行商人のマス）の試作は `node scripts/hollow_shop_proto/build.mjs` で `/_local/hollow_shop_proto/index.html` を作る（計画35 §4.10）。本番のバンドルには入らない。
 25. 間隔の段階（現行・8段階・8段階＋強弱）の試作は `node scripts/ui_spacing_proto/build.mjs` で `/_local/ui_spacing_proto/index.html` を作る（UI 基盤計画 §7.7）。本番のバンドルには入らない。
 26. 効果文を①②ごとに括る表示の試作は `node scripts/skill_effect_proto/build.mjs` で `/_local/skill_effect_proto/index.html` を作る（計画74）。本番のバンドルには入らない。
-27. 戦闘の音の試聴は `python scripts/sound_lab/listen/serve.py` を動かして `http://127.0.0.1:8774/` で行う（計画55）。記録した1ラウンドを本番のコードで流し、`_local/sound_lab/plans/<案>/` の音と切り替える。本番のバンドルには入らない。
+27. 戦闘の音の試聴は `python scripts/sound_lab/listen/serve.py` を動かして `http://127.0.0.1:8774/` で行う（E01 §8.8）。記録した1ラウンドを本番のコードで流し、`_local/sound_lab/plans/<案>/` の音と切り替える。本番のバンドルには入らない。
 
 ```bash
 # JS 編集後

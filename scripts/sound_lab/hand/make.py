@@ -1,4 +1,4 @@
-"""手元の操作の音を、紙の札と小さな留め金で作る（計画55 §14.11）。
+"""手元の操作の音を、紙の札と小さな留め金で作る（E01 §8.8）。
 
 python scripts/sound_lab/hand/make.py    static/audio/ へ書き出す
 

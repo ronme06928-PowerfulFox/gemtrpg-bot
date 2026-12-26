@@ -1,6 +1,6 @@
 # 近接の斬撃と貫通
 
-[計画55 §14.13](../../../manuals/planned/55_Battle_Sound_Effects_Plan.md#sound-near) の、近接の斬撃と貫通の音（通常と強力）を作る所。
+[E01 §8.8](../../../manuals/implemented/E01_Visual_Battle_Architecture.md#battle-sound) の、近接の斬撃と貫通の音（通常と強力）を作る所。
 
 ```powershell
 python scripts/sound_lab/strike/restore.py

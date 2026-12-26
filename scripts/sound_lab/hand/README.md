@@ -1,6 +1,6 @@
 # 手元の操作の音
 
-[計画55 §14.11](../../../manuals/planned/55_Battle_Sound_Effects_Plan.md#sound-stage5) の、技を選ぶ・相手を決める・確定・取り消し・使えないの音を作る所。
+[E01 §8.8](../../../manuals/implemented/E01_Visual_Battle_Architecture.md#battle-sound) の、技を選ぶ・相手を決める・確定・取り消し・使えないの音を作る所。
 
 ```powershell
 python scripts/sound_lab/strike/restore.py

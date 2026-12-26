@@ -8,8 +8,7 @@ from scipy import signal
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE / 'direction'), str(HERE / 'strike')]
-from build import measure  # noqa: E402, F401
-from mix import HZ, Layer, band, load_sources, texture, weight  # noqa: E402, F401
+from mix import HZ, Layer, band, load_sources, measure, texture, weight  # noqa: E402, F401
 from render import (  # noqa: E402, F401
     BELL, BLADE, BODY, C5, C6, C7, F4, F5, F6, ROOT, STRIKE, draw as directions, fit, load_blessing, save)
 

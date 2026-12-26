@@ -1,4 +1,4 @@
-"""戦闘の音の試聴ページを配る（計画55 §14 段階0）。
+"""戦闘の音の試聴ページを配る（E01 §8.8）。
 
 python scripts/sound_lab/listen/serve.py
 

@@ -1,4 +1,4 @@
-"""支援・広域・登場・退場の音を、風と石で作る（計画55 §14.12）。
+"""支援・広域・登場・退場の音を、風と石で作る（E01 §8.8）。
 
 python scripts/sound_lab/rest/make.py    static/audio/ へ書き出す
 

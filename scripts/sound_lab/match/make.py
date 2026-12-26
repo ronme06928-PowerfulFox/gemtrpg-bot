@@ -1,4 +1,4 @@
-"""ダイスとマッチの音を「A 石と鋼」の方向で作る（計画55 §14.8）。
+"""ダイスとマッチの音を「A 石と鋼」の方向で作る（E01 §8.8）。
 
 python scripts/sound_lab/match/make.py    static/audio/ へ書き出す
 
@@ -78,7 +78,7 @@ def decided(bank):
     for i, (hz, level) in enumerate(((F5, .11), (C6, .1), (F6, .09), (C7, .06))):
         b.bell(x, hz, level, 3 + i * 9, 520 - i * 70, (-1)**i * .3)
     out['flash'] = [x.finish(b.rng, .1)]
-    # ROUND N。厚めの紙を、右から左へめくる（§14.16）。紙の張りを残すため、強弱も高い所もならさない。
+    # ROUND N。厚めの紙を、右から左へめくる。紙の張りを残すため、強弱も高い所もならさない。
     b, x = Bench(bank, 1801), Layer(1000)
     leaf = b.cut(449607, 12900, 860, 1, 200, 11000)
     leaf = np.tanh(leaf / np.max(np.abs(leaf)))

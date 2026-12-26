@@ -1,6 +1,6 @@
 # 1ラウンドを通した音量と間
 
-[計画55 §14.12](../../../manuals/planned/55_Battle_Sound_Effects_Plan.md#sound-stage6) の、全体の音量と緩急を測る所。
+[E01 §8.8](../../../manuals/implemented/E01_Visual_Battle_Architecture.md#battle-sound) の、全体の音量と緩急を測る所。
 
 ```powershell
 python scripts/sound_lab/whole/check.py

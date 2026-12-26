@@ -1,6 +1,6 @@
 # 節目の音
 
-[計画55 §14.10](../../../manuals/planned/55_Battle_Sound_Effects_Plan.md#sound-stage4) の、戦闘突入・全員の宣言が揃う・勝利・敗北の音を作る所。
+[E01 §8.8](../../../manuals/implemented/E01_Visual_Battle_Architecture.md#battle-sound) の、戦闘突入・全員の宣言が揃う・勝利・敗北の音を作る所。
 
 ```powershell
 python scripts/sound_lab/strike/restore.py

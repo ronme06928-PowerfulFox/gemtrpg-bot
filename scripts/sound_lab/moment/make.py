@@ -1,4 +1,4 @@
-"""節目の音を作る（計画55 §14.10）。
+"""節目の音を作る（E01 §8.8）。
 
 python scripts/sound_lab/moment/make.py    static/audio/ へ書き出す
 

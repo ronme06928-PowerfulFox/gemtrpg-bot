@@ -13,10 +13,9 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'scripts/sound_lab/strike'))
-from build import measure  # noqa: E402
 from edges import glint, pierce, slash, swell, sweep  # noqa: E402
 from magic import blade, circle, crystal, hammer, needle  # noqa: E402
-from mix import HZ, Layer, design, load_sources, texture, weight  # noqa: E402
+from mix import HZ, Layer, design, load_sources, measure, texture, weight  # noqa: E402
 
 OUT = ROOT / '_local/sound_lab/plans/仮の音'
 TARGET = -20
@@ -127,13 +126,13 @@ def merge(cues):
 def attacks(bank):
     """攻撃の種類ごとの組。組の中の大きさの差は、試聴した時のまま変えない。"""
     rng = np.random.default_rng(7213)
-    # 計画55 §12 の打撃B・貫通A（どちらも通常）。
+    # 打撃B・貫通A（どちらも通常）。
     (_, swing), (_, blow) = design(bank, 'B', False)
     (_, rush), (at, out) = pierce(bank, 'A', False)
     ring = glint(bank, 'pierce', 'A', False)
     relative = measure([(108, rush), (at, out)])[0] - measure([(at, ring)])[0]
     groups = [dict(swing=swing, blow=blow), dict(rush=rush, thrust=merge([(at, out), (at, ring * 10**((relative-14)/20))]))]
-    # §13 の遠隔魔法（修正版）。槌だけ飛ぶ音が二つに分かれている。
+    # 遠隔魔法（修正版）。槌だけ飛ぶ音が二つに分かれている。
     for name, render, split in [('slash', blade, 1), ('strike', hammer, 2), ('pierce', needle, 1)]:
         cues = render(bank, rng, True)
         groups.append({name + 'Fly': merge(cues[:split]), name + 'Bolt': merge(cues[split:])})
@@ -149,7 +148,7 @@ def fit(track):
 
 def build():
     bank = load_sources()
-    # 計画55 §12 の斬撃C（通常）。3つに分け、互いの大きさは変えない。
+    # 斬撃C（通常）。3つに分け、互いの大きさは変えない。
     track = swell(slash(bank, 'C', False))
     ring = glint(bank, 'slash', 'C', False)
     relative = measure(track)[0] - measure([(122, ring)])[0]

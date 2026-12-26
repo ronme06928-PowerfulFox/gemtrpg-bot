@@ -1,6 +1,6 @@
 # 攻撃の音
 
-[計画55 §14.9](../../../manuals/planned/55_Battle_Sound_Effects_Plan.md#sound-stage3) の、遠隔6種・近接の強力な打撃・とどめ・倒れる・走り寄りの音を作る所。
+[E01 §8.8](../../../manuals/implemented/E01_Visual_Battle_Architecture.md#battle-sound) の、遠隔6種・近接の強力な打撃・とどめ・倒れる・走り寄りの音を作る所。
 
 ```powershell
 python scripts/sound_lab/strike/restore.py
@@ -14,4 +14,4 @@ python scripts/sound_lab/attack/check.py
 - 魔法陣だけは、試写室の3回目の版をそのまま使う。
 - 飛ぶ音の長さは、盤面の飛ぶ時間に合わせる（`FLY`）。
 - 響きは乱数で作る。`Bench.skip` と使わない `sweep` は、選ばれなかった音の分を飛ばして、試聴した時と同じ響きに保つための物。
-- 1つの攻撃は、飛ぶ音と命中を通した大きさで揃える。間の強弱は変えない。遠隔の斬撃だけは、命中を後から作り直した（§14.14）ので別々に揃える。
+- 1つの攻撃は、飛ぶ音と命中を通した大きさで揃える。間の強弱は変えない。遠隔の斬撃だけは、命中を後から作り直したので別々に揃える。

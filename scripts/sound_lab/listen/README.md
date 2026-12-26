@@ -1,6 +1,6 @@
 # 戦闘の音の試聴ページ
 
-[計画55 §14](../../../manuals/planned/55_Battle_Sound_Effects_Plan.md) の、音の案を聴き比べる所。記録した1ラウンドを、本番の盤面・再生・音のコードで流す。DB にもアプリにもつながない。
+[E01 §8.8](../../../manuals/implemented/E01_Visual_Battle_Architecture.md#battle-sound) の、音の案を聴き比べる所。記録した1ラウンドを、本番の盤面・再生・音のコードで流す。DB にもアプリにもつながない。
 
 ```powershell
 python scripts/sound_lab/listen/serve.py
