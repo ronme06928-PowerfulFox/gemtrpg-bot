@@ -1,6 +1,6 @@
 # アプリ基盤の課題一覧
 
-更新日: 2026-12-10
+更新日: 2026-12-26
 
 入口・管理方針は[README](README.md)。状態の正はこの一覧とする。テーマ別計画に進捗表を複製しない。
 
@@ -42,7 +42,7 @@
 | OPS-RECOVERY-LOCAL | 高 | 完了 | 実SQLite・別プロセスで保存・終了・復元・失敗を検証して修正。全件1399 passed / 2 skipped、終了時の保存待ち0件を確認 | 実DB・別プロセスで保存と復元を確認し、失敗を保存成功扱いせず、本番との差を明記する | [検証手順](../../operations/persistence_recovery_runbook.md) |
 | SYNC-RESOLVE-CLOCK | 中 | 検証中 | 計画73の73-7で、サーバーが段の始まりからの経過時間（`elapsed_ms`）を配り、各端末は受け取った時刻から逆算して流す形にした。端末の時計のずれは位置に影響しない。手元の2台で途中参加・停止を確認済み、本番は未反映 | 時計のずれた端末でも、途中参加・再接続で今の段階に合流でき、通常の進行の開始を遅らせない | [B03](../../implemented/B03_SelectResolve_Spec.md)・[E01 §8.3](../../implemented/E01_Visual_Battle_Architecture.md#83-解決の再生計画73-73-773-8) |
 | REPO-UNUSED-EVENTS | 低 | 候補 | 2026-12-25　画面から呼ばれていない通信の受け口が残っている：`battle_round_request_start`・`battle_intent_change_skill`・`battle_intent_change_target`・`battle_resolve_confirm`・`debug_apply_buff`・`request_gm_grant_item`・`request_refresh_items`。戦闘画面の置き換えより前から | 使わない物は、検査とB02・B03の記述ごと消す。`battle_resolve_confirm` は通しの検査（`tests/test_battle_full_run.py`）が使っているので、先に `battle_resolve_start` へ替える | [B03](../../implemented/B03_SelectResolve_Spec.md) |
-| PERF-EXPLORATION-ENTRY | 中 | 候補 | 2026-12-25　立ち絵の位置がまだない人がいる部屋で探索へ切り替えると、`exploration_view.js` が描き直すたびに全員の初期位置を送り直し、サーバーも1件ずつ全員へ配る。8人で約100回の配信になり、負荷が重なると返事が5秒を超えた。計画73より前からの作り | 初期位置は1人につき1回だけ送り、8人でも配信が数回で済む。GMと持ち主の両方が開いていても結果が変わらない | [探索の画面](../../../static/js/exploration/exploration_view.js) |
+| PERF-EXPLORATION-ENTRY | 中 | 検証中 | 2026-12-26 に、位置のない全員分を1つの `request_place_tachies` で送り、サーバーは位置のない人の分だけを保存して1回で配信する形にした。新しい分がない送り直しでは配信しない。手元の8人・GMと持ち主の2画面で、切り替え1回の位置の送信は178→4回、全体の配信は179→2回（切り替えの1回と位置の1回）。本番は未反映 | 初期位置は1人につき1回だけ保存し、8人でも配信が数回で済む。GMと持ち主の両方が開いていても結果が変わらない | [E02「探索の立ち絵の位置」](../../implemented/E02_UI_Component_Specs.md#探索の立ち絵の位置) |
 | PERF-PAYLOAD | 高 | 検証中 | 2026-11-23 に全体の配信からログ履歴を外した（入室のときだけ送り、以後は `new_log`。リセットは `logs_cleared`）。手元の計測で `state_updated` は medium 120KB→17KB、stress 388KB→130KB、配信の全体 p50 は stress 51→35ms。本番での確認と、残りの内訳（キャラクターのバフ・スキル等）の調査が残る | 採用時は通信量の前後比較と、取りこぼし・再接続を含む同期検証が成功 | [前後比較](performance_and_hosting.md#全体の配信からログ履歴を外すperf-payload2026-11-23)・[E01 §4.2](../../implemented/E01_Visual_Battle_Architecture.md#42-状態同期フロー-visual_socketjs) |
 | PERF-RENDER | 高 | 候補 | 複数の状態購読・描画経路がある。重複更新と長い描画処理を調べる | 採用時は描画時間を比較し、盤面・宣言・矢印・ログ・解決表示が整合する | [性能計画](performance_and_hosting.md) |
 | OPS-RECONNECT | 高 | 検証中 | 2026-11-23 に調査し、案A（読み込み直しは残し、ルームへ自動で戻る）を実装。切断で「再接続しています…」を出して操作を止め、つながり直したら溜まった送信を捨てて読み込み直し、同じルームへ入り直す。ログイン切れはログインの画面へ。写しの DB で、通信の切断・サーバーの停止と再起動・戻る先のルームが無い場合を確認。本番での確認と、案B（読み込み直さず再入室）の要否は切断の頻度を見て判断 | 拒否・順序・重複・未確定操作を扱い、復帰確認が成功する | [再接続の調査](reliability_and_operations.md#再接続の調査2026-11-23ops-reconnect)・[E02 Part 18 §1](../../implemented/E02_UI_Component_Specs.md#1-画面と-url) |

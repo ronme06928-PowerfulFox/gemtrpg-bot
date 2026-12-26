@@ -67,6 +67,25 @@ def handle_update_exploration_bg(data):
     broadcast_log(room_name, "探索背景を変更しました。", 'system')
 
 
+@socketio.on('request_place_tachies')
+def handle_place_tachies(data):
+    """まだ位置のない人物にだけ、初期位置を付ける（E02「探索の立ち絵の位置」）。"""
+    room_name = data.get('room')
+    if not room_name:
+        return
+    if not is_sid_in_room(request.sid, room_name):
+        emit('error', {'message': 'Not in this room'}, to=request.sid)
+        return
+    placed = get_room_state(room_name)['exploration'].setdefault('tachie_locations', {})
+    missing = {char_id: loc for char_id, loc in data['locations'].items() if char_id not in placed}
+    # 送り直しと、GMと持ち主の重なりでは配信しない。配信すると、受けた画面がまた送り直して増え続ける。
+    if not missing:
+        return
+    placed.update(missing)
+    save_specific_room_state(room_name)
+    broadcast_state_update(room_name)
+
+
 @socketio.on('request_update_tachie_location')
 def handle_update_tachie_location(data):
     room_name = data.get('room')

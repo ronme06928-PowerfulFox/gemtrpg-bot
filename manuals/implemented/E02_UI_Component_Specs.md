@@ -885,6 +885,20 @@ UI-2a では、ひな形の夜色と金を `[data-theme="night"]` の `--ui-*`�
 - 探索判定はダイスと虫眼鏡。キャラ・図鑑・SE は戦闘と同じ原図を使う。額縁の「背景変更」は、戦闘・探索それぞれの盤面の背景変更ボタンにも使う。
 - キャラクターがいないときは簡易ステータス編集を押せない。窓の表示と SE の切替状態は戦闘と共通の表示規則を使う。パートを切り替えると、移動先のドックに戻り、SE の設定は引き継がれる。
 
+## 探索の立ち絵の位置
+
+実装元は `static/js/exploration/exploration_view.js` と `events/socket_exploration.py`。位置はルームの状態の `exploration.tachie_locations`（キャラクターの ID → `x`・`y`・`scale`・`last_move_ts`）に持つ。
+
+| イベント | 使う時 | サーバーの動き |
+| --- | --- | --- |
+| `request_place_tachies` | 配置済みで、まだ位置のない人物がいる時。画面が自動で送る | `locations`（ID → `x`・`y`・`scale`）のうち、位置のない人物の分だけを保存し、全員分を1回で配信する。新しい分がなければ保存も配信もしない |
+| `request_update_tachie_location` | GM が立ち絵を動かした時、位置を消す時（`remove`） | 1人分を保存して配信する。`ts` が今の位置より古い移動は無視する |
+
+- 初期位置は、送る人の画面の中央から少しずつずらした場所。送るのは GM と、位置のない人物の持ち主。どちらも、位置のない全員分を1つにまとめて送る。自分の分だけにすると、持ち主の数だけ配信が分かれるため。
+- 先に届いた位置が決まりになる。GM と持ち主が同時に送っても、保存の前に描き直して送り直しても、決まった位置や動かした後の位置は変わらない。
+- 画面は、送ったかどうかを覚えない。位置がなければまた送るので、後から配置した人物・入り直し・位置を消した後も、同じ仕組みで位置が付く。
+- 画面の通しの確認は、写しの DB でアプリを起動し、`python scripts/exploration_check.py --part entry` で行う。位置のない8人を連れた切り替え・後からの配置・位置の削除で、位置のための配信が1回ずつかを数える。
+
 ## 探索の判定（計画75 A1）
 
 実装元は `manager/exploration_check.py`、`events/socket_exploration.py`、`static/js/exploration/check_stage.js`（舞台の描画）・`check_board.js`（掲示と通信）・`check_window.js`（ドックの窓）、`exploration_check.css`。
@@ -932,7 +946,7 @@ UI-2a では、ひな形の夜色と金を `[data-theme="night"]` の `--ui-*`�
 - **目標の非公開**　GM 以外へ送る `check` から `difficulty` と、結果の `success` を除く。GM 以外の画面には「目標は非公開」とだけ出し、成否・冷や汗・光の粒も出さない。
 - 非公開の判定のログは、参加者向けの文を `message`、目標と成否の入った文を `gm_message` に持つ。GM へ送る時だけ `gm_message` を `message` に置き換え、ほかの人へは送らない（入室時の履歴も同じ）。
 - `/save_room` は `exploration_check` とログを上書きしない。参加者の画面には非公開の値が無いので、保存で失わせないため。
-- 画面の通しの確認は、写しの DB でアプリを起動し、`python scripts/exploration_check.py` で行う。GM と2人のプレイヤーの3つのブラウザーで、依頼から結果まで・全員判定・非公開・取り消し・入り直しを通す。
+- 画面の通しの確認は、写しの DB でアプリを起動し、`python scripts/exploration_check.py --part checks` で行う。GM と2人のプレイヤーの3つのブラウザーで、依頼から結果まで・全員判定・非公開・取り消し・入り直しを通す。
 
 # Part 18: メインメニューと画面の切り替え（計画62）
 
