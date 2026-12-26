@@ -95,6 +95,8 @@ def load_kind_into_memory(kind):
                for row in CatalogEntry.query.filter_by(kind=kind).order_by(CatalogEntry.entry_id).all()}
     memory.clear()
     memory.update(entries)
+    from manager.battle.skill_rules import forget_rules
+    forget_rules()
     if kind == "skill":
         from manager.battle.system_skills import ensure_system_skills_registered
         ensure_system_skills_registered()

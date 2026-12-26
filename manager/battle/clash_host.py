@@ -2,6 +2,7 @@
 
 1段の順序と1打の処理は、B03 §8.7を参照。
 """
+import copy
 from dataclasses import dataclass, field
 from typing import Callable, NamedTuple
 
@@ -29,6 +30,7 @@ from manager.room_manager import broadcast_log, collect_clash_logs
 
 FEAR, FISSURE, THORNS, TANGLE = "戦慄", "亀裂", "荊棘", "荊棘重絡"
 ENGINE_ROLES = {"attack": "attack", "defense": "guard", "evade": "evade"}
+VIEW_SOURCES = ("hp", "mp", "states", "params", "special_buffs", "SPassive")  # `read` が読む、キャラの項目
 COUNTER_STONE_ORIGIN = 8  # ギァン・バルフ「反撃の石」
 
 # テストの差し替えが効くように、core が呼び出しのたびに自分の関数を入れる。
@@ -145,6 +147,7 @@ class _Host:
         self.told = 0  # 解決記録へ書いた fired_effects の数
         self.before = [_snapshot_for_outcome(char) for char in (attacker, defender)]
         self.seen = {}
+        self.views = {}  # 人 → (ステータスの元, 読んだ値)
         self.log = Log()
 
     # ---- 1段の流れ ----
@@ -243,6 +246,15 @@ class _Host:
         return int(get_status_value(char, name) or 0)
 
     def view(self, char):
+        """今の値。ステータスの元が前と同じなら、前に読んだ値を返す。変化を探すため、全員分を何度も呼ぶ。"""
+        source = [char.get(key) for key in VIEW_SOURCES]
+        saved, view = self.views.get(char["id"], (None, None))
+        if source != saved:
+            view = self.read(char)
+            self.views[char["id"]] = copy.deepcopy(source), view
+        return dict(view)
+
+    def read(self, char):
         states = {row["name"]: row.get("value") for row in char.get("states") or [] if row.get("name")}
         names = [name for name in dict.fromkeys((*states, FISSURE, "FP", "MP")) if name != barrier.BARRIER]
         values = {name: self.get(char, name) for name in names}

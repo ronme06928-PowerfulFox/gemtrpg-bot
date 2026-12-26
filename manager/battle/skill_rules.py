@@ -1,25 +1,36 @@
+import copy
+
 from manager.skill_tag_names import Tag
-from manager.json_rule_v2 import extract_and_normalize_skill_rule_data, JsonRuleV2Error
+from manager.json_rule_v2 import extract_and_normalize_skill_rule_data, find_skill_rule_source
+
+_rules = {}  # 定義の文 → 整えた定義。中のバフ名は図鑑から引くので、図鑑を読み込んだら捨てる
 
 
-def _extract_rule_data_from_skill(skill_data, *, raise_on_error=False, strict=True):
+def forget_rules():
+    _rules.clear()
+
+
+def read_rule_data(skill_data, *, raise_on_error=False):
+    """スキルの定義を、読むだけのために返す。同じ文なら前の結果を使うので、返した物を書き換えない。"""
     try:
-        skill_id = ""
-        if isinstance(skill_data, dict):
-            skill_id = str(skill_data.get("id", "") or "").strip()
-        return extract_and_normalize_skill_rule_data(
-            skill_data,
-            skill_id=skill_id,
-            strict=strict,
-        )
-    except JsonRuleV2Error:
-        if raise_on_error:
-            raise
-        return {}
+        skill_id = str(skill_data.get("id") or "").strip() if isinstance(skill_data, dict) else ""
+        source, _ = find_skill_rule_source(skill_data) if isinstance(skill_data, dict) else (None, None)
+        text = source if isinstance(source, str) else None
+        if text in _rules:
+            return _rules[text]
+        rule = extract_and_normalize_skill_rule_data(skill_data, skill_id=skill_id, strict=True)
+        if text:
+            _rules[text] = rule
+        return rule
     except Exception:
         if raise_on_error:
             raise
         return {}
+
+
+def _extract_rule_data_from_skill(skill_data, *, raise_on_error=False):
+    """スキルの定義の写しを返す。効果の行は、バフとして状態に入ることがある。"""
+    return copy.deepcopy(read_rule_data(skill_data, raise_on_error=raise_on_error))
 
 
 def _extract_skill_cost_entries(skill_data):
@@ -47,7 +58,7 @@ def _skill_deals_damage(skill_data):
     if _resolve_skill_role(skill_data) in {'defense', 'evade'}:
         return False
 
-    rule_data = _extract_rule_data_from_skill(skill_data)
+    rule_data = read_rule_data(skill_data)
     if isinstance(rule_data, dict) and isinstance(rule_data.get('deals_damage'), bool):
         return bool(rule_data.get('deals_damage'))
 
@@ -62,7 +73,7 @@ def _collect_skill_tags(skill_data, rule_data=None):
     if not isinstance(skill_data, dict):
         return []
     if rule_data is None:
-        rule_data = _extract_rule_data_from_skill(skill_data)
+        rule_data = read_rule_data(skill_data)
     tags = []
     for source in (skill_data, rule_data):
         values = source.get('tags') if isinstance(source, dict) else None
@@ -80,7 +91,7 @@ def _resolve_skill_category(skill_data):
         value = skill_data.get(key)
         if isinstance(value, str) and value.strip():
             return value.strip()
-    rule_data = _extract_rule_data_from_skill(skill_data)
+    rule_data = read_rule_data(skill_data)
     if isinstance(rule_data, dict):
         for key in ('分類', 'カテゴリ', 'category', 'type', 'attribute'):
             value = rule_data.get(key)
@@ -115,7 +126,7 @@ def _normalize_target_scope(raw_value, default='enemy'):
 def _infer_target_scope_from_skill_data(skill_data):
     if not isinstance(skill_data, dict):
         return 'enemy'
-    rule_data = _extract_rule_data_from_skill(skill_data)
+    rule_data = read_rule_data(skill_data)
     candidates = [
         skill_data.get('target_scope'),
         skill_data.get('targetScope'),
@@ -155,7 +166,7 @@ _MASS_TYPES = {
 def _infer_mass_type_from_skill_data(skill_data):
     if not isinstance(skill_data, dict):
         return None
-    rule = _extract_rule_data_from_skill(skill_data)
+    rule = read_rule_data(skill_data)
     for keys in (('mass_type', 'target_type', 'targeting', 'targetType'),
                  ('距離', '射程', 'distance', '分類', 'カテゴリ', 'category', '対象', 'target')):
         for source in (skill_data, rule):

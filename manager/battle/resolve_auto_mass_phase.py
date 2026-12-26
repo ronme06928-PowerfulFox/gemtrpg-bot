@@ -47,8 +47,6 @@ class _MassPhase(ResolveSteps):
                               mass=mass, target=self.characters_by_id[target_id])
 
     def close(self):
-        from manager.battle.common_manager import build_select_resolve_state_payload
-
         self.battle_state['phase'] = 'resolve_single'
         resolve_random_intents(self.state, self.battle_state, self.intents)
         _build_resolve_queues(self.battle_state, intents_override=self.intents)
@@ -58,7 +56,3 @@ class _MassPhase(ResolveSteps):
                    'from': 'resolve_mass', 'to': 'resolve_single'}
         _log_battle_emit('battle_phase_changed', self.room, self.battle_id, changed)
         socketio.emit('battle_phase_changed', changed, to=self.room)
-        payload = build_select_resolve_state_payload(self.room, battle_id=self.battle_id)
-        if payload:
-            _log_battle_emit('battle_state_updated', self.room, self.battle_id, payload)
-            socketio.emit('battle_state_updated', payload, to=self.room)
