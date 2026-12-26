@@ -2,11 +2,11 @@ const $=id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
 const [WIDTH,HEIGHT]=[864,1152]
 
-// 選ぶ項目。options は選択肢の名前と素材の名前（衣装は元の色、背中へ下ろす髪は back、閉じた目は closed が続く）、palette は色。'' は元の色（獣の毛は髪の色）に従う。
+// 選ぶ項目。options は選択肢の名前と素材の名前（衣装は元の色と握った手、背中へ下ろす髪は back、閉じた目は closed、持ち物は握る点と傾きの度数が続く）、palette は色。'' は元の色（獣の毛は髪の色）に従う。
 const fields={
   body:{title:'体',group:'outfit',options:[['女性','female'],['男性','male']]},
   outfit:{title:'衣装',group:'outfit',options:[['魔術師','mage','#60406a'],['革鎧','leather','#425845'],
-    ['神官','priest','#276bd7'],['重鎧','armor','#813238'],['軽装','scout','#313c54']]},
+    ['神官','priest','#276bd7'],['重鎧','armor','#813238','armor'],['軽装','scout','#313c54','scout']]},
   cloth:{title:'衣装の色',group:'outfit',none:'元の色',palette:{紫:'#60406a',藍:'#34487e',青緑:'#2c6670',深緑:'#42603f',深紅:'#84303b',茶:'#74543a',墨:'#3d3f4b',生成り:'#c9bb9d'}},
   hair:{title:'髪型',group:'hair',options:[['ボブ','short-bob'],['ロング','long','back'],['ポニーテール','ponytail'],['ツインテール','twintails'],['ショート','short'],['無造作','medium']]},
   dye:{title:'髪の色',group:'hair',palette:{栗:'#b2593a',金:'#d9ab52',茶:'#76503b',黒:'#373c52',銀:'#b4bcce',紅:'#b33842',桜:'#dc8fa4',藤:'#8d76b8',青:'#4d74ac',緑:'#5a8a62'}},
@@ -17,14 +17,24 @@ const fields={
   ears:{title:'獣耳',group:'animal',options:[['なし',''],['狐','fox'],['猫','cat'],['犬','dog'],['兎','rabbit']]},
   tail:{title:'尾',group:'animal',options:[['なし',''],['狐','fox'],['猫','cat'],['犬','dog']]},
   fur:{title:'毛の色',group:'animal',none:'髪に合わせる',palette:{狐色:'#b45a30',茶:'#76503b',黒:'#373c52',灰:'#8d909c',白:'#e2dccf'}},
+  weapon:{title:'武器',group:'item',options:[['なし',''],['剣','sword',[110,564,14]],['杖','staff',[110,638,-3]],['槍','spear',[110,688,-4]],['弓','bow',[75,618,6]]]},
+  offhand:{title:'盾・魔導書',group:'item',options:[['なし',''],['盾','shield',[108,634,-4]],['魔導書','book',[60,618,-4]]]},
   scene:{title:'背景',group:'scene',options:[['紋章','sigil'],['遺跡','ruins'],['なし','']]},
   tone:{title:'紋章の色',group:'scene',palette:{紫:'#563a8c',青:'#465c96',青緑:'#346c70',緑:'#30684c',金:'#80682c',茶:'#785434',紅:'#8c343c',桜:'#96486e'}},
 }
-const groups={face:'顔',hair:'髪',animal:'獣',outfit:'体・衣装',scene:'背景'}
+const groups={face:'顔',hair:'髪',animal:'獣',outfit:'体・衣装',item:'持ち物',scene:'背景'}
 const initial={
   body:0,outfit:0,cloth:'',hair:0,dye:fields.dye.palette.栗,eyes:0,iris:fields.iris.palette.翠,brow:0,mouth:0,
-  ears:1,tail:1,fur:'',scene:0,tone:fields.tone.palette.紫,
+  ears:1,tail:1,fur:'',weapon:0,offhand:0,scene:0,tone:fields.tone.palette.紫,
 }
+// 衣装ごとの手の位置（親指と他の指のすき間の上端）。女性・男性の順で、画面左の手、画面右の手。
+const HANDS={
+  mage:[[253,722,612,722],[280,727,581,728]],leather:[[265,722,598,722],[281,727,580,728]],
+  priest:[[264,722,600,722],[283,728,580,728]],armor:[[262,722,601,722],[262,722,601,722]],
+  scout:[[266,726,598,728],[277,727,585,727]],
+}
+// 握った手に替えるときに消す、開いた手の範囲（画面左の手の位置から）。画面右の手は左右を逆にする。
+const CUT=[[-38,-24],[20,-24],[21,-15],[27,-13],[23,28],[14,40],[8,62],[-42,62]]
 let state={...initial}
 const part=key=>fields[key].options[state[key]][1]
 const closed=()=>fields.eyes.options[state.eyes][2]
@@ -114,17 +124,63 @@ function sigil(c){
   c.restore()
 }
 
+// 持ち物を握る手。side は画面左の手が 1、右の手が -1。盾は手を隠すので、開いた手のままでよい。
+function grip(key){
+  const [,item,hold]=fields[key].options[state[key]],left=key==='weapon'
+  if(!item)return
+  const [x,y]=HANDS[part('outfit')][state.body].slice(left?0:2)
+  return {item,hold,x,y,side:left?1:-1,hand:item!=='shield' && 'hand-'+(fields.outfit.options[state.outfit][3]??'bare')}
+}
+// 握った手に替えるために、開いた手を消した衣装。
+function cut(cloth,grips){
+  const layer=new OffscreenCanvas(WIDTH,HEIGHT),c=layer.getContext('2d')
+  for(const im of cloth)c.drawImage(im,0,0)
+  c.globalCompositeOperation='destination-out'
+  for(const {x,y,side} of grips){
+    c.beginPath()
+    for(const [dx,dy] of CUT)c.lineTo(x+side*dx,y+dy)
+    c.fill()
+  }
+  return layer
+}
+// 手のひら、持ち物、指の順に重ねる。手は少し上げて袖口に重ね、手首の曲がりを見せない。
+async function held({item,hold:[gx,gy,tilt],x,y,side,hand}){
+  const [thing,palm,fingers]=await Promise.all([image('item-'+item),...hand?[image(hand+'-back'),image(hand)]:[]])
+  const layer=new OffscreenCanvas(WIDTH,HEIGHT),c=layer.getContext('2d')
+  const put=(im,draw)=>{
+    if(!im)return
+    c.save()
+    c.translate(x-side*4,y-10)
+    draw()
+    c.restore()
+  }
+  const fist=im=>put(im,()=>{
+    c.scale(side,1)
+    c.drawImage(im,-60,-60)
+  })
+  fist(palm)
+  put(thing,()=>{
+    c.rotate(tilt*Math.PI/180)
+    c.drawImage(thing,-gx,-gy)
+  })
+  fist(fingers)
+  return layer
+}
+
 async function layers(){
   const outfit=`outfit-${part('outfit')}-${part('body')}`,ears=part('ears'),tail=part('tail'),fur=state.fur||state.dye
+  const cloth=await Promise.all([image(outfit),tint(outfit+'-dye',state.cloth||fields.outfit.options[state.outfit][2])])
+  const grips=['weapon','offhand'].map(grip).filter(Boolean),fists=grips.filter(g=>g.hand)
   const [,hair,back]=fields.hair.options[state.hair]
   return Promise.all([
     tail && image(`tail-${tail}`),tail && tint(`tail-${tail}-dye`,fur),
     back && tint(`hair-${hair}-back`,state.dye),
-    image(outfit),tint(outfit+'-dye',state.cloth||fields.outfit.options[state.outfit][2]),
+    ...fists.length?[cut(cloth,fists)]:cloth,
     ears && image(`ears-${ears}`),ears && tint(`ears-${ears}-dye`,fur),
     image(ears?'head-animal':'head'),
     image('eyes-'+part('eyes')),!closed() && tint('iris-'+part('eyes'),state.iris),
     image('mouth-'+part('mouth')),tint('brow-'+part('brow'),state.dye),tint(`hair-${hair}${ears && '-animal'}`,state.dye),
+    ...grips.map(held),
   ])
 }
 

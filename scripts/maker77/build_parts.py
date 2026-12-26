@@ -43,6 +43,12 @@ TAILS = {
     "cat": (.6, [(485, 666), (529, 665), (553, 658), (575, 645), (595, 616)], [(485, 690), (529, 688), (558, 681), (580, 670), (600, 650)]),
     "dog": (.6, [(485, 632), (523, 636), (547, 641), (575, 638), (597, 630)], [(485, 690), (532, 705), (552, 719), (563, 718), (590, 720), (609, 722)]),
 }
+# 持ち物。人物の横（x 210 より左）に描いてある。
+ITEMS = ("sword", "staff", "spear", "bow", "shield", "book")
+# 握った手と、柄の奥に見える手のひらの色。素手・籠手・指なし手袋。
+HANDS = {"bare": (214, 160, 130), "armor": (52, 50, 58), "scout": (80, 50, 35)}
+# 原画での手の範囲。上の腕は使わない。
+HAND = [(250, 910), (250, 640), (280, 603), (308, 570), (338, 543), (366, 527), (480, 558), (515, 546), (540, 531), (575, 534), (612, 565), (612, 910)]
 CARD = (840, 1200)
 LINE = np.array([33., 25., 18.])
 ALL = np.ones((3, 3))
@@ -306,6 +312,40 @@ def build_tail(name, base):
     save_fur(f"tail-{name}", rgb, (total > .05) & (rgb[..., 0] - rgb[..., 2] > 12) & (rgb[..., 2] < rgb[..., 0] * pale), total)
 
 
+def build_item(name):
+    rgb, alpha = key(load(f"item-{name}")[:, :210])
+    if name == "bow":   # 弦は細くて緑と一緒に抜けるので、同じ位置に引き直す。
+        for half, colour in ((3, LINE), (1, (236, 226, 200))):
+            rgb[378:863, 149 - half:150 + half], alpha[378:863, 149 - half:150 + half] = colour, 1
+    save(f"item-{name}", rgb, alpha * big(alpha > .02, 400))
+
+
+def build_hand(name):
+    """桃色の棒を握った手から、棒と腕を除く。原画は6倍の大きさで、(432, 708) が部品の中央になる。"""
+    a = load(f"hand-{name}")
+    rgb, alpha = key(a)
+    area = Image.new("L", (864, 1152))
+    ImageDraw.Draw(area).polygon(HAND, fill=1)
+    rows, columns = np.indices(alpha.shape)
+    pole = (a[..., 0] > a[..., 1] + 90) & (a[..., 2] > a[..., 1] + 60)
+    # 棒の左右の縁の線も除く。
+    pole |= (columns > 362) & (columns < 385) & (rows < 598) | (columns > 480) & (columns < 503) & (rows < 556)
+    pole |= (columns > 355) & (columns < 510) & (rows > 899)
+    cover = alpha * (np.asarray(area) > 0) * ~ndimage.binary_dilation(pole, ALL, iterations=2)
+    cover *= big(ndimage.binary_opening(cover > .5, ALL, iterations=3), 5000) | (cover > .5) & (rows > 600)
+    # 人差し指より上の手のひらは柄の奥に回し、指の上端に線を引く。
+    palm = cover * (rows < np.interp(columns, [280, 340, 385], [616, 602, 604])) * (columns < 390)
+    edge = Image.new("L", (864, 1152))
+    ImageDraw.Draw(edge).line([(284, 618), (310, 606), (340, 602), (384, 604)], fill=1, width=13, joint="curve")
+    edge = np.asarray(edge) > 0
+    hole = (columns > 350) & (columns < 505) & (rows > 545) & (rows < 640) & (palm < .5)
+    front = np.where(edge[..., None], LINE, rgb), np.maximum(cover - palm, edge)
+    behind = np.where(hole[..., None], np.array(HANDS[name], float), rgb), np.maximum(palm, hole)
+    for part, (colour, solid) in ((f"hand-{name}", front), (f"hand-{name}-back", behind)):
+        layer = np.dstack([colour * solid[..., None], solid])[348:1068, 72:792].reshape(120, 6, 120, 6, 4).mean((1, 3))
+        save(part, layer[..., :3] / np.maximum(layer[..., 3:], .01), layer[..., 3])
+
+
 def build_scene():
     im = Image.open(SCENE).convert("RGB")
     scale = max(CARD[0] / im.width, CARD[1] / im.height)
@@ -327,6 +367,8 @@ def build():
     jobs += [(build_outfit, name, body) for name in OUTFITS for body in ("female", "male")]
     jobs += [(build_ears, name, load("base-female")) for name in EARS]
     jobs += [(build_tail, name, base) for name in TAILS]
+    jobs += [(build_item, name) for name in ITEMS]
+    jobs += [(build_hand, name) for name in HANDS]
     with ProcessPoolExecutor(4) as pool:
         for done in [pool.submit(*job) for job in jobs]:
             done.result()

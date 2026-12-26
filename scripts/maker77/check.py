@@ -24,6 +24,11 @@ def check_files():
     for path in (FOLDER / "parts").glob("tail-*[!e].webp"):
         solid = np.asarray(Image.open(path))[..., 3] > 128
         assert ndimage.label(solid)[1] == 1 and np.where(solid.any(0))[0][0] < 505, path.name
+    # 持ち物は1つにつながり、弓の弦も切れていない。
+    for path in (FOLDER / "parts").glob("item-*.webp"):
+        solid = np.asarray(Image.open(path))[..., 3] > 128
+        assert ndimage.label(solid, np.ones((3, 3)))[1] == 1, path.name
+        assert path.stem != "item-bow" or solid[380:860, 149].all()
     # 開いた口は、中まで塗られている。
     for name in ("smile", "surprise", "anger"):
         assert np.asarray(Image.open(FOLDER / f"parts/mouth-{name}.webp"))[352:368, 426:438, 3].min() == 255, name
@@ -40,7 +45,7 @@ def check_embedded(page):
 
     失敗の理由は保存ボタンの隣に出し、ボタンはいつも見える所に置く。"""
     result = page.evaluate("""async () => {
-      const given = {format: 'maker77', parts: {...initial, body: 1, outfit: 1, scene: 2}, locks: [true, false, true, false, true]}
+      const given = {format: 'maker77', parts: {...initial, body: 1, outfit: 1, scene: 2}, locks: [true, false, true, false, true, false]}
       const frame = document.createElement('iframe')
       const got = []
       let finish, refuse
@@ -105,6 +110,8 @@ def check_parts(page):
     wanted = page.evaluate("""() => {
       const names = key => fields[key].options.map(o => o[1]).filter(Boolean), out = ['head', 'head-animal', 'scene-ruins']
       for (const o of names('outfit')) for (const b of names('body')) out.push(`outfit-${o}-${b}`, `outfit-${o}-${b}-dye`)
+      for (const o of fields.outfit.options) for (const end of ['', '-back']) { const n = 'hand-' + (o[3] ?? 'bare') + end; if (!out.includes(n)) out.push(n) }
+      for (const key of ['weapon', 'offhand']) for (const n of names(key)) out.push('item-' + n)
       for (const key of ['ears', 'tail']) for (const n of names(key)) out.push(`${key}-${n}`, `${key}-${n}-dye`)
       for (const [, e, closed] of fields.eyes.options) out.push('eyes-' + e, ...closed ? [] : ['iris-' + e])
       for (const h of names('hair')) out.push(`hair-${h}-animal`)
@@ -170,6 +177,46 @@ def check_men_outfits(page):
     check_combinations(page, 1, False)
 
 
+def check_items(page):
+    """どの衣装でも、握った指が持ち物の手前に出て、柄は手の上下に続く。盾は手を隠す。顔は隠さず、枠からもはみ出さない。"""
+    bad = page.evaluate("""async () => {
+      const bad = [], kept = state
+      for (const body of [0, 1]) for (const outfit of fields.outfit.options.keys()) {
+        const shot = async (key, i) => { state = {...initial, body, outfit, hair: 3, ears: 0, tail: 0, scene: 2, [key]: i}; await draw(); return ctx.getImageData(0, 0, 840, 1200).data }
+        const empty = await shot('weapon', 0)
+        for (const key of ['weapon', 'offhand']) for (const i of fields[key].options.keys()) if (i) {
+          const now = await shot(key, i), name = fields[key].options[i][1], say = text => bad.push([text, name, body, outfit].join(' '))
+          const [x, y] = HANDS[part('outfit')][body].slice(key === 'weapon' ? 0 : 2), side = key === 'weapon' ? 1 : -1, [hx, hy] = [x - 12, y + 34]
+          const count = (x0, x1, y0, y1, test) => { let n = 0; for (let b = y0; b < y1; b++) for (let a = x0; a < x1; a++) n += test((b * 840 + a) * 4, a, b); return n }
+          const differ = (p, q, k, j = k) => Math.abs(p[k] - q[j]) + Math.abs(p[k + 1] - q[j + 1]) + Math.abs(p[k + 2] - q[j + 2]) + Math.abs(p[k + 3] - q[j + 3]) > 40
+          const moved = k => differ(now, empty, k)
+          if (count(0, 840, 0, 1200, moved) < 4000) say('持ち物が見えない')
+          // 杖と槍の先は、一番広がる髪でも隠れない。
+          if ((name === 'staff' || name === 'spear') && count(120, 330, 200, 460, moved) < 6000) say('先が隠れる')
+          if (name === 'shield') { if (count(hx - 34, hx + 34, hy - 30, hy + 45, k => empty[k + 3] > 200 && !moved(k)) > 200) say('盾が手を隠していない') }
+          else {
+            // 握った指が一番手前にあり、開いていた手の指先は残らない。
+            const c = new OffscreenCanvas(120, 120).getContext('2d'), [left, top] = [hx - side * 4 - 60, hy - 10 - 60]
+            c.drawImage(await image(grip(key).hand), side / 2, 0)
+            const fist = c.getImageData(0, 0, 120, 120).data
+            const covered = count(left, left + 120, top, top + 120, (k, a, b) => { const j = ((b - top) * 120 + (side > 0 ? a - left : 119 - a + left)) * 4; return fist[j + 3] === 255 && differ(now, fist, k, j) })
+            if (covered > 150) say('指が隠れている ' + covered)
+            const tips = count(hx - 34, hx + 34, hy + 28, hy + 56, (k, a) => side * (a - hx) < 0 && empty[k + 3] > 200 && !moved(k))
+            if (tips > 60) say('開いた手が残っている ' + tips)
+            // 柄は、手の上でも下でも切れずに続く。革鎧の袖は柄と同じ茶色で、見分けられない。
+            if (name === 'staff' || name === 'spear') for (const b of [...part('outfit') === 'leather' ? [] : [hy - 70, hy - 56, hy - 44], hy + 28, hy + 42, hy + 60]) if (count(hx - 26, hx + 20, b, b + 1, moved) < 12) say('柄が切れている ' + (b - hy))
+          }
+          if (count(330, 510, 200, 420, moved) > 60) say('顔に重なる')
+          if (count(0, 3, 0, 1200, moved) + count(837, 840, 0, 1200, moved) + count(0, 840, 1195, 1200, moved)) say('枠からはみ出す')
+        }
+      }
+      state = kept
+      await draw()
+      return bad
+    }""")
+    assert not bad, "\n".join(bad)
+
+
 def check_long_hair(page):
     """背中側の髪は衣装の奥、胸の前の毛束は手前に出る。"""
     bad = page.evaluate("""async () => {
@@ -215,7 +262,7 @@ def check_editor(page):
     with page.expect_download() as download:
         page.locator("#exportBuild").click()
     data = json.loads(download.value.path().read_text(encoding="utf-8"))
-    assert data["parts"] == before and data["locks"] == [False, True, False, False, False]
+    assert data["parts"] == before and data["locks"] == [False, True, False, False, False, False]
     page.locator("#reset").click()
     assert page.evaluate("JSON.stringify(state) === JSON.stringify(initial)") and page.locator("#locks :checked").count() == 0
 
@@ -304,7 +351,7 @@ def run(steps):
 def check():
     """時間のかかる組み合わせの検査は、男女と衣装で分けてほかの検査と並行で走らせる。"""
     check_files()
-    groups = [[check_women], [check_women_outfits], [check_men], [check_men_outfits], [check_parts, check_long_hair, check_editor, check_embedded, check_screen]]
+    groups = [[check_women], [check_women_outfits], [check_men], [check_men_outfits], [check_parts, check_items, check_long_hair, check_editor, check_embedded, check_screen]]
     with ProcessPoolExecutor(len(groups)) as pool:
         list(pool.map(run, groups))
 
