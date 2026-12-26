@@ -18,7 +18,7 @@ const fields={
   tail:{title:'尾',group:'animal',options:[['なし',''],['狐','fox'],['猫','cat'],['犬','dog']]},
   fur:{title:'毛の色',group:'animal',none:'髪に合わせる',palette:{狐色:'#b45a30',茶:'#76503b',黒:'#373c52',灰:'#8d909c',白:'#e2dccf'}},
   weapon:{title:'武器',group:'item',options:[['なし',''],['剣','sword',[110,564,14]],['杖','staff',[110,638,-3]],['槍','spear',[110,688,-4]],['弓','bow',[75,618,6]]]},
-  offhand:{title:'盾・魔導書',group:'item',options:[['なし',''],['盾','shield',[108,634,-4]],['魔導書','book',[60,618,-4]]]},
+  offhand:{title:'盾・魔導書',group:'item',options:[['なし',''],['盾','shield',[108,634,-4]],['魔導書','book',[60,8,3]]]},
   scene:{title:'背景',group:'scene',options:[['紋章','sigil'],['遺跡','ruins'],['なし','']]},
   tone:{title:'紋章の色',group:'scene',palette:{紫:'#563a8c',青:'#465c96',青緑:'#346c70',緑:'#30684c',金:'#80682c',茶:'#785434',紅:'#8c343c',桜:'#96486e'}},
 }
@@ -33,6 +33,8 @@ const HANDS={
   priest:[[264,722,600,722],[283,728,580,728]],armor:[[262,722,601,722],[262,722,601,722]],
   scout:[[266,726,598,728],[277,727,585,727]],
 }
+// 魔導書を下げる腰帯の上端の高さ。
+const BELT={mage:593,leather:610,priest:598,armor:609,scout:621}
 // 握った手に替えるときに消す、開いた手の範囲（画面左の手の位置から）。画面右の手は左右を逆にする。
 const CUT=[[-38,-24],[20,-24],[21,-15],[27,-13],[23,28],[14,40],[8,62],[-42,62]]
 let state={...initial}
@@ -124,12 +126,14 @@ function sigil(c){
   c.restore()
 }
 
-// 持ち物を握る手。side は画面左の手が 1、右の手が -1。盾は手を隠すので、開いた手のままでよい。
+// 持ち物を置く所 at と、握る手。side は画面左の手が 1、右の手が -1。盾は手を隠し、魔導書は腰に下げるので、開いた手のままでよい。
 function grip(key){
   const [,item,hold]=fields[key].options[state[key]],left=key==='weapon'
   if(!item)return
+  if(item==='book')return {item,hold,at:[493,BELT[part('outfit')]]}
   const [x,y]=HANDS[part('outfit')][state.body].slice(left?0:2)
-  return {item,hold,x,y,side:left?1:-1,hand:item!=='shield' && 'hand-'+(fields.outfit.options[state.outfit][3]??'bare')}
+  const side=left?1:-1
+  return {item,hold,at:[x-side*4,y-10],x,y,side,hand:item!=='shield' && 'hand-'+(fields.outfit.options[state.outfit][3]??'bare')}
 }
 // 握った手に替えるために、開いた手を消した衣装。
 function cut(cloth,grips){
@@ -144,13 +148,13 @@ function cut(cloth,grips){
   return layer
 }
 // 手のひら、持ち物、指の順に重ねる。手は少し上げて袖口に重ね、手首の曲がりを見せない。
-async function held({item,hold:[gx,gy,tilt],x,y,side,hand}){
+async function held({item,hold:[gx,gy,tilt],at,side,hand}){
   const [thing,palm,fingers]=await Promise.all([image('item-'+item),...hand?[image(hand+'-back'),image(hand)]:[]])
   const layer=new OffscreenCanvas(WIDTH,HEIGHT),c=layer.getContext('2d')
   const put=(im,draw)=>{
     if(!im)return
     c.save()
-    c.translate(x-side*4,y-10)
+    c.translate(...at)
     draw()
     c.restore()
   }

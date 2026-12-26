@@ -178,7 +178,7 @@ def check_men_outfits(page):
 
 
 def check_items(page):
-    """どの衣装でも、握った指が持ち物の手前に出て、柄は手の上下に続く。盾は手を隠す。顔は隠さず、枠からもはみ出さない。"""
+    """どの衣装でも、握った指が持ち物の手前に出て、柄は手の上下に続く。盾は手を隠し、魔導書は腰帯に下がる。顔は隠さず、枠からもはみ出さない。"""
     bad = page.evaluate("""async () => {
       const bad = [], kept = state
       for (const body of [0, 1]) for (const outfit of fields.outfit.options.keys()) {
@@ -194,6 +194,12 @@ def check_items(page):
           // 杖と槍の先は、一番広がる髪でも隠れない。
           if ((name === 'staff' || name === 'spear') && count(120, 330, 200, 460, moved) < 6000) say('先が隠れる')
           if (name === 'shield') { if (count(hx - 34, hx + 34, hy - 30, hy + 45, k => empty[k + 3] > 200 && !moved(k)) > 200) say('盾が手を隠していない') }
+          else if (name === 'book') {
+            // 魔導書は腰帯から下がり、腕と手には重ならない。
+            if (count(hx - 20, 840, 0, 1200, moved)) say('本が手に重なる')
+            const belt = BELT[part('outfit')] + 34
+            if (count(440, 520, belt - 14, belt - 6, moved) || count(440, 520, belt + 4, belt + 24, moved) < 200) say('腰帯に掛かっていない')
+          }
           else {
             // 握った指が一番手前にあり、開いていた手の指先は残らない。
             const c = new OffscreenCanvas(120, 120).getContext('2d'), [left, top] = [hx - side * 4 - 60, hy - 10 - 60]

@@ -312,12 +312,38 @@ def build_tail(name, base):
     save_fur(f"tail-{name}", rgb, (total > .05) & (rgb[..., 0] - rgb[..., 2] > 12) & (rgb[..., 2] < rgb[..., 0] * pale), total)
 
 
+def hang_book(rgb, alpha):
+    """本を少し小さくし、腰帯から下げる革帯を2本回す。(60, 8) が腰帯の上端に来る。"""
+    size, ink = 8, tuple(LINE.astype(int))
+    pixels = np.dstack([rgb, alpha * 255]).round().astype("uint8")[536:704, 44:178]
+    book = Image.fromarray(pixels, "RGBA").resize((round(134 * .76 * size), round(168 * .76 * size)), Image.LANCZOS)
+    out = Image.new("RGBA", (120 * size, 184 * size))
+    left, top = 60 * size - book.width // 2, 46 * size
+    out.alpha_composite(book, (left, top))
+    d = ImageDraw.Draw(out)
+
+    def box(x0, y0, x1, y1, colour, line=1.4):
+        d.rounded_rectangle([round(v * size) for v in (x0 - line, y0 - line, x1 + line, y1 + line)], 3 * size, fill=ink)
+        d.rounded_rectangle([round(v * size) for v in (x0 + line, y0 + line, x1 - line, y1 - line)], 2 * size, fill=colour)
+
+    for x in (33, 79):   # 宝石の左右
+        box(x - 5, 7, x + 5, 46 + 124, (122, 80, 52))
+        d.rectangle([round(v * size) for v in (x + 1, 10, x + 3.4, 167)], fill=(92, 58, 38))
+        box(x - 7.5, 56, x + 7.5, 67, (222, 178, 96))
+        box(x - 2.5, 60, x + 2.5, 63, (92, 58, 38), .6)
+    out = np.asarray(out.resize((120, 184), Image.LANCZOS)).astype(float)
+    return out[..., :3], out[..., 3] / 255
+
+
 def build_item(name):
     rgb, alpha = key(load(f"item-{name}")[:, :210])
     if name == "bow":   # 弦は細くて緑と一緒に抜けるので、同じ位置に引き直す。
         for half, colour in ((3, LINE), (1, (236, 226, 200))):
             rgb[378:863, 149 - half:150 + half], alpha[378:863, 149 - half:150 + half] = colour, 1
-    save(f"item-{name}", rgb, alpha * big(alpha > .02, 400))
+    alpha = alpha * big(alpha > .02, 400)
+    if name == "book":
+        rgb, alpha = hang_book(rgb, alpha)
+    save(f"item-{name}", rgb, alpha)
 
 
 def build_hand(name):
