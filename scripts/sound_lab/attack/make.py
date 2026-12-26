@@ -11,7 +11,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from bench import (  # noqa: E402
-    BLADE, BODY, Bench, C6, C7, F4, F6, HZ, Layer, fit, load_blessing, load_sources, fall, measure, publish, shimmer, soften, weight)
+    BODY, Bench, C6, C7, F4, F6, HZ, Layer, fit, load_blessing, load_sources, fall, measure, publish, shimmer, soften, weight)
 from edges import sweep  # noqa: E402
 from magic import compose, refine  # noqa: E402
 from mix import design  # noqa: E402
@@ -136,6 +136,26 @@ def tear(bank):
     return soften(x.finish(b.rng, .05))
 
 
+def lance(bank):
+    """遠隔の貫通。近接（../near/）と同じく風を主役にし、直前に鋭く迫って刺さる。飛ぶ音, 命中。"""
+    b = Bench(bank, 1801)
+    x = Layer(at(FLY['pierce']) + 14)
+    air = sweep(x, b.rng, 420, 1700, 1.4, 270)
+    x.add(air * np.linspace(0, 1, len(air))**3, .5, 184, .05, 30, 10)
+    x.add(b.cut(683101, 168, 120, .95, 260, 2185)[::-1], .34, 336, .1, 80, 12)
+    fly = x.finish(b.rng)
+    x = Layer(300)
+    x.add(b.cut(707339, 195, 48, .3, 450, 1900), .26, 0, .1, .4, 33)
+    x.add(b.cut(727551, 310, 80, 1.05, 220, 1300), .38, 0, .05, 1, 56)
+    x.add(b.cut(788532, 236, 130, .29, 320, 2000), .16, 0, .04, .5, 100)
+    x.add(b.cut(495390, 160, 90, .7, 120, 1100), .3, 6, .05, 2, 60)
+    x.add(b.cut(683101, 195, 90, 1.3, 330, 1900), .42, 2, .35, 6, 60)
+    x.add(sweep(x, b.rng, 1400, 440, 1.5, 80), .6, 0, .2, 3, 56)
+    x.add(sweep(x, b.rng, 1200, 360, 1.8, 100), .48, 10, .55, 7, 76)
+    x.add(weight(x.t, 132, .024), .22, 0)
+    return soften(fly), soften(x.finish(b.rng, .03))
+
+
 def shots(bank):
     """遠隔の物理。飛んでくる鉄の動きを、そのまま聞かせる。名前 → 飛ぶ音, 命中。"""
     b, out = Bench(bank, 1491), {}
@@ -167,20 +187,7 @@ def shots(bank):
     x.add(weight(x.t, 70, .07), .44, 0)
     x.add(b.cut(576107, 669, 220, .8, 260, 2600), .1, 150, .25, 8, 150)
     out['strike'] = (fly, x.finish(b.rng, .06))
-    # 貫通。放つ音はなく、直前に鋭く迫る。
-    x = Layer(at(FLY['pierce']) + 14)
-    air = sweep(x, b.rng, 900, 2900, 1.25, 270)
-    x.add(air * np.linspace(0, 1, len(air))**3, .5, 184, .05, 30, 10)
-    x.add(b.cut(683101, 168, 120, 1.5, 500, 4000)[::-1], .34, 336, .1, 80, 12)
-    fly = x.finish(b.rng)
-    x = Layer(300)
-    x.add(b.cut(788532, 236, 170, C7 / BLADE, 800, 3400), .4, 0, .05, .4, 140)
-    x.add(b.cut(707339, 195, 50, .66, 1000, 4800), .4, 0, .1, .4, 34)
-    x.add(b.cut(727551, 310, 90, 1, 220, 1300), .5, 0, .05, 1, 66)
-    x.add(b.cut(495390, 160, 90, .7, 120, 1100), .34, 6, .05, 2, 60)
-    x.add(b.cut(683101, 195, 90, 1.6, 480, 3600), .3, 8, .5, 8, 60)
-    x.add(weight(x.t, 132, .024), .24, 0)
-    out['pierce'] = (fly, x.finish(b.rng, .03))
+    out['pierce'] = lance(bank)
     return out
 
 
