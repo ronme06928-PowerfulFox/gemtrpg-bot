@@ -1,5 +1,5 @@
 // 「1ラウンドの流れ」の時間割。絵コンテ（storyboard-v4.md）の順に、画面の動き・声・間を並べる。
-// 一拍は「画面が変わる→落ち着く→話す→余韻」。間の考え方は計画54 §3「間の設計」。
+// 一拍は「画面が変わる→落ち着く→話す→余韻」。間の考え方はF01 Part 14「間の設計」。
 const REST = { settle: .4, talk: .6, notice: 1.5, topic: 1.2, scene: 1 };
 const FADE = .3, PAN = .8;
 export const OPENING = 2.6, CREDITS = 5;
