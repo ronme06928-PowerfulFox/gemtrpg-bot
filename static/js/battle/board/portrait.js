@@ -71,6 +71,8 @@ async function inspect(url, tools) {
         const sample = tools.read(img);
         const box = transparentEdge(sample.pixels, sample.w, sample.h)
             && opaqueBounds(sample.pixels, sample.w, sample.h);
+        // 工房の絵は上の余白を残し、体格による背の差を出す。
+        if (box && window.PortraitFigure.read(url)) { box.h += box.y; box.y = 0; }
         return box ? { kind: 'cutout', src: await tools.trim(img, box, sample) } : { kind: 'plate', src: picture };
     } catch {
         // 画素を読む許可がない絵も、そのまま表示することはできる。

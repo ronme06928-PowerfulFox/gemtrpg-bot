@@ -38,7 +38,7 @@ def check_files():
     for name in ("smile", "surprise", "anger"):
         assert np.asarray(Image.open(FOLDER / f"parts/mouth-{name}.webp"))[352:368, 426:438, 3].min() == 255, name
     # 暗い背景に置いても、人物の縁が白く光らない。
-    for path in (FOLDER / "parts").glob("outfit-*male.webp"):
+    for path in (p for p in (FOLDER / "parts").glob("outfit-*.webp") if not p.stem.endswith("-dye")):
         a = np.asarray(Image.open(path)).astype(int)
         rim = (a[..., 3] > 12) & (a[..., 3] < 200)
         rim[:400] = False
@@ -91,7 +91,7 @@ def check_parts(page):
     """選択肢の素材が全部あり、余りもない。"""
     wanted = page.evaluate("""() => {
       const names = key => fields[key].options.map(o => o[1]).filter(Boolean), out = ['head', 'head-animal', 'scene-ruins']
-      for (const o of names('outfit')) for (const b of names('body')) out.push(`outfit-${o}-${b}`, `outfit-${o}-${b}-dye`)
+      for (const o of names('outfit')) for (const b of [...names('body'), 'full']) out.push(`outfit-${o}-${b}`, `outfit-${o}-${b}-dye`)
       for (const o of fields.outfit.options) for (const end of ['', '-back']) { const n = 'hand-' + (o[3] ?? 'bare') + end; if (!out.includes(n)) out.push(n) }
       for (const key of ['weapon', 'offhand']) for (const n of names(key)) out.push('item-' + n)
       for (const key of ['ears', 'tail']) for (const n of names(key)) out.push(`${key}-${n}`, `${key}-${n}-dye`)
@@ -159,16 +159,16 @@ def check_men_outfits(page):
     check_combinations(page, 1, False)
 
 
-def check_items(page):
+def check_items(page, size=1, shape=1):
     """どの衣装でも、握った指が持ち物の手前に出て、柄は手の上下に続く。盾は手を隠し、魔導書は腰帯に下がる。顔は隠さず、枠からもはみ出さない。"""
-    bad = page.evaluate("""async () => {
+    bad = page.evaluate("""async ([size, shape]) => {
       const bad = [], kept = state
       for (const body of [0, 1]) for (const outfit of fields.outfit.options.keys()) {
-        const shot = async (key, i) => { state = {...initial, body, outfit, hair: 3, ears: 0, tail: 0, scene: 2, [key]: i}; await draw(); return ctx.getImageData(0, 0, 840, 1200).data }
-        const empty = await shot('weapon', 0)
+        const shot = async (key, i) => { state = {...initial, size, shape, body, outfit, hair: 3, ears: 0, tail: 0, scene: 2, [key]: i}; await draw(); return ctx.getImageData(0, 0, 840, 1200).data }
+        const empty = await shot('weapon', 0), {up, x: toX, y: toY} = PortraitFigure.stature(state)
         for (const key of ['weapon', 'offhand']) for (const i of fields[key].options.keys()) if (i) {
           const now = await shot(key, i), name = fields[key].options[i][1], say = text => bad.push([text, name, body, outfit].join(' '))
-          const [x, y] = HANDS[part('outfit')][body].slice(key === 'weapon' ? 0 : 2), side = key === 'weapon' ? 1 : -1, [hx, hy] = [x - 12, y + 34]
+          const [x, y] = HANDS[part('outfit')][body].slice(key === 'weapon' ? 0 : 2), side = key === 'weapon' ? 1 : -1, [hx, hy] = [Math.round(toX(x, y)) - 12, Math.round(toY(y)) + 34]
           const count = (x0, x1, y0, y1, test) => { let n = 0; for (let b = y0; b < y1; b++) for (let a = x0; a < x1; a++) n += test((b * 840 + a) * 4, a, b); return n }
           const differ = (p, q, k, j = k) => Math.abs(p[k] - q[j]) + Math.abs(p[k + 1] - q[j + 1]) + Math.abs(p[k + 2] - q[j + 2]) + Math.abs(p[k + 3] - q[j + 3]) > 40
           const moved = k => differ(now, empty, k)
@@ -181,7 +181,7 @@ def check_items(page):
           else if (name === 'book') {
             // 魔導書は腰帯から下がり、腕と手には重ならない。
             if (count(hx - 20, 840, 0, 1200, moved)) say('本が手に重なる')
-            const belt = BELT[part('outfit')] + 34
+            const belt = Math.round(toY(BELT[part('outfit')])) + 34
             if (count(440, 520, belt - 14, belt - 6, moved) || count(440, 520, belt + 4, belt + 24, moved) < 200) say('腰帯に掛かっていない')
           }
           else {
@@ -191,20 +191,126 @@ def check_items(page):
             const fist = c.getImageData(0, 0, 120, 120).data
             const covered = count(left, left + 120, top, top + 120, (k, a, b) => { const j = ((b - top) * 120 + (side > 0 ? a - left : 119 - a + left)) * 4; return fist[j + 3] === 255 && differ(now, fist, k, j) })
             if (covered > 150) say('指が隠れている ' + covered)
-            const tips = count(hx - 34, hx + 34, hy + 28, hy + 56, (k, a) => side * (a - hx) < 0 && empty[k + 3] > 200 && !moved(k))
+            const tips = count(hx - 34, hx + 34, Math.round(toY(y + 28)) + 34, Math.round(toY(y + 56)) + 34, (k, a) => side * (a - hx) < 0 && empty[k + 3] > 200 && !moved(k))
             if (tips > 60) say('開いた手が残っている ' + tips)
-            // 柄は、手の上でも下でも切れずに続く。革鎧の袖は柄と同じ茶色で、見分けられない。
-            if (name === 'staff' || name === 'spear') for (const b of [...part('outfit') === 'leather' ? [] : [hy - 70, hy - 56, hy - 44], hy + 28, hy + 42, hy + 60]) if (count(hx - 26, hx + 20, b, b + 1, moved) < 12) say('柄が切れている ' + (b - hy))
+            // 柄は、手の上でも下でも切れずに続く。革鎧の袖と軽装の手袋の帯は柄と同じ茶色で、見分けられない。
+            if (name === 'staff' || name === 'spear') for (const b of [...part('outfit') === 'leather' ? [] : part('outfit') === 'scout' ? [hy - 70] : [hy - 70, hy - 56, hy - 44], hy + 28, hy + 42, hy + 60]) if (count(hx - 26, hx + 20, b, b + 1, moved) < 12) say('柄が切れている ' + (b - hy))
           }
-          if (count(330, 510, 200, 420, moved) > 60) say('顔に重なる')
+          if (count(330, 510, 200 + up, 420 + up, moved) > 60) say('顔に重なる')
           if (count(0, 3, 0, 1200, moved) + count(837, 840, 0, 1200, moved) + count(0, 840, 1195, 1200, moved)) say('枠からはみ出す')
         }
       }
       state = kept
       await draw()
       return bad
+    }""", [size, shape])
+    assert not bad, "\n".join(bad)
+
+
+def check_items_small(page):
+    check_items(page, 0, 2)
+
+
+def check_items_large(page):
+    check_items(page, 2, 0)
+
+
+def check_items_full(page):
+    check_items(page, 2, 2)
+
+
+def check_shapes(page):
+    """体つきを替えても、顔・足元・手の位置は同じ。男性は肩が広く、女性は胸の幅が増え、大きめは腰がくびれる。どの体格でも尾は離れない。"""
+    bad = page.evaluate("""async () => {
+      const bad = [], kept = state
+      const shot = async look => { state = {...initial, scene: 2, ears: 0, tail: 0, ...look}; await draw(); return ctx.getImageData(0, 0, 840, 1200).data }
+      const solid = (d, x, y) => d[(y * 840 + x) * 4 + 3] > 128
+      // 中央から左へ、途切れるまで。
+      const waist = (d, y) => { let x = 420; while (solid(d, x, y)) x--; return 420 - x }
+      const wide = (d, y) => { let x = 0; while (!solid(d, x, y)) x++; return 420 - x }
+      for (const size of [0, 1, 2]) for (const body of [0, 1]) for (const outfit of fields.outfit.options.keys()) {
+        const shots = []
+        for (const shape of [0, 1, 2]) shots.push(await shot({size, body, outfit, shape}))
+        const {y: to, up} = PortraitFigure.stature(state), at = y => Math.round(to(y)) + 34, [slim, , full] = shots, say = text => bad.push([text, size, body, outfit].join(' '))
+        for (const d of shots.slice(1)) {
+          let face = 0, feet = 0
+          for (let y = 250 + up; y < 415 + up; y++) for (let x = 340; x < 500; x++) face += Math.abs(d[(y * 840 + x) * 4 + 1] - slim[(y * 840 + x) * 4 + 1]) > 8
+          for (let y = 1120; y < 1170; y++) for (let x = 200; x < 640; x++) feet += solid(d, x, y) !== solid(slim, x, y)
+          if (face) say('顔が変わる ' + face)
+          // 50行に輪郭が4本。描き直した絵の、平均1.5px までの揺れは許す。
+          if (feet > 300) say('足元が変わる ' + feet)
+        }
+        const order = (name, f, sign) => { const v = shots.map(f); if (!(sign * (v[1] - v[0]) > 2 && sign * (v[2] - v[1]) > 2)) say(name + ' ' + v) }
+        if (body) order('肩の幅', d => wide(d, at(480)), 1)
+        else if (waist(shots[1], at(600)) - waist(full, at(600)) < 3) say('くびれない')
+        // 軽装の紺のベストの、いちばん広い所。
+        if (!body && fields.outfit.options[outfit][1] === 'scout') order('胸の幅', d => {
+          let most = 0
+          for (let y = at(500); y < at(540); y++) {
+            const xs = [...Array(840).keys()].filter(x => { const i = (y * 840 + x) * 4; return d[i + 3] > 200 && d[i + 2] > d[i] + 18 && d[i + 2] > d[i + 1] + 8 })
+            most = Math.max(most, xs.at(-1) - xs[0])
+          }
+          return most
+        }, 1)
+      }
+      for (const size of [0, 1, 2]) for (const body of [0, 1]) for (const tail of [1, 2, 3]) for (const outfit of fields.outfit.options.keys()) {
+        const d = await shot({size, body, outfit, shape: 2, ears: tail, tail, hair: 4}), seen = new Uint8Array(840 * 1200), on = i => d[i * 4 + 3] > 128
+        let parts = 0
+        for (let s = 0; s < seen.length; s++) if (on(s) && !seen[s]) {
+          const stack = [s]; let n = 0; seen[s] = 1
+          while (stack.length) { const i = stack.pop(); n++; for (const j of [i - 1, i + 1, i - 840, i + 840]) if (j >= 0 && j < seen.length && !seen[j] && on(j)) { seen[j] = 1; stack.push(j) } }
+          if (n > 30) parts++
+        }
+        if (parts !== 1) bad.push(['体と尾が離れる', parts, size, body, tail, outfit].join(' '))
+      }
+      state = kept
+      await draw()
+      return bad
     }""")
     assert not bad, "\n".join(bad)
+
+
+def check_sizes(page):
+    """体格を替えても、顔は同じ絵のまま上下にずれ、足元はそろい、枠に収まる。繋ぎ目と尾の付け根に隙間がない。"""
+    result = page.evaluate("""async () => {
+      const bad = [], kept = state, tall = {}
+      const shot = async look => { state = {...initial, scene: 2, ...look}; await draw(); return ctx.getImageData(0, 0, 840, 1200).data }
+      const row = (d, y) => { let n = 0; for (let x = 0; x < 840; x++) n += d[(y * 840 + x) * 4 + 3] > 200; return n }
+      const top = d => { let y = 0; while (!row(d, y)) y++; return y }
+      const bottom = d => { let y = 1199; while (!row(d, y)) y--; return y }
+      for (const body of [0, 1]) for (const outfit of fields.outfit.options.keys()) {
+        const plain = await shot({body, outfit, ears: 0, tail: 0})
+        for (const size of [0, 2]) {
+          const say = text => bad.push([text, size, body, outfit].join(' '))
+          const now = await shot({body, outfit, size, ears: 0, tail: 0}), {up, y: toY} = PortraitFigure.stature(state)
+          tall[size] = (bottom(now) - top(now)) / (bottom(plain) - top(plain))
+          if (Math.abs(bottom(now) - bottom(plain)) > 1) say('足元がずれる')
+          let differ = 0
+          for (let y = 250; y < 415; y++) for (let x = 340; x < 500; x++) for (let k = 0; k < 4; k++) differ += now[((y + up) * 840 + x) * 4 + k] !== plain[(y * 840 + x) * 4 + k]
+          if (differ) say('顔が変わる ' + differ)
+          // 首から腰まで、中心がつながっている。
+          for (let y = 415 + up; y < toY(690) + 34; y++) if (now[(y * 840 + 420) * 4 + 3] < 250) { say('首から腰に隙間がある ' + y); break }
+        }
+      }
+      for (const [ears, tail] of [[1, 1], [2, 2], [3, 3], [4, 0]]) for (const size of [0, 2]) for (const outfit of fields.outfit.options.keys()) {
+        const now = await shot({ears, tail, size, outfit, hair: 4}), say = text => bad.push([text, size, ears, outfit].join(' '))
+        if (row(now, 0) > 2) say('耳が枠で切れる')
+        // 尾は体から離れない：不透明な所が1つにつながる。
+        const seen = new Uint8Array(840 * 1200), solid = i => now[i * 4 + 3] > 128
+        let parts = 0
+        for (let s = 0; s < seen.length; s++) if (solid(s) && !seen[s]) {
+          const stack = [s]; let n = 0; seen[s] = 1
+          while (stack.length) { const i = stack.pop(); n++; for (const j of [i - 1, i + 1, i - 840, i + 840]) if (j >= 0 && j < seen.length && !seen[j] && solid(j)) { seen[j] = 1; stack.push(j) } }
+          if (n > 30) parts++
+        }
+        if (parts !== 1) say('体と尾が離れる ' + parts)
+      }
+      state = kept
+      await draw()
+      return {bad, small: tall[0], large: tall[2]}
+    }""")
+    assert not result["bad"], "\n".join(result["bad"])
+    assert .84 < result["small"] < .88 and 1.04 < result["large"] < 1.08, result
 
 
 def check_long_hair(page):
@@ -359,7 +465,7 @@ def run(steps):
 def check():
     """時間のかかる組み合わせの検査は、男女と衣装で分けてほかの検査と並行で走らせる。"""
     check_files()
-    groups = [[check_women], [check_women_outfits], [check_men], [check_men_outfits], [check_parts, check_items, check_long_hair, check_editor, check_embedded, check_screen]]
+    groups = [[check_women], [check_women_outfits], [check_men], [check_men_outfits], [check_items_small], [check_items_large], [check_items_full], [check_sizes], [check_shapes], [check_parts, check_items, check_long_hair, check_editor, check_embedded, check_screen]]
     with ProcessPoolExecutor(len(groups)) as pool:
         list(pool.map(run, groups))
 

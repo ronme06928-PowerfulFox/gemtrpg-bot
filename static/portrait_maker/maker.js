@@ -20,6 +20,7 @@ async function draw(){
   if(mine!==turn)return   // 後から選んだ姿を先に描いた
   canvas.style.background=PortraitScene.backdrop(PortraitFigure.scene(state))
   PortraitFigure.compose(ctx,state,list)
+  canvas.style.setProperty('--head',PortraitFigure.stature(state).up/-canvas.height*100+'%')
   ready(true)
 }
 
