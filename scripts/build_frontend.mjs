@@ -58,6 +58,7 @@ const CLASSIC_SCRIPTS = [
   'js/visual/visual_combat_session.js',
   'js/visual/visual_socket.js',
   'js/visual/visual_main.js',
+  'portrait_maker/scene.js',
   'js/common/character_parts.js',
   'js/modals.js',
   'js/modals/behavior_flow_editor_modal.js',
@@ -147,7 +148,7 @@ function shortHash(content) {
 async function markPortraitMaker() {
   const dir = path.join(STATIC, 'portrait_maker');
   let html = await readFile(path.join(dir, 'index.html'), 'utf8');
-  for (const name of ['maker.css', 'maker.js']) {
+  for (const name of ['maker.css', 'maker.js', 'scene.js']) {
     const hash = shortHash(await readFile(path.join(dir, name)));
     html = html.replace(new RegExp(`${name}\\?v=[^"]*`), `${name}?v=${hash}`);
   }

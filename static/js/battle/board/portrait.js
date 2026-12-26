@@ -1,5 +1,6 @@
 /**
  * 立ち絵の見分け。外周が透明な絵は余白を切って枠なしで立て、それ以外は立て札に入れる。
+ * 背景の印がある工房の絵は、背景を後ろに重ねて立て札に入れる。
  */
 
 const SAMPLE = 128;
@@ -63,6 +64,10 @@ const browser = {
 };
 
 async function inspect(url, tools) {
+    if (window.PortraitScene.of(url)) {
+        await tools.load(url, false);
+        return { kind: 'plate', src: url };
+    }
     try {
         const img = await tools.load(url, true);
         const sample = tools.read(img);

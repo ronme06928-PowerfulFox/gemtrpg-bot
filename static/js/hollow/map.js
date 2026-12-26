@@ -139,7 +139,7 @@
   function chip(char, enabled) {
     const down = !(char.hp > 0);
     const img = char.image
-      ? `<img src="${esc(char.image)}" alt="">` : `<span class="hollow-map-face">${esc(Array.from(char.name || '？')[0])}</span>`;
+      ? `<img src="${esc(char.image)}"${PortraitScene.attr(char.image)} alt="">` : `<span class="hollow-map-face">${esc(Array.from(char.name || '？')[0])}</span>`;
     const text = `${img}<b>${esc(char.name)}</b><small>${down ? '戦闘不能' : `HP ${esc(char.hp)}/${esc(char.maxHp)}`}</small>`;
     const cls = `hollow-map-chip${down ? ' is-down' : ''}`;
     return enabled ? `<button type="button" class="${cls}" data-chip="${esc(char.id)}"

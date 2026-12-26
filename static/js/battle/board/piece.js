@@ -162,7 +162,7 @@ function drawPortrait(box, picture, name) {
     const img = element('img', '');
     img.alt = '';
     img.draggable = false;
-    img.src = picture.src;
+    window.PortraitScene.show(img, picture.src);
     box.replaceChildren(picture.kind === 'plate' ? element('div', 'piece-frame', img) : img);
 }
 

@@ -18,6 +18,8 @@ const assert = require('node:assert/strict');
 const context = vm.createContext({window: {}, console});
 vm.runInContext(fs.readFileSync('static/js/common/speed_range.js', 'utf8'), context);
 vm.runInContext(fs.readFileSync('static/js/common/character_parts.js', 'utf8'), context);
+vm.runInContext(fs.readFileSync('static/portrait_maker/scene.js', 'utf8'), context);
+context.PortraitScene = context.window.PortraitScene;
 vm.runInContext(fs.readFileSync('static/js/modals.js', 'utf8'), context);
 const bucket = (lasting, count, delay = 0) => ({
   name: `亀裂_R${lasting}`, buff_id: 'Bu-Fissure', lasting, count, delay,

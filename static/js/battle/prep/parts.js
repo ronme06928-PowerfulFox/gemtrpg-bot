@@ -19,7 +19,7 @@ export const seg = (act, options, value) => `<span class="prep-seg" role="group"
 const gauge = (name, now, max) => `<div class="prep-meter is-${name.toLowerCase()}"><span>${name}</span>
     <i style="--fill:${max > 0 ? Math.max(0, Math.min(100, 100 * now / max)) : 0}%"></i><b>${esc(now)}</b><small>/ ${esc(max)}</small></div>`;
 
-export const portrait = (image, name) => (image ? `<img src="${esc(image)}" alt="">` : `<span class="prep-noimage">${esc(Array.from(name)[0] || '？')}</span>`);
+export const portrait = (image, name) => (image ? `<img src="${esc(image)}"${window.PortraitScene.attr(image)} alt="">` : `<span class="prep-noimage">${esc(Array.from(name)[0] || '？')}</span>`);
 
 export const profileHead = (char, mark) => `<header>${portrait(char.image, char.name)}<div>
     <h2>${esc(char.name)}${mark ? `<small>${mark}</small>` : ''}</h2>

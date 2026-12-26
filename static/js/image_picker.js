@@ -246,8 +246,7 @@ function setupPortraitMaker(modal, onSelect) {
                 const file = await preparePickerUpload(blob, 'character');
                 const uploaded = await uploadPickerImage(file, {name, type: 'character', build});
                 if (!modal.isConnected) return;
-                // 透過した全身の絵なので、切り抜かずにそのまま使う。
-                onSelect({...uploaded, originalUrl: uploaded.url, croppedUrl: uploaded.url});
+                onSelect(makerSelection(uploaded, build));
                 modal.remove();
             };
             modal.appendChild(layer);
@@ -259,6 +258,12 @@ function setupPortraitMaker(modal, onSelect) {
         }
         layer.style.display = 'flex';
     };
+}
+
+/** 工房の絵は透過した全身なので、切り抜かずに使う。後ろに重ねる背景は URL の印で伝える（scene.js）。 */
+function makerSelection(image, build) {
+    const url = image.url + (build.scene ? `#scene=${build.scene}` : '');
+    return {...image, url, originalUrl: url, croppedUrl: url};
 }
 
 async function maybeCropImageSelection(imageData, pickType) {
@@ -520,7 +525,9 @@ async function loadGalleryImages(modal, onSelect, query, pickType, openMaker) {
         container.innerHTML = '';
         images.forEach(img => {
             const card = createImageCard(img, async () => {
-                const selected = await maybeCropImageSelection(img, pickType);
+                // 印を持たない記録は、背景を焼き込んでいた頃の絵。
+                const selected = typeof img.build?.scene === 'string' ? makerSelection(img, img.build)
+                    : await maybeCropImageSelection(img, pickType);
                 if (!selected) return;
                 onSelect(selected);
                 modal.remove();
@@ -595,6 +602,10 @@ function createImageCard(imageData, onClickCallback, allowDelete = false) {
         </div>
         <div style="padding: 5px; font-size: 0.8em; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${imageData.name || '無題'}</div>
     `;
+
+    // 工房の絵は全身なので、顔が切れないように上から見せる。
+    if (imageData.build) card.firstElementChild.style.background = [`url('${imageData.url}') top / cover no-repeat`,
+        PortraitScene.backdrop(imageData.build.scene || '')].filter(Boolean).join(', ');
 
     card.onclick = onClickCallback;
 
