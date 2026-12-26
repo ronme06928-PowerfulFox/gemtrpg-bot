@@ -15,8 +15,10 @@ SHA-256：`949e72e5b6b932af983ae9996853c270ca3ff8b9f19718e90eb904347ff8c064`。
 [公式利用規約・FAQ](https://www.springin.org/sound-stock/guideline/)で動画の効果音利用と加工が可能と確認しました。
 素材の単体再配布・素材集としての配布・Content ID登録には使いません。クレジットは任意ですが、共通の最終スライドへ `Springin’ Sound Stock` を追加します。
 
-`prepare-round-v2.mjs`はアプリの元ファイルを読み取り、デッキ内の `sfx/imported/dice-roll.mp3` へコピーします。コピーはGit管理外です。
+`sfx/imported/dice-roll.mp3` はアプリの `static/audio/dice-roll.mp3` の写しです（Git管理外）。
 配布はナレーション等と合成したHTML・MP4。元MP3や単体SEの試聴ファイルを配布物へ追加しません。アプリ本体は変更しません。
+
+以下、2026-11-06までの節はv2・v3の記録です。今の配置は最後の「v4の音」にあります。
 
 ## 音量と配置
 

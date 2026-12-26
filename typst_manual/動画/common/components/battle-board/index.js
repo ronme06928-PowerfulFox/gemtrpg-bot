@@ -11,7 +11,7 @@
 //   phases   { at, n }                      [data-id="phase-n"] に is-now を付ける
 //   captions { in, out, role, text }        字幕
 egatariParts.define({"name": "battle-board", "version": "2.0.0", "element": "m-battle-board"}, () => {
-  const W = 1280, H = 720, FADE = .3, DRAW = .5, NAMES = { expert: '説明役 ひまり', novice: '聞き手 つむぎ' };
+  const W = 1280, H = 720, FADE = .3, DRAW = .5, SETTLED = 3, NAMES = { expert: '説明役 ひまり', novice: '聞き手 つむぎ' };
   const sat = x => Math.min(1, Math.max(0, x));
   const ease = x => (x < .5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2);
   const last = (rows, T) => rows.findLast(row => row.at <= T);
@@ -53,14 +53,16 @@ egatariParts.define({"name": "battle-board", "version": "2.0.0", "element": "m-b
       this.paint(Math.min(steps[k] + Math.max(0, t), steps[k + 1] - 1e-6));
     }
 
+    /** T 秒の画面にする。look は画面を決める値の全部で、同じなら絵も同じ（書き出しで、止まっている間の撮影を省く）。 */
     paint(T) {
       this._T = T;
       const { plan } = this, scene = last(plan.scenes, T), play = last(plan.plays, T);
       const amount = (name) => follow(plan[name], T, { to: 0 }, ['to']).to;
-      this._board?.draw({
-        scene: scene.scene, t: T - scene.at, f: play ? Math.min(play.to, play.from + (T - play.at) * 60) : 0,
+      const board = {
+        scene: scene.scene, t: Math.min(T - scene.at, SETTLED), f: play ? Math.min(play.to, play.from + (T - play.at) * 60) : 0,
         hand: amount('hand'), page: amount('page'), arrow: amount('arrow'), flash: amount('flash'),
-      });
+      };
+      this._board?.draw(board);
       const { x, y, zoom } = follow(plan.camera, T, { x: W / 2, y: H / 2, zoom: 1 }, ['x', 'y', 'zoom']);
       const left = x - W / 2 / zoom, top = y - H / 2 / zoom;
       this._frame.style.transform = `scale(${zoom}) translate(${-left}px,${-top}px)`;
@@ -68,11 +70,13 @@ egatariParts.define({"name": "battle-board", "version": "2.0.0", "element": "m-b
       const shown = {};
       for (const row of plan.fades) shown[row.id] = Math.max(shown[row.id] ?? 0, sat((T - row.in) / (row.dur ?? FADE)) * (1 - sat((T - (row.out ?? Infinity)) / (row.dur ?? FADE))));
       for (const [id, value] of Object.entries(shown)) Object.assign(this._parts[id].style, { opacity: value, visibility: value ? 'visible' : 'hidden' });
-      for (const id of new Set(plan.lit.map(row => row.id))) this._parts[id].classList.toggle('is-lit', plan.lit.some(row => row.id === id && within(row, T)));
+      const lit = plan.lit.filter(row => within(row, T)).map(row => row.id);
+      for (const { id } of plan.lit) this._parts[id].classList.toggle('is-lit', lit.includes(id));
       const phase = last(plan.phases, T).n;
       [0, 1, 2, 3].forEach(n => this._parts[`phase-${n}`].classList.toggle('is-now', n === phase));
+      const drawn = plan.marks.map(row => [ease(sat((T - row.in) / DRAW)), 1 - sat((T - (row.out ?? Infinity)) / FADE)]);
       plan.marks.forEach((row, i) => {
-        const p = ease(sat((T - row.in) / DRAW)), out = 1 - sat((T - (row.out ?? Infinity)) / FADE), grow = (1 - p) * 14;
+        const [p, out] = drawn[i], grow = (1 - p) * 14;
         Object.assign(this._marks[i].style, { opacity: p * out, visibility: p * out ? 'visible' : 'hidden', left: `${(row.x - left) * zoom - grow}px`, top: `${(row.y - top) * zoom - grow}px`,
           width: `${row.w * zoom + grow * 2}px`, height: `${row.h * zoom + grow * 2}px` });
       });
@@ -83,6 +87,7 @@ egatariParts.define({"name": "battle-board", "version": "2.0.0", "element": "m-b
         name.textContent = NAMES[line.role];
         text.textContent = line.text;
       }
+      this.look = JSON.stringify([board, x, y, zoom, shown, lit, phase, drawn, line?.in]);
     }
   };
 });

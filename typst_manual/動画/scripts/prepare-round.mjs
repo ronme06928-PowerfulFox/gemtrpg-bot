@@ -78,6 +78,7 @@ for (let k = 0; k + 1 < plan.steps.length; k++) {
   timing[key] = { dur, hold: dur, lead: 0, pad_after: 0 };
   segments[key] = { file, dur, cues: [], sync: 'manual', kind: 'imported', inputHash: await inputHash(lines[k - 1] || { turns: [] }) };
 }
+write('audio/full.wav', wav(sound));
 write('audio/manifest.json', JSON.stringify({ segments }));
 write('timeline.json', JSON.stringify(timing));
 write('egatari.json', JSON.stringify({ componentsCatalogue: '2' }));
