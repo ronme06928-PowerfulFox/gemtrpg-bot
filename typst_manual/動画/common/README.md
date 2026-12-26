@@ -12,7 +12,7 @@
 | FPの丸 | [fp](components/fp/README.md) | 勝利と効果の2段階。光と理由札を添えて0→1→3 |
 | 効果文の枠 | [effect-frame](components/effect-frame/README.md) | 2段階。r3-v2と同じ3.5秒のタイミング枠、次の段階の0.7秒で全文へ拡張 |
 | 背景 | [background](components/background/README.md) | 初期表示から採用した青空の遺跡を全面に表示。0.8秒で明るさを整える |
-| 盤面 | [battle-board](components/battle-board/index.js) | アプリ本番の盤面をiframeで開き、時刻に合うコマを描く。使い方は[動画README](../README.md)の「盤面の持ち込み」 |
+| 盤面 | [battle-board](components/battle-board/index.js) | アプリ本番の盤面をiframeで開き、時間割どおりに場面・カメラ・札・赤枠・字幕を動かす。使い方は[動画README](../README.md#v4の作り方) |
 | GMの吹き出し | [gm-bubble](components/gm-bubble/README.md) | 1段階0.6秒。オパール色 `#a8457f` のGMの札と案内。吹き出しのGM：は外す |
 
 ### 組み込み方
@@ -27,10 +27,10 @@
 
 ### 確認デッキの再生成
 
-リポジトリのルートからPowerShellで実行する。外部egatariはv0.4.5固定。
+リポジトリのルートからPowerShellで実行する。外部egatariはv0.7.0固定。
 
 ```powershell
-$s1Engine = 'C:/Users/yharu/tools/egatari-studio-0.6.3'
+$s1Engine = 'C:/Users/yharu/tools/egatari-studio-0.7.0'
 $s1Preview = Join-Path (Get-Location) 'typst_manual/動画/_local/s1-components'
 node typst_manual/動画/scripts/prepare-s1.mjs
 npm --prefix $s1Engine run build -- "$s1Preview/deck.html"
@@ -69,7 +69,7 @@ node typst_manual/動画/scripts/verify-s1-grid.mjs $s1Engine --wsgi
 
 S1検証結果（2026-10-27）：egatari checkはエラー0・警告0。13段階・65時刻の往復でDOMの状態が一致し、PNG差は赤枠の角の最大2画素（微小なアンチエイリアス差）。実MP4は1280×720・24fps・784フレーム・32.684626秒で、全編デコードと13段階の実フレーム変化を確認した。文字コード検査2本とPythonモジュール行数ガードも通過。S1の測定JSONは `seek-report.json`・`video-report.json`・`grid-report.json` に残す。
 
-S2-1で修正した部品も同じ検証と実MP4を通過。式中の出目と合計の分離、白い斬撃、正式な段階名、駒の絵の右側に出る−9、オパール色のGMの札を確認しました。[絵コンテ案](../01_1ラウンドの流れ/storyboard-v2.md)と[台本変更案](../01_1ラウンドの流れ/narration-v2-proposal.md)はS2-2依頼で承認され、本編へ反映しました。絵コンテでは `.v2-slide h2` とページ番号を非表示にしても品質チェックを通過し、長すぎる非表示見出しの負例はR-titleで失敗しました。再生成と検証は絵コンテ案の手順を参照してください。
+S2-1で修正した部品も同じ検証と実MP4を通過。式中の出目と合計の分離、白い斬撃、正式な段階名、駒の絵の右側に出る−9、オパール色のGMの札を確認しました。絵コンテ案と台本変更案はS2-2依頼で承認され、本編へ反映しました。絵コンテでは `.v2-slide h2` とページ番号を非表示にしても品質チェックを通過し、長すぎる非表示見出しの負例はR-titleで失敗しました。再生成と検証は絵コンテ案の手順を参照してください。
 
 ## 共通クレジット
 
@@ -88,10 +88,10 @@ egatariは作業フォルダ外を読み込まないため、生成時にHTML・
 
 ## 見本の生成と確認
 
-リポジトリのルートからPowerShellで実行します。egatariは外部のv0.4.5を使います。
+リポジトリのルートからPowerShellで実行します。egatariは外部のv0.7.0を使います。
 
 ```powershell
-$creditsEgPlugin = 'C:/Users/yharu/tools/egatari-studio-0.6.3'
+$creditsEgPlugin = 'C:/Users/yharu/tools/egatari-studio-0.7.0'
 $creditsPreview = Join-Path (Get-Location) 'typst_manual/動画/_local/credits-preview'
 node --test typst_manual/動画/scripts/test-credits.mjs
 node typst_manual/動画/scripts/prepare-credits-preview.mjs
@@ -121,14 +121,6 @@ node "$creditsEgPlugin/render/render.mjs" "$creditsPreview/out/deck.html" --out 
 
 表示する情報量が増える場合は、文字を縮める前に5秒で読める量かを確認します。
 
-## S2-2本編での呼び出し
-
-prepare-round-v2.mjsが7部品とCSS・背景を本編の生成入力へコピーする。写しはGit管理外。カット固有のround-cutはDOM順の末尾に置き、steps=0の各共通部品を音声cueから描き直す。数値や強調を前フレームから持ち越さない。2個の威力ダイスにも対応したが、本編以外の選択肢は追加しない。
-
 ## 冒頭のタイトルとSE
 
 各回の題名を読む時間と短いSEを冒頭に置く方針を2026-10-27に追加。最初の段階0は2.6秒のチャイム。opening.mjsのrenderOpeningに題名を渡し、opening.cssで未加工ロゴ・題名・ルビー色の線を表示する。writeOpeningAudioは自作チャイムを段階0に置く。SEは−22dBFS基準＋6dB。同日の最新決定で、段階1もタイトルを保ち「今回は、戦闘における1ラウンドの流れを紹介します。」を字幕付きで読む。盤面は段階2から、GMはタイトル中に出さない。ほかの見出しは非表示を維持する。
-
-## 語りと強調の同期
-
-C01・C03・C06では既存部品の表示要素にdata-spokenを付け、round-cutが音声cueの語の区間だけspoken classで縁取ります。cue直後のpartGap＋prePhonemeLengthをwordLeadとして補います。段階や時刻が戻るたびに強調と数値を再計算し、独自タイマーは使いません。速度のダイスは結果を読む前の説明段階へ移しました。

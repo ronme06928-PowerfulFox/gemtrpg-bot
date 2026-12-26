@@ -572,11 +572,7 @@ def upload_image():
         return jsonify({'error': validation.error}), 400
     file.stream.seek(0)
 
-    from manager.image_manager import read_portrait_build, register_image
-    try:
-        build = read_portrait_build(request.form['build']) if 'build' in request.form else None
-    except ValueError as e:
-        return jsonify({'error': str(e)}), 400
+    from manager.image_manager import register_image
 
     upload_type = request.form.get('type', 'character') # 'character' or 'background'
 
@@ -608,8 +604,7 @@ def upload_image():
             name=image_name,
             uploader=user_id,
             image_type=db_image_type,
-            visibility=image_visibility,
-            build=build
+            visibility=image_visibility
         )
 
         logging.info(f"[ImageRegistry] Registered image: {registered_image['id']}")

@@ -689,7 +689,7 @@
         const draft = state.draft;
         window.openImagePicker(selected => {
           if (panel.isConnected && state.draft === draft) { setPath('image',selected.url); update(true); }
-        });
+        }, 'character', payload().image);
       }
       if (action === 'clear-image') { setPath('image',''); update(true); }
       if (action === 'picker') openPicker(control);

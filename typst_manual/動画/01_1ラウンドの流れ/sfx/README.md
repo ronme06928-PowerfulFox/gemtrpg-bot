@@ -15,8 +15,10 @@ SHA-256：`949e72e5b6b932af983ae9996853c270ca3ff8b9f19718e90eb904347ff8c064`。
 [公式利用規約・FAQ](https://www.springin.org/sound-stock/guideline/)で動画の効果音利用と加工が可能と確認しました。
 素材の単体再配布・素材集としての配布・Content ID登録には使いません。クレジットは任意ですが、共通の最終スライドへ `Springin’ Sound Stock` を追加します。
 
-`prepare-round-v2.mjs`はアプリの元ファイルを読み取り、デッキ内の `sfx/imported/dice-roll.mp3` へコピーします。コピーはGit管理外です。
+`sfx/imported/dice-roll.mp3` はアプリの `static/audio/dice-roll.mp3` の写しです（Git管理外）。
 配布はナレーション等と合成したHTML・MP4。元MP3や単体SEの試聴ファイルを配布物へ追加しません。アプリ本体は変更しません。
+
+以下、2026-11-06までの節はv2・v3の記録です。今の配置は最後の「v4の音」にあります。
 
 ## 音量と配置
 
@@ -69,3 +71,7 @@ common/opening.mjsで523.251・659.255・783.991Hzの3音をPCM合成した自�
 ＋6dB後のピーク：スロット−17、GM−23、矢印−19、パネル−22、紙−20dBFS。全体の最大ピークとクリップは従来と同じ全波形の検査を行う。
 
 差し替え済みの自作3素材・専用の生成スクリプトは削除する。題の自作チャイムはcommon/opening.mjsで引き続き使う。
+
+## 2026-12-26：v4の音
+
+v4では、題字・速度の丸・宣言・解決開始・対決はアプリの音（`static/audio/`、出どころは同フォルダの `README.txt`）を使う。上の素材のうち残すのは、札・矢印・段階表示・GM・効果文・FPの音だけ。どこで何を鳴らすかは `scripts/round-scenes.mjs`、大きさは `cues.json`。アプリの音はFreesoundの録音（CC0）が多いので、クレジットの効果音欄に「Freesound」を加えた。1行に収めるため「（CC0）」の表記は外した（CC0は表記不要）。

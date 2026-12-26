@@ -401,11 +401,6 @@ def run_auto_migration(app):
             else:
                 logging.info("DB Schema Check: 'visibility' column exists.")
 
-            if 'build' not in columns:
-                db.session.execute(text("ALTER TABLE image_registry ADD COLUMN build JSON"))
-                db.session.commit()
-                logging.info("Auto Migration Completed: 'build' column added to image_registry.")
-
         except Exception as e:
             db.session.rollback()
             logging.critical(f"Auto Migration Failed — 起動を中止します: {e}")

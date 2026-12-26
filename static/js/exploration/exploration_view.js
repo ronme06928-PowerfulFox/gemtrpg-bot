@@ -248,12 +248,13 @@ if (!window.ExplorationView) {
                     renderTachieContent(el, char); // Re-build internal structure
                 } else if (hasImage && shouldHaveImage) {
                     // Both have image, check if src changed
-                    const currentSrc = img.getAttribute('src');
+                    const currentSrc = img.dataset.source;
                     // Handle relative/absolute path differences loosely or strict?
                     // Since we control setting, checking exact match of attribute is best.
                     if (currentSrc !== explorationImage) {
                         console.log(`[ExplorationView] Updating image for ${char.name}. Old: ${currentSrc}, New: ${explorationImage}`);
-                        img.src = explorationImage;
+                        img.dataset.source = explorationImage;
+                        img.src = PortraitFigure.src(explorationImage);
                     }
                 }
             }
@@ -337,8 +338,8 @@ if (!window.ExplorationView) {
         // Image or Placeholder
         if (explorationImage) {
             const img = document.createElement('img');
-            img.src = explorationImage;
-            img.setAttribute('src', explorationImage); // Explicitly set attribute for diffing
+            img.dataset.source = explorationImage; // 工房の絵は src が描いた絵に替わるので、比べる値は別に持つ
+            img.src = PortraitFigure.src(explorationImage);
             img.loading = 'lazy'; // ★ Performance Optimization
             img.style.width = '100%';
             img.style.height = 'auto';

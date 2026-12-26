@@ -1,6 +1,6 @@
 /**
- * 立ち絵の後ろに重ねる背景。工房の絵は背景なしで保存し、背景の名前は URL の末尾に付ける
- * （…webp#scene=sigil-563a8c、…webp#scene=ruins）。工房とアプリの両方が読み込む。
+ * 工房の立ち絵の後ろに重ねる背景。人物（figure.js）には描き込まず、枠の中に出す時だけ重ねる。
+ * 工房とアプリの両方が読み込む。
  */
 window.PortraitScene = (() => {
   // 紋章の背景。頭の後ろに金の輪と宝石、足元に光を置く。
@@ -75,13 +75,17 @@ window.PortraitScene = (() => {
     }
     return made.get(name)
   }
-  const of=url=>backdrop(String(url||'').match(/#scene=([\w-]+)$/)?.[1]||'')
+  // 工房の絵なら選んだ背景、ほかの画像なら空。
+  function of(url){
+    const state=window.PortraitFigure.read(url)
+    return state?backdrop(window.PortraitFigure.scene(state)):''
+  }
   return {
     backdrop,of,
     // HTML の文字列に差し込む style 属性。
     attr:url=>of(url) && ` style="background:${of(url)}"`,
     show(img,url){
-      img.src=url
+      img.src=window.PortraitFigure.src(url)
       img.style.background=of(url)
     },
   }

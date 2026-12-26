@@ -212,7 +212,6 @@ class ImageRegistry(db.Model):
     type = db.Column(db.String(20), default='user')   # 'user', 'default', 'background', 'crop'
     visibility = db.Column(db.String(20), default='public') # 'public' or 'gm'
     uploader = db.Column(db.String(100), nullable=True)  # アップロードしたユーザー名
-    build = db.Column(db.JSON(none_as_null=True), nullable=True)  # 立ち絵の工房で選んだパーツの記録
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     def to_dict(self):
@@ -227,7 +226,6 @@ class ImageRegistry(db.Model):
             'type': self.type,
             'visibility': self.visibility,
             'uploader': self.uploader,
-            'build': self.build,
             'created_at': self.created_at.isoformat() if self.created_at else None
         }
 

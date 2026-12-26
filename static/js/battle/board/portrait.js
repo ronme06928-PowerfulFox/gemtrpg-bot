@@ -1,6 +1,6 @@
 /**
  * 立ち絵の見分け。外周が透明な絵は余白を切って枠なしで立て、それ以外は立て札に入れる。
- * 背景の印がある工房の絵は、背景を後ろに重ねて立て札に入れる。
+ * 工房の絵は記録から描き、背景を選んでいれば立て札に入れて後ろに重ねる。
  */
 
 const SAMPLE = 128;
@@ -64,20 +64,18 @@ const browser = {
 };
 
 async function inspect(url, tools) {
-    if (window.PortraitScene.of(url)) {
-        await tools.load(url, false);
-        return { kind: 'plate', src: url };
-    }
+    const picture = await window.PortraitFigure.draw(url);
+    if (window.PortraitScene.of(url)) return { kind: 'plate', src: url };
     try {
-        const img = await tools.load(url, true);
+        const img = await tools.load(picture, true);
         const sample = tools.read(img);
         const box = transparentEdge(sample.pixels, sample.w, sample.h)
             && opaqueBounds(sample.pixels, sample.w, sample.h);
-        return box ? { kind: 'cutout', src: await tools.trim(img, box, sample) } : { kind: 'plate', src: url };
+        return box ? { kind: 'cutout', src: await tools.trim(img, box, sample) } : { kind: 'plate', src: picture };
     } catch {
         // 画素を読む許可がない絵も、そのまま表示することはできる。
-        await tools.load(url, false);
-        return { kind: 'plate', src: url };
+        await tools.load(picture, false);
+        return { kind: 'plate', src: picture };
     }
 }
 

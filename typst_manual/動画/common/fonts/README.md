@@ -5,7 +5,7 @@
 - Cinzel: https://github.com/google/fonts/blob/main/ofl/cinzel/Cinzel%5Bwght%5D.ttf
 - Zen Antique: https://github.com/google/fonts/blob/main/ofl/zenantique/ZenAntique-Regular.ttf
 
-指定PythonのfontToolsとBrotliで `scripts/prepare-video-fonts.py` を実行する。Cinzelは900へ静的化、Zen Antiqueは400。台本・デッキ・本番の描画文字を拾ったWOFF2を生成し、デッキ内fonts/へコピーする。URLは必ずデッキ内へ向ける（egatariがフォルダ外のURLを埋め込まないため）。著作権・許諾のnameメタデータも保持する。
+`scripts/build-board-host.mjs` が、盤面を組む時に使う文字だけのWOFF2を作り、HTMLへ埋め込む。
 
 元ファイルのSHA-256:
 

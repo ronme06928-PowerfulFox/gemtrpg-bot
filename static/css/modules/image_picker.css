@@ -40,13 +40,6 @@
 }
 
 /* 立ち絵の工房 */
-.image-card-remake {
-    display: block;
-    margin: 0 auto 6px;
-    padding: 3px 12px;
-    font-size: 0.85em;
-}
-
 .image-picker-maker {
     margin-left: auto;
 }

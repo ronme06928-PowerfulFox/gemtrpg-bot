@@ -15,7 +15,7 @@ from page import FOLDER, serve
 def check_files():
     """版の印が中身と合い、使う素材だけが置いてある。"""
     html = (FOLDER / "index.html").read_text(encoding="utf-8")
-    for name in ("maker.css", "maker.js", "scene.js"):
+    for name in ("maker.css", "maker.js", "figure.js", "scene.js"):
         stamp = re.search(re.escape(name) + r"\?v=([0-9a-f]+)", html)[1]
         assert stamp == hashlib.sha256((FOLDER / name).read_bytes()).hexdigest()[:12], f"{name}: npm run build を実行する"
     size = sum(p.stat().st_size for p in (FOLDER / "parts").iterdir())
@@ -24,6 +24,11 @@ def check_files():
     for path in (FOLDER / "parts").glob("tail-*[!e].webp"):
         solid = np.asarray(Image.open(path))[..., 3] > 128
         assert ndimage.label(solid)[1] == 1 and np.where(solid.any(0))[0][0] < 505, path.name
+    # 背景の薄い消し残しがない。
+    for path in (FOLDER / "parts").glob("*.webp"):
+        if path.stem != "scene-ruins":
+            solid = np.asarray(Image.open(path).convert("RGBA"))[..., 3]
+            assert not ((solid > 0) & (solid < 7)).any(), path.name
     # 持ち物は1つにつながり、弓の弦も切れていない。
     for path in (FOLDER / "parts").glob("item-*.webp"):
         solid = np.asarray(Image.open(path))[..., 3] > 128
@@ -41,68 +46,45 @@ def check_files():
 
 
 def check_embedded(page):
-    """アプリの枠の中では、保存の代わりに全身の絵を渡し、渡し終えるまで操作を止める。
-
-    失敗の理由は保存ボタンの隣に出し、ボタンはいつも見える所に置く。"""
+    """アプリの枠の中では、保存の代わりに記録を渡す。記録からは、工房で見ていたのと同じ絵が描ける。"""
     result = page.evaluate("""async () => {
-      const given = {format: 'maker77', scene: 'ruins', parts: {...initial, body: 1, outfit: 1, scene: 1}, locks: [true, false, true, false, true, false]}
-      const frame = document.createElement('iframe')
-      const got = []
-      let finish, refuse
-      frame.build = given
-      frame.onPortrait = (blob, name, build) => { got.push([blob, name, build]); return new Promise((r, no) => { finish = r; refuse = no }) }
+      const look = {...initial, body: 1, outfit: 1, weapon: 1, scene: 1}, frame = document.createElement('iframe'), got = []
+      frame.portrait = PortraitFigure.url(look)
+      frame.onPortrait = url => got.push(url)
       frame.style.cssText = 'width:1100px;height:800px'
       frame.src = location.href
       document.body.append(frame)
-      const until = async test => {
-        for (let n = 0; !test(); n++) {
-          if (n > 300) throw new Error('待っても変わらない: ' + test)
-          await new Promise(r => setTimeout(r, 30))
-        }
-      }
-      await until(() => frame.contentDocument?.querySelector('#save:enabled'))
-      const doc = frame.contentDocument, save = doc.getElementById('save')
-      const label = save.textContent, header = doc.querySelector('header').offsetHeight
-      save.click()
-      await until(() => got.length)
-      const busy = doc.querySelector('main').inert
-      refuse(new Error('送れません'))
-      await until(() => !doc.querySelector('main').inert)
-      const failed = doc.getElementById('saveStatus').textContent
-      const box = save.getBoundingClientRect(), shown = box.top >= 0 && box.bottom <= frame.contentWindow.innerHeight
-      save.click()
-      await until(() => got.length === 2)
-      finish()
-      await until(() => !doc.querySelector('main').inert)
-      const image = await createImageBitmap(got[0][0])
-      const probe = new OffscreenCanvas(image.width, image.height).getContext('2d')
-      probe.drawImage(image, 0, 0)
-      const corner = probe.getImageData(0, 0, 1, 1).data[3]
-      frame.remove()
-      const same = JSON.stringify(got[1][2]) === JSON.stringify(given)
-      return {label, header, busy, failed, shown, same, calls: got.length, type: got[0][0].type, name: got[0][1], width: image.width, corner}
-    }""")
-    assert result == {"label": "この立ち絵を使う", "header": 0, "busy": True, "failed": "登録に失敗しました：送れません",
-                      "shown": True, "same": True, "calls": 2, "type": "image/png",
-                      "name": "工房_革鎧", "width": 840, "corner": 0}, result
-
-    # 読めない記録でも、理由を出して初期の姿で始める。
-    broken = page.evaluate("""async () => {
-      const frame = document.createElement('iframe')
-      frame.build = {format: 'maker77', parts: {outfit: 99}, locks: []}
-      frame.onPortrait = () => {}
-      frame.src = location.href
-      document.body.append(frame)
-      let ready
-      for (let n = 0; n < 200 && !ready; n++) {
+      for (let n = 0; !frame.contentDocument?.querySelector('#save:enabled'); n++) {
+        if (n > 300) throw new Error('開かない')
         await new Promise(r => setTimeout(r, 30))
-        ready = frame.contentDocument?.querySelector('#save:enabled')
       }
-      const status = frame.contentDocument.getElementById('buildStatus').dataset.result
+      const doc = frame.contentDocument, save = doc.getElementById('save'), box = save.getBoundingClientRect()
+      const label = save.textContent, header = doc.querySelector('header').offsetHeight
+      const shown = box.top >= 0 && box.bottom <= frame.contentWindow.innerHeight
+      save.click()
+      const pixels = async from => {
+        const c = new OffscreenCanvas(210, 300).getContext('2d')
+        c.drawImage(from, 0, 0, 210, 300)
+        return c.getImageData(0, 0, 210, 300).data
+      }
+      // 記録を絵の URL として置くだけで、描いた絵に替わる。
+      const img = new Image()
+      img.src = got[0]
+      document.body.append(img)
+      for (let n = 0; !img.src.startsWith('blob:'); n++) {
+        if (n > 300) throw new Error('絵に替わらない')
+        await new Promise(r => setTimeout(r, 30))
+      }
+      await img.decode()
+      const [a, b] = [await pixels(img), await pixels(doc.querySelector('canvas'))]
+      let differ = 0
+      for (let i = 3; i < a.length; i += 4) differ += Math.abs(a[i] - b[i]) > 60 || a[i] > 250 && Math.abs(a[i - 3] - b[i - 3]) > 60
+      const corner = a[3], size = img.naturalWidth
+      img.remove()
       frame.remove()
-      return [!!ready, status]
+      return {label, header, shown, same: got[0] === PortraitFigure.url(look), differ: differ > 300 ? differ : 0, corner, size}
     }""")
-    assert broken == [True, "error"], broken
+    assert result == {"label": "この立ち絵を使う", "header": 0, "shown": True, "same": True, "differ": 0, "corner": 0, "size": 717}, result
 
 
 def check_parts(page):
@@ -193,6 +175,8 @@ def check_items(page):
           if (count(0, 840, 0, 1200, moved) < 4000) say('持ち物が見えない')
           // 杖と槍の先は、一番広がる髪でも隠れない。
           if ((name === 'staff' || name === 'spear') && count(120, 330, 200, 460, moved) < 6000) say('先が隠れる')
+          // 剣は順手で持つ。刃は親指のある上へ伸びる。
+          if (name === 'sword' && count(0, 840, 0, hy - 60, moved) < 4000) say('刃が上を向いていない')
           if (name === 'shield') { if (count(hx - 34, hx + 34, hy - 30, hy + 45, k => empty[k + 3] > 200 && !moved(k)) > 200) say('盾が手を隠していない') }
           else if (name === 'book') {
             // 魔導書は腰帯から下がり、腕と手には重ならない。
@@ -331,6 +315,17 @@ def check_screen(page):
     with page.expect_download() as download:
         page.locator("#save").click()
     assert download.value.suggested_filename == "ジェムリア_革鎧.png" and download.value.path().stat().st_size > 100_000
+    # 背景なしと背景つきでダウンロードできる。背景がなければ、背景つきは押せない。
+    corner = {}
+    for key in ("savePlain", "saveScene"):
+        with page.expect_download() as download:
+            page.locator(f"#{key}").click()
+        image = Image.open(download.value.path())
+        corner[key] = (image.size, image.convert("RGBA").getpixel((2, 2))[3])
+    assert corner == {"savePlain": ((840, 1200), 0), "saveScene": ((840, 1200), 255)}, corner
+    page.locator("#scene").get_by_text("なし", exact=True).click()
+    page.wait_for_selector("#save:enabled")
+    assert page.locator("#saveScene").is_disabled() and page.locator("#savePlain").is_enabled()
     page.locator("#reset").click()
     # 続けて選んでも、最後に選んだ姿になる。
     assert page.evaluate("""async () => {

@@ -37,7 +37,7 @@
 ```
 
 初回起動ではエンジンのユーザー辞書領域がAppDataに作られます。試作の読みはconfig.json内で指定し、エンジンの辞書APIは変更しません。
-利用条件の確認結果は[計画53§6.2](../../../manuals/planned/53_Explainer_Video_Plan.md)にあります。
+利用条件の確認結果は[F01 Part 14](../../../manuals/implemented/F01_Operations_Manual.md#explainer-videos)にあります。
 生成物を動画・HTMLで配布するときにもクレジットを残します。ソフトやモデルは配布しません。
 
 ## 生成・ビルド・確認
