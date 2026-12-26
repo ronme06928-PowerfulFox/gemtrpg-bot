@@ -1041,7 +1041,7 @@ function createSettingsContextMenu(triggerEl, char) {
                 previewArea.style.display = 'block';
             }
             closeMenu();
-        });
+        }, 'character', char.imageOriginal || char.image);
     });
 
     // Return

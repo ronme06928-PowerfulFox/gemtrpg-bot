@@ -7,8 +7,9 @@
  * 画像選択モーダルを開く
  * @param {Function} onSelect - 画像選択時のコールバック関数 (引数: { url, id, name })
  * @param {string} pickType - 選択タイプ ('character' | 'background') - デフォルト 'character'
+ * @param {string} currentUrl - 今の画像。工房で作った絵なら、その姿から作り直せる
  */
-function openImagePicker(onSelect, pickType = 'character') {
+function openImagePicker(onSelect, pickType = 'character', currentUrl = '') {
     // 既存のモーダルを削除
     const existing = document.getElementById('image-picker-modal');
     if (existing) existing.remove();
@@ -143,12 +144,11 @@ function openImagePicker(onSelect, pickType = 'character') {
         };
     });
 
-    const openMaker = setupPortraitMaker(modal, onSelect);
     const makerBtn = modal.querySelector('.image-picker-maker');
-    if (makerBtn) makerBtn.onclick = () => openMaker();
+    if (makerBtn) setupPortraitMaker(modal, onSelect, makerBtn, currentUrl);
 
     // ギャラリータブの初期化 (pickTypeを渡す)
-    loadGalleryImages(modal, onSelect, '', pickType, openMaker);
+    loadGalleryImages(modal, onSelect, '', pickType);
 
     // アップロードタブの初期化
     setupUploadTab(modal, onSelect, pickType);
@@ -162,7 +162,7 @@ function openImagePicker(onSelect, pickType = 'character') {
     searchInput.oninput = () => {
         clearTimeout(searchTimeout);
         searchTimeout = setTimeout(() => {
-            loadGalleryImages(modal, onSelect, searchInput.value, pickType, openMaker);
+            loadGalleryImages(modal, onSelect, searchInput.value, pickType);
         }, 300);
     };
 }
@@ -203,13 +203,12 @@ async function preparePickerUpload(file, type) {
     }
 }
 
-async function uploadPickerImage(file, {name, type, visibility, build}) {
+async function uploadPickerImage(file, {name, type, visibility}) {
     const formData = new FormData();
     formData.append('file', file, file.name || 'image.webp');
     formData.append('name', name);
     formData.append('type', type);
     if (visibility === 'gm') formData.append('visibility', visibility);
-    if (build) formData.append('build', JSON.stringify(build));
     const response = await fetch('/api/upload_image', {
         method: 'POST', body: formData, credentials: 'include'
     });
@@ -219,15 +218,16 @@ async function uploadPickerImage(file, {name, type, visibility, build}) {
 }
 
 /**
- * 立ち絵の工房を開く関数を返す。閉じても、画像を選ぶ窓がある間は作りかけの姿を残す。
- * 記録（build）を渡すと、その姿から始める。
+ * 立ち絵の工房を開くボタン。閉じても、画像を選ぶ窓がある間は作りかけの姿を残す。
+ * 今の画像が工房の絵なら、その姿から始める。
  * 工房は短いグローバル名を使う独立ページなので、枠で開く（static/portrait_maker/）。
  */
-function setupPortraitMaker(modal, onSelect) {
+function setupPortraitMaker(modal, onSelect, button, currentUrl) {
+    const portrait = PortraitFigure.read(currentUrl) ? currentUrl : '';
+    if (portrait) button.textContent = '🧵 工房で作り直す';
     let layer = null;
-    return build => {
-        const opening = !layer;
-        if (opening) {
+    button.onclick = () => {
+        if (!layer) {
             layer = document.createElement('div');
             layer.className = 'modal-backdrop portrait-maker-layer';
             layer.innerHTML = `
@@ -241,29 +241,18 @@ function setupPortraitMaker(modal, onSelect) {
             `;
             applySystemWindow(layer.querySelector('.portrait-maker-window'));
             layer.querySelector('.modal-close-btn').onclick = () => { layer.style.display = 'none'; };
-            layer.querySelector('iframe').onPortrait = async (blob, name, build) => {
-                // 失敗は工房へ投げ返し、保存ボタンの隣に理由を出す。
-                const file = await preparePickerUpload(blob, 'character');
-                const uploaded = await uploadPickerImage(file, {name, type: 'character', build});
-                if (!modal.isConnected) return;
-                onSelect(makerSelection(uploaded, build));
+            const frame = layer.querySelector('iframe');
+            frame.portrait = portrait;
+            // 画像は作らず、パーツの記録を画像の URL の形で受け取る（figure.js）。
+            frame.onPortrait = url => {
+                onSelect({url, originalUrl: url, croppedUrl: url});
                 modal.remove();
             };
-            modal.appendChild(layer);
-        }
-        if (opening || build) {
-            const frame = layer.querySelector('iframe');
-            frame.build = build;
             frame.src = `/static/portrait_maker/index.html?v=${portraitMakerVersion}`;
+            modal.appendChild(layer);
         }
         layer.style.display = 'flex';
     };
-}
-
-/** 工房の絵は透過した全身なので、切り抜かずに使う。後ろに重ねる背景は URL の印で伝える（scene.js）。 */
-function makerSelection(image, build) {
-    const url = image.url + (build.scene ? `#scene=${build.scene}` : '');
-    return {...image, url, originalUrl: url, croppedUrl: url};
 }
 
 async function maybeCropImageSelection(imageData, pickType) {
@@ -499,7 +488,7 @@ function openImageCropperModal(imageData) {
 /**
  * ギャラリー画像を読み込んで表示
  */
-async function loadGalleryImages(modal, onSelect, query, pickType, openMaker) {
+async function loadGalleryImages(modal, onSelect, query, pickType) {
     const container = modal.querySelector('#gallery-images');
     container.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; padding: 20px; color: var(--ui-sub);">読み込み中...</div>';
 
@@ -525,23 +514,11 @@ async function loadGalleryImages(modal, onSelect, query, pickType, openMaker) {
         container.innerHTML = '';
         images.forEach(img => {
             const card = createImageCard(img, async () => {
-                // 印を持たない記録は、背景を焼き込んでいた頃の絵。
-                const selected = typeof img.build?.scene === 'string' ? makerSelection(img, img.build)
-                    : await maybeCropImageSelection(img, pickType);
+                const selected = await maybeCropImageSelection(img, pickType);
                 if (!selected) return;
                 onSelect(selected);
                 modal.remove();
             }, true); // ★ 削除ボタン有効
-            if (img.build && pickType === 'character') {
-                const remakeBtn = document.createElement('button');
-                remakeBtn.className = 'btn-set image-card-remake';
-                remakeBtn.textContent = '作り直す';
-                remakeBtn.onclick = event => {
-                    event.stopPropagation(); // 選択イベントを阻止
-                    openMaker(img.build);
-                };
-                card.appendChild(remakeBtn);
-            }
             container.appendChild(card);
         });
 
@@ -602,10 +579,6 @@ function createImageCard(imageData, onClickCallback, allowDelete = false) {
         </div>
         <div style="padding: 5px; font-size: 0.8em; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${imageData.name || '無題'}</div>
     `;
-
-    // 工房の絵は全身なので、顔が切れないように上から見せる。
-    if (imageData.build) card.firstElementChild.style.background = [`url('${imageData.url}') top / cover no-repeat`,
-        PortraitScene.backdrop(imageData.build.scene || '')].filter(Boolean).join(', ');
 
     card.onclick = onClickCallback;
 

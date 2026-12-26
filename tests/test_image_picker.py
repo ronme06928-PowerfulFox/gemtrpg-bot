@@ -1,4 +1,3 @@
-import json
 import subprocess
 from io import BytesIO
 from pathlib import Path
@@ -110,70 +109,50 @@ assert.match(notices[0], /元画像を使用します/);
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_portrait_maker_registers_the_picture_without_cropping():
+def test_portrait_maker_gives_a_record_instead_of_a_picture():
     script = r'''
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 
-const notices = [], selected = [], uploads = [];
-let fail = true, removed = 0;
+const selected = [];
+let removed = 0;
 const makeWindow = () => {
-  const parts = {'.modal-close-btn': {}, iframe: {}};
+  const parts = {'.modal-close-btn': {}, '.portrait-maker-window': {}, iframe: {}};
   return {style: {}, querySelector: selector => parts[selector]};
 };
-const document = {createElement: makeWindow};
 const context = vm.createContext({
-  window: {showAppNotice: message => notices.push(message)}, document, portraitMakerVersion: 'v1',
-  console: {error() {}}, applySystemWindow() {},
+  window: {}, document: {createElement: makeWindow}, portraitMakerVersion: 'v1', console: {error() {}}, applySystemWindow() {},
+  PortraitFigure: {read: url => url.startsWith('figure') ? {} : null},
+  fetch: () => assert.fail('画像は送らない'),
 });
 vm.runInContext(fs.readFileSync('static/js/image_picker.js', 'utf8'), context);
-context.preparePickerUpload = async (file, type) => { assert.equal(type, 'character'); return 'webp:' + file; };
-context.uploadPickerImage = async (file, options) => {
-  uploads.push([file, {...options}]);
-  if (fail) throw new Error('rejected');
-  return {url: 'https://example.test/maker.webp', id: 'maker-id', name: options.name};
+const setup = current => {
+  const children = [], button = {textContent: '作る'};
+  const modal = {remove() { removed++; }, appendChild: child => children.push(child)};
+  context.setupPortraitMaker(modal, image => selected.push({...image}), button, current);
+  return {children, button};
 };
-context.maybeCropImageSelection = () => assert.fail('切り抜きを挟まない');
 
-const children = [];
-const modal = {isConnected: true, remove() { removed++; }, appendChild: child => children.push(child)};
-const open = context.setupPortraitMaker(modal, image => selected.push({...image}));
+const {children, button} = setup('https://example.test/a.webp');
+assert.equal(button.textContent, '作る');
 assert.equal(children.length, 0);           // 開くまで素材を読み込まない
-open();
+button.onclick();
 const frame = children[0].querySelector('iframe');
-assert.equal(frame.src, '/static/portrait_maker/index.html?v=v1');
-assert.equal(frame.build, undefined);
+assert.deepEqual([frame.src, frame.portrait], ['/static/portrait_maker/index.html?v=v1', '']);
 children[0].querySelector('.modal-close-btn').onclick();
 assert.equal(children[0].style.display, 'none');
-open();
+button.onclick();
 assert.equal(children.length, 1);           // 開き直しても作りかけが残る
 assert.equal(children[0].style.display, 'flex');
-
-await assert.rejects(frame.onPortrait('png', '工房_魔術師'), /rejected/);  // 理由は工房の中に出す
-assert.equal(notices.length, 0);
-assert.deepEqual([selected.length, removed], [0, 0]);
-
-const saved = {format: 'maker77', scene: 'ruins', parts: {outfit: 8}, locks: []};
-frame.src = 'opened';
-open(saved);                                // 記録を渡すと、その姿で読み込み直す
-assert.deepEqual([frame.build, frame.src, children.length], [saved, '/static/portrait_maker/index.html?v=v1', 1]);
-frame.src = 'opened';
-open();
-assert.equal(frame.src, 'opened');          // 記録なしなら続きから
-
-fail = false;
-await frame.onPortrait('png', '工房_魔術師', saved);
-assert.deepEqual(uploads[1], ['webp:png', {name: '工房_魔術師', type: 'character', build: saved}]);
-const url = 'https://example.test/maker.webp#scene=ruins';  // 背景は焼き込まず、印で覚える
-assert.deepEqual(selected, [{url, id: 'maker-id', name: '工房_魔術師', originalUrl: url, croppedUrl: url}]);
+frame.onPortrait('figure#body=male');
+assert.deepEqual(selected, [{url: 'figure#body=male', originalUrl: 'figure#body=male', croppedUrl: 'figure#body=male'}]);
 assert.equal(removed, 1);
 
-assert.equal(context.makerSelection({url: 'a'}, {scene: ''}).croppedUrl, 'a');
-
-modal.isConnected = false;                  // 登録中に窓を閉じたら設定しない
-await frame.onPortrait('png', '工房_魔術師');
-assert.equal(selected.length, 1);
+const again = setup('figure#body=male');    // 工房の絵なら、その姿から
+assert.match(again.button.textContent, /作り直す/);
+again.button.onclick();
+assert.equal(again.children[0].querySelector('iframe').portrait, 'figure#body=male');
 '''
     result = subprocess.run(
         ['node', '--input-type=module', '-e', script], cwd=ROOT,
@@ -216,57 +195,3 @@ def test_crop_upload_uses_registry_type_and_stays_out_of_gallery(tmp_path, monke
         with app.app_context():
             assert db.session.get(ImageRegistry, response.json['id']).type == 'crop'
     assert [call.kwargs for call in uploader.call_args_list] == [{'folder': 'gemtrpg/characters'}] * 2
-
-
-def test_portrait_build_is_stored_with_the_picture(tmp_path, monkeypatch):
-    monkeypatch.setenv('GEMTRPG_SKIP_IMPORT_STARTUP', '1')
-    import app as app_module
-
-    app = app_module.create_app(
-        config={'SQLALCHEMY_DATABASE_URI': f"sqlite:///{(tmp_path / 'builds.db').as_posix()}"},
-        run_startup=False, register_sockets=False,
-    )
-    uploader = Mock(return_value={'secure_url': 'https://example.test/a.webp', 'public_id': 'a'})
-    monkeypatch.setattr(app_module.cloudinary.uploader, 'upload', uploader)
-    with app.app_context():
-        db.create_all()
-        db.session.add(User(id='maker', name='maker'))
-        db.session.commit()
-
-    def send(client, **extra):
-        return client.post('/api/upload_image', data={
-            'type': 'character', 'name': '工房_燕尾服',
-            'file': (BytesIO(b'RIFF\x04\x00\x00\x00WEBP'), 'a.webp', 'image/webp'), **extra,
-        })
-
-    build = {'format': 'maker77', 'parts': {'outfit': 8, 'hair': '#d63b32', 'sync': True}, 'locks': [True, False]}
-    with app.test_client() as client:
-        with client.session_transaction() as session:
-            session.update(user_id='maker', username='maker', auth_version=1, attribute='Player')
-        for bad in ('{', '[]', '{"format": "other"}', json.dumps({**build, 'parts': 'あ' * 4096})):
-            assert send(client, build=bad).status_code == 400
-        assert uploader.call_count == 0  # 断る記録は、画像も送らない
-        assert send(client).status_code == 200
-        assert send(client, build=json.dumps(build)).status_code == 200
-        assert {json.dumps(row['build'], sort_keys=True) for row in client.get('/api/images').json} == {
-            'null', json.dumps(build, sort_keys=True)}
-
-
-def test_migration_adds_the_build_column_and_keeps_pictures(tmp_path):
-    from flask import Flask
-    from sqlalchemy import text
-
-    from manager.db_migration import run_auto_migration
-
-    app = Flask(__name__)
-    app.config['SQLALCHEMY_DATABASE_URI'] = f"sqlite:///{(tmp_path / 'old.db').as_posix()}"
-    db.init_app(app)
-    with app.app_context():
-        db.create_all()
-        db.session.execute(text('ALTER TABLE image_registry DROP COLUMN build'))
-        db.session.execute(text("INSERT INTO image_registry (id, name, url) VALUES ('old', '前の絵', 'https://example.test/old.webp')"))
-        db.session.commit()
-    run_auto_migration(app)
-    run_auto_migration(app)
-    with app.app_context():
-        assert db.session.get(ImageRegistry, 'old').to_dict()['build'] is None

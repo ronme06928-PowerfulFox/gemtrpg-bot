@@ -11,7 +11,7 @@ small{font-size:13px;color:#dcc69f}
 article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:28px;margin:16px 0}
 aside{position:sticky;top:12px;align-self:start;width:min(100%,360px);margin:0 auto;text-align:center}
 /* 戦闘画面の金枠と同じ形で見せる。 */
-#stage{width:min(100%,calc((100vh - 330px)*.7));min-width:220px;aspect-ratio:7/10;margin:auto;overflow:hidden;border:5px solid #d6b060;border-radius:50% 50% 9px 9px/35% 35% 9px 9px;background:repeating-conic-gradient(#2b2b40 0 25%,#232336 0 50%) 0 0/24px 24px}
+#stage{width:min(100%,calc((100vh - 374px)*.7));min-width:220px;aspect-ratio:7/10;margin:auto;overflow:hidden;border:5px solid #d6b060;border-radius:50% 50% 9px 9px/35% 35% 9px 9px;background:repeating-conic-gradient(#2b2b40 0 25%,#232336 0 50%) 0 0/24px 24px}
 canvas{display:block;width:100%;height:100%;transform-origin:50% 21%}
 .zoom canvas{transform:scale(2.1)}
 button,input{font:inherit;cursor:pointer}

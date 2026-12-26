@@ -18,7 +18,9 @@ const assert = require('node:assert/strict');
 const context = vm.createContext({window: {}, console});
 vm.runInContext(fs.readFileSync('static/js/common/speed_range.js', 'utf8'), context);
 vm.runInContext(fs.readFileSync('static/js/common/character_parts.js', 'utf8'), context);
-vm.runInContext(fs.readFileSync('static/portrait_maker/scene.js', 'utf8'), context);
+context.document = {addEventListener() {}};
+for (const name of ['figure', 'scene']) vm.runInContext(fs.readFileSync(`static/portrait_maker/${name}.js`, 'utf8'), context);
+context.PortraitFigure = context.window.PortraitFigure;
 context.PortraitScene = context.window.PortraitScene;
 vm.runInContext(fs.readFileSync('static/js/modals.js', 'utf8'), context);
 const bucket = (lasting, count, delay = 0) => ({
