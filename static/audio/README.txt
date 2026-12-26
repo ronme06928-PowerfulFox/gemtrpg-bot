@@ -19,7 +19,7 @@ swing.mp3・blow.mp3（打撃）
 
 clash.mp3・clash-2.mp3・clash-3.mp3（武器の衝突）
 flash.mp3（魔法の衝突）、guard.mp3（防御）、chip.mp3・shatter.mp3（ダイスが欠ける・砕ける）、evade.mp3（回避）、soak.mp3（全て吸収）、round.mp3（ROUND N の題字）
-  ダイスとマッチの音（計画55 §14.8）。48 kHz、ステレオ。-2・-3 は、続けて鳴る時に順に替わる種類。
+  ダイスとマッチの音（計画55 §14.8。round は本のページをめくる音、§14.16）。48 kHz、ステレオ。-2・-3 は、続けて鳴る時に順に替わる種類。
   Freesound の CC0 の録音を加工したもの。出典は scripts/sound_lab/strike/sources.json。
   python scripts/sound_lab/strike/restore.py       録音を取得
   python scripts/sound_lab/match/make.py           mp3 へ書き出し
