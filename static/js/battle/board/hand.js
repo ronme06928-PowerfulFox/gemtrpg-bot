@@ -10,6 +10,7 @@ import { socketClient } from '../core/SocketClient.js';
 import { readIntents } from './arrow_graph.js';
 import { cardArt } from './card_art.js';
 import { declaration } from './declaration.js';
+import { closeDetail } from './detail.js';
 import { portraitOf } from './portrait.js';
 import { costText, fillPage, kindsOf, powerText } from './skill_page.js';
 import { drawSupplies, resetSupplies } from './supplies.js';
@@ -352,6 +353,7 @@ function toggleSupplies(kind) {
     view.list = view.list === kind ? null : kind;
     resetSupplies();
     if (view.library) closeLibrary();
+    closeDetail(); // 詳細の間は、段をたたんでいる
     window.renderVisualMap(); // 準備中は段の有無で駒の置き場も変わる
 }
 

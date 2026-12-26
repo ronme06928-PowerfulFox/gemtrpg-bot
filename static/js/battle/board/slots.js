@@ -95,7 +95,10 @@ function createBadge(id) {
     badge.dataset.slotId = id;
     number.className = 'slot-badge-num';
     badge.append(number);
-    badge.addEventListener('click', () => declaration.press(id));
+    badge.addEventListener('click', () => {
+        closeDetail(); // 手札へ戻る
+        declaration.press(id);
+    });
     bindDrag(badge, id);
     return badge;
 }

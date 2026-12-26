@@ -39,22 +39,24 @@ assert.equal(near.y + 44 + near.portrait, 2 * (place.y + 44 + place.portrait));
 """)
 
 
-def test_focus_puts_the_person_in_the_middle_of_the_open_side():
+def test_focus_fills_the_open_side_and_matches_people_with_and_without_a_frame():
     run(r"""
-import { clampView, focusView, project } from './static/js/battle/board/camera.js';
-const size = { width: 1400, height: 480 }, side = 640;
-const middle = (place, view) => { const p = project(place, view.s); return [view.x + p.x + p.w / 2, view.y + p.y + 44 + p.portrait / 2]; };
-for (const x of [60, 1200]) {
+import { clampView, FOCUS_INFO, focusView, project } from './static/js/battle/board/camera.js';
+import { INFO, SLOT } from './static/js/battle/board/formation.js';
+const size = { width: 1400, height: 600 }, side = 640, info = INFO.h * FOCUS_INFO;
+for (const x of [60, 1200]) for (const framed of [true, false]) {
   const place = { side: 'ally', post: 0, row: 0, x, y: 200, w: 120, portrait: 110, infoWidth: 112 };
-  const view = focusView(place, size, side);
-  assert.ok(Math.abs(place.portrait * view.s - .72 * 480) < 1, '立ち絵は見える高さの72%');
-  const [cx, cy] = middle(place, view);
-  assert.ok(Math.abs(cx - (1400 - side) / 2) < 1 && Math.abs(cy - 228) < 1);
+  const view = focusView({ ...place, framed }, size, side), near = project(place, view.s);
+  const top = view.y + near.y, bottom = top + SLOT + near.portrait + info;
+  assert.ok(Math.abs(view.x + near.x + near.w / 2 - (1400 - side) / 2) < 1);
+  assert.ok(Math.abs(top - (600 - bottom)) < 1, '速度・立ち絵・情報のまとまりが上下の中央');
+  assert.ok(top >= 7.9 && (!framed || top < 9), '立て札は高さいっぱい');
 }
-const near = { ...size, side, max: 4 };
-assert.equal(focusView({ x: 0, y: 0, w: 100, portrait: 30 }, size, side).s, 4);
-assert.equal(focusView({ x: 0, y: 0, w: 400, portrait: 400 }, size, side).s, 1, '大きなボスは縮めない');
-assert.deepEqual(clampView({ s: 9, x: -9999, y: 0 }, near), { s: 4, x: 1400 * -3 - side, y: 0 }, '欄の下まで動ける');
+const of = framed => focusView({ x: 0, y: 0, w: 100, portrait: 60, framed }, size, side).s;
+assert.ok(of(true) > 4, '人数が多くて小さい駒でも、同じ大きさまで寄る');
+assert.ok(Math.abs(of(false) / of(true) - .85) < 1e-9, '枠なしは、札の中の人物と背をそろえる');
+assert.equal(focusView({ x: 0, y: 0, w: 600, portrait: 600, framed: true }, size, side).s, 1, '大きなボスは縮めない');
+assert.deepEqual(clampView({ s: 9, x: -9999, y: 0 }, { ...size, side, max: 4 }), { s: 4, x: 1400 * -3 - side, y: 0 }, '欄の下まで動ける');
 """)
 
 

@@ -15,13 +15,15 @@ from scripts.ui_room_night_proto.shots import ROOT, emit
 SKILLS = json.loads((ROOT / "data/cache/skills_cache.json").read_text(encoding="utf-8"))
 KIT = ("Ms-06", "Ps-01", "Pp-03", "E-00")
 SECRET, SECRET_PASSIVE = SKILLS["Pp-03"]["デフォルト名称"], "Pa-01"
-# 寄った人物の立ち絵の、見える高さに対する割合と、欄を除いた範囲の中央からのずれ。
+# 寄った人物の、速度から足元の情報までのまとまり。盤面からのはみ出し・中央からのずれと、立ち絵の高さ・情報の倍率。
 FOCUS = """() => {
   const frame = document.querySelector('#map-viewport').getBoundingClientRect(), side = document.querySelector('#battle-detail').getBoundingClientRect();
-  const art = document.querySelector('.map-token.is-focus .piece-portrait').getBoundingClientRect();
-  const hand = document.querySelector("#battle-hand"), low = hand.getClientRects().length ? hand.offsetHeight - 20 : 0; // 20 は hand.js の OVERLAP
-  const height = frame.height - low;
-  return { fill: art.height / height, dx: (art.left + art.right) / 2 - (frame.left + side.left) / 2, dy: (art.top + art.bottom) / 2 - frame.top - height / 2 + 12 };
+  const piece = document.querySelector('.map-token.is-focus'), portrait = piece.querySelector('.piece-portrait');
+  const art = portrait.getBoundingClientRect(), info = piece.querySelector('.piece-info').getBoundingClientRect();
+  const top = piece.getBoundingClientRect().top - frame.top, foot = frame.bottom - info.bottom;
+  return { kind: portrait.dataset.kind, top, foot, height: art.height / (frame.height - 44 - info.height - 16), zoom: info.width / piece.querySelector('.piece-info').offsetWidth,
+    dx: (art.left + art.right) / 2 - (frame.left + side.left) / 2, dy: (top - foot) / 2, dim: getComputedStyle(portrait).filter,
+    hand: getComputedStyle(document.querySelector('#battle-hand')).visibility };
 }"""
 BOXES = "() => [...document.querySelectorAll('.map-token')].map(el => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width].map(Math.round); })"
 INSIDE = """() => { const out = [];
@@ -60,6 +62,13 @@ def preparing(page, base):
     page.screenshot(path=OUT / "detail-prep.png")
     page.keyboard.press("Escape")
     expect(box).to_be_hidden()
+
+
+def fits(focus):
+    """寄った人物が、手札をたたんだ盤面に収まり、枠の有無で背がそろう。"""
+    assert abs(focus["dx"]) < 3 and abs(focus["dy"]) < 6 and min(focus["top"], focus["foot"]) > 4, focus
+    assert abs(focus["height"] - (.85 if focus["kind"] == "cutout" else 1)) < .03 and abs(focus["zoom"] - 1.5) < .01, focus
+    assert focus["dim"] == "none" and focus["hand"] == "hidden", focus
 
 
 def verify(browser, page, base, errors):
@@ -106,8 +115,7 @@ def verify(browser, page, base, errors):
     settle(guest)
     focus = guest.evaluate(FOCUS)
     print("寄り", focus)
-    assert guest.evaluate("document.querySelector('.is-focus .piece-info').getBoundingClientRect().bottom <= document.querySelector('.hand-main').getBoundingClientRect().top"), "足元の情報が手札に隠れる"
-    assert abs(focus["fill"] - .72) < .03 and abs(focus["dx"]) < 3 and abs(focus["dy"]) < 6, focus
+    fits(focus)
     for text in ("味方1", "人間", "剣士", "◆ FP 5", SKILLS["Ps-01"]["デフォルト名称"], "付与　残り2回"):
         expect(guest.locator(box)).to_contain_text(text)
     expect(guest.locator(box)).not_to_contain_text(SECRET)
@@ -163,6 +171,22 @@ def verify(browser, page, base, errors):
     expect(guest.locator(box)).to_be_hidden()
     settle(guest)
     assert guest.evaluate(BOXES) == before
+    expect(guest.locator("#battle-hand")).to_be_visible()
+
+    # 枠なしと立て札、前列と後列で寄り方がそろう。速度を押すと、詳細を閉じて手札へ戻る。
+    for char in people:
+        piece(guest, char["id"]).locator(".piece-info").click(force=True)
+        settle(guest)
+        fits(guest.evaluate(FOCUS))
+        guest.screenshot(path=OUT / f"detail-focus-{char['id']}.png")
+        guest.keyboard.press("Escape")
+        settle(guest)
+    piece(guest, "ally0").locator(".piece-info").click()
+    settle(guest)
+    guest.locator(f'.slot-badge[data-slot-id="{slot("ally0")}"]').click(force=True)
+    expect(guest.locator(box)).to_be_hidden()
+    expect(guest.locator("#battle-hand")).to_be_visible()
+    settle(guest)
 
     # 相手：伏せた技とパッシブの中身は、プレイヤーの画面に出ない。GMには出る。
     badge = lambda who, key: who.locator(f'.slot-badge[data-slot-id="{slot(key)}"]')
@@ -215,9 +239,17 @@ def verify(browser, page, base, errors):
             tab(page, name)
             assert not page.evaluate(INSIDE), (width, name, page.evaluate(INSIDE))
         focus = page.evaluate(FOCUS)
-        assert abs(focus["dx"]) < 3 and abs(focus["dy"]) < 6, (width, focus)
+        fits(focus)
         tab(page, "skill")
         page.screenshot(path=OUT / f"detail-{width}.png")
+
+    # 「アイテム」を押すと、詳細を閉じて一覧を出す。
+    page.evaluate("BattleHand.toggle('items')")
+    expect(page.locator(box)).to_be_hidden()
+    expect(page.locator("#battle-hand .hand-supplies")).to_be_visible()
+    page.evaluate("BattleHand.toggle('items')")
+    settle(page)
+    piece(page, "enemy0").locator(".piece-info").click()
 
     # 人物が盤面からいなくなったら閉じる。
     change(page, "enemy0", "HP", 0)
