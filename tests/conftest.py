@@ -10,6 +10,13 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
+@pytest.fixture(autouse=True)
+def fresh_rules():
+    """テストは図鑑の辞書を直に差し替えるので、前のテストで読んだスキルの定義を残さない。"""
+    from manager.battle.skill_rules import forget_rules
+    forget_rules()
+
+
 @pytest.fixture
 def buff_catalog_data():
     """起動しない戦闘単体テストでも、起動時と同じ共有辞書を用意する。"""

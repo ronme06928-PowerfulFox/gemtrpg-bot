@@ -77,10 +77,22 @@ def get_buff_effect(buff_name, buff_id=None):
         return effect
     if not buff_name:
         return None
+    record = find_buff_by_name(buff_name)
+    return _catalog_effect(record) if record else None
+
+
+_ids_by_name = {}  # 名前 → 前に引いたID。引くたびに確かめるので、図鑑が変わっても古い物は返さない
+
+
+def find_buff_by_name(buff_name):
     from extensions import all_buff_data
-    for b_data in all_buff_data.values():
-        if b_data.get('name') == buff_name:
-            return _catalog_effect(b_data)
+    record = all_buff_data.get(_ids_by_name.get(buff_name))
+    if record and record.get("name") == buff_name:
+        return record
+    for key, record in all_buff_data.items():
+        if record.get("name") == buff_name:
+            _ids_by_name[buff_name] = key
+            return record
     return None
 
 

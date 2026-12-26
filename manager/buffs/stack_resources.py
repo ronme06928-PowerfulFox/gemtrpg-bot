@@ -1,5 +1,5 @@
 """凝魔・蓄力（スタック資源）。"""
-from manager.labels import normalize_buff_name, normalize_status_name
+from manager.labels import normalize_buff_name
 
 GYOMA_BUFF_NAME = "凝魔"
 CHIKURYOKU_BUFF_NAME = "蓄力"
@@ -167,7 +167,7 @@ def is_chikuryoku_burst_guidance_variant(variant):
 
 
 def _get_stack_resource_stat_bonus(buff, stat_name):
-    if not isinstance(buff, dict):
+    if stat_name not in ("魔法補正", "物理補正") or not isinstance(buff, dict):
         return 0
     if buff.get('delay', 0) > 0:
         return 0
@@ -179,9 +179,9 @@ def _get_stack_resource_stat_bonus(buff, stat_name):
         return 0
 
     variant = _read_stack_resource_variant(buff)
-    if kind == STACK_RESOURCE_KIND_GYOMA and stat_name != normalize_status_name("魔法補正"):
+    if kind == STACK_RESOURCE_KIND_GYOMA and stat_name != "魔法補正":
         return 0
-    if kind == STACK_RESOURCE_KIND_CHIKURYOKU and stat_name != normalize_status_name("物理補正"):
+    if kind == STACK_RESOURCE_KIND_CHIKURYOKU and stat_name != "物理補正":
         return 0
     if kind == STACK_RESOURCE_KIND_GYOMA and variant == STACK_RESOURCE_VARIANT_BLOOD_PLASMA:
         return 0

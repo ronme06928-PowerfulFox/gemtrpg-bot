@@ -82,8 +82,6 @@ class _SinglePhase(ResolveSteps):
 
     # ---- 終わり ----
     def close(self):
-        from manager.battle.common_manager import build_select_resolve_state_payload
-
         try:
             _apply_phase_timing_for_committed_intents(
                 room=self.room, state=self.state, battle_state=self.battle_state,
@@ -102,7 +100,3 @@ class _SinglePhase(ResolveSteps):
         }
         _log_battle_emit('battle_round_finished', self.room, self.battle_id, finished)
         socketio.emit('battle_round_finished', finished, to=self.room)
-        payload = build_select_resolve_state_payload(self.room, battle_id=self.battle_id)
-        if payload:
-            _log_battle_emit('battle_state_updated', self.room, self.battle_id, payload)
-            socketio.emit('battle_state_updated', payload, to=self.room)

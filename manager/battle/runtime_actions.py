@@ -271,7 +271,7 @@ def _run_legacy_damage_buff(room, char, buff, damage, attacker, logs):
     if buff.get("newly_applied"):
         return 0
     effect = resolve_runtime_buff_effect(buff)
-    if not effect:
+    if not (effect.get("on_damage_state") or effect.get("on_damage_reaction")):
         return 0
 
     gains = snapshot_gains([char, attacker])
