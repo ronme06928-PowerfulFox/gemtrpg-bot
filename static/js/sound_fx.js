@@ -29,6 +29,15 @@
         ready: ['/static/audio/ready.mp3'],
         victory: ['/static/audio/victory.mp3'],
         defeat: ['/static/audio/defeat.mp3'],
+        pick: ['/static/audio/pick.mp3'],
+        aim: ['/static/audio/aim.mp3'],
+        commit: ['/static/audio/commit.mp3'],
+        cancel: ['/static/audio/cancel.mp3'],
+        deny: ['/static/audio/deny.mp3'],
+        aid: ['/static/audio/aid.mp3'],
+        wide: ['/static/audio/wide.mp3'],
+        appear: ['/static/audio/appear.mp3'],
+        vanish: ['/static/audio/vanish.mp3'],
         rise: ['/static/audio/rise.mp3'],
         cut: ['/static/audio/cut.mp3'],
         sweep: ['/static/audio/sweep.mp3'],
@@ -56,6 +65,8 @@
         heavy: ['/static/audio/heavy.mp3'],
         fall: ['/static/audio/fall.mp3'],
         run: ['/static/audio/run.mp3'],
+        speed: ['/static/audio/speed.mp3', '/static/audio/speed-2.mp3'],
+        resolve: ['/static/audio/resolve.mp3'],
         'gem-blessing': ['/static/audio/gem-blessing.mp3']
     };
     const LEGACY_DEFAULT_DICE_SOURCES = new Set([

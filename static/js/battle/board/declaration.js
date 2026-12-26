@@ -4,20 +4,25 @@ import { store } from '../core/BattleStore.js';
 import { socketClient } from '../core/SocketClient.js';
 import { eventBus } from '../core/EventBus.js';
 import { accepts, actorOf, blocked, canUse, declared, lockOf, needsTarget, payload } from '../core/declare_rules.js';
+import { sound } from '../duel/sounds.js';
 
 const NONE = { type: 'none', slot_id: null };
 
 export class Declaration {
-    constructor(battleStore = store, socket = socketClient) {
-        this.store = battleStore;
-        this.socket = socket;
+    /** heard は操作の音。1回の操作に1つ、操作した本人の画面だけで鳴らす。 */
+    constructor(battleStore = store, socket = socketClient, heard = sound) {
+        Object.assign(this, { store: battleStore, socket, sound: heard });
         this.opened = null; // 自動で開いた戦闘とラウンド
         eventBus.on('battle:connection:lost', () => battleStore.setDeclare({ sent: false }));
     }
 
     current() { return declared(this.store.state); }
     get notice() { return this.store.state.declare.notice; }
-    say(notice) { this.store.setDeclare({ notice }); }
+
+    refuse(notice) {
+        this.store.setDeclare({ notice });
+        this.sound('deny');
+    }
 
     /** まだ宣言していない自分の枠を、速い順に返す。 */
     waiting() {
@@ -56,29 +61,31 @@ export class Declaration {
     aim(target) {
         const { state } = this.store, { source, skillId } = this.current();
         if (!source) return;
-        if (skillId && accepts(state, source, target, skillId)) return this.change(skillId, target);
+        if (skillId && accepts(state, source, target, skillId)) return this.change('aim', skillId, target);
         const lock = lockOf(state, source);
-        if (accepts(state, source, target, null)) this.change(null, target, skillId ? '対象が変わったため、技を解除しました' : '');
-        else if (lock) this.say(`対象は ${actorOf(state, lock)?.name} に固定されています`);
+        if (accepts(state, source, target, null)) this.change('aim', null, target, skillId ? '対象が変わったため、技を解除しました' : '');
+        else if (lock) this.refuse(`対象は ${actorOf(state, lock)?.name} に固定されています`);
     }
 
     choose(skill) {
         const { state } = this.store, { source, skillId, targetSlotId, committed } = this.current();
         if (!source) return;
         const reason = blocked(state, source, skill);
-        if (reason) return this.say(`この技は使えません：${reason}`);
+        if (reason) return this.refuse(`この技は使えません：${reason}`);
         if (skill === skillId && committed) return;
-        this.change(skill, needsTarget(skill) && accepts(state, source, targetSlotId, skill) ? targetSlotId : null);
+        this.change('pick', skill, needsTarget(skill) && accepts(state, source, targetSlotId, skill) ? targetSlotId : null);
     }
 
-    change(skillId, targetSlotId, notice = '') {
+    /** 技か対象を替える。そろえば確定まで進み、音もそちらだけになる。 */
+    change(name, skillId, targetSlotId, notice = '') {
         const { source, committed } = this.current();
         const complete = payload(this.store.state, source, skillId, targetSlotId);
         this.store.setDeclare({ editing: true, sent: false, skillId, targetSlotId, notice });
-        if (committed) return; // 確定済みの内容は、もう一度確定するまで変えない
+        if (committed) return this.sound(name); // 確定済みの内容は、もう一度確定するまで変えない
         // 引き寄せで固定された相手は、技を選んだ時点で決まっている。
-        if (complete || payload(this.store.state, source, skillId, this.current().targetSlotId)) this.commit();
-        else this.preview(skillId, targetSlotId ? { type: 'single_slot', slot_id: targetSlotId } : NONE);
+        if (complete || payload(this.store.state, source, skillId, this.current().targetSlotId)) return this.commit();
+        this.preview(skillId, targetSlotId ? { type: 'single_slot', slot_id: targetSlotId } : NONE);
+        this.sound(name);
     }
 
     commit() {
@@ -86,14 +93,17 @@ export class Declaration {
         const target = source && payload(this.store.state, source, skillId, targetSlotId);
         if (!target) return;
         const reason = blocked(this.store.state, source, skillId);
-        if (reason) return this.say(`この技は使えません：${reason}`);
+        if (reason) return this.refuse(`この技は使えません：${reason}`);
         this.store.setDeclare({ editing: true, sent: true, skillId, targetSlotId, notice: '' });
         this.socket.sendIntentCommit(...this.battle(), source, skillId, target);
+        this.sound('commit');
     }
 
     uncommit() {
         const { source, committed } = this.current();
-        if (committed) this.socket.sendIntentUncommit(...this.battle(), source);
+        if (!committed) return;
+        this.socket.sendIntentUncommit(...this.battle(), source);
+        this.sound('cancel');
     }
 
     /** 下書きを捨てる。まだ確定していなければ、ほかの人に見せていた狙いも消す。 */
@@ -101,6 +111,7 @@ export class Declaration {
         const { committed } = this.current();
         this.store.setDeclare({ editing: !committed, sent: false, skillId: null, targetSlotId: null, notice: '' });
         if (!committed) this.preview(null, NONE);
+        this.sound('cancel');
     }
 
     /** 今出す操作。commit と cancel はボタンの文言。 */

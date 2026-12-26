@@ -1,5 +1,23 @@
 /** 始まりの演出を、いつ・どの順に流すか。盤面が変わる時を見た人にだけ、1回ずつ流す。 */
 
+const FIRST = 380, SPAN = 620, STEP = 55; // 1つ目の円が降りるまで、最後の円までの上限、円どうしの間（ms）
+const APART = 90; // 続けて聞かせる音の間（ms）
+
+/** 「ROUND N」から、速い順に並べた速度の円が降り始めるまで（ms）。 */
+export function landings(count) {
+    const span = Math.min(SPAN, count * STEP);
+    return Array.from({ length: count }, (_, i) => FIRST + span * i / Math.max(1, count - 1));
+}
+
+/** そのうち音を付ける円。最後の1つは必ず鳴らし、2種類目の音にする。 */
+export function heardLandings(times) {
+    const heard = [];
+    for (const at of [...times].reverse()) {
+        if (!heard.length || heard[0].at - at >= APART) heard.unshift({ at, take: heard.length ? 0 : 1 });
+    }
+    return heard;
+}
+
 const inBattle = state => (state.combat_phase || 'active') === 'active';
 
 export class OpeningCues {

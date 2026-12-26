@@ -139,7 +139,7 @@ def load_room():
     state = get_room_state(room_name)
     from manager.room_manager import build_participant_state
     return jsonify(build_participant_state(
-        state, include_hidden_passives=role in GM_ROLES and not hollow and not is_practice(room_name),
+        state, gm_view=role in GM_ROLES and not hollow and not is_practice(room_name),
         room_name=room_name if hollow else None,
     ))
 
@@ -260,7 +260,8 @@ def save_room_route():
 
     with _get_round_transition_lock(room_name) if hollow else nullcontext():
         current = get_room_state(room_name) or {}
-        protected = (*PRIVATE_ROOM_FIELDS, "play_mode", "party", "hollow")
+        # ログと判定依頼は、参加者の画面に無いGMだけの値を持つ。
+        protected = (*PRIVATE_ROOM_FIELDS, "play_mode", "party", "hollow", "exploration_check", "logs", "_log_seq")
         if hollow:
             from manager.hollow.run import expedition_run
             if expedition_run(current):

@@ -79,13 +79,90 @@ skip.held.now = false; skip.cues.play(); skip.cues.drop(); skip.cues.play(); ass
 """)
 
 
+def test_speed_circles_are_heard_apart_and_the_last_always():
+    _run(r"""
+const { landings, heardLandings } = await import('./static/js/battle/board/opening_cues.js');
+for (const count of [1, 2, 3, 5, 8, 14, 30]) {
+  const times = landings(count), heard = heardLandings(times);
+  assert.equal(times.length, count); assert.ok(times.every((t, i) => !i || t >= times[i - 1]) && times.at(-1) <= 1000);
+  assert.equal(heard.at(-1).at, times.at(-1)); assert.ok(heard.every(({ at }) => times.includes(at)));
+  assert.ok(heard.every(({ at }, i) => !i || at - heard[i - 1].at >= 90) && heard.length <= 7, `${count}`);
+  assert.deepEqual(heard.map(({ take }) => take), heard.map((_, i) => Number(i === heard.length - 1)));   // 最後だけ別の種類
+}
+assert.deepEqual(heardLandings(landings(0)), []);
+""")
+
+
+START = r"""
+const heard = [], moves = [], level = { now: 'full' };
+const part = id => ({ id, animate(frames, options) {
+  const move = { id, frames, options, cancelled: false, cancel() { this.cancelled = true; } }; moves.push(move); return move; } });
+const parts = Object.fromEntries(['game-map', 'battle-hand', 'battle-canopy', 'map-arrow-layer'].map(id => [id, part(id)]));
+globalThis.document = { getElementById: id => parts[id] ?? null };
+globalThis.getComputedStyle = () => ({ scale: '1.02' });
+globalThis.window = { Fx: { getLevel: () => level.now }, SoundFx: { playNamed: name => heard.push(name) } };
+const { eventBus: bus } = await import('./static/js/battle/core/EventBus.js');
+const { store } = await import('./static/js/battle/core/BattleStore.js');
+const { initializeResolveStart } = await import('./static/js/battle/board/resolve_start.js');
+initializeResolveStart();
+const press = () => bus.emit('battle:resolve:start:requested', {}), told = to => bus.emit('battle:phase:will-change', { to });
+const ids = () => moves.map(move => move.id).sort();
+"""
+
+
+def test_pressing_start_answers_at_once_and_only_once():
+    _run(START + r"""
+press(); assert.deepEqual(heard, ['resolve']);
+assert.deepEqual(ids(), ['battle-canopy', 'battle-hand', 'game-map', 'map-arrow-layer']);
+assert.ok(moves.filter(move => move.id !== 'game-map').every(move => move.frames.every(frame => frame.visibility === 'visible')));   // CSS が隠しても、消えるまで見せる
+told('resolve_mass'); told('resolve_single'); assert.equal(heard.length, 1); assert.equal(moves.length, 4);   // 後から届く知らせでやり直さない
+bus.emit('battle:resolve:flow:opened');
+const push = moves.find(move => move.id === 'game-map'), back = moves.at(-1);
+assert.ok(push.cancelled); assert.deepEqual(back.frames, [{ scale: '1.02' }, { scale: 1 }]); assert.ok(back.options.duration <= 120);
+bus.emit('battle:resolve:flow:completed'); told('resolve_mass'); assert.equal(heard.length, 2);   // 次のラウンドはまた鳴る
+""")
+
+
+def test_others_hear_the_start_when_the_server_tells_them():
+    _run(START + r"""
+told('round_end'); assert.deepEqual(heard, []);
+told('resolve_mass'); assert.deepEqual([heard, moves.length], [['resolve'], 4]);
+""")
+
+
+def test_a_refused_start_returns_to_the_declaration():
+    _run(START + r"""
+for (const lost of ['battle:error', 'battle:connection:lost', 'battle:room:changed']) {
+  moves.length = heard.length = 0; press(); bus.emit(lost);
+  assert.ok(moves.length === 4 && moves.every(move => move.cancelled), lost);
+}
+press(); assert.equal(heard.length, 2);
+""")
+
+
+def test_light_motion_and_exploration():
+    _run(START + r"""
+level.now = 'light'; press(); assert.deepEqual([heard, moves], [['resolve'], []]);   // 軽めは音だけ
+bus.emit('battle:resolve:flow:opened'); bus.emit('battle:resolve:flow:completed');
+assert.deepEqual(moves, []);
+store.setState({ mode: 'exploration' }); told('resolve_mass'); assert.equal(heard.length, 1);   // 探索の画面では流さない
+""")
+
+
 def test_each_moment_is_heard_once_with_its_picture():
     source = (ROOT / "static/js/battle/board/opening.js").read_text(encoding="utf-8")
     for head, name in ((r"nameRound\(round\)", "round"), (r"enter\(\)", "enter")):
         body = re.search(rf"function {head} \{{(.*?)\n\}}", source, re.S)[1]
         assert body.count(f"sound('{name}')") == 1 and body.index("sound(") < body.index("if (light()) return")   # 軽めでも鳴らす
-    assert source.count("playNamed") == 1
-    _run("const { LEVEL } = await import('./static/js/battle/duel/sounds.js'); for (const name of ['round', 'enter', 'ready', 'victory', 'defeat']) assert.ok(LEVEL[name] > 0);")
+    assert "playNamed" not in source   # 鳴らし方は sounds.js の sound に1つだけ
+    _run("const { LEVEL } = await import('./static/js/battle/duel/sounds.js'); for (const name of ['round', 'speed', 'resolve', 'enter', 'ready', 'victory', 'defeat']) assert.ok(LEVEL[name] > 0);")
+    _run(r"""
+const { LEVEL, sound } = await import('./static/js/battle/duel/sounds.js');
+globalThis.window = {}; sound('ready');   // 音の仕組みがまだ無くても止まらない
+const heard = []; window.SoundFx = { playNamed: (name, at, how) => heard.push([name, how]) };
+sound('ready'); assert.deepEqual(heard, [['ready', { gain: LEVEL.ready }]]);
+sound('speed', { take: 1 }); assert.deepEqual(heard[1], ['speed', { gain: LEVEL.speed, take: 1 }]);
+""")
 
 
 def test_ready_is_heard_only_when_the_server_says_everyone_has_declared():

@@ -157,7 +157,7 @@ const context = {
   currentUserAttribute: 'GM',
   currentRoomName: 'test-room',
   socket: { emit: (...args) => emitted.push(args) },
-  openCharLoadModal() {}, toggleStagingAreaOverlay() {}, openRoomEncyclopedia() {},
+  openCharLoadModal() {}, toggleStagingAreaOverlay() {}, openRoomEncyclopedia() {}, openExplorationCheckWindow() {},
   SoundFx: {
     getSettings: () => ({ enabled, volume }),
     setEnabled: value => (enabled = value),

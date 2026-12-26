@@ -2,7 +2,7 @@ import json
 import re
 
 from extensions import all_skill_data
-from manager.battle.skill_rules import _collect_skill_tags, _extract_rule_data_from_skill, _extract_skill_cost_entries
+from manager.battle.skill_rules import _collect_skill_tags, _extract_skill_cost_entries, read_rule_data
 from manager.battle.system_skills import SYS_STRUGGLE_ID, ensure_system_skills_registered
 from manager.game_logic import get_status_value
 from manager.skill_tag_names import Tag
@@ -197,7 +197,7 @@ def _merge_cost_entries(cost_entries):
 
 
 def build_skill_reference(skill_id, skill_data):
-    rule_data = _extract_rule_data_from_skill(skill_data, raise_on_error=True) if isinstance(skill_data, dict) else {}
+    rule_data = read_rule_data(skill_data, raise_on_error=True) if isinstance(skill_data, dict) else {}
     tags = _collect_skill_tags(skill_data if isinstance(skill_data, dict) else {}, rule_data)
     return _build_skill_reference(skill_id, skill_data, rule_data, tags)
 
@@ -427,7 +427,7 @@ def evaluate_skill_access(actor, skill_id, room_state=None, battle_state=None, s
         }
     rule_error = None
     try:
-        rule_data = _extract_rule_data_from_skill(skill_data, raise_on_error=True)
+        rule_data = read_rule_data(skill_data, raise_on_error=True)
     except Exception as exc:
         # Preserve early tag rejections before reporting the strict rule error.
         rule_data, rule_error = {}, exc

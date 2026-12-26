@@ -4,7 +4,7 @@
 
 import { store } from '../core/BattleStore.js';
 import { boardPresentationCoordinator } from '../core/BoardPresentationCoordinator.js';
-import { enterPiece, leavePiece } from './arrivals.js';
+import { announce, enterPiece, leavePiece } from './arrivals.js';
 import { bindBackdrop, drawBackdrop } from './backdrop.js';
 import { boardState, legacyState, sideOf } from './board_state.js';
 import { bindCamera, currentView, fitView, lookAt, lookBack, project } from './camera.js';
@@ -92,6 +92,7 @@ export function renderBoard() {
     pieces.forEach(el => (lively ? leavePiece(el) : el.remove()));
     arrange();
     arrived.forEach(([el, how]) => enterPiece(el, how));
+    if (lively) announce(arrived.length, pieces.size);
     renderPrep(state);
 
     renderSlots(state);

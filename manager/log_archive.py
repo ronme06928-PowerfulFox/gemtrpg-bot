@@ -129,7 +129,8 @@ def format_logs_text(logs):
 
 
 def build_room_log_export(room_name, active_logs, export_format="json"):
-    logs = combine_room_logs(room_name, active_logs)
+    from manager.room_manager import project_log
+    logs = [project_log(log, True) for log in combine_room_logs(room_name, active_logs)]
     safe_room = "".join(
         ch if (ch.isascii() and (ch.isalnum() or ch in ("-", "_"))) else "_"
         for ch in str(room_name or "room")

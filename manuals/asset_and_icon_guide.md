@@ -8,7 +8,7 @@
 |---|---|
 | 状態アイコンの今の仕様 | [E01 §4.4](implemented/E01_Visual_Battle_Architecture.md)、元の名前と色は `static/images/README.txt` |
 | ドックや窓の見出しの線画アイコン | [アプリ全体のUI計画 §7.5](projects/app_foundation/ui/ui_foundation_plan.md)。この文書の色や重ね方は使わない |
-| 効果音の素材と加工 | [計画55](planned/55_Battle_Sound_Effects_Plan.md)、`static/audio/README.txt` |
+| 効果音の素材と加工 | [E01 §8.8](implemented/E01_Visual_Battle_Architecture.md#battle-sound)、`static/audio/README.txt` |
 | 立ち絵の工房の絵 | `scripts/maker77/README.md` |
 
 ## 1. 進め方

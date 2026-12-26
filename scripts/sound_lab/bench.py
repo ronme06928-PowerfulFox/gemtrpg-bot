@@ -1,14 +1,14 @@
-"""決まった音と試聴待ちの音を組み立てる道具。段階2（match）・段階3（attack）・段階4（moment）で使う。長さはミリ秒。"""
+"""戦闘の音を組み立てる道具。段階2（match）・段階3（attack）・段階4（moment）で使う。長さはミリ秒。"""
 from pathlib import Path
 import subprocess
 import sys
 
 import numpy as np
+from scipy import signal
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE / 'direction'), str(HERE / 'strike')]
-from build import measure  # noqa: E402, F401
-from mix import HZ, Layer, band, load_sources, texture, weight  # noqa: E402, F401
+from mix import HZ, Layer, band, load_sources, measure, texture, weight  # noqa: E402, F401
 from render import (  # noqa: E402, F401
     BELL, BLADE, BODY, C5, C6, C7, F4, F5, F6, ROOT, STRIKE, draw as directions, fit, load_blessing, save)
 
@@ -42,6 +42,14 @@ def fall(data, power=1.5):
 def shimmer(x, blessing, start, length, rate, low, high, level, delay, pan, fade_in, fade_out, power=0):
     """本番の宝石の加護の粒を、低くして使う。power を上げると、早く消える。"""
     x.add(fall(texture(blessing, 0, start, length, rate, low, high), power), level, delay, pan, fade_in, fade_out)
+
+
+def soften(pcm):
+    """金属の音の仕上げ。こもって聞こえる500Hz前後を6dB引き、3.2kHzから上をなだらかに丸める。"""
+    root, turn = 10**(-6 / 40), 2 * np.pi * 500 / HZ
+    wide, mid = np.sin(turn) / 1.4, -2 * np.cos(turn)
+    bell = np.array([1 + wide * root, mid, 1 - wide * root, 1 + wide / root, mid, 1 - wide / root])
+    return signal.sosfilt(np.vstack([bell / bell[3], signal.butter(1, 3200, fs=HZ, output='sos')]), pcm, axis=0)
 
 
 def publish(name, pcm):

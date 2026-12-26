@@ -337,7 +337,8 @@ def test_record_replays_every_real_skill(monkeypatch, answer):
     """本物のスキルをすべて流し、解決記録だけから終わりの盤面を組み立てられる。"""
     import random
 
-    from manager.battle import clash_host
+    from manager.battle import clash_host, skill_rules
+    from manager.json_rule_v2 import extract_and_normalize_skill_rule_data
     from tests.test_skill_catalog_smoke import _load_skill_catalog
 
     catalog = _load_skill_catalog()
@@ -362,6 +363,10 @@ def test_record_replays_every_real_skill(monkeypatch, answer):
         for record, board in ends:
             assert _replay(record) == board, (skill_id, answer)
     assert steps > 100
+    # 使い回すスキルの定義を、戦闘が書き換えていない。
+    assert skill_rules._rules
+    for text, rule in skill_rules._rules.items():
+        assert rule == extract_and_normalize_skill_rule_data({"rule_data": text})
 
 
 def _spy(original, ends):

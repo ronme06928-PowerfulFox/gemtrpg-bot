@@ -16,6 +16,7 @@ import { boardPresentationCoordinator } from './core/BoardPresentationCoordinato
 
 // --- Phase 3: UI Components ---
 import { initializeOpening } from './board/opening.js';
+import { initializeResolveStart } from './board/resolve_start.js';
 import { actionDock } from './components/ActionDock.js';
 import { visualMap } from './components/VisualMap.js';
 import { replayBar } from './duel/bar.js';
@@ -38,6 +39,7 @@ function initializeBattleSystem() {
         // Socketの有無にかかわらず購読し、遅延ログイン後の状態更新を受け取る。
         boardPresentationCoordinator.initialize();
         initializeOpening();
+        initializeResolveStart();
         const visualMapInit = visualMap.initialize();
         console.log(`VisualMap initialized: ${visualMapInit}`);
 

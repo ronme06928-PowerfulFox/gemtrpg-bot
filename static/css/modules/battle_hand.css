@@ -26,7 +26,7 @@
 }
 
 /* 解決の間は場所だけを残す。 */
-#map-viewport.is-resolving :is(#battle-hand, #battle-page, #battle-library, #battle-canopy, #map-arrow-layer) { visibility: hidden; }
+#map-viewport.is-resolving :is(#battle-hand, #battle-page, #battle-library, #battle-canopy, #map-arrow-layer) { visibility: hidden; pointer-events: none; }
 #map-viewport.is-zoomed #battle-hand { background: var(--ui-hand-ground); }
 :is(#battle-hand, #battle-page, #battle-library) [hidden], #battle-hand[hidden], #battle-page[hidden], #battle-library[hidden] { display: none; }
 

@@ -1,4 +1,4 @@
-"""音の方向を決める3音を、3つの方向で書き出す（計画55 §14.7）。
+"""音の方向を決める3音を、3つの方向で書き出す（E01 §8.8）。
 
 python scripts/sound_lab/direction/render.py
 
@@ -13,8 +13,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'scripts/sound_lab/strike'))
-from build import measure  # noqa: E402
-from mix import HZ, Layer, band, load_sources, texture, weight  # noqa: E402
+from mix import HZ, Layer, band, load_sources, measure, texture, weight  # noqa: E402
 
 PLANS = ROOT / '_local/sound_lab/plans'
 NAMES = {'A': 'A 石と鋼', 'B': 'B 宝石の響き', 'C': 'C 静から強へ'}

@@ -80,12 +80,11 @@ def apply_buff(char_obj, buff_name, lasting, delay, data=None, count=None, *, ac
 
     # バフ情報の自動補完 (description, flavor, buff_idなど)
     if 'description' not in payload or 'flavor' not in payload or 'buff_id' not in payload:
-        from manager.buffs.catalog import get_buff_by_id, get_buff_effect
-        from extensions import all_buff_data
+        from manager.buffs.catalog import find_buff_by_name, get_buff_by_id, get_buff_effect
 
         # ID解決
         if 'buff_id' not in payload:
-            found_data = next((d for d in all_buff_data.values() if d.get('name') == buff_name), None)
+            found_data = find_buff_by_name(buff_name)
             if found_data:
                 payload['buff_id'] = found_data.get('id')
 

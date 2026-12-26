@@ -151,6 +151,7 @@ if (!window.ExplorationView) {
         } catch (e) {
             console.error("[ExplorationView] Error updating tachies:", e);
         }
+        window.ExplorationCheck.sync(state);
     }
 
     function updateBackground(url) {
@@ -181,6 +182,8 @@ if (!window.ExplorationView) {
 
         const locs = (state.exploration && state.exploration.tachie_locations) || {};
         const currentIds = new Set();
+        const missing = {}; // 位置のない全員の初期位置。誰が先に送っても、1回の配信でそろう
+        let canPlace = typeof currentUserAttribute !== 'undefined' && currentUserAttribute === 'GM';
 
         const validChars = state.characters.filter(isPlacedCharacter);
 
@@ -222,22 +225,8 @@ if (!window.ExplorationView) {
                     loc = { x: 0, y: 0, scale: 1.0 };
                 }
 
-                // ★ Auto-Save this position to Backend (Idempotent: only if missing)
-                const isGM = (typeof currentUserAttribute !== 'undefined' && currentUserAttribute === 'GM');
-                const isOwner = (char.owner === currentUsername);
-
-                if (isGM || isOwner) {
-                    console.log(`[ExplorationView] Auto-saving initial pixel location for ${char.name}`);
-                    if (window.socket) {
-                        window.socket.emit('request_update_tachie_location', {
-                            room: currentRoomName,
-                            char_id: char.id,
-                            x: loc.x,
-                            y: loc.y,
-                            scale: 1.0
-                        });
-                    }
-                }
+                missing[char.id] = loc;
+                canPlace ||= char.owner === currentUsername;
             }
 
             let el = tachieElements[char.id];
@@ -321,6 +310,10 @@ if (!window.ExplorationView) {
                 img.style.transform = 'none';
             }
         });
+
+        if (window.socket && canPlace && Object.keys(missing).length) {
+            window.socket.emit('request_place_tachies', { room: currentRoomName, locations: missing });
+        }
 
         // ★ Removal Logic (Garbage Collection)
         // Remove elements for characters that are no longer in validChars (e.g. unplaced or deleted)

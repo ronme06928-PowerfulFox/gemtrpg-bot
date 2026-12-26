@@ -1,8 +1,15 @@
 /** 戦闘中に盤面へ出る人と、盤面からいなくなる人の見せ方。説明の文字は出さない。 */
 
+import { sound } from '../duel/sounds.js';
+
 const ENTER = 600, LEAVE = 700; // 長さ（ms）
 
 const light = () => window.Fx?.getLevel?.() === 'light';
+
+/** 出入りの音。何人いても1回で、入れ替わりは現れた方だけを鳴らす。 */
+export function announce(arrived, left) {
+    if (arrived || left) sound(arrived ? 'appear' : 'vanish');
+}
 
 /** 召喚された人は足元から、ほかの人は自分の陣営の外側から出る。 */
 export function enterPiece(el, { summoned, side }) {

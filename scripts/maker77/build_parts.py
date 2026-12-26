@@ -3,6 +3,7 @@
 原画はどれも共用の素体に描き足した 864×1152 の絵。素体との差で、描き足した分だけを切り出す。
 色を替える層は明るさだけの灰色にする。0 が線、150 が地の色、255 が光沢（maker.js の tint が色を当てる）。
 """
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -21,10 +22,33 @@ FRONT = {"long": [
      (362, 523), (374, 516), (380, 500), (383, 480), (381, 460), (376, 440), (369, 420), (363, 400), (357, 375), (351, 355), (347, 335)],
     [(516, 335), (513, 355), (508, 375), (502, 395), (496, 415), (490, 435), (486, 455), (483, 475), (485, 497), (491, 516),
      (517, 523), (511, 495), (512, 475), (517, 455), (523, 435), (529, 415), (535, 395), (542, 375), (548, 355), (552, 335)]]}
-FACES = ["calm", "stern"]
-# 塗り替える布の、元の色。
-OUTFITS = {"mage": (96, 64, 106), "leather": (66, 88, 69)}
-EARS = ["fox"]
+# 表情と、眉と目を分ける高さ（線の塊の中心で比べる）。
+FACES = {"calm": 271, "stern": 271, "smile": 270, "surprise": 256, "worry": 266, "anger": 271, "smirk": 276}
+# 眉と目の線がつながった絵の、眉の下端。顔の中心からの距離と高さ。
+BROW_EDGE = {"anger": [(12, 292), (22, 289), (27, 288), (31, 286), (41, 280), (51, 273), (61, 267), (71, 261), (91, 259)]}
+# 塗り替える布の、元の色と見分け方。s=1 ははっきりした色だけ、s=-1 は線に混ざった淡い色まで。
+OUTFITS = {
+    "mage": ((96, 64, 106), lambda r, g, b, s: (b > g + 8 + 6 * s) & (r > g + 6 + 2 * s)),
+    "leather": ((66, 88, 69), lambda r, g, b, s: (g > r + 5 + 8 * s) & (g > b + 3 + 6 * s)),
+    "priest": ((39, 107, 215), lambda r, g, b, s: (b > g + 25 + 15 * s) & (b > r + 35 + 15 * s)),
+    "armor": ((129, 50, 56), lambda r, g, b, s: (r > g + 25 + 15 * s) & ((b > g - 4 + 4 * s) | (r > g * 2.2) & (r > 80))),
+    "scout": ((49, 60, 84), lambda r, g, b, s: (b > g + 10 + 6 * s) & (b > r + 14 + 8 * s)),
+}
+# 獣耳と、髪に埋もれないように広げる倍率・外へ・上へずらす画素数。
+EARS = {"fox": None, "cat": (1.25, 5, 3), "dog": None, "rabbit": None}
+# 尾と、体や腕に隠れて描かれていない所の上端・下端の線（左の体の奥から、右の見えている尾まで）。
+# 先頭の数は、青÷赤がこれ以上なら塗り替えない淡い毛とする境目。
+TAILS = {
+    "fox": (.47, [(485, 650), (523, 633), (540, 622), (562, 600), (586, 577)], [(485, 690), (533, 709), (557, 726), (585, 722), (612, 725)]),
+    "cat": (.6, [(485, 666), (529, 665), (553, 658), (575, 645), (595, 616)], [(485, 690), (529, 688), (558, 681), (580, 670), (600, 650)]),
+    "dog": (.6, [(485, 632), (523, 636), (547, 641), (575, 638), (597, 630)], [(485, 690), (532, 705), (552, 719), (563, 718), (590, 720), (609, 722)]),
+}
+# 持ち物。人物の横（x 210 より左）に描いてある。
+ITEMS = ("sword", "staff", "spear", "bow", "shield", "book")
+# 握った手と、柄の奥に見える手のひらの色。素手・籠手・指なし手袋。
+HANDS = {"bare": (214, 160, 130), "armor": (52, 50, 58), "scout": (80, 50, 35)}
+# 原画での手の範囲。上の腕は使わない。
+HAND = [(250, 910), (250, 640), (280, 603), (308, 570), (338, 543), (366, 527), (480, 558), (515, 546), (540, 531), (575, 534), (612, 565), (612, 910)]
 CARD = (840, 1200)
 LINE = np.array([33., 25., 18.])
 ALL = np.ones((3, 3))
@@ -68,7 +92,8 @@ def shade(rgb, dark, main, shine):
 
 
 def still(name, a, base, rows):
-    moved = int((np.abs(a - base).max(2)[rows] > 60).sum())
+    """描き直しで輪郭線が1画素ほど揺れるのは許し、それより太いずれを数える。"""
+    moved = int(ndimage.binary_opening((np.abs(a - base).max(2)[rows] > 60), ALL).sum())
     if moved > 300:
         raise ValueError(f"{name}: 素体が動いている（{moved} 画素）")
 
@@ -157,20 +182,36 @@ def build_face(name, base):
     nearest = core[tuple(ndimage.distance_transform_edt(core == 0, return_distances=False, return_indices=True))]
     middle = ndimage.center_of_mass(core > 0, core, range(1, count + 1))
     alpha = np.clip((diff - 8) / 24, 0, 1) * ndimage.binary_dilation(core > 0, ALL, iterations=9) * inside
-    group = np.array([""] + ["brow" if y < 271 else "eyes" if y < 325 else "mouth" for y, _ in middle])[nearest]
+    alpha[323:340] = 0   # 鼻は使わない
+    group = np.array([""] + ["brow" if y < FACES[name] else "eyes" if y < 325 else "mouth" for y, _ in middle])[nearest]
+    if name in BROW_EDGE:
+        rows, columns = np.indices(diff.shape)
+        above = rows < np.interp(np.abs(columns - 431.5), *zip(*BROW_EDGE[name]))
+        group = np.where(group == "mouth", group, np.where(above, "brow", "eyes"))
     if any((group[core > 0] == part).sum() < 20 for part in ("brow", "eyes", "mouth")):
         raise ValueError(f"{name}: 眉・目・口を見分けられない")
-    # 眉と口は細い線なので、肌との混ざり具合を不透明度にする。
+    # 眉と閉じた口は細い線なので、肌との混ざり具合を不透明度にする。
     thin = np.clip((light(skin) - light(a)) / (light(skin) - 110), 0, 1) * (alpha > 0)
-    save(f"brow-{name}", np.minimum(shade(a, 20, 110, 200), 150), thin * (group == "brow"))
-    save(f"mouth-{name}", np.minimum(a, [120, 75, 55]), thin * (group == "mouth"))
+    # 眉間の細いしわは、髪の色が付くと傷に見えるので除く。
+    brow = thin * ndimage.binary_dilation(big((thin > .15) & (group == "brow"), 80), ALL) * (group == "brow")
+    # 太い眉は、縁の線と中の色の差が小さい。中の色を髪の色にする。
+    thick = light(a)[ndimage.binary_erosion(brow > .9, ALL, iterations=2)]
+    main = np.median(thick) if len(thick) > 100 else 110
+    save(f"brow-{name}", np.minimum(shade(a, 20, main, 200), 150), brow)
+    if big((group == "mouth") & (diff > 110), 300).any():   # 開いた口は中の色も使う
+        save(f"mouth-{name}", a, alpha * (group == "mouth"))
+    else:
+        save(f"mouth-{name}", np.minimum(a, [120, 75, 55]), thin * (group == "mouth"))
     iris = big((group == "eyes") & (a[..., 2] > a[..., 0] + 8) & (a[..., 1] > a[..., 0] + 2), 150)
-    values = light(a)[iris]
     save(f"eyes-{name}", a, alpha * (group == "eyes"))
+    if not iris.any():   # 閉じた目
+        return
+    values = light(a)[iris]
     save(f"iris-{name}", shade(a, np.percentile(values, 2), np.percentile(values, 55), np.percentile(values, 99)), iris * 1.)
 
 
-def build_outfit(name, colour, body):
+def build_outfit(name, body):
+    colour, is_cloth = OUTFITS[name]
     a = load(f"outfit-{name}-{body}")
     rgb, alpha = key(a)
     alpha[:380] = 0
@@ -178,16 +219,16 @@ def build_outfit(name, colour, body):
     if name == "leather" and body == "male":
         alpha[380:395, :383] = alpha[380:395, 482:] = 0
     # 顎の下に重なる頭の絵は、共用の頭で隠れる。
-    r, g, b = (ndimage.uniform_filter(rgb[..., i], 3) for i in range(3))
-    dye = ((b > g + 8) & (r > g + 6) if name == "mage" else (g > r + 5) & (g > b + 3)) & (alpha > 0)
+    dye = is_cloth(*(ndimage.uniform_filter(rgb[..., i], 3) for i in range(3)), 0) & (alpha > 0)
     # 刺繍に囲まれた細い布は、ならすと消えるので、色のはっきりした画素を元の絵から拾う。
-    r, g, b = (rgb[..., i] for i in range(3))
-    clear = ((b > g + 14) & (r > g + 8) if name == "mage" else (g > r + 13) & (g > b + 9)) & (alpha > 0)
+    clear = is_cloth(*(rgb[..., i] for i in range(3)), 1) & (alpha > 0)
     dye[:384] = clear[:384] = False
     dye = big(dye, 90) | big(clear, 5)
     values = light(rgb)[dye & (alpha == 1)]
     # 金の縁と布が直に混ざった画素は、金と布の割合に分け、体の側は金だけにする。
     gold = (rgb[..., 0] > rgb[..., 1] + 15) & (rgb[..., 1] > rgb[..., 2] + 25) & (light(rgb) > 125)
+    if name == "scout":  # 金の縁がなく、生成りのシャツを金と取り違える。
+        gold[:] = False
     trim = gold[..., None] * rgb
     count = ndimage.uniform_filter(gold.astype(float), 7)
     pure = np.stack([ndimage.uniform_filter(trim[..., i], 7) for i in range(3)], 2) / np.maximum(count, 1e-6)[..., None]
@@ -195,11 +236,41 @@ def build_outfit(name, colour, body):
     span = cloth - pure
     share = np.clip(((rgb - pure) * span).sum(2) / np.maximum((span ** 2).sum(2), 1), 0, 1)
     mixed = (count > .02) & (light(rgb) > light(cloth) + 6) & ndimage.binary_dilation(dye, ALL, iterations=2) & (alpha == 1)
-    gray = shade(rgb, 28, np.median(values[values > 65]), 110)
+    main = np.median(values[values > 65])
+    gray = shade(rgb, 28, main, max(110, main + 30))
+    # 布の際の暗い線に残る元の色を抜く。
+    stain = ndimage.binary_dilation(dye | mixed, ALL, iterations=4) & ~dye & ~mixed & (light(rgb) < 85) & is_cloth(*(rgb[..., i] for i in range(3)), -1)
+    rgb = np.where(stain[..., None], np.minimum(light(rgb), 45)[..., None], rgb)
     gray, cover = np.where(mixed, 150, gray), np.where(mixed, share, dye * alpha)
     rgb = np.where(mixed[..., None], pure, rgb)
     save(f"outfit-{name}-{body}", rgb, alpha)
     save(f"outfit-{name}-{body}-dye", gray, cover)
+
+
+def save_fur(name, rgb, fur, cover):
+    """毛の部分を塗り替える層に分ける。淡い毛先と耳の内側は元の色のまま残す。"""
+    fur = np.clip(ndimage.gaussian_filter(big(fur, 60).astype(float), .8), 0, 1)
+    values = light(rgb)[(fur > .9) & (cover == 1)]
+    main = np.median(values[values > 65])
+    save(name, rgb, cover)
+    save(f"{name}-dye", shade(rgb, 28, main, main + 85), fur * cover)
+
+
+def raise_ears(rgb, fur, cover, scale, out, up):
+    """左右の耳を、それぞれの下端の中央を軸に広げてずらす。"""
+    # 耳につながった頭の輪郭線は除く。
+    cover = cover * ndimage.binary_dilation(ndimage.binary_opening(cover > .5, ALL, iterations=4), ALL, iterations=2)
+    layers = np.dstack([rgb * cover[..., None], fur, cover])
+    result = np.zeros(layers.shape)
+    columns = np.arange(cover.shape[1])
+    for side, one in ((-1, columns < 431), (1, columns > 431)):
+        rows, places = np.where((cover > .5) & one)
+        foot, middle = rows.max(), (places.min() + places.max()) / 2
+        for i in range(5):
+            result[..., i] += ndimage.affine_transform(layers[..., i] * one, np.eye(2) / scale, order=1, offset=(
+                foot - (foot - up) / scale, middle - (middle + side * out) / scale))
+    cover = np.clip(result[..., 4], 0, 1)
+    return result[..., :3] / np.maximum(cover, .01)[..., None], result[..., 3] > .5, cover
 
 
 def build_ears(name, base):
@@ -208,10 +279,97 @@ def build_ears(name, base):
     rgb, alpha = key(a)
     ear = big((np.abs(a - base).max(2) > 45) & (alpha > .05) & (np.arange(len(a))[:, None] < 236), 400)
     ear = ndimage.binary_closing(ear, iterations=2)
-    save(f"ears-{name}", rgb, ear * alpha)
     fur = ear & (rgb[..., 0] - rgb[..., 2] > 12) & ~((rgb[..., 0] > 150) & (rgb[..., 2] > 85))
-    fur = np.clip(ndimage.gaussian_filter(big(fur, 60).astype(float), .8), 0, 1) * ear
-    save(f"ears-{name}-dye", shade(rgb, 28, 105, 190), fur * alpha)
+    cover = ear * alpha
+    if EARS[name]:
+        rgb, fur, cover = raise_ears(rgb, fur, cover, *EARS[name])
+    save_fur(f"ears-{name}", rgb, fur, cover)
+
+
+def build_tail(name, base):
+    a = load(f"tail-{name}")
+    still(name, a, base, slice(760, None))
+    rgb, alpha = key(a)
+    # 体の輪郭線から離れた所だけを、描かれた尾として使う。
+    seen = (np.abs(a - base).max(2) > 45) & (alpha > .05) & ~ndimage.binary_dilation(key(base)[1] > .05, ALL, iterations=2)
+    seen &= ~((rgb[..., 1] > rgb[..., 0] - 5) & (light(rgb) > 60))
+    seen = big(seen, 150)
+    # 隠れた所は、一番近い毛の色で埋め、上下に輪郭線を引く。
+    pale, top, bottom = TAILS[name]
+    size = (a.shape[1] * 4, a.shape[0] * 4)
+    area, line = Image.new("L", size), Image.new("L", size)
+    middle = ((top[-1][0] + bottom[-1][0]) / 2 + 10, (top[-1][1] + bottom[-1][1]) / 2)
+    ImageDraw.Draw(area).polygon([(x * 4, y * 4) for x, y in [*top, middle, *bottom[::-1]]], fill=255)
+    for path in (top, bottom):
+        ImageDraw.Draw(line).line([(x * 4, y * 4) for x, y in path], fill=255, width=14, joint="curve")
+    area, line = (np.asarray(im.resize(a.shape[1::-1], Image.BOX)) / 255 for im in (area, line))
+    fur = ndimage.binary_erosion(seen, ALL, iterations=2) & (light(rgb) > 65)
+    near = ndimage.distance_transform_edt(~fur, return_distances=False, return_indices=True)
+    under = rgb[tuple(near)] * (1 - line[..., None]) + LINE * line[..., None]
+    cover = seen * alpha
+    total = cover + (1 - cover) * np.maximum(area, line)
+    rgb = (rgb * cover[..., None] + under * (total - cover)[..., None]) / np.maximum(total, .01)[..., None]
+    save_fur(f"tail-{name}", rgb, (total > .05) & (rgb[..., 0] - rgb[..., 2] > 12) & (rgb[..., 2] < rgb[..., 0] * pale), total)
+
+
+def hang_book(rgb, alpha):
+    """本を少し小さくし、腰帯から下げる革帯を2本回す。(60, 8) が腰帯の上端に来る。"""
+    size, ink = 8, tuple(LINE.astype(int))
+    pixels = np.dstack([rgb, alpha * 255]).round().astype("uint8")[536:704, 44:178]
+    book = Image.fromarray(pixels, "RGBA").resize((round(134 * .76 * size), round(168 * .76 * size)), Image.LANCZOS)
+    out = Image.new("RGBA", (120 * size, 184 * size))
+    left, top = 60 * size - book.width // 2, 46 * size
+    out.alpha_composite(book, (left, top))
+    d = ImageDraw.Draw(out)
+
+    def box(x0, y0, x1, y1, colour, line=1.4):
+        d.rounded_rectangle([round(v * size) for v in (x0 - line, y0 - line, x1 + line, y1 + line)], 3 * size, fill=ink)
+        d.rounded_rectangle([round(v * size) for v in (x0 + line, y0 + line, x1 - line, y1 - line)], 2 * size, fill=colour)
+
+    for x in (33, 79):   # 宝石の左右
+        box(x - 5, 7, x + 5, 46 + 124, (122, 80, 52))
+        d.rectangle([round(v * size) for v in (x + 1, 10, x + 3.4, 167)], fill=(92, 58, 38))
+        box(x - 7.5, 56, x + 7.5, 67, (222, 178, 96))
+        box(x - 2.5, 60, x + 2.5, 63, (92, 58, 38), .6)
+    out = np.asarray(out.resize((120, 184), Image.LANCZOS)).astype(float)
+    return out[..., :3], out[..., 3] / 255
+
+
+def build_item(name):
+    rgb, alpha = key(load(f"item-{name}")[:, :210])
+    if name == "bow":   # 弦は細くて緑と一緒に抜けるので、同じ位置に引き直す。
+        for half, colour in ((3, LINE), (1, (236, 226, 200))):
+            rgb[378:863, 149 - half:150 + half], alpha[378:863, 149 - half:150 + half] = colour, 1
+    alpha = alpha * big(alpha > .02, 400)
+    if name == "book":
+        rgb, alpha = hang_book(rgb, alpha)
+    save(f"item-{name}", rgb, alpha)
+
+
+def build_hand(name):
+    """桃色の棒を握った手から、棒と腕を除く。原画は6倍の大きさで、(432, 708) が部品の中央になる。"""
+    a = load(f"hand-{name}")
+    rgb, alpha = key(a)
+    area = Image.new("L", (864, 1152))
+    ImageDraw.Draw(area).polygon(HAND, fill=1)
+    rows, columns = np.indices(alpha.shape)
+    pole = (a[..., 0] > a[..., 1] + 90) & (a[..., 2] > a[..., 1] + 60)
+    # 棒の左右の縁の線も除く。
+    pole |= (columns > 362) & (columns < 385) & (rows < 598) | (columns > 480) & (columns < 503) & (rows < 556)
+    pole |= (columns > 355) & (columns < 510) & (rows > 899)
+    cover = alpha * (np.asarray(area) > 0) * ~ndimage.binary_dilation(pole, ALL, iterations=2)
+    cover *= big(ndimage.binary_opening(cover > .5, ALL, iterations=3), 5000) | (cover > .5) & (rows > 600)
+    # 人差し指より上の手のひらは柄の奥に回し、指の上端に線を引く。
+    palm = cover * (rows < np.interp(columns, [280, 340, 385], [616, 602, 604])) * (columns < 390)
+    edge = Image.new("L", (864, 1152))
+    ImageDraw.Draw(edge).line([(284, 618), (310, 606), (340, 602), (384, 604)], fill=1, width=13, joint="curve")
+    edge = np.asarray(edge) > 0
+    hole = (columns > 350) & (columns < 505) & (rows > 545) & (rows < 640) & (palm < .5)
+    front = np.where(edge[..., None], LINE, rgb), np.maximum(cover - palm, edge)
+    behind = np.where(hole[..., None], np.array(HANDS[name], float), rgb), np.maximum(palm, hole)
+    for part, (colour, solid) in ((f"hand-{name}", front), (f"hand-{name}-back", behind)):
+        layer = np.dstack([colour * solid[..., None], solid])[348:1068, 72:792].reshape(120, 6, 120, 6, 4).mean((1, 3))
+        save(part, layer[..., :3] / np.maximum(layer[..., 3:], .01), layer[..., 3])
 
 
 def build_scene():
@@ -229,17 +387,17 @@ def build():
     for old in out.glob("*.webp"):
         old.unlink()
     base = load("base-male")
-    build_heads(base)
-    for name, body in HAIRS.items():
-        build_hair(name, body)
-    for name in FACES:
-        build_face(name, base)
-    for name, colour in OUTFITS.items():
-        for body in ("female", "male"):
-            build_outfit(name, colour, body)
-    for name in EARS:
-        build_ears(name, load("base-female"))
-    build_scene()
+    jobs = [(build_heads, base), (build_scene,)]
+    jobs += [(build_hair, name, body) for name, body in HAIRS.items()]
+    jobs += [(build_face, name, base) for name in FACES]
+    jobs += [(build_outfit, name, body) for name in OUTFITS for body in ("female", "male")]
+    jobs += [(build_ears, name, load("base-female")) for name in EARS]
+    jobs += [(build_tail, name, base) for name in TAILS]
+    jobs += [(build_item, name) for name in ITEMS]
+    jobs += [(build_hand, name) for name in HANDS]
+    with ProcessPoolExecutor(4) as pool:
+        for done in [pool.submit(*job) for job in jobs]:
+            done.result()
     files = list(out.glob("*.webp"))
     print(len(files), "枚", round(sum(p.stat().st_size for p in files) / 1e6, 2), "MB")
 

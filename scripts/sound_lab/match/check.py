@@ -1,4 +1,4 @@
-"""本番に入れた音を測る（計画55 §14.8）。聞き心地は測らない。
+"""本番に入れた音を測る（E01 §8.8）。聞き心地は測らない。
 
 python scripts/sound_lab/match/check.py [図の出力先.png]
 """
@@ -11,7 +11,7 @@ import numpy as np
 from scipy import signal
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'direction'))
-from render import HZ, ROOT, STRIKE, measure  # noqa: E402
+from render import HZ, ROOT, measure  # noqa: E402
 from make import TARGET  # noqa: E402
 
 
@@ -50,9 +50,7 @@ def main():
                   peak, len(x) / 48, top, (hz * power).sum() / power.sum(), talk, measure([(99, small)])[0] - loud))
             heard.append(loud)
             assert peak < 1 and abs(x[-1]).max() < .002, '終わりが切れている'
-            if name == 'round':
-                assert STRIKE - 20 < top < STRIKE + 160, '題字が見え切る時に鳴らない'
-            elif name != 'evade':
+            if name != 'evade':
                 assert top < 40, '頭が出来事の時刻に来ない'
             rows.append((f'{name} {len(heard)}', x))
         assert max(heard) - min(heard) < .3, '大きさが揃っていない'

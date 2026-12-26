@@ -1,4 +1,19 @@
-# 宝石の加護の試聴（計画55 §4.3）
+# 戦闘の音を作る所
+
+決まりと決めた音は [E01 §8.8](../../manuals/implemented/E01_Visual_Battle_Architecture.md#battle-sound)。
+
+| 場所 | 作る音 |
+|---|---|
+| [listen/](listen/README.md) | 作らない。本番のコードで1ラウンドを流し、案を聴き比べる |
+| [match/](match/README.md) | ダイスとマッチ |
+| [near/](near/README.md)・[attack/](attack/README.md) | 近接の斬撃と貫通・それ以外の攻撃 |
+| [moment/](moment/README.md)・[hand/](hand/README.md)・[rest/](rest/README.md) | 節目・手元の操作・支援と広域と駒の出入り |
+| [whole/](whole/README.md) | 作らない。1ラウンドを通した音量と間を測る |
+| `board/` | 近接の打撃と、試聴ページの「仮の音」 |
+| [direction/](direction/README.md)・[strike/](strike/README.md)・`bench.py` | 音の方向を決めた3音と、組み立ての部品・録音の出どころ |
+| この場所の `chime.py` | 宝石の加護（下） |
+
+## 宝石の加護
 
 `presets.json` の値を直し、リポジトリのルートで次を実行する。Python は NumPy・SciPy 入りの Anaconda、`ffmpeg` は [動画の README](../../typst_manual/動画/README.md) の手順で 9.0.1 を PATH の先頭に置く。
 

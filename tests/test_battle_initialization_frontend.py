@@ -40,7 +40,7 @@ visualMap.render = () => { renders++; };
 const component = { initialize: () => true };
 const context = vm.createContext({
   window, document, console, store, socketClient, boardPresentationCoordinator, visualMap,
-  actionDock: component, initializeOpening: () => {},
+  actionDock: component, initializeOpening: () => {}, initializeResolveStart: () => {},
   ResolveFlow: class { initialize() {} }, eventBus: {}, replayBar: {}, openFilm: () => {},
   setTimeout: (callback) => { timers.push(callback); },
 });

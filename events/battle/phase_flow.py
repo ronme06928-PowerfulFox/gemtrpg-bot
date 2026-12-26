@@ -133,6 +133,8 @@ def _start_select_resolve_if_ready(room_id, battle_id, source_event, *, ctx):
     ctx['socketio'].emit('battle_phase_changed', payload, to=room_id)
 
     ctx['emit_select_resolve_events'](room_id, include_round_started=False)
+    # 計算の間は何も送り出せないので、始まりの知らせを先に全員へ届ける（B03）。
+    ctx['socketio'].sleep(.01)
     ctx['run_select_resolve_auto'](room_id, battle_id)
     presentation = ctx['finalize_resolve_presentation'](state)
     ctx['save_specific_room_state'](room_id)

@@ -9,10 +9,15 @@ export const LEVEL = {
     rise: 1.05, cut: 1.05, sweep: 1.05, swing: .7, blow: .9, rush: .8, thrust: .9,
     cutStrong: 1.05, blowStrong: .9, thrustStrong: .9,
     circle: .85, bladeFly: .85, hammerFly: .85, needleFly: .85, bladeBolt: .85, hammerBolt: .85, needleBolt: .85,
-    slashFly: .85, strikeFly: .85, pierceFly: .85, slashBolt: .85, strikeBolt: .85, pierceBolt: .85,
+    slashFly: .85, strikeFly: .85, pierceFly: .85, slashBolt: .75, strikeBolt: .85, pierceBolt: .85,
     heavy: .55, soak: .55, evade: .5, clash: .7, flash: .6, chip: .4, shatter: .62, guard: .58,
-    fall: .55, run: .5, round: .75, enter: .75, ready: .6, victory: .75, defeat: .75, 'gem-blessing': 1,
+    fall: .7, run: .5, round: .75, speed: .5, enter: .75, ready: .6, resolve: .75, victory: .75, defeat: .75, 'gem-blessing': .63,
+    pick: .4, aim: .4, commit: .5, cancel: .4, deny: .5,
+    aid: .55, wide: .65, appear: .5, vanish: .45,
 };
+
+/** 再生の外の音を1回鳴らす。wait は鳴らすまで（ms）、take は何種類目か。演出の「軽め」でも鳴らす。返り値は鳴らすのをやめる関数。 */
+export const sound = (name, { wait = 0, ...how } = {}) => window.SoundFx?.playNamed?.(name, performance.now() + wait, { gain: LEVEL[name], ...how });
 
 // 近接の音。踏み込み（命中より何コマ前か）・命中・振り抜き。
 const MELEE = { slash: ['rise', 10, 'cut', 'sweep'], strike: ['swing', 15, 'blow'], pierce: ['rush', 6, 'thrust'] };
@@ -67,14 +72,30 @@ function exchangeSounds(d) {
     return list;
 }
 
+// 打ち合いのない段。光が使用者を離れてから届くまで24コマ。攻撃の前に終わった段は、減ったHPと戦闘不能だけを鳴らす。
+function aidSounds({ title, pair, play: { first, notes, vitals } }) {
+    if (title === '支援') return pair.length > 1 || notes.length ? [cue('aid', first - 24)] : [];
+    const lost = notes.filter(note => note.tone === 'loss').map(({ at }) => cue('chip', at));
+    const down = Object.values(vitals).map(rows => rows.find(row => row.at >= 0 && row.hp <= 0)).filter(Boolean);
+    return [...lost, ...down.map(({ at }) => cue('fall', at))];
+}
+
+// 広域は、1人目の前にだけ専用の音を置く。続く相手の音は小さくし、魔法陣を省く。
+function wideSounds({ again, play }) {
+    const list = exchangeSounds(play);
+    return again ? list.filter(one => one.name !== 'circle').map(one => ({ ...one, gain: one.gain * .8 })) : [cue('wide', play.first - 54), ...list];
+}
+
+const SCENES = { aid: aidSounds, wide: wideSounds, duel: m => exchangeSounds(m.play) };
+
 /** 段ごとに、時刻（コマ）の順に並べた音。 */
 export function soundsOf({ matches, gems }) {
     const list = new Map();
     const put = (step, sounds) => list.set(step, [...list.get(step) ?? [], ...sounds].sort((a, b) => a.at - b.at));
     for (const m of matches) {
-        if (m.scene === 'aid') continue;
         const [x, y] = m.before[m.lead], [toX, toY] = m.after[m.lead];
-        put(m.step, [...(Math.hypot(toX - x, toY - y) > 40 ? [cue('run', m.depart)] : []), ...exchangeSounds(m.play)]);
+        put(m.step, [...(Math.hypot(toX - x, toY - y) > 40 ? [cue('run', m.depart)] : []), ...SCENES[m.scene](m),
+            ...[...new Set(Object.values(m.play.enters))].map(at => cue('appear', at))]);
     }
     // 段の中の帯（名前のない加護）は鳴らさない。
     for (const { step, at, name } of gems) if (name) put(step, [cue('gem-blessing', at + 4)]);

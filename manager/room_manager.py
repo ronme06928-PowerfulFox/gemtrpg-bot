@@ -586,27 +586,29 @@ def broadcast_state_update(room_name):
 PRIVATE_ROOM_FIELDS = ("encounter_queue", "preset_deployment_operations")
 
 
-def broadcast_participant_state(room_name, state):
-    # ログ履歴は入室のときだけ送り、以後は new_log で1件ずつ届ける（E01 §4.2、PERF-PAYLOAD）。
+def emit_by_role(room_name, event_name, payload, gm_payload):
+    """GMとほかの参加者で中身の違う知らせを、接続ごとに送る。"""
     from flask import has_app_context
     from manager.practice_rooms import is_practice
     from manager.room_access import GM_ROLES, sid_has_room_role
 
-    payload = build_participant_state(state, include_logs=False, room_name=room_name if has_app_context() else None)
-    if (not has_app_context() or is_practice(room_name)
-            or not any(char.get("hidden_passive_count") for char in payload.get("characters", []))):
-        _safe_emit('state_updated', payload, to=room_name)
+    if payload == gm_payload or not has_app_context() or is_practice(room_name):
+        _safe_emit(event_name, payload, to=room_name)
         return
-    gm_payload = None
     for sid, info in user_sids.copy().items():
-        if info.get("room") != room_name:
-            continue
-        if sid_has_room_role(sid, room_name, GM_ROLES):
-            if gm_payload is None:
-                gm_payload = build_participant_state(state, include_logs=False, include_hidden_passives=True)
-            _safe_emit('state_updated', gm_payload, to=sid)
-        else:
-            _safe_emit('state_updated', payload, to=sid)
+        if info.get("room") == room_name:
+            _safe_emit(event_name, gm_payload if sid_has_room_role(sid, room_name, GM_ROLES) else payload, to=sid)
+
+
+def broadcast_participant_state(room_name, state):
+    # ログ履歴は入室のときだけ送り、以後は new_log で1件ずつ届ける（E01 §4.2、PERF-PAYLOAD）。
+    from flask import has_app_context
+
+    payload = build_participant_state(state, include_logs=False, room_name=room_name if has_app_context() else None)
+    private = (any(char.get("hidden_passive_count") for char in payload.get("characters", []))
+               or (payload.get("exploration_check") or {}).get("hidden"))
+    emit_by_role(room_name, 'state_updated', payload,
+                 build_participant_state(state, include_logs=False, gm_view=True) if private else payload)
 
 
 def broadcast_logs_cleared(room_name):
@@ -614,11 +616,23 @@ def broadcast_logs_cleared(room_name):
     _safe_emit('logs_cleared', {}, to=room_name)
 
 
-def build_participant_state(state, include_logs=True, *, include_hidden_passives=False, room_name=None):
-    """参加者へ送る状態の写し。GM専用の準備メタデータを除き、include_logs=False ならログ履歴も除く。"""
+def project_log(log, gm_view):
+    """GMだけの文（gm_message）を持つログの写し。GMには差し替え、ほかの人には出さない。"""
+    if not isinstance(log, dict) or "gm_message" not in log:
+        return log
+    public = {key: value for key, value in log.items() if key != "gm_message"}
+    return public | {"message": log["gm_message"]} if gm_view else public
+
+
+def build_participant_state(state, include_logs=True, *, gm_view=False, room_name=None):
+    """参加者へ送る状態の写し。GM専用の準備メタデータを除き、include_logs=False ならログ履歴も除く。
+
+    gm_view でなければ、伏せたパッシブ・非公開の目標値・GMだけの文も除く。
+    """
     source = state if isinstance(state, dict) else {}
     omit = set(PRIVATE_ROOM_FIELDS) | (set() if include_logs else {'logs'})
     from manager.battle.hidden_passives import strip_hidden_passives
+    from manager.exploration_check import public_check
 
     result = copy.deepcopy({key: value for key, value in source.items() if key not in omit})
     if result.get("play_mode") == "hollow" and "hollow" in result:
@@ -646,12 +660,16 @@ def build_participant_state(state, include_logs=True, *, include_hidden_passives
         if room_name:
             from manager.hollow.host import member_rows
             result["hollow"]["members"] = member_rows(room_name)
-    if not include_hidden_passives:
+    if "logs" in result:
+        result["logs"] = [project_log(log, gm_view) for log in result["logs"]]
+    if not gm_view:
         strip_hidden_passives(result)
+        if check := result.get("exploration_check"):
+            result["exploration_check"] = public_check(check)
     return result
 
 def broadcast_log(room_name, message, type='info', user=None, secret=False, save=True, **fields):
-    """Append and broadcast a log entry for the room. `fields` はログにそのまま付ける。"""
+    """Append and broadcast a log entry for the room. `fields` はログにそのまま付け、`gm_message` はGMにだけ見せる。"""
     pending = _clash_logs.get()
     if pending is not None and pending[0] == room_name:
         if isinstance(message, str):
@@ -688,7 +706,7 @@ def broadcast_log(room_name, message, type='info', user=None, secret=False, save
 
     trim_room_logs_with_archive(room_name, state, limit=500)
 
-    _safe_emit('new_log', log_data, to=room_name)
+    emit_by_role(room_name, 'new_log', project_log(log_data, False), project_log(log_data, True))
 
     if save:
         save_specific_room_state(room_name)

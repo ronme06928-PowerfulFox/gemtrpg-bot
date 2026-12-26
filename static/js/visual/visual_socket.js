@@ -52,6 +52,7 @@ window.setupVisualSocketHandlers = function () {
     denied = {message, at: Date.now()};
     if (!repeated) window.showAppNotice(message, {kind: 'error'});
   });
+  registerSocketHandler('exploration_check_rolled', window.ExplorationCheck.receive);
   registerSocketHandler('posts_changed', ({message}) => window.showAppNotice(message, {kind: 'success'}));
 
     const renderVisualBattleUi = (options = {}) => {
@@ -69,6 +70,7 @@ window.setupVisualSocketHandlers = function () {
     const isResolving = () => ['resolve_mass', 'resolve_single'].includes(window.BattleStore?.state?.phase) || !!window.ResolveFlow?.playing;
     const writeLog = window.logToBattleLog;
     window.logToBattleLog = (log) => {
+        if (window.ExplorationCheck.hold(log, writeLog)) return;
         if (log.type === 'chat' || !isResolving()) writeLog(log);
         else heldLogs.push(log);
     };

@@ -2,7 +2,10 @@
 
 python scripts/sound_lab/listen/check.py operate   案・件・繰り返し・停止・音量（約40秒）
 python scripts/sound_lab/listen/check.py whole     攻撃の種類のラウンドを、本番の音で等速のまま最後まで流す（約1分）
+python scripts/sound_lab/listen/check.py starts    ROUND N・速度の円・解決開始を続けて流す（約25秒）
 python scripts/sound_lab/listen/check.py moments   節目を続けて流す（約30秒）
+python scripts/sound_lab/listen/check.py desk      手元の操作を続けて流し、自分でも押す（約40秒）
+python scripts/sound_lab/listen/check.py rest      支援・広域・登場と退場を流す（約20秒）
 python scripts/sound_lab/listen/check.py match     3対3のラウンドを、同じように流す（約1分）
 """
 import argparse
@@ -15,6 +18,7 @@ from serve import ROOT, Handler, plans
 
 OUT = ROOT / "_local/sound_lab"
 LIVE, TRIAL = "本番", "仮の音"
+NAMES = "() => { const play = SoundFx.playNamed; window.names = []; SoundFx.playNamed = (name, ...rest) => { names.push(name); return play(name, ...rest); }; }"
 # 予約された音・出た題字と、実際に出ていく波形の山を控える。
 SPY = """(() => {
   window.notes = []; window.titles = []; window.top_ = 0; window.reading = 0;
@@ -37,6 +41,9 @@ SPY = """(() => {
     return node;
   };
 })()"""
+# 今のラウンドで、速度の円の音が鳴る回数。
+SPEEDS = """async () => { const { heardLandings, landings } = await import('/static/js/battle/board/opening_cues.js');
+  return heardLandings(landings(Object.keys(BattleStore.state.slots).length)).length; }"""
 NOW = "(() => { const p = BattleStore.state.resolvePresentation; return p && [p.status, p.current_step_index]; })()"
 
 
@@ -121,12 +128,13 @@ def operate(page):
 def whole(page):
     """選んでいるラウンドを、本番の音で最後まで流す。"""
     choose(page, LIVE)
-    if page.locator("#listen-round").input_value() == "0":
+    if page.locator("#listen-round").input_value() == "0":  # 開いた時のまま
         page.select_option("#listen-round", label="4対3　攻撃の種類　遠隔・強力・とどめ")
         page.wait_for_function("ResolveFlow.reel")
         page.evaluate("ResolveFlow.finish(true)")
     begin(page)
-    want = page.evaluate("[...ResolveFlow.reel.cues.values()].flat().length + 1")  # 1 は ROUND N の題字
+    first = page.evaluate(SPEEDS) + 2  # 速度の円と、ROUND N の題字と、解決の始まり
+    want = page.evaluate("[...ResolveFlow.reel.cues.values()].flat().length") + first
     seconds = page.evaluate("[...ResolveFlow.reel.ranges.values()].at(-1)[1] / 60")
     page.wait_for_timeout(9000)
     page.screenshot(path=OUT / "listen-whole.png")
@@ -134,29 +142,75 @@ def whole(page):
     notes, top = page.evaluate("[notes, top_]")
     print(f"{seconds:.0f}秒　合図{want}回のうち{len(notes)}回　波形の山 {top:.2f}", flush=True)
     assert want - 1 <= len(notes) <= want, "鳴らなかった音がある"
-    assert all(note["wait"] < .05 for note in notes) and 0 < top <= 1
+    assert all(note["wait"] < .05 for note in notes[first:]) and 0 < top <= 1
     page.wait_for_timeout(900)
     assert page.evaluate("!document.querySelector('.duel-layer, #battle-replay')"), "盤面が元へ戻らない"
 
 
 def moments(page):
     """節目の4場面。それぞれの絵と一緒に、音が1回ずつ鳴る。"""
-    page.evaluate("() => { const play = SoundFx.playNamed; window.names = []; SoundFx.playNamed = (name, ...rest) => { names.push(name); return play(name, ...rest); }; }")
+    page.evaluate(NAMES)
     choose(page, LIVE)
+    page.select_option("#listen-round", label="節目　戦闘突入・宣言が揃う・勝利・敗北")
     page.evaluate("names.length = notes.length = titles.length = 0; document.getElementById('listen-start').click()")
     for n, picture in enumerate((".opening-title.is-battle", ".opening-title.is-round", ".combat-conclusion-result--victory", ".combat-conclusion-result--defeat")):
         page.wait_for_selector(picture)
         page.wait_for_timeout(450)
         page.screenshot(path=OUT / f"listen-moment-{n}.jpg", type="jpeg", quality=70)
     page.wait_for_timeout(500)
-    assert page.evaluate("names") == ["enter", "round", "ready", "victory", "defeat"], page.evaluate("names")
-    assert page.evaluate("notes.length") == 5 and page.evaluate("titles") == ["戦闘突入", "ROUND 1"]
+    heard, speeds = page.evaluate("names"), page.evaluate("names.filter(name => name === 'speed').length")
+    assert [name for name in heard if name != "speed"] == ["enter", "round", "ready", "victory", "defeat"] and speeds, heard
+    assert page.evaluate("notes.length") == 5 + speeds and page.evaluate("titles") == ["戦闘突入", "ROUND 1"]
     # 選んだ場面だけを繰り返す。
     page.check("#listen-loop")
     page.evaluate("names.length = 0")
     page.select_option("#listen-step", label="全員の宣言が揃う")
     page.wait_for_function("names.length >= 3")
     assert set(page.evaluate("names")) == {"ready"}
+
+
+
+def desk(page):
+    """手元の操作。操作1回に音が1つずつ、押した瞬間に鳴る。"""
+    page.evaluate(NAMES)
+    choose(page, LIVE)
+    page.select_option("#listen-round", label="手元の操作　技・相手・確定・取り消し・使えない")
+    page.evaluate("names.length = notes.length = 0; document.getElementById('listen-start').click()")
+    page.wait_for_timeout(4500)
+    page.screenshot(path=OUT / "listen-desk.png")
+    page.wait_for_function("document.getElementById('listen-step').selectedOptions[0].text === '自分で押して試す'", timeout=30000)
+    heard = page.evaluate("names")
+    assert heard == ["pick", "commit", "aim", "commit", "pick", "commit", "cancel", "deny"] + ["pick", "commit"] * 8, heard
+    assert page.evaluate("notes.length") == len(heard) and page.evaluate("notes.every(note => note.wait < .05 && note.length < .3)")
+    # 自分で押す。札 → 相手 → 確定取消 → 使えない札。札と円は動き続けるので、止まるのを待たない。
+    page.wait_for_timeout(700)
+    page.evaluate("names.length = 0")
+    page.locator(".skill-card:not(.is-off)").first.click(force=True)
+    page.locator(".slot-badge.is-target-candidate").first.click(force=True)
+    page.locator('#battle-hand [data-act="uncommit"]').click()
+    page.locator(".skill-card.is-off").first.click(force=True)
+    assert page.evaluate("names") == ["pick", "commit", "cancel", "deny"], page.evaluate("names")
+
+
+def rest(page):
+    """支援・広域・召喚の短いラウンドと、駒の出入り。"""
+    page.evaluate(NAMES)
+    choose(page, LIVE)
+    page.select_option("#listen-round", label="残りの音　支援・広域・召喚（短い版）")
+    page.wait_for_function("ResolveFlow.reel")
+    begin(page)
+    cues = page.evaluate("[...ResolveFlow.reel.cues.values()].flat().map(cue => cue.name)")
+    assert [cues.count(name) for name in ("aid", "wide", "appear", "vanish")] == [2, 1, 1, 0], cues
+    page.wait_for_timeout(1300)
+    page.screenshot(path=OUT / "listen-rest.jpg", type="jpeg", quality=70)
+    page.evaluate("ResolveFlow.finish(true)")
+    page.select_option("#listen-round", label="駒の出入り　登場・退場")
+    page.evaluate("names.length = notes.length = 0; document.getElementById('listen-start').click()")
+    page.wait_for_timeout(2400)
+    page.screenshot(path=OUT / "listen-comings.jpg", type="jpeg", quality=70)
+    page.wait_for_timeout(5600)
+    assert page.evaluate("names") == ["appear", "vanish", "appear"], page.evaluate("names")
+    assert page.evaluate("notes.length") == 3
 
 
 def match(page):
@@ -166,7 +220,34 @@ def match(page):
     whole(page)
 
 
-RUNS = {"operate": operate, "whole": whole, "match": match, "moments": moments}
+def starts(page):
+    """ラウンドの始まりと解決の始まり。押した瞬間に鳴り、待つ間は寄り、結果が届いたら対決へ移る。"""
+    page.evaluate(NAMES)
+    choose(page, LIVE)
+    page.select_option("#listen-round", label="始まり　ROUND N・速度の円・解決開始")
+    page.evaluate("names.length = notes.length = titles.length = 0; document.getElementById('listen-start').click()")
+    page.wait_for_selector(".opening-title.is-round")
+    page.wait_for_timeout(1300)
+    speeds = page.evaluate(SPEEDS)
+    assert page.evaluate("names") == ["round"] + ["speed"] * speeds and page.evaluate("notes.length") == speeds + 1, page.evaluate("names")
+    for n, think in enumerate((1000, 2000, 0)):
+        page.wait_for_function("n => names.filter(name => name === 'resolve').length === n", arg=n + 1)
+        pressed = page.evaluate("performance.now()")
+        if think:
+            page.wait_for_timeout(120)
+            page.screenshot(path=OUT / f"listen-start-{n}-press.jpg", type="jpeg", quality=70)
+            page.wait_for_timeout(500)
+            assert page.evaluate("document.querySelector('.replay-count').textContent") == "解決中"
+            assert float(page.evaluate("getComputedStyle(document.getElementById('game-map')).scale")) > 1.003, "寄っていない"
+            page.screenshot(path=OUT / f"listen-start-{n}-wait.jpg", type="jpeg", quality=70)
+        page.wait_for_function("ResolveFlow.reel")
+        waited = page.evaluate("performance.now()") - pressed
+        page.wait_for_function("['1', 'none'].includes(getComputedStyle(document.getElementById('game-map')).scale)", timeout=1500)
+        print(f"計算{think}ms　再生まで{waited:.0f}ms", flush=True)
+    page.wait_for_timeout(1000)
+
+
+RUNS = {"starts": starts, "operate": operate, "whole": whole, "match": match, "moments": moments, "desk": desk, "rest": rest}
 
 
 def main():

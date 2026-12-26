@@ -86,6 +86,7 @@ export class ResolveFlow {
         this.opening = openingHp(this.steps);
         this.board.rewind(this.opening, facesOf(this.steps));
         this.unroll(state);
+        this.events.emit('battle:resolve:flow:opened');
     }
 
     unroll(state) {

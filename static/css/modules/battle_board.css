@@ -36,8 +36,10 @@
   max-width: calc(var(--piece-portrait) * 1.19);
   object-fit: contain;
   object-position: bottom;
-  filter: drop-shadow(0 5px 5px var(--ui-piece-ink));
 }
+
+.piece-portrait > img,
+.piece-frame { filter: drop-shadow(0 5px 5px var(--ui-piece-ink)); }
 
 /* 立て札。金の縁の中に絵か頭文字を入れ、下に台座を敷く。 */
 .piece-portrait[data-kind="plate"]::after,
@@ -52,7 +54,7 @@
   z-index: -1;
 }
 
-.piece-portrait[data-kind="plate"] img,
+.piece-frame,
 .piece-initial {
   position: relative;
   box-sizing: border-box;
@@ -63,7 +65,9 @@
   background: linear-gradient(var(--plate), var(--plate)) padding-box, var(--ui-piece-frame) border-box;
 }
 
-.piece-portrait[data-kind="plate"] img { object-fit: cover; object-position: center; }
+/* はみ出しは縁で隠す。絵そのものを切ると、ブラウザの縮小が粗くなる。 */
+.piece-frame { overflow: hidden; }
+.piece-frame img { display: block; width: 100%; max-width: none; object-fit: cover; object-position: center; overflow: visible; }
 
 .piece-initial {
   display: grid;
@@ -111,9 +115,8 @@
 .prep-bar[hidden] { display: none; }
 
 .map-token.is-back .piece-portrait { filter: brightness(.8) saturate(.82) contrast(.94); }
-.map-token.is-low .piece-portrait img { filter: drop-shadow(0 5px 5px var(--ui-piece-ink)) brightness(.77); }
-.map-token.is-disabled .piece-portrait img,
-.map-token.is-disabled .piece-initial { filter: grayscale(1) brightness(.78); }
+.map-token.is-low .piece-portrait > :is(img, .piece-frame) { filter: drop-shadow(0 5px 5px var(--ui-piece-ink)) brightness(.77); }
+.map-token.is-disabled .piece-portrait > :is(img, .piece-frame, .piece-initial) { filter: grayscale(1) brightness(.78); }
 
 /* 足元の情報 */
 .piece-info {

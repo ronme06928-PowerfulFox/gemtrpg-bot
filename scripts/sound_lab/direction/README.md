@@ -1,6 +1,6 @@
 # 音の方向を決める3音
 
-[計画55 §14.7](../../../manuals/planned/55_Battle_Sound_Effects_Plan.md#sound-stage1) の、「目が決まる」「衝突（武器）」「ROUND N」を3つの方向で作る所。
+[E01 §8.8](../../../manuals/implemented/E01_Visual_Battle_Architecture.md#battle-sound) の、「目が決まる」「衝突（武器）」「ROUND N」を3つの方向で作る所。
 
 ```powershell
 python scripts/sound_lab/strike/restore.py

@@ -48,7 +48,8 @@ const socket = {
   sendIntentUncommit: (room, battle, slot) => sent.push(['uncommit', slot]),
 };
 store.initialize(STATE());
-const declaration = new Declaration(store, socket);
+const heard = [];
+const declaration = new Declaration(store, socket, name => heard.push(name));
 const reply = (intents, slots = store.state.slots) => store.applyBattleState({ ...STATE(), slots,
   intents: { ...store.state.intents, ...intents } });
 const now = () => { const { source, skillId, targetSlotId, committed, draft } = declaration.current(); return [source, skillId, targetSlotId, committed, draft]; };
@@ -368,4 +369,45 @@ assert.deepEqual([readIntents(store.state).get('a1').targetSlotId, readIntents(s
 assert.deepEqual(pairing(store.state, null), { ally: 'a1', enemy: 'x2', kind: 'draft', attacker: 'a1' });
 declaration.cancel();
 assert.equal(pairing(store.state, null).kind, 'single');
+""", SETUP + DECLARATION)
+
+
+def test_each_operation_is_heard_once():
+    run(r"""
+const listen = (name, run) => { heard.length = 0; run(); assert.deepEqual(heard, name ? [name] : [], String(run)); };
+declaration.open(); assert.deepEqual(heard, []);   // 自動で開いた枠は鳴らさない
+listen('', () => declaration.press('a1'));
+listen('pick', () => declaration.choose('slash'));
+listen('commit', () => declaration.press('x1'));   // そろった時は、確定だけを鳴らす
+reply({ a1: committed('slash', 'x1') });
+listen('', () => declaration.choose('slash'));     // 確定済みの同じ技
+listen('aim', () => declaration.press('x2'));      // 確定済みの物を変えた時は、まだ送らない
+listen('commit', () => declaration.commit());
+reply({ a1: committed('slash', 'x2') });
+listen('pick', () => declaration.choose('breath'));
+listen('cancel', () => declaration.cancel());
+listen('cancel', () => declaration.uncommit());
+reply({ a1: { ...committed('slash', 'x2'), committed: false } });
+listen('', () => declaration.uncommit());
+
+listen('', () => declaration.select('a2'));
+listen('aim', () => declaration.press('x1'));      // 相手から先に選ぶ
+listen('commit', () => declaration.choose('slash'));
+reply({ a2: committed('slash', 'x1') });
+listen('commit', () => { declaration.uncommit(); heard.length = 0; reply({ a2: { skill_id: null, target: { type: 'none' }, committed: false } }); declaration.choose('wave'); });
+""", SETUP + DECLARATION)
+
+
+def test_a_refused_operation_is_heard_with_its_notice():
+    run(r"""
+declaration.press('a1');
+store.applyBattleState({ ...STATE(), usable_skill_ids: { a1: ['slash'] } });
+declaration.choose('moon');
+assert.deepEqual(heard, ['deny']);
+const slots = STATE().slots;
+Object.assign(slots.a1, { locked_target: true, locked_by_slot: 'x1' });
+reply({}, slots);
+heard.length = 0; declaration.press('x2');
+assert.match(declaration.notice, /固定/);
+assert.deepEqual(heard, ['deny']);
 """, SETUP + DECLARATION)

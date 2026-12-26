@@ -751,7 +751,7 @@ if user_info.get('attribute') != 'GM':
 |---|---|
 | `events/socket_main.py` | ✅ |
 | `events/socket_room_presets.py` | ✅ `_require_room_participant()` ヘルパー |
-| `events/socket_exploration.py` | ✅ |
+| `events/socket_exploration.py` | ✅ 判定の依頼・取り消しは GM のみ。振るのは持ち主か GM のみで、拒否時は `character_operation_denied`（E02「探索の判定」） |
 | `events/battle/common_routes.py` | ✅ |
 | `events/battle/duel_routes.py` | ✅ |
 | `events/battle/lineup_routes.py` | ✅ 入れ替えは2人のどちらかの所有者か GM、整列とボスの指定は GM のみ。拒否時は `character_operation_denied` |

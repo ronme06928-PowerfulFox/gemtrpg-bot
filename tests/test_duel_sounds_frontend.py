@@ -95,13 +95,48 @@ def test_running_up_and_gem_blessings_belong_to_their_own_step():
 const d = play('clash_basic'), time = { matches: [
   { step: 1, scene: 'duel', play: d, lead: 0, depart: 20, before: [[0, 0]], after: [[300, 0]] },
   { step: 2, scene: 'duel', play: d, lead: 0, depart: 21, before: [[5, 0]], after: [[9, 0]] },
-  { step: 3, scene: 'aid', play: {} }],
+  { ...still, step: 3, scene: 'aid', title: '支援', pair: [0], play: { first: 90, notes: [], vitals: {}, enters: {} } }],
   gems: [{ step: 0, at: 24, name: '祈り' }, { step: 2, at: 60, side: 0 }] };
 const list = soundsOf(time);
 assert.equal(list.get(1).filter(c => c.name === 'run').length, 1);
 assert.equal(list.get(2).filter(c => c.name === 'run').length, 0);
 assert.deepEqual(list.get(0).map(c => [c.at, c.name]), [[28, 'gem-blessing']]);   // 段の中の帯は鳴らさない
-assert.ok(!list.get(2).some(c => c.name === 'gem-blessing') && !list.has(3));
+assert.ok(!list.get(2).some(c => c.name === 'gem-blessing') && !list.get(3).length);   // 自分への技で何も変わらない段は鳴らさない
+""")
+
+
+def test_scenes_without_blows_have_their_own_sounds():
+    _run(r"""
+const of = m => soundsOf({ matches: [{ ...still, step: 1, scene: 'aid', title: '支援', pair: [0, 1], ...m }], gems: [] }).get(1).map(c => [c.at, c.name]);
+const quiet = { first: 90, notes: [], vitals: {}, enters: {} }, lost = { at: 90, tone: 'loss' };
+assert.deepEqual(of({ play: quiet }), [[66, 'aid']]);   // 光が使用者を離れる時から
+assert.deepEqual(of({ pair: [0], play: { ...quiet, notes: [{ at: 90, tone: 'state' }] } }), [[66, 'aid']]);
+assert.deepEqual(of({ play: { ...quiet, enters: { x: 70, y: 70 } } }), [[66, 'aid'], [70, 'appear']]);   // 同じ時に何人出ても1回
+// 攻撃の前に倒れた段は、支援の音にしない。
+assert.deepEqual(of({ title: '一方攻撃', play: { ...quiet, notes: [lost], vitals: { b: [{ at: -1, hp: 3 }, { at: 90, hp: 0 }] } } }), [[90, 'chip'], [90, 'fall']]);
+""")
+
+
+def test_a_wide_attack_opens_once_and_then_gets_quieter():
+    _run(r"""
+const magic = { form: 'slash', magic: true, ranged: true }, d = play('triple_free', [magic, magic]);
+const matches = [false, true].map((again, i) => ({ ...still, step: i, scene: 'wide', again, play: d }));
+const [one, two] = [...soundsOf({ matches, gems: [] }).values()], names = list => list.map(c => c.name);
+assert.equal(one.find(c => c.name === 'wide').at, d.first - 54);
+assert.ok(names(one).includes('circle') && !names(two).includes('wide') && !names(two).includes('circle'));
+const gain = list => list.find(c => c.name === 'bladeBolt').gain;
+assert.ok(gain(two) < gain(one));
+""")
+
+
+def test_people_coming_and_going_on_the_board_ring_once():
+    _run(r"""
+const rung = [];
+globalThis.window = { SoundFx: { playNamed: name => rung.push(name) } };
+const { announce } = await import('./static/js/battle/board/arrivals.js');
+announce(0, 0); assert.deepEqual(rung, []);
+announce(3, 0); announce(0, 2); announce(1, 1);   // 入れ替わりは、現れた方だけ
+assert.deepEqual(rung, ['appear', 'vanish', 'appear']);
 """)
 
 
@@ -122,7 +157,7 @@ def test_every_material_exists_and_is_small():
     files = {name: re.findall(r"'(/static/audio/[\w-]+\.mp3)'", paths) for name, paths in re.findall(r"'?([\w-]+)'?: \[(.*?)\]", table)}
     level = re.search(r"LEVEL = \{(.*?)\n\};", levels, re.S)[1]
     assert set(files) == set(re.findall(r"'?([\w-]+)'?: [\d.]+", level))   # 大きさを決めた名前は、全て素材を持つ
-    assert {name: len(paths) for name, paths in files.items() if len(paths) > 1} == {"clash": 3}   # 何度も鳴る音
+    assert {name: len(paths) for name, paths in files.items() if len(paths) > 1} == {"clash": 3, "speed": 2}   # 何度も鳴る音と、最後の1つだけ替える音
     readme = (ROOT / "static/audio/README.txt").read_text(encoding="utf-8")
     for name, path in [(name, path) for name, paths in files.items() for path in paths]:
         assert (ROOT / path.lstrip("/")).stat().st_size < 60_000, name
