@@ -22,7 +22,10 @@ FRONT = {"long": [
      (362, 523), (374, 516), (380, 500), (383, 480), (381, 460), (376, 440), (369, 420), (363, 400), (357, 375), (351, 355), (347, 335)],
     [(516, 335), (513, 355), (508, 375), (502, 395), (496, 415), (490, 435), (486, 455), (483, 475), (485, 497), (491, 516),
      (517, 523), (511, 495), (512, 475), (517, 455), (523, 435), (529, 415), (535, 395), (542, 375), (548, 355), (552, 335)]]}
-FACES = ["calm", "stern"]
+# 表情と、眉と目を分ける高さ（線の塊の中心で比べる）。
+FACES = {"calm": 271, "stern": 271, "smile": 270, "surprise": 256, "worry": 266, "anger": 271, "smirk": 276}
+# 眉と目の線がつながった絵の、眉の下端。顔の中心からの距離と高さ。
+BROW_EDGE = {"anger": [(12, 292), (22, 289), (27, 288), (31, 286), (41, 280), (51, 273), (61, 267), (71, 261), (91, 259)]}
 # 塗り替える布の、元の色と見分け方。s=1 ははっきりした色だけ、s=-1 は線に混ざった淡い色まで。
 OUTFITS = {
     "mage": ((96, 64, 106), lambda r, g, b, s: (b > g + 8 + 6 * s) & (r > g + 6 + 2 * s)),
@@ -173,16 +176,31 @@ def build_face(name, base):
     nearest = core[tuple(ndimage.distance_transform_edt(core == 0, return_distances=False, return_indices=True))]
     middle = ndimage.center_of_mass(core > 0, core, range(1, count + 1))
     alpha = np.clip((diff - 8) / 24, 0, 1) * ndimage.binary_dilation(core > 0, ALL, iterations=9) * inside
-    group = np.array([""] + ["brow" if y < 271 else "eyes" if y < 325 else "mouth" for y, _ in middle])[nearest]
+    alpha[323:340] = 0   # 鼻は使わない
+    group = np.array([""] + ["brow" if y < FACES[name] else "eyes" if y < 325 else "mouth" for y, _ in middle])[nearest]
+    if name in BROW_EDGE:
+        rows, columns = np.indices(diff.shape)
+        above = rows < np.interp(np.abs(columns - 431.5), *zip(*BROW_EDGE[name]))
+        group = np.where(group == "mouth", group, np.where(above, "brow", "eyes"))
     if any((group[core > 0] == part).sum() < 20 for part in ("brow", "eyes", "mouth")):
         raise ValueError(f"{name}: 眉・目・口を見分けられない")
-    # 眉と口は細い線なので、肌との混ざり具合を不透明度にする。
+    # 眉と閉じた口は細い線なので、肌との混ざり具合を不透明度にする。
     thin = np.clip((light(skin) - light(a)) / (light(skin) - 110), 0, 1) * (alpha > 0)
-    save(f"brow-{name}", np.minimum(shade(a, 20, 110, 200), 150), thin * (group == "brow"))
-    save(f"mouth-{name}", np.minimum(a, [120, 75, 55]), thin * (group == "mouth"))
+    # 眉間の細いしわは、髪の色が付くと傷に見えるので除く。
+    brow = thin * ndimage.binary_dilation(big((thin > .15) & (group == "brow"), 80), ALL) * (group == "brow")
+    # 太い眉は、縁の線と中の色の差が小さい。中の色を髪の色にする。
+    thick = light(a)[ndimage.binary_erosion(brow > .9, ALL, iterations=2)]
+    main = np.median(thick) if len(thick) > 100 else 110
+    save(f"brow-{name}", np.minimum(shade(a, 20, main, 200), 150), brow)
+    if big((group == "mouth") & (diff > 110), 300).any():   # 開いた口は中の色も使う
+        save(f"mouth-{name}", a, alpha * (group == "mouth"))
+    else:
+        save(f"mouth-{name}", np.minimum(a, [120, 75, 55]), thin * (group == "mouth"))
     iris = big((group == "eyes") & (a[..., 2] > a[..., 0] + 8) & (a[..., 1] > a[..., 0] + 2), 150)
-    values = light(a)[iris]
     save(f"eyes-{name}", a, alpha * (group == "eyes"))
+    if not iris.any():   # 閉じた目
+        return
+    values = light(a)[iris]
     save(f"iris-{name}", shade(a, np.percentile(values, 2), np.percentile(values, 55), np.percentile(values, 99)), iris * 1.)
 
 

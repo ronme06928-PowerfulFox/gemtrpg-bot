@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
 const [WIDTH,HEIGHT]=[864,1152]
 
-// 選ぶ項目。options は選択肢の名前と素材の名前（衣装は元の色、背中へ下ろす髪は back が続く）、palette は色。'' は元の色（獣の毛は髪の色）に従う。
+// 選ぶ項目。options は選択肢の名前と素材の名前（衣装は元の色、背中へ下ろす髪は back、閉じた目は closed が続く）、palette は色。'' は元の色（獣の毛は髪の色）に従う。
 const fields={
   body:{title:'体',group:'outfit',options:[['女性','female'],['男性','male']]},
   outfit:{title:'衣装',group:'outfit',options:[['魔術師','mage','#60406a'],['革鎧','leather','#425845'],
@@ -10,10 +10,10 @@ const fields={
   cloth:{title:'衣装の色',group:'outfit',none:'元の色',palette:{紫:'#60406a',藍:'#34487e',青緑:'#2c6670',深緑:'#42603f',深紅:'#84303b',茶:'#74543a',墨:'#3d3f4b',生成り:'#c9bb9d'}},
   hair:{title:'髪型',group:'hair',options:[['ボブ','short-bob'],['ロング','long','back'],['ポニーテール','ponytail'],['ツインテール','twintails'],['ショート','short'],['無造作','medium']]},
   dye:{title:'髪の色',group:'hair',palette:{栗:'#b2593a',金:'#d9ab52',茶:'#76503b',黒:'#373c52',銀:'#b4bcce',紅:'#b33842',桜:'#dc8fa4',藤:'#8d76b8',青:'#4d74ac',緑:'#5a8a62'}},
-  eyes:{title:'目',group:'face',options:[['まつ毛あり','calm'],['切れ長','stern']]},
+  eyes:{title:'目',group:'face',options:[['まつ毛あり','calm'],['切れ長','stern'],['笑顔','smile','closed'],['驚き','surprise'],['困り','worry'],['怒り','anger'],['不敵','smirk']]},
   iris:{title:'瞳の色',group:'face',palette:{翠:'#2f8a76',青:'#3a6c9c',鋼:'#46637a',琥珀:'#bd8132',紅:'#b0404c',紫:'#7d59a8',茶:'#80573c',灰:'#75798a'}},
-  brow:{title:'眉',group:'face',options:[['おだやか','calm'],['きりり','stern']]},
-  mouth:{title:'口',group:'face',options:[['微笑み','calm'],['一文字','stern']]},
+  brow:{title:'眉',group:'face',options:[['おだやか','calm'],['きりり','stern'],['笑顔','smile'],['驚き','surprise'],['困り','worry'],['怒り','anger'],['不敵','smirk']]},
+  mouth:{title:'口',group:'face',options:[['微笑み','calm'],['一文字','stern'],['笑顔','smile'],['驚き','surprise'],['困り','worry'],['怒り','anger'],['不敵','smirk']]},
   ears:{title:'獣耳',group:'animal',options:[['なし',''],['狐','fox'],['猫','cat'],['犬','dog'],['兎','rabbit']]},
   tail:{title:'尾',group:'animal',options:[['なし',''],['狐','fox'],['猫','cat'],['犬','dog']]},
   fur:{title:'毛の色',group:'animal',none:'髪に合わせる',palette:{狐色:'#b45a30',茶:'#76503b',黒:'#373c52',灰:'#8d909c',白:'#e2dccf'}},
@@ -27,6 +27,7 @@ const initial={
 }
 let state={...initial}
 const part=key=>fields[key].options[state[key]][1]
+const closed=()=>fields.eyes.options[state.eyes][2]
 
 const images={}
 function image(name){
@@ -122,7 +123,7 @@ async function layers(){
     image(outfit),tint(outfit+'-dye',state.cloth||fields.outfit.options[state.outfit][2]),
     ears && image(`ears-${ears}`),ears && tint(`ears-${ears}-dye`,fur),
     image(ears?'head-animal':'head'),
-    image('eyes-'+part('eyes')),tint('iris-'+part('eyes'),state.iris),
+    image('eyes-'+part('eyes')),!closed() && tint('iris-'+part('eyes'),state.iris),
     image('mouth-'+part('mouth')),tint('brow-'+part('brow'),state.dye),tint(`hair-${hair}${ears && '-animal'}`,state.dye),
   ])
 }
@@ -154,17 +155,22 @@ async function draw(){
   $('save').disabled=false
 }
 
+// 表情は、目・眉・口がそろっている時の番号。
+const chosen=key=>key!=='face'?state[key]:state.brow===state.eyes && state.mouth===state.eyes?state.eyes:null
 function show(){
-  for(const key in fields)for(const btn of $(key).querySelectorAll('button')){
-    btn.classList.toggle('on',btn.value===String(state[key]))
-    btn.setAttribute('aria-pressed',btn.value===String(state[key]))
+  for(const key of ['face',...Object.keys(fields)])for(const btn of $(key).querySelectorAll('button')){
+    const on=btn.value===String(chosen(key))
+    btn.classList.toggle('on',on)
+    btn.setAttribute('aria-pressed',on)
   }
   for(const key in fields)if(fields[key].palette)$(key).querySelector('input').value=state[key]||'#808080'
   $('fur').parentElement.hidden=!part('ears') && !part('tail')
+  $('iris').parentElement.hidden=!!closed()
   $('tone').parentElement.hidden=part('scene')!=='sigil'
 }
 function choose(key,value){
-  state[key]=value
+  if(key==='face')state.eyes=state.brow=state.mouth=value
+  else state[key]=value
   return draw()
 }
 function button(key,label,value){
@@ -175,11 +181,15 @@ function button(key,label,value){
   $(key).append(btn)
   return btn
 }
-for(const [key,{title,options,palette,none}] of Object.entries(fields)){
+function field(key,title,options){
   const box=document.createElement('div')
   box.innerHTML=`<h2>${title}</h2><div class="options" id="${key}"></div>`
   $('fields').append(box)
   options?.forEach(([label],i)=>button(key,label,i))
+}
+for(const [key,{title,options,palette,none}] of Object.entries(fields)){
+  if(key==='eyes')field('face','表情',fields.brow.options)
+  field(key,title,options)
   if(!palette)continue
   if(none)button(key,none,'')
   for(const [name,color] of Object.entries(palette)){
@@ -226,7 +236,8 @@ $('reroll').onclick=()=>{
     // 背景の「なし」は枠なしの駒になるので、抽選では選ばない。
     if(!kept.includes(group))state[key]=options?pick([...options.keys()].filter(i=>key!=='scene' || options[i][1])):pick([...Object.values(palette),...(none?['']:[])])
   }
-  // 尾は獣耳と同じ獣にそろえる。
+  // 眉と口は目と同じ表情に、尾は獣耳と同じ獣にそろえる。
+  if(!kept.includes('face'))state.brow=state.mouth=state.eyes
   if(!kept.includes('animal'))state.tail=Math.max(0,fields.tail.options.findIndex(o=>o[1]===part('ears')))
   buildStatus('抽選前の姿に一度だけ戻せます。')
   draw()

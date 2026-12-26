@@ -24,6 +24,9 @@ def check_files():
     for path in (FOLDER / "parts").glob("tail-*[!e].webp"):
         solid = np.asarray(Image.open(path))[..., 3] > 128
         assert ndimage.label(solid)[1] == 1 and np.where(solid.any(0))[0][0] < 505, path.name
+    # 開いた口は、中まで塗られている。
+    for name in ("smile", "surprise", "anger"):
+        assert np.asarray(Image.open(FOLDER / f"parts/mouth-{name}.webp"))[352:368, 426:438, 3].min() == 255, name
     # 暗い背景に置いても、人物の縁が白く光らない。
     for path in (FOLDER / "parts").glob("outfit-*male.webp"):
         a = np.asarray(Image.open(path)).astype(int)
@@ -103,7 +106,7 @@ def check_parts(page):
       const names = key => fields[key].options.map(o => o[1]).filter(Boolean), out = ['head', 'head-animal', 'scene-ruins']
       for (const o of names('outfit')) for (const b of names('body')) out.push(`outfit-${o}-${b}`, `outfit-${o}-${b}-dye`)
       for (const key of ['ears', 'tail']) for (const n of names(key)) out.push(`${key}-${n}`, `${key}-${n}-dye`)
-      for (const e of names('eyes')) out.push('eyes-' + e, 'iris-' + e)
+      for (const [, e, closed] of fields.eyes.options) out.push('eyes-' + e, ...closed ? [] : ['iris-' + e])
       for (const h of names('hair')) out.push(`hair-${h}-animal`)
       for (const o of fields.hair.options) if (o[2]) out.push(`hair-${o[1]}-back`)
       for (const key of ['hair', 'brow', 'mouth']) for (const n of names(key)) out.push(key + '-' + n)
@@ -112,31 +115,31 @@ def check_parts(page):
     assert sorted(wanted) == sorted(p.stem for p in (FOLDER / "parts").iterdir())
 
 
-def check_combinations(page, body):
+def check_combinations(page, body, first):
     """どの組み合わせでも、首がつながり、顔が見え、色替えの後に元の色が残らない。"""
-    bad = page.evaluate("""async body => {
+    bad = page.evaluate("""async ([body, first]) => {
       const bad = [], [ox, oy] = [420 - 431.5, 1200 - 38 - 1128], kept = state
       const n = key => [...fields[key].options.keys()]
       // 目・獣耳は衣装と重ならないので、全種は最初の衣装で見て、ほかの衣装では交互に替える。
-      for (const outfit of n('outfit')) for (const hair of n('hair')) for (const ears of outfit ? [0, 1 + (outfit + hair) % (n('ears').length - 1)] : n('ears')) for (const eyes of outfit || ears > 1 ? [(outfit + hair) % n('eyes').length] : n('eyes')) {
+      for (const outfit of n('outfit').filter(o => !o === first)) for (const hair of n('hair')) for (const ears of outfit ? [0, 1 + (outfit + hair) % (n('ears').length - 1)] : n('ears')) for (const eyes of outfit || ears > 1 ? [(outfit + hair) % n('eyes').length] : n('eyes')) {
         const tail = (body + outfit + hair + ears) % n('tail').length, dye = '#ffe040', cloth = '#c9bb9d', iris = '#00c0c0'
         state = {...initial, body, outfit, hair, ears, tail, eyes, brow: eyes, mouth: eyes, scene: 2, dye, cloth, iris}
         await draw()
         const all = ctx.getImageData(0, 0, 840, 1200).data, at = (x, y) => { const i = (Math.round(y + oy) * 840 + Math.round(x + ox)) * 4; return [...all.slice(i, i + 4)] }
         const say = text => bad.push([text, body, outfit, hair, ears, tail, eyes].join(' '))
         for (let y = 130; y < 720; y++) if (at(431, y)[3] < 250) { say('体の中央に穴 y=' + y); break }
-        if (at(431, 345)[0] < 230) say('顔が隠れている')
+        if (at(431, 340)[0] < 230) say('顔が隠れている')
         for (const left of [350, 450]) {
-          let seen = 0
-          for (let y = 275; y < 325; y++) for (let x = left; x < left + 64; x++) { const [r, g, b] = at(x, y); if (g > r + 50 && b > r + 50) seen++ }
-          if (seen < 250) say('瞳がない ' + seen)
+          let seen = 0, lash = 0
+          for (let y = 275; y < 325; y++) for (let x = left; x < left + 64; x++) { const [r, g, b] = at(x, y); if (g > r + 50 && b > r + 50) seen++; if (r < 80 && g < 80) lash++ }
+          if (fields.eyes.options[eyes][2] ? seen > 0 || lash < 100 : seen < 180) say(`瞳がおかしい ${seen} ${lash}`)
         }
-        // 髪・獣耳・衣装に、替える前の栗色・狐色と、紫・深緑・青・紺・深紅の布が残っていないか。
+        // 髪・獣耳・衣装（口の中は除く）に、替える前の栗色・狐色と、紫・深緑・青・紺・深紅の布が残っていないか。
         let hairOld = 0, clothOld = 0
         for (let y = 40; y < 1140; y++) for (let x = 200; x < 660; x++) {
           const [r, g, b, a] = at(x, y)
           if (a < 200) continue
-          if (y < 380 && r > 120 && r > b * 1.9 && g < r * .62) hairOld++
+          if (y < 380 && !(y > 330 && Math.abs(x - 420) < 34) && r > 120 && r > b * 1.9 && g < r * .62) hairOld++
           if (y > 420 && ((b > g + 25 && r > g + 14 && r < b + 20) || (g > r + 15 && g > b + 10)
             || (b > g + 28 && b > r + 38) || (r > g + 40 && b > g))) clothOld++
         }
@@ -147,16 +150,24 @@ def check_combinations(page, body):
       state = kept
       await draw()
       return bad
-    }""", body)
+    }""", [body, first])
     assert not bad, "\n".join(bad)
 
 
 def check_women(page):
-    check_combinations(page, 0)
+    check_combinations(page, 0, True)
+
+
+def check_women_outfits(page):
+    check_combinations(page, 0, False)
 
 
 def check_men(page):
-    check_combinations(page, 1)
+    check_combinations(page, 1, True)
+
+
+def check_men_outfits(page):
+    check_combinations(page, 1, False)
 
 
 def check_long_hair(page):
@@ -190,6 +201,7 @@ def check_editor(page):
     for _ in range(12):
         page.locator("#reroll").click()
         now = page.evaluate("({...state})")
+        assert now["eyes"] == now["brow"] == now["mouth"]
         assert page.evaluate("part('tail') === (part('ears') === 'rabbit' ? '' : part('ears'))")
         assert (now["hair"], now["dye"]) == (before["hair"], "#123456") and now["scene"] != 2
         seen.add(json.dumps(now))
@@ -229,6 +241,16 @@ def check_screen(page):
         page.locator(f"#{key}").get_by_text(label, exact=True).click()
         assert page.locator(f"#{key} .on").inner_text() == label
     assert not page.locator("#fur").is_visible() and not page.locator("#tone").is_visible()
+    # 表情は目・眉・口をまとめて替える。1つでも変えると印が消え、そろえ直すと付く。
+    page.locator("#face").get_by_text("不敵", exact=True).click()
+    assert [page.locator(f"#{key} .on").inner_text() for key in ("face", "eyes", "brow", "mouth")] == ["不敵"] * 4
+    page.locator("#mouth").get_by_text("笑顔", exact=True).click()
+    assert page.locator("#face .on").count() == 0 and page.locator("#eyes .on").inner_text() == "不敵"
+    page.locator("#mouth").get_by_text("不敵", exact=True).click()
+    assert page.locator("#face .on").inner_text() == "不敵"
+    for label, shown in (("笑顔", False), ("怒り", True)):
+        page.locator("#eyes").get_by_text(label, exact=True).click()
+        assert page.locator("#iris").is_visible() == shown
     page.wait_for_selector("#save:enabled")
     assert page.evaluate("ctx.getImageData(5, 5, 1, 1).data[3]") == 0
     page.locator("#scene").get_by_text("遺跡").click()
@@ -280,9 +302,9 @@ def run(steps):
 
 
 def check():
-    """時間のかかる組み合わせの検査は、男女に分けてほかの検査と並行で走らせる。"""
+    """時間のかかる組み合わせの検査は、男女と衣装で分けてほかの検査と並行で走らせる。"""
     check_files()
-    groups = [[check_women], [check_men], [check_parts, check_long_hair, check_editor, check_embedded, check_screen]]
+    groups = [[check_women], [check_women_outfits], [check_men], [check_men_outfits], [check_parts, check_long_hair, check_editor, check_embedded, check_screen]]
     with ProcessPoolExecutor(len(groups)) as pool:
         list(pool.map(run, groups))
 
